@@ -1863,6 +1863,12 @@ function leiGrafiaDaLinha(linha, opc) {
   /* "Art. 356. A - texto"  =>  "Art. 356-A. texto" */
   s = s.replace(/^(\s*)Art(?:\.|igo)?\s*(\d{1,4})\s*([ºo°ª]?)(?:\.\s*|\s+)([A-Z])\s*[-–—]\s*(?=\S)/,
     (m0, ini, n, ord, letra) => ini + "Art. " + n + ord + "-" + letra + ". ");
+  /* (19.220.0) "§ 1º A. A alíquota efetiva…" => "§ 1º-A. A alíquota efetiva…": o § com letra escrito com ESPAÇO (LC
+   * 123/2006, art. 18) era lido como um segundo § 1º, e a conferência dos repetidos sugeria ficar com o outro — o
+   * § 1º-A (a fórmula da alíquota efetiva) sumiria. Só com o ponto ou o travessão logo depois da letra: "§ 1º A empresa
+   * …" é o § 1º começando pelo artigo "A", e não muda. */
+  s = s.replace(/^(\s*)(§+)\s*(\d{1,3})\s*([ºo°]?)\s+([A-Z])\s*(?:\.|[-–—])\s+(?=\S)/,
+    (m0, ini, p, n, ord, letra) => ini + p + " " + n + ord + "-" + letra + ". ");
   /* (v19.23.0) "A N E X O I I" => "ANEXO II" */
   s = s.replace(LEI_RE_ANEXO_ESPACADO, (m0, ini, num) => ini + "ANEXO " + num.replace(/\s+/g, ""));
   /* "Parágra único" */

@@ -92,6 +92,16 @@ async function testes() {
   ok(vivas.indexOf("§ 9º") >= 0, "K8a sem a repetição logo abaixo, o rótulo fica como estava (§ 9º)");
   ok(!vivas.some((x) => x !== "§ 9º" && x.length <= 8), "K9 nenhuma sobra curta de rótulo: " + vivas.filter((x) => x.length <= 8).join(" | "));
   ok(r4.n === (r4.texto.match(/~~[^~\n]+?~~/g) || []).length, "K9a a contagem de trechos riscados acompanha o ajuste");
+
+  /* K10 (19.220.0): "§ 1º A. A alíquota efetiva…" (LC 123, art. 18) é o § 1º-A, não um segundo § 1º */
+  ok(api.leiGrafiaDaLinha("§ 1º A. A alíquota efetiva é o resultado de:") === "§ 1º-A. A alíquota efetiva é o resultado de:"
+    && api.leiGrafiaDaLinha("§ 2o B - texto do parágrafo") === "§ 2o-B. texto do parágrafo",
+    "K10 o § com letra escrito com espaço vira '§ 1º-A.': " + api.leiGrafiaDaLinha("§ 1º A. A alíquota efetiva é o resultado de:"));
+  ok(api.leiGrafiaDaLinha("§ 1º A empresa optante recolherá") === null && api.leiGrafiaDaLinha("§ 1º-A. Já escrito certo.") === null,
+    "K10a o § que começa pelo artigo 'A' (e o já escrito certo) não muda");
+  const pre = api.leiPreprocessar("Art. 18. O valor devido mensalmente.\n\n§ 1º Para efeito de determinação da alíquota nominal.\n\n§ 1º A. A alíquota efetiva é o resultado de:\n\nArt. 19. Outro.");
+  const gra = (pre.mudancas || []).filter((m) => m.grupo === "grafia");
+  ok(gra.length === 1 && /^§ 1º-A\. A alíquota/.test(gra[0].depois), "K10b a revisão da colagem sugere a correção: " + JSON.stringify(gra.map((m) => m.depois)));
   falhas.quantas = n;
   return falhas;
 }
