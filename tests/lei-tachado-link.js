@@ -11,6 +11,14 @@
  *  K3. a linha inteira riscada só de pontos é marcada; a linha de pontos sem risco, não;
  *  K4. o artigo revogado fica "Art. 53. (Revogado pela …)", num card só com o artigo citado;
  *  K5. a redação antiga longa de um artigo que continua é "substituído", não "tabela".
+ *
+ * (19.219.0) AS SOBRAS DA LC 123/2006 (salva do Planalto): tirado o riscado, sobravam "IV - )", "I -", "§ 8º" sozinhos e
+ * "no § 2 deste artigo" (o "º" riscado):
+ *  K6. o ordinal riscado colado no número volta a ser texto ("§ 2º"); seguido de outro ordinal (a troca), sai;
+ *  K7. o ")" que fecha um parêntese aberto dentro do riscado entra no riscado (não sobra "IV - )");
+ *  K8. a linha que ficaria só com o rótulo, seguida do mesmo rótulo vivo, sai inteira (a redação antiga); sem a
+ *      repetição, fica como estava;
+ *  K9. nenhuma sobra curta de rótulo depois de tirar o riscado.
  * ===================================================================== */
 const { rodar } = require("./fumaca.js");
 
@@ -53,6 +61,37 @@ async function testes() {
   const r3 = api.leiTextoDeArquivoHtml(PAG("<p>Art. 42. Vivo.</p>" + velho + "<p>Art. 42-A. Redação nova do artigo.</p><p>Art. 43. Vivo.</p>"));
   const it3 = api.leiAcharTachados(r3.texto.split("\n"));
   ok(it3.length === 1 && it3[0].tipo === "substituido", "K5 a redação antiga longa é 'substituído': " + JSON.stringify(it3.map((x) => x.tipo)));
+
+  /* K6–K9: as sobras da LC 123/2006 */
+  const LC = PAG(
+    "<p>Art. 1º Esta Lei Complementar estabelece normas gerais, especialmente no que se refere:</p>"
+    + "<p>III - ao acesso a crédito;</p>"
+    + "<p>IV - <strike>ao cadastro nacional único a que se refere o art. 146, in fine, da Constituição Federal. (Incluído pela Lei Complementar nº 147, de 2014</strike>)</p>"
+    + "<p>IV - ao cadastro nacional único a que se refere o § 1º do art. 146. (Redação dada pela Lei Complementar nº 147, de 2014)</p>"
+    + "<p>Art. 2º O tratamento será gerido pelas instâncias:</p>"
+    + "<p>I - <strike>Comitê Gestor, vinculado ao Ministério da Fazenda; e</strike></p>"
+    + "<p><strike>I - Comitê Gestor, vinculado ao Ministério da Economia;</strike></p>"
+    + "<p>I - Comitê Gestor, vinculado ao Ministério da Fazenda, para os aspectos tributários;</p>"
+    + "<p>§ 3º As entidades referidas no § 2<s>º</s> deste artigo e no § 1<s>o</s>º do art. 1º.</p>"
+    + "<p>§ 8º <strike>Os membros serão designados pelos Ministros de Estado.</strike></p>"
+    + "<p>§ 8º Os membros do CGSN serão designados pelo Ministro de Estado da Fazenda.</p>"
+    + "<p>§ 9º <strike>Texto antigo do parágrafo nono, sem redação nova.</strike></p>"
+    + "<p>Art. 3º Outro artigo vivo.</p>");
+  const r4 = api.leiTextoDeArquivoHtml(LC);
+  const L4 = r4.texto.split("\n");
+  const linhaCom = (re) => L4.find((x) => re.test(x)) || "";
+  const p3 = linhaCom(/^§ 3º/);
+  ok(/no § 2º deste artigo/.test(p3) && !/2~~º~~/.test(p3), "K6 o ordinal riscado colado no número volta a ser texto: " + p3);
+  ok(/§ 1~~o~~º do art/.test(p3), "K6a seguido de outro ordinal (a troca do 'o' pelo 'º'), o riscado continua: " + p3);
+  const iv = L4.filter((x) => /IV - /.test(x));
+  ok(iv.length === 2 && /^~~IV - ao cadastro .*de 2014\)~~$/.test(iv[0]), "K7 o ')' do riscado entra nele e a linha antiga sai inteira: " + iv[0]);
+  const viva = (x) => api.leiTirarTachado(x, true).trim();
+  const vivas = L4.map(viva).filter(Boolean);
+  ok(vivas.filter((x) => /^I - /.test(x)).length === 1 && vivas.filter((x) => /^§ 8º/.test(x)).length === 1 && vivas.some((x) => /^§ 8º Os membros do CGSN/.test(x)),
+    "K8 o rótulo da redação antiga ('I -', '§ 8º') sai com ela: " + vivas.filter((x) => /^(I -|§ 8º)/.test(x)).join(" | "));
+  ok(vivas.indexOf("§ 9º") >= 0, "K8a sem a repetição logo abaixo, o rótulo fica como estava (§ 9º)");
+  ok(!vivas.some((x) => x !== "§ 9º" && x.length <= 8), "K9 nenhuma sobra curta de rótulo: " + vivas.filter((x) => x.length <= 8).join(" | "));
+  ok(r4.n === (r4.texto.match(/~~[^~\n]+?~~/g) || []).length, "K9a a contagem de trechos riscados acompanha o ajuste");
   falhas.quantas = n;
   return falhas;
 }

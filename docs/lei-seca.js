@@ -1519,9 +1519,52 @@ function leiMarcarTachado(plain, html) {
       acc.pos = ini + linha.length + 1;
       return acc;
     }, { linhas: [], pos: 0 }).linhas.join("\n");
-    return { texto: saida, n, motivo: n ? "" : "sem_tachado" };
+    /* (19.219.0) as sobras do riscado do Planalto, acertadas aqui (vale para .htm, .docx, PDF e colagem) */
+    const ajustado = n ? leiTachadoAjustar(saida) : saida;
+    const n2 = n ? (ajustado.match(LEI_RE_TCH_G) || []).length : 0;
+    return { texto: ajustado, n: n2, motivo: n2 ? "" : "sem_tachado" };
   }
   return { texto: plain, n: 0, motivo: "nao_alinhou" };
+}
+
+/* (19.219.0) AS SOBRAS DO RISCADO. Na LC 123/2006 salva do Planalto, tirar o riscado deixava três tipos de lixo:
+ *  · o ORDINAL riscado colado no número: "no § 2<s>º</s> deste artigo" (40 vezes) — tirar dava "§ 2 deste artigo".
+ *    Um "º" (ou "o", "ª") sozinho, riscado e grudado num algarismo, é defeito de marcação: volta a ser texto. A não ser
+ *    que outro ordinal venha logo depois ("1~~o~~º": a troca do "o" pelo "º"), aí o riscado sai como sempre;
+ *  · o PARÊNTESE que fecha o riscado ficou de fora do risco: "(Incluído pela … de 2014~~)" — sobrava "IV - )". O ")"
+ *    logo depois de um riscado que abriu "(" e não fechou entra no riscado;
+ *  · o RÓTULO da redação antiga sem risco: "§ 8º ~~texto antigo~~", seguido de "§ 8º texto novo" (13 vezes) — sobrava
+ *    "§ 8º" sozinho (ou "I -", um inciso fantasma antes do inciso I de verdade). Se, tirado o riscado, a linha fica só
+ *    com o rótulo e a próxima linha viva começa pelo MESMO rótulo, a linha toda era a redação antiga: sai inteira.
+ *    Sem a repetição logo abaixo (o dispositivo pode ter sido revogado), a linha fica como estava. */
+const LEI_RE_ROTULO_DISP = /^(?:Art(?:igo)?\.?\s*\d{1,4}\s*[ºo°ª]?(?:\s*-\s*[A-Z]{1,2})?|§+\s*\d{1,3}\s*[ºo°ª]?(?:\s*-\s*[A-Z]{1,2})?|Par[áa]grafo\s+[úu]nico|[IVXLCDM]{1,8}(?:\s*-\s*[A-Z]{1,2})?(?=\s*[-–—])|[a-z]\))/;
+function leiRotuloNormal(s) {
+  return String(s == null ? "" : s).replace(/\s+/g, "").replace(/(\d)[o°]/g, "$1º").replace(/[.\-–—:]+$/, "").toLowerCase();
+}
+function leiRotuloDe(viva) {
+  const m = String(viva == null ? "" : viva).trim().match(LEI_RE_ROTULO_DISP);
+  return m ? leiRotuloNormal(m[0]) : "";
+}
+function leiTachadoAjustar(texto) {
+  let s = String(texto == null ? "" : texto);
+  s = s.replace(/(\d)~~([ºo°ª])~~(?![ºo°ª])/g, "$1$2");
+  s = s.replace(/~~([^~\n]+?)~~\)/g, (m, x) => ((x.match(/\(/g) || []).length > (x.match(/\)/g) || []).length ? "~~" + x + ")~~" : m));
+  const L = s.split("\n");
+  const viva = (x) => leiTirarTachado(x, true).trim();
+  for (let i = 0; i < L.length; i++) {
+    const x = L[i];
+    if (x.indexOf("~~") < 0) continue;
+    const fica = viva(x);
+    if (!fica || fica.length > 12) continue;
+    const rot = leiRotuloDe(fica);
+    if (!rot || leiRotuloNormal(fica) !== rot) continue;
+    let prox = "";
+    for (let k = i + 1; k < L.length && k <= i + 12 && !prox; k++) prox = viva(L[k]);
+    if (!prox || leiRotuloDe(prox) !== rot) continue;
+    const recuo = (x.match(/^\s*/) || [""])[0];
+    L[i] = recuo + "~~" + x.replace(/~~/g, "").trim() + "~~";
+  }
+  return L.join("\n");
 }
 
 /* O HTML DE UMA PÁGINA SALVA → texto puro, com as quebras que o navegador faria (parágrafo, linha de tabela, célula com tab) */
