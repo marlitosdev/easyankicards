@@ -322,8 +322,9 @@ async function testes() {
     const termo = a.$("edDomTermo");
     ok(termo.hidden === false && achar(termo, (e) => cls(e, "dom-termo-seg")).length >= 2 && termo.textContent === a.t("dom_termo_txt", { v: 0, r: Math.round(n.pct.vermelho) }),
       "B6 o termômetro mostra a barrinha do peso por nível e o verde/vermelho: " + termo.textContent);
-    termo.onclick();
-    ok(a.$("dlgDominio").open === true, "B6a tocar no termômetro abre o Domínio");
+    /* (19.216.0) o termômetro mora na porta "Panorama da prova", que é quem abre; ele mesmo não tem clique */
+    ok(!termo.onclick, "B6a o termômetro não tem clique próprio (a porta do panorama abre o Painel)");
+    a.domAbrir(ed.id);
     a.$("dlgDominio").close();
     ok(a.domTermoPintar("") === null && termo.hidden === true, "B6b sem edital aberto, o termômetro some");
     /* a memória curta: o mesmo objeto dentro de 2 s; forçar recalcula */

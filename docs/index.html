@@ -7997,8 +7997,21 @@ dialog.dom-dlg[open]{display:flex;flex-direction:column;width:min(1000px,96vw);h
 .dom-piscando{outline:3px solid #f5a524;outline-offset:2px;animation:matPisca .55s ease-in-out 4}
 .dom-selo-linha{all:unset;box-sizing:border-box;cursor:pointer;font-size:10.5px;font-weight:800;padding:0 7px;border-radius:999px;white-space:nowrap;margin-left:4px}
 .dom-selo-linha:focus-visible{outline:2px solid var(--acao)}
-.ed-dom-termo{display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-size:11.5px;color:var(--sutil);padding:2px 4px;border-radius:6px}
-.ed-dom-termo:hover{background:rgba(127,127,127,.12)}
+.ed-dom-termo{display:inline-flex;align-items:center;gap:var(--esp-2)}
+/* (19.216.0) as três portas do edital */
+.ed-portas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--esp-2);margin:var(--esp-2) 0}
+.ed-porta{display:flex;flex-direction:column;align-items:flex-start;gap:var(--esp-1);min-width:0;text-align:left;font:inherit;color:var(--texto);
+  background:var(--campo);border:1px solid var(--borda);border-radius:var(--r-m);padding:var(--esp-2) var(--esp-3);cursor:pointer}
+.ed-porta:hover{border-color:var(--acao)}
+.ed-porta:focus-visible{outline:2px solid var(--acao);outline-offset:2px}
+.ed-porta-on{border-color:var(--acao);box-shadow:inset 0 0 0 1px var(--acao)}
+.ed-porta-tit{font-size:var(--fs-3);font-weight:var(--peso-f)}
+.ed-porta-res{font-size:var(--fs-2);min-height:1.2em}
+.ed-porta-pe{font-size:var(--fs-1);color:var(--sutil)}
+@media (max-width:600px){.ed-portas{gap:var(--esp-1)}.ed-porta{padding:var(--esp-1) var(--esp-2)}.ed-porta-pe{display:none}.ed-porta-tit{font-size:var(--fs-2)}.ed-porta-res{font-size:var(--fs-1)}}
+.ed-ag-fora{font-size:var(--fs-1);color:var(--sutil);margin:var(--esp-1) 0}
+.dom-linha-ag{font-size:var(--fs-1);color:var(--sutil);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dom-linha-ag.dom-ag-sim{color:var(--acao)}
 .dom-termo-barra{display:inline-flex;width:72px;height:9px;border-radius:5px;overflow:hidden;background:rgba(127,127,127,.2)}
 .dom-termo-seg{display:block;height:100%}
 .dom-termo-txt{white-space:nowrap}
@@ -8995,7 +9008,7 @@ dialog.ui-modal.mat-ficha-dlg[open]{display:flex;flex-direction:column;overflow-
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.215.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.216.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>
@@ -9405,10 +9418,9 @@ dialog.ui-modal.mat-ficha-dlg[open]{display:flex;flex-direction:column;overflow-
     <div class="edsel-ferr" id="edTopoFerr" hidden>
       <!-- (19.104.0) UM BOTÃO SÓ: "Domínio" e "Horas por assunto" viraram o PAINEL DO EDITAL (os dois ficam lá dentro, a um
            toque, no cabeçalho do painel). Os botões antigos continuam no DOM, escondidos, para quem os chama por id. -->
-      <button class="btn-min btn-min-ok" id="btnEdPainel" data-i18n="pe_btn" data-i18n-title="pe_btn_tip"></button>
+      <button class="btn-min btn-min-ok" id="btnEdPainel" data-i18n="pe_btn" data-i18n-title="pe_btn_tip" hidden></button>
       <button class="btn-min" id="btnEdDominio" data-i18n="dom_btn" hidden></button>
-      <!-- (v18.88.0) o termômetro do domínio deste edital: o peso por nível, num relance; toque abre o painel -->
-      <span class="ed-dom-termo" id="edDomTermo" role="button" tabindex="0" hidden></span>
+      <!-- (19.216.0) o termômetro do domínio mudou para a porta "Panorama da prova" (logo abaixo) -->
       <button class="btn-min" id="btnEdHoras" data-i18n="hor_btn" hidden></button>
       <button class="btn-min" id="btnEdVert" data-i18n="vert_btn"></button>
       <!-- (19.138.0) as leis do edital, por disciplina e peso, com o que falta ler -->
@@ -9430,6 +9442,27 @@ dialog.ui-modal.mat-ficha-dlg[open]{display:flex;flex-direction:column;overflow-
        Agenda (a que abre) · Plano (a bancada e as horas; sem edital escolhido, a lista dos editais) · Diagnóstico
        (riscos de corte, buracos e ritmo, com o atalho para o Domínio). Quem esconde é o CSS, por data-aba na seção:
        a rota hub/bancada (o "hidden") continua a mesma. -->
+  <!-- (19.216.0) AS TRÊS PORTAS: seguir a trilha (a agenda) ou procurar os pontos fracos (o Domínio) ou ver o panorama
+       (o Painel), lado a lado e do mesmo tamanho, cada uma com o seu resumo. O Domínio e o Painel moravam atrás de um
+       botão no topo, de um atalho no Diagnóstico e do cabeçalho um do outro. Nesta fase as portas abrem as telas de
+       sempre; a trilha é a aba Agenda. -->
+  <div class="ed-portas" id="edPortas" hidden>
+    <button type="button" class="ed-porta" id="btnPortaTrilha" data-i18n-title="portas_trilha_tip">
+      <b class="ed-porta-tit" data-i18n="portas_trilha"></b>
+      <span class="ed-porta-res" id="portaTrilhaRes"></span>
+      <span class="ed-porta-pe" data-i18n="portas_trilha_pe"></span>
+    </button>
+    <button type="button" class="ed-porta" id="btnPortaFracos" data-i18n-title="portas_fracos_tip">
+      <b class="ed-porta-tit" data-i18n="portas_fracos"></b>
+      <span class="ed-porta-res" id="portaFracosRes"></span>
+      <span class="ed-porta-pe" data-i18n="portas_fracos_pe"></span>
+    </button>
+    <button type="button" class="ed-porta" id="btnPortaPano" data-i18n-title="portas_pano_tip">
+      <b class="ed-porta-tit" data-i18n="portas_pano"></b>
+      <span class="ed-porta-res ed-dom-termo" id="edDomTermo" hidden></span>
+      <span class="ed-porta-pe" data-i18n="portas_pano_pe"></span>
+    </button>
+  </div>
   <div class="ed-abas" id="edAbas" role="tablist" data-i18n-title="ed_abas_aria">
     <button type="button" class="ed-aba" id="btnEdAbaAgenda" role="tab" aria-selected="true" aria-controls="edAgendaTopo" data-aba="agenda" data-i18n="ed_aba_agenda"></button>
     <button type="button" class="ed-aba" id="btnEdAbaPlano" role="tab" aria-selected="false" data-aba="plano" data-i18n="ed_aba_plano"></button>
@@ -9561,7 +9594,7 @@ dialog.ui-modal.mat-ficha-dlg[open]{display:flex;flex-direction:column;overflow-
   <div class="ed-diag" id="edDiag" role="tabpanel" aria-labelledby="btnEdAbaDiag">
     <div class="ed-diag-cab">
       <h2 class="bancada-nome" data-i18n="ed_diag_tit"></h2>
-      <button type="button" class="btn-min" id="btnEdDiagDominio" data-i18n="ed_diag_dominio" data-i18n-title="dom_tip_abrir"></button>
+      <button type="button" class="btn-min" id="btnEdDiagDominio" data-i18n="ed_diag_dominio" data-i18n-title="dom_tip_abrir" hidden></button>
     </div>
     <p class="nota ed-diag-sub" data-i18n="ed_diag_sub"></p>
     <div id="edPainel"></div>

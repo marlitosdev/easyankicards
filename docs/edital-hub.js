@@ -288,6 +288,7 @@ function hubPintarAgenda() {
   let diasProx = null;          /* dias até a prova mais próxima: o que o automático usa */
   /* pega a fila da semana de cada edital ativo e junta */
   const linhas = [];
+  const semanaDe = {};          /* (19.216.0) edital → chave → a semana da trilha em que o plano põe o tópico */
   ativos.forEach((e) => {
     const s = edSituacao(e);
     const r = lerEdital(e.texto || "");
@@ -322,6 +323,8 @@ function hubPintarAgenda() {
      * de 4 escondia que 0h35 → 2h15 → 11h35 → 16h11 já é outro ritmo */
     if (!minUsado && ritmo.semanas >= 2 && ritmo.ref > 0 && (cfg.horas || 10) * 60 * 0.75 > ritmo.ref && !hubRitmoRecusado(ritmo.ref)) hubRitmoAvisar = { real: ritmo.ref, plano: (cfg.horas || 10) * 60 };
     const sem = semanaAtual(plano) || [];
+    const sd = semanaDe[String(e.id)] = {};
+    (plano.fila || []).forEach((i) => { if (i && i.chave && i.semana && !sd[i.chave]) sd[i.chave] = i.semana; });
     const u = edUrgencia(s);
     sem.forEach((i) => {
       linhas.push(Object.assign({}, i, {
@@ -337,7 +340,9 @@ function hubPintarAgenda() {
 
   if (!linhas.length) {
     /* (19.215.0) semana vazia: o Domínio não pode ler a lista da pintura anterior */
-    if (hubUltimaAgenda) { hubUltimaAgenda.itens = []; hubUltimaAgenda.nHoje = 0; hubUltimaAgenda.editais = ativos.map((e) => String(e.id)); }
+    hubUltimaAgenda = hubUltimaAgenda || { previsto: {}, metaMin: 0, dias: hubPref("dias", 5) };
+    Object.assign(hubUltimaAgenda, { itens: [], nHoje: 0, minHoje: 0, semanaDe, editais: ativos.map((e) => String(e.id)) });
+    hubPortasPintar();
     const p = document.createElement("div");
     p.className = "ed-caixa-sub";
     p.textContent = t("hub_agenda_vazia");
@@ -705,7 +710,24 @@ function hubPintarAgenda() {
   const itemAg = (i) => ({ edital: String(i.edital), chave: i.chave || "", disciplina: i.disciplina || "", nome: i.nome || i.titulo || "" });
   hubUltimaAgenda.itens = linhas.map((i) => Object.assign(itemAg(i), { tambem: (i.tambem || []).map(itemAg) }));
   hubUltimaAgenda.nHoje = nHoje;
+  hubUltimaAgenda.minHoje = linhas.slice(0, nHoje).reduce((s2, i) => s2 + (Number(edMinSemana(i)) || 0), 0);
+  hubUltimaAgenda.semanaDe = semanaDe;
   hubUltimaAgenda.editais = ativos.map((e) => String(e.id));
+  hubPortasPintar();
+  /* (19.216.0) O ESTUDO FORA DA TRILHA, dito na trilha: o que foi registrado hoje de tópicos que não estavam na agenda
+   * (pelos pontos fracos, pelo painel, adiantando a semana seguinte) já conta na meta — sem esta linha, a cota de hoje
+   * encolhia sem explicação */
+  const foraHoje = (typeof edDiario !== "undefined" && Array.isArray(edDiario) ? edDiario : []).filter((x) => x && x.ft && x.d === hojeHub);
+  if (foraHoje.length) {
+    const minF = foraHoje.reduce((s2, x) => s2 + (Number(x.m) || 0), 0);
+    const nomes = [];
+    foraHoje.forEach((x) => { const nm = x.n || ""; if (nm && nomes.indexOf(nm) < 0) nomes.push(nm); });
+    const fl = document.createElement("div");
+    fl.className = "ed-ag-fora";
+    fl.id = "hubForaTrilha";
+    fl.textContent = t("hub_fora_trilha", { h: horasTexto(minF), l: nomes.slice(0, 3).join(", ") + (nomes.length > 3 ? "…" : "") });
+    cx.append(fl);
+  }
   const somaDe = (a) => a.reduce((s2, i) => s2 + edMinSemana(i), 0);
   const grupo = (tit, res, cls) => {
     const g = document.createElement("div");
@@ -3114,6 +3136,7 @@ function hubRender() {
   hubTopoPintar();
   if (!aberto) hubPintarLista();
   hubPintarAgenda();
+  hubPortasPintar();
   edAbaAplicar();
 }
 
@@ -3190,9 +3213,58 @@ function hubTopoPintar() {
 const ED_ABAS = ["agenda", "plano", "diag"];
 let edAbaAtual = "agenda";
 let edDiagRiscos = 0;          /* blocos com corte em risco no edital aberto (o número na aba Diagnóstico) */
+/* =====================================================================
+ * (19.216.0) AS TRÊS PORTAS DO EDITAL: a trilha (a agenda da semana), os pontos fracos (o Domínio, na fila do que
+ * reforçar) e o panorama da prova (o Painel), do mesmo tamanho e cada uma com um resumo: quantos tópicos hoje, quanto
+ * está em vermelho ou vencido, e o termômetro do peso por nível. Seguir a trilha ou procurar as dificuldades é escolha
+ * da pessoa; as contas de cada tela continuam as delas.
+ * ===================================================================== */
+function hubPortasPintar() {
+  const box = document.getElementById("edPortas");
+  if (!box) return null;
+  const aberto = edAberto();
+  box.hidden = !aberto;
+  if (!aberto) return null;
+  const ag = hubUltimaAgenda;
+  const res = { trilha: "", fracos: "", v: 0, venc: 0 };
+  const rt = document.getElementById("portaTrilhaRes");
+  const n = ag && Array.isArray(ag.itens) ? ag.itens.length : 0, nh = (ag && ag.nHoje) || 0;
+  res.trilha = nh ? t("portas_trilha_hoje", { n: nh, h: horasTexto((ag && ag.minHoje) || 0) }) : (n ? t("portas_trilha_semana", { n }) : t("portas_trilha_vazia"));
+  if (rt) rt.textContent = res.trilha;
+  try {
+    const nv = typeof domNiveisDoEdital === "function" ? domNiveisDoEdital(aberto.id) : null;
+    const pt = (nv && nv.porTopico) || {};
+    Object.keys(pt).forEach((k) => {
+      const x = pt[k];
+      if (x.nivel === "vermelho") res.v++;
+      if ((x.motivos || []).some((m) => m && m.cod === "revisao_vencida")) res.venc++;
+    });
+  } catch (e) {}
+  /* só o que existe: "1 em vermelho", não "1 em vermelho · 0 revisões vencidas" */
+  const partes = [];
+  if (res.v) partes.push(t("portas_fracos_v", { v: res.v }));
+  if (res.venc) partes.push(t("portas_fracos_r", { r: res.venc }));
+  res.fracos = partes.length ? partes.join(" · ") : t("portas_fracos_nada");
+  const rf = document.getElementById("portaFracosRes");
+  if (rf) rf.textContent = res.fracos;
+  const na = edAbaAtual === "agenda";
+  const bt = document.getElementById("btnPortaTrilha");
+  if (bt) { bt.classList.toggle("ed-porta-on", na); bt.setAttribute("aria-pressed", na ? "true" : "false"); }
+  return res;
+}
+function hubPortaFracos() {
+  if (typeof domAbrir !== "function") return;
+  domAbrir(typeof editalAtual !== "undefined" ? editalAtual : "", "", { aba: "prior" });
+}
+function hubPortaPano() {
+  if (typeof peAbrir === "function" && document.getElementById("dlgPainel")) peAbrir();
+  else if (typeof domAbrir === "function") domAbrir(typeof editalAtual !== "undefined" ? editalAtual : "");
+}
+
 function edAbaAplicar() {
   const aberto = edAberto();
   if (edAbaAtual === "diag" && !aberto) edAbaAtual = "plano";
+  try { hubPortasPintar(); } catch (e) {}
   const sec = document.getElementById("secEdital");
   if (sec && sec.setAttribute) sec.setAttribute("data-aba", edAbaAtual);
   const ids = { agenda: "btnEdAbaAgenda", plano: "btnEdAbaPlano", diag: "btnEdAbaDiag" };
@@ -3293,6 +3365,13 @@ function hubIniciar() {
   });
   const abas = document.getElementById("edAbas");
   if (abas && abas.setAttribute) abas.setAttribute("aria-label", t("ed_abas_aria"));
+  /* (19.216.0) as três portas */
+  const pTr = document.getElementById("btnPortaTrilha");
+  if (pTr) pTr.onclick = () => edAbaDefinir("agenda");
+  const pFr = document.getElementById("btnPortaFracos");
+  if (pFr) pFr.onclick = () => hubPortaFracos();
+  const pPa = document.getElementById("btnPortaPano");
+  if (pPa) pPa.onclick = () => hubPortaPano();
   const dd = document.getElementById("btnEdDiagDominio");
   if (dd) dd.onclick = () => { if (typeof domAbrir === "function") domAbrir(typeof editalAtual !== "undefined" ? editalAtual : ""); };
   const nc = document.getElementById("btnEdNovoCriar");

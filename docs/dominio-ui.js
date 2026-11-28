@@ -379,6 +379,8 @@ function domAgendaDoEdital(edId) {
   if (!a || !Array.isArray(a.itens) || !Array.isArray(a.editais) || a.editais.indexOf(ed) < 0) return null;
   const mapa = new Map();
   const n = a.itens.length, nHoje = a.nHoje || 0;
+  /* (19.216.0) e a semana em que o plano põe cada tópico que ainda não chegou ("semana 3 da trilha") */
+  const semanas = (a.semanaDe && a.semanaDe[ed]) || {};
   a.itens.forEach((x, i) => {
     /* a linha fundida de dois editais vinculados vale para os dois */
     [x].concat(x.tambem || []).forEach((y) => {
@@ -387,16 +389,24 @@ function domAgendaDoEdital(edId) {
       [y.chave, (y.disciplina || "") + "\u0001" + (y.nome || "")].forEach((k) => { if (k && !mapa.has(k)) mapa.set(k, info); });
     });
   });
-  return { mapa, n };
+  return { mapa, n, semanas };
 }
 /* o tópico na agenda: { pos, n, hoje }; { fora: true } quando o edital está na agenda e o tópico não; null sem agenda */
 function domNaAgenda(ag, disciplina, tp) {
   if (!ag || !tp) return null;
-  return ag.mapa.get(tp.chave) || ag.mapa.get(String(disciplina || "") + "\u0001" + (tp.nome || "")) || { fora: true };
+  return ag.mapa.get(tp.chave) || ag.mapa.get(String(disciplina || "") + "\u0001" + (tp.nome || ""))
+    || { fora: true, semana: (ag.semanas && ag.semanas[tp.chave]) || 0 };
 }
 function domAgendaTxt(x) {
   if (!x) return "";
-  return x.fora ? t("dom_det_ag_fora") : t(x.hoje ? "dom_det_ag_hoje" : "dom_det_ag_semana", { i: x.pos, n: x.n });
+  if (x.fora) return x.semana > 1 ? t("dom_det_ag_depois", { s: x.semana }) : t("dom_det_ag_fora");
+  return t(x.hoje ? "dom_det_ag_hoje" : "dom_det_ag_semana", { i: x.pos, n: x.n });
+}
+/* (19.216.0) o selo curto da linha da fila: o que estudar este tópico faz com a trilha */
+function domAgendaCurto(x) {
+  if (!x) return "";
+  if (x.fora) return x.semana > 1 ? t("dom_tl_ag_depois", { s: x.semana }) : t("dom_tl_ag_fora");
+  return t(x.hoje ? "dom_tl_ag_hoje" : "dom_tl_ag_semana");
 }
 let domSel = null, domSelAuto = false, domDetAberto = false, domBusca = "", domLimite = DOM_LINHAS;
 let domCtx = null, domMenu = null, domRolagemLista = 0, domEscTratado = 0, domBuscaT = null, domBalaoEl = null;
@@ -504,6 +514,13 @@ function domLinhaFila(f, i, tp) {
   const pq = domPorque(f.motivos);
   const pqTxt = f.tipo === "grupo" && f.ramosFila.length > 1 ? t("dom_grupo_pior", { r: f.pior.ramoNome }) + (pq ? " · " + pq : "") : pq;
   txt.append(gerEl("span", "dom-linha-pq", domNivelTxt(f.nivel) + (pqTxt ? " · " + pqTxt : "")));
+  /* (19.216.0) a relação com a trilha: na agenda hoje, nesta semana, numa semana adiante ou fora dela */
+  const agL = domCtx && tp ? domNaAgenda(domCtx.agenda, f.disciplina, tp) : null;
+  if (agL) {
+    const sa = gerEl("span", "dom-linha-ag" + (agL.fora ? "" : " dom-ag-sim"), domAgendaCurto(agL));
+    sa.title = domAgendaTxt(agL);
+    txt.append(sa);
+  }
   const peso = gerEl("span", "dom-linha-peso", pctProva(f.pesoPct || 0) + "%");
   peso.title = t("cov_vale", { p: pctProva(f.pesoPct || 0) });
   const mat = domMaterialDe(f.disciplina, f.topico, f.chave);
@@ -1210,8 +1227,7 @@ function domTermoPintar(edId) {
   const r = (k) => Math.round(n.pct[k]);
   box.append(barra, gerEl("span", "dom-termo-txt", t("dom_termo_txt", { v: r("verde"), r: r("vermelho") })));
   box.title = t("dom_termo_tip", { v: r("verde"), a: r("amarelo"), z: r("azul"), r: r("vermelho"), c: r("cinza") });
-  /* (19.104.0) o termômetro do edital aberto abre o PAINEL do edital (o Domínio inteiro fica a um toque lá dentro) */
-  box.onclick = () => { if (typeof peAbrir === "function" && $("dlgPainel") && typeof editalAtual !== "undefined" && String(edId) === String(editalAtual)) peAbrir(); else domAbrir(edId); };
+  /* (19.216.0) o termômetro mora na porta "Panorama da prova": quem abre o Painel é a porta */
   return n;
 }
 
@@ -1246,8 +1262,9 @@ function domAbrir(editalId, disciplina, opc) {
     $("domBusca").placeholder = t("dom_busca_ph");
     $("domBusca").setAttribute("aria-label", t("dom_busca_ph"));
   }
-  /* aberto numa disciplina: vai direto ao mapa; senão, a visão lembrada */
-  domAba = manter ? (manter.aba || domAbaLer()) : (disciplina ? "disc" : domAbaLer());
+  /* aberto numa disciplina: vai direto ao mapa; pela porta "Pontos fracos", na fila (opc.aba, sem mudar a lembrada);
+   * senão, a visão lembrada */
+  domAba = manter ? (manter.aba || domAbaLer()) : (disciplina ? "disc" : (opc && DOM_ABAS.indexOf(opc.aba) >= 0 ? opc.aba : domAbaLer()));
   let visto = false;
   try { visto = !!localStorage.getItem(DOM_CH_SUB); localStorage.setItem(DOM_CH_SUB, "1"); } catch (e) {}
   domAjudaTrocar(!visto);

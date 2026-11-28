@@ -1230,6 +1230,16 @@ function concursoAtual() {
   } catch (e) { return { nome: "", prova: "" }; }
 }
 
+/* o tópico está fora da agenda desta semana? (pela última lista que a agenda desenhou; sem agenda, não se sabe: não) */
+function edForaDaTrilha(i) {
+  try {
+    const ag = typeof hubUltimaAgenda !== "undefined" ? hubUltimaAgenda : null;
+    const ed = typeof editalAtual !== "undefined" ? String(editalAtual || "") : "";
+    if (!ag || !Array.isArray(ag.itens) || !Array.isArray(ag.editais) || !ed || ag.editais.indexOf(ed) < 0 || !i || !i.chave) return false;
+    const casa = (x) => x && String(x.edital) === ed && x.chave === i.chave;
+    return !ag.itens.some((x) => casa(x) || (x.tambem || []).some(casa));
+  } catch (e) { return false; }
+}
 function anotarDiario(i, acao, detalhe) {
   edDiario.push({ d: hojeISO(), c: i.chave, n: i.nome, disc: i.disciplina,
                   p: i.bruto, m: (detalhe && detalhe.minutos) || i.minutos,
@@ -1243,6 +1253,10 @@ function anotarDiario(i, acao, detalhe) {
                   rp: (detalhe && detalhe.rp && detalhe.rp.length) ? detalhe.rp.map((id) => ({ id })) : undefined,
                   /* (v18.58.0) de onde veio o tempo: "voce" (digitado), "medido" (sessão de questões/leitura), "plano" */
                   mo: (detalhe && detalhe.mo) || undefined,
+                  /* (19.216.0) FORA DA TRILHA: o tópico não estava na agenda desta semana (estudado pelos pontos fracos,
+                   * pelo painel ou adiantando a semana seguinte). O tempo conta na meta igual; a marca é para a trilha
+                   * dizer de onde ele veio. */
+                  ft: edForaDaTrilha(i) ? 1 : undefined,
                   cc: concursoAtual().nome });
   salvarDiario();
 }

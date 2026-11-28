@@ -128,11 +128,10 @@ async function testes() {
   api.$("dlgPainel").close();
   api.domTermoPintar(ed.id);
   const termo = api.$("edDomTermo");
-  if (!termo.hidden) {
-    termo.onclick();
-    ok(api.$("dlgPainel").open === true, "PE8 o termômetro abre o painel");
-    api.$("dlgPainel").close();
-  } else ok(true, "PE8 (sem termômetro neste edital)");
+  /* (19.216.0) o termômetro mora na porta "Panorama da prova": tocar nela abre o painel */
+  api.$("btnPortaPano").onclick();
+  ok(api.$("dlgPainel").open === true, "PE8 a porta do panorama (com o termômetro) abre o painel");
+  api.$("dlgPainel").close();
   api.$("btnEdPainel").onclick();
   api.$("btnPeCheia").onclick();
   ok(api.peEstado().cheia === false && JSON.parse(api.loja.getItem("eac_pe_pref")).cheia === false, "PE8b sair da tela cheia fica lembrado");
