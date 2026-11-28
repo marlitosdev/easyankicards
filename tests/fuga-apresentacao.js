@@ -194,8 +194,10 @@ async function testes() {
     const achar = (raiz, f2, acc) => { const out = acc || []; if (!raiz) return out; Array.from(raiz.children || []).forEach((x) => { if (f2(x)) out.push(x); achar(x, f2, out); }); return out; };
     const grupos = achar(api.$("fugaChips"), (x) => /fuga-chips-grupo/.test(x.className || ""));
     const rot = (g) => txt(achar(g, (x) => /fuga-chips-rot/.test(x.className || ""))[0]);
-    ok(op.hidden === false && !!api.$("btnFugaOpcoesOk") && grupos.length === 2 && rot(grupos[0]) === api.t("fuga_chips_fontes") && rot(grupos[1]) === api.t("fuga_chips_dur"),
-      "B2a o ⚙ tem 'Pronto' e dois grupos com nome: " + grupos.map(rot).join(" | "));
+    /* (19.222.0) o terceiro grupo: a repetição (o descanso do que já foi visto) */
+    ok(op.hidden === false && !!api.$("btnFugaOpcoesOk") && grupos.length === 3 && rot(grupos[0]) === api.t("fuga_chips_fontes") && rot(grupos[1]) === api.t("fuga_chips_dur")
+      && rot(grupos[2]) === api.t("fuga_chips_rep"),
+      "B2a o ⚙ tem 'Pronto' e três grupos com nome: " + grupos.map(rot).join(" | "));
     const ch = api.$("btnFugaF_cartoes");
     ok(/^✓ /.test(txt(ch)) && ch.getAttribute("aria-pressed") === "true" && /\(1\)/.test(txt(ch)), "B2a' a fonte ligada leva ✓ e diz quantos itens tem: " + txt(ch));
     ok(/fuga-chip-zero/.test(api.$("btnFugaF_julgados").className) && api.$("btnFugaF_julgados").title.indexOf(api.t("fuga_f_zero")) >= 0, "B2a'' a fonte sem item avisa que está vazia");

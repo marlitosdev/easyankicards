@@ -947,6 +947,11 @@ dialog.fuga-dlg{width:min(680px,96vw);max-width:min(680px,96vw)}
 .fuga-chips-grupo{display:flex;flex-wrap:wrap;align-items:center;gap:var(--esp-1) var(--esp-2);flex:1 1 100%}
 .fuga-chips-rot{flex:0 0 100%;font-size:var(--fs-1);font-weight:var(--peso-f);color:var(--sutil);text-transform:uppercase;letter-spacing:.04em}
 .fuga-chip-zero{border-style:dashed}
+/* (19.222.0) o item repetido diz que é; no ⚙, quanto ainda não apareceu */
+.fuga-ja-visto{margin:0 0 var(--esp-2);font-size:var(--fs-2);color:var(--atencao)}
+.est-cartao > .fuga-ja-visto{margin:var(--esp-1) 0}
+.fuga-hist-st{flex:1 1 100%;font-size:var(--fs-1);color:var(--sutil)}
+.fuga-hist-zerar{border-radius:var(--r-pilula)}
 .fuga-como-txt.fuga-flutua{cursor:pointer}
 /* (19.214.0) UMA ROLAGEM SÓ, e as ações sempre à vista: a janela é uma coluna (até 94dvh) em que só o meio rola; as
    bolinhas ficam presas no alto do meio, as ações do item presas embaixo. Era um max-height de 60vh com as ações no fim
@@ -1080,6 +1085,10 @@ dialog.mmq-dlg{width:min(760px,96vw);max-width:min(760px,96vw)}
 /* (19.172.0) lei: ler só os que caem / só onde erro (os títulos ficam) */
 .lei-ver{display:flex;flex-wrap:wrap;gap:var(--esp-1);margin:var(--esp-1) 0}
 .lei-ver .btn-min.on{background:var(--acao);border-color:var(--acao);color:#fff}
+/* (19.222.0) a lei sem os artigos importantes indicados */
+.lei-imp-aviso{display:flex;flex-wrap:wrap;align-items:center;gap:var(--esp-1) var(--esp-2);margin:var(--esp-1) 0 var(--esp-2);padding:var(--esp-2) var(--esp-3);border:1px dashed var(--atencao);border-radius:var(--r-m);font-size:var(--fs-2)}
+.lei-imp-aviso[hidden]{display:none}
+.lei-imp-aviso-txt{flex:1 1 260px;color:var(--atencao)}
 #leiLeitura.lei-ver-caem .lei-art:not(.lei-art-q),#leiLeitura.lei-ver-erro .lei-art:not(.lei-art-erro),
 #leiLeitura.lei-ver-caem .lei-div:not(.lei-ver-tit),#leiLeitura.lei-ver-erro .lei-div:not(.lei-ver-tit){display:none}
 /* (19.189.0) ★ os importantes: o filtro, a estrela no artigo (sempre à vista quando marcada) e a janela da lista */
@@ -9047,7 +9056,7 @@ dialog.ui-modal.mat-ficha-dlg[open]{display:flex;flex-direction:column;overflow-
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.221.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.222.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>
@@ -12058,6 +12067,8 @@ dialog.ui-modal.mat-ficha-dlg[open]{display:flex;flex-direction:column;overflow-
     <button type="button" class="btn-min" id="btnLeiVerImp" aria-pressed="false"></button>
     <button type="button" class="btn-min li-ia-btn" id="btnLeiImpIA" data-i18n="li_ia_btn" data-i18n-title="li_ia_btn_tip"></button>
   </div>
+  <!-- (19.222.0) a lei sem os artigos importantes indicados para o edital: dito, com o caminho (lei-ui.js, leiImpAvisoPintar) -->
+  <div class="lei-imp-aviso" id="leiImpAviso" role="status" hidden></div>
   <div class="lei-loc-linha" id="leiLocLinha" hidden><nav class="lei-loc" id="leiLoc" aria-label="Localizador"></nav></div>
   <div class="mat-leitura" id="leiLeitura" hidden></div>
   <!-- (v18.47.0) a bolha da seleção no leitor: ligar o trecho a uma lei, à mão -->

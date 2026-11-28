@@ -11070,8 +11070,12 @@ function leiVerPintar(ranking) {
   let nImp = 0;
   try { nImp = typeof liLista === "function" && leiIdAtual ? liLista(leiIdAtual, liEditalAtual()).length : 0; } catch (e) { nImp = 0; }
   n.imp = nImp;
-  /* o seletor aparece com artigo citado OU com lei aberta pelo tópico (é onde a IA pode sugerir os importantes) */
-  leiVerTem = n.caem > 0 || nImp > 0 || !!(leiAtual && leiAtual.chave && leiIdAtual);
+  /* o seletor aparece com artigo citado OU com lei aberta pelo tópico (é onde a IA pode sugerir os importantes)
+   * (19.222.0) OU com um edital em jogo: é onde moram o "★ importantes" e o "✦ pedir à IA" */
+  let edImp = "";
+  try { edImp = typeof liEditalAtual === "function" ? liEditalAtual() : ""; } catch (e) { edImp = ""; }
+  leiVerTem = n.caem > 0 || nImp > 0 || !!(leiAtual && leiAtual.chave && leiIdAtual) || !!(edImp && leiIdAtual);
+  try { leiImpAvisoPintar(nImp, edImp); } catch (e) {}
   if (leiVerFiltro === "erro" && !n.erro) leiVerFiltro = "";
   if (leiVerFiltro === "caem" && !n.caem) leiVerFiltro = "";
   if (leiVerFiltro === "imp" && !nImp) leiVerFiltro = "";
@@ -11094,6 +11098,46 @@ function leiVerPintar(ranking) {
     else { try { leiVerTitulos(); } catch (e) {} }
   });
   return n;
+}
+/* (19.222.0) A LEI SEM OS ARTIGOS IMPORTANTES INDICADOS. O "★ importantes (0)" ficava num botão apagado da barra, que
+ * nem aparecia quando a lei não tinha artigo citado: abrir uma lei longa sem saber que ninguém (nem você, nem a IA)
+ * apontou o que importa dela para o edital é ler tudo com o mesmo peso. Agora uma faixa diz isso, com o caminho:
+ * "✦ pedir à IA" (a mesma janela do botão da barra) ou marcar com ☆ no artigo; "agora não" a esconde para esta lei e
+ * este edital. Só com um edital em jogo (o importante é PARA um edital) e com a lei aberta na leitura. */
+const LEI_IMP_AVISO_CH = "eac_lei_imp_aviso_fora";
+function leiImpAvisoFora() { try { const o = JSON.parse(localStorage.getItem(LEI_IMP_AVISO_CH) || "{}"); return o && typeof o === "object" ? o : {}; } catch (e) { return {}; } }
+function leiImpAvisoPintar(nImp, edId) {
+  const el = $("leiImpAviso");
+  if (!el) return false;
+  const cx = $("leiLeitura");
+  const k = (leiIdAtual || "") + "|" + (edId || "");
+  const mostra = !!(leiIdAtual && edId && !nImp && !(cx && cx.hidden) && !leiImpAvisoFora()[k]);
+  el.hidden = !mostra;
+  el.innerHTML = "";
+  if (!mostra) return false;
+  let nomeEd = "";
+  try { const e = (typeof editais !== "undefined" && Array.isArray(editais) ? editais : []).find((x) => String(x.id) === String(edId)); nomeEd = (e && e.nome) || ""; } catch (x) { nomeEd = ""; }
+  const tx = document.createElement("span");
+  tx.className = "lei-imp-aviso-txt";
+  tx.textContent = t(nomeEd ? "li_aviso_sem" : "li_aviso_sem_ed", { e: nomeEd });
+  const ia = document.createElement("button");
+  ia.type = "button"; ia.className = "btn-min btn-min-ok"; ia.id = "btnLeiImpAvisoIA";
+  ia.textContent = t("li_ia_btn");
+  ia.title = t("li_ia_btn_tip");
+  ia.onclick = () => { if (typeof liAbrir === "function") liAbrir(leiIdAtual, edId); };
+  const nao = document.createElement("button");
+  nao.type = "button"; nao.className = "btn-min"; nao.id = "btnLeiImpAvisoNao";
+  nao.textContent = t("li_aviso_nao");
+  nao.title = t("li_aviso_nao_tip");
+  nao.onclick = () => {
+    const o = leiImpAvisoFora();
+    o[k] = 1;
+    try { localStorage.setItem(LEI_IMP_AVISO_CH, JSON.stringify(o)); } catch (e) {}
+    el.hidden = true;
+    try { leiReg("leitura", "aviso de importantes dispensado", leiIdAtual + " · " + edId); } catch (e) {}
+  };
+  el.append(tx, ia, nao);
+  return true;
 }
 function leiVerDefinir(f) {
   leiVerFiltro = f === "caem" || f === "erro" || f === "imp" ? f : "";

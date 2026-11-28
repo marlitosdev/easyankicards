@@ -110,12 +110,15 @@ function fugaPref() {
   const fontes = {};
   Object.keys(FUGA_FONTES).forEach((k) => { fontes[k] = !(o && o.fontes && o.fontes[k] === false); });
   const min = o && (o.min === 5 || o.min === 3) ? o.min : 3;
-  return { fontes, min };
+  /* (19.222.0) quantos dias um item visto descansa antes de voltar */
+  const espaco = o && FUGA_ESPACOS.indexOf(o.espaco) >= 0 ? o.espaco : 3;
+  return { fontes, min, espaco };
 }
 function fugaPrefDefinir(mud) {
   const p = fugaPref();
   if (mud && mud.fontes) Object.keys(mud.fontes).forEach((k) => { if (k in p.fontes) p.fontes[k] = !!mud.fontes[k]; });
   if (mud && (mud.min === 3 || mud.min === 5)) p.min = mud.min;
+  if (mud && FUGA_ESPACOS.indexOf(mud.espaco) >= 0) p.espaco = mud.espaco;
   /* nunca todas desligadas: a fuga ficaria vazia sem dizer por quê */
   if (!Object.keys(p.fontes).some((k) => p.fontes[k])) p.fontes.cartoes = true;
   try { localStorage.setItem(FUGA_PREF_CH, JSON.stringify(p)); } catch (e) {}
@@ -128,6 +131,81 @@ function fugaVistosJuntar(chaves) {
   const v = fugaVistosLer().filter((k) => chaves.indexOf(k) < 0).concat(chaves).slice(-FUGA_VISTOS_MAX);
   try { localStorage.setItem(FUGA_VISTOS_CH, JSON.stringify(v)); } catch (e) {}
   return v;
+}
+
+/* (19.222.0) O HISTÓRICO DA FUGA, item a item, com DATA. A memória de antes era a lista das últimas 80 chaves SORTEADAS,
+ * sem data: com poucas pegadinhas e dicas no escopo (fora da disciplina de agora, só dos editais em andamento), as
+ * mesmas voltavam a cada fuga, e nada dizia que você já as tinha visto. Agora:
+ *  · cada item MOSTRADO (não só sorteado) fica anotado: a primeira vez, a última e quantas vezes ({chave: [prim, ult, n]});
+ *  · o DESCANSO: o item visto há menos de N dias (no ⚙: 1, 3, 7 ou 14; padrão 3) só volta se a rodada não tiver mais
+ *    nada — antes disso, outro tipo (e outro assunto) toma o lugar dele. Fora do descanso, o visto há mais tempo vem
+ *    antes; o nunca visto vem antes de todos;
+ *  · o item repetido DIZ que é: "🔁 Já estudado em 25/11/26 (há 3 dias) · 3ª vez".
+ * O histórico guarda até 2.000 itens (os mais antigos saem) e pode ser zerado no ⚙. */
+const FUGA_HIST_CH = "eac_fuga_hist";
+const FUGA_HIST_MAX = 2000;
+const FUGA_ESPACOS = [1, 3, 7, 14];
+function fugaHistLer() {
+  try { const h = JSON.parse(localStorage.getItem(FUGA_HIST_CH) || "{}"); return h && typeof h === "object" && !Array.isArray(h) ? h : {}; } catch (e) { return {}; }
+}
+function fugaHistDe(chave, h) {
+  const v = (h || fugaHistLer())[chave];
+  return Array.isArray(v) ? { prim: v[0], ult: v[1], n: v[2] || 1 } : null;
+}
+function fugaHistAnotar(chave, quando) {
+  if (!chave) return null;
+  const h = fugaHistLer();
+  const q = quando || new Date().toISOString();
+  const v = h[chave];
+  h[chave] = [Array.isArray(v) ? v[0] : q, q, (Array.isArray(v) ? v[2] || 1 : 0) + 1];
+  const ks = Object.keys(h);
+  if (ks.length > FUGA_HIST_MAX) {
+    ks.sort((a, b) => String(h[a][1]).localeCompare(String(h[b][1]))).slice(0, ks.length - FUGA_HIST_MAX).forEach((k) => { delete h[k]; });
+  }
+  try { localStorage.setItem(FUGA_HIST_CH, JSON.stringify(h)); } catch (e) {}
+  return h[chave];
+}
+function fugaHistZerar() {
+  try { localStorage.removeItem(FUGA_HIST_CH); localStorage.removeItem(FUGA_VISTOS_CH); } catch (e) {}
+  try { if (typeof reg === "function") reg("FUGA", "histórico da fuga zerado", ""); } catch (e) {}
+  return true;
+}
+/* quantos dias de calendário entre a data (ISO) e agora: 0 = hoje */
+function fugaDiasDesde(iso, agora) {
+  const t0 = Date.parse(iso);
+  if (!t0) return Infinity;
+  const dia = (ms) => { const d = new Date(ms); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()); };
+  return Math.max(0, Math.round((dia(agora || Date.now()) - dia(t0)) / 864e5));
+}
+function fugaDataCurta(iso) {
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return "";
+  return String(d.getDate()).padStart(2, "0") + "/" + String(d.getMonth() + 1).padStart(2, "0") + "/" + String(d.getFullYear()).slice(-2);
+}
+/* o item apareceu nesta fuga: guarda como estava ANTES (para o aviso) e anota agora — uma vez por fuga */
+function fugaMostrou(x) {
+  if (!x) return null;
+  const k = fugaChave(x);
+  if (fugaS) {
+    fugaS.mostrados = fugaS.mostrados || {};
+    if (fugaS.mostrados[k]) return x._antes || null;
+    fugaS.mostrados[k] = true;
+  }
+  x._antes = fugaHistDe(k);
+  fugaHistAnotar(k);
+  return x._antes;
+}
+/* "🔁 Já estudado em 25/11/26 (há 3 dias) · 3ª vez" — o item que você já viu numa fuga anterior */
+function fugaJaVistoEl(x) {
+  const a = x && x._antes;
+  if (!a || !a.ult) return null;
+  const d = fugaDiasDesde(a.ult);
+  const txt = t(d === 0 ? "fuga_ja_visto_hoje" : d === 1 ? "fuga_ja_visto_ontem" : "fuga_ja_visto", { d: fugaDataCurta(a.ult), n: d })
+    + " · " + t("fuga_ja_visto_vezes", { n: (a.n || 1) + 1 });
+  const el = fugaEl("div", "fuga-ja-visto", txt);
+  el.id = "fugaJaVisto";
+  el.title = t("fuga_ja_visto_tip", { p: fugaDataCurta(a.prim || a.ult) });
+  return el;
 }
 
 /* ---------------- as fontes ---------------- */
@@ -417,33 +495,55 @@ function fugaSortear(opc) {
     if (discs.size && d && !discs.has(d)) return false;              /* só os editais em andamento (quando há) */
     return !excluir.has(fugaChave(x));
   };
-  /* dentro de cada tipo: os mais difíceis primeiro, sorteados entre os 12 do topo; o que saiu nas últimas fugas vai para o fim */
+  /* (19.222.0) o histórico com data e o descanso (dias) */
+  const hist = o.hist || fugaHistLer();
+  const espaco = o.espaco != null ? o.espaco : fugaPref().espaco;
+  const agora = o.agora || Date.now();
+  const idade = (x) => { const h = hist[fugaChave(x)]; return Array.isArray(h) ? fugaDiasDesde(h[1], agora) : Infinity; };
+  /* dentro de cada tipo: os nunca vistos primeiro (os mais difíceis, sorteados entre os 12 do topo); depois os vistos que
+   * já descansaram, do visto há mais tempo ao mais recente. À parte (só se a rodada não tiver mais nada): os que ainda
+   * descansam e os que saíram nas últimas fugas */
   const preparar = (lista) => {
     const ok = (lista || []).filter(serve);
-    const novos = ok.filter((x) => vistos.indexOf(fugaChave(x)) < 0), velhos = ok.filter((x) => vistos.indexOf(fugaChave(x)) >= 0);
-    return fugaEmbaralhar(novos.slice(0, 12), rnd).concat(novos.slice(12), fugaEmbaralhar(velhos, rnd));
+    const novos = [], descansados = [], recentes = [];
+    ok.forEach((x) => {
+      const id = idade(x);
+      if (vistos.indexOf(fugaChave(x)) >= 0 || id < espaco) recentes.push(x);
+      else if (id === Infinity) novos.push(x);
+      else descansados.push(x);
+    });
+    descansados.sort((a, b) => idade(b) - idade(a));
+    recentes.sort((a, b) => idade(b) - idade(a));
+    return { frescos: fugaEmbaralhar(novos.slice(0, 12), rnd).concat(novos.slice(12), descansados), recentes };
   };
   const marcas = (F.marcas || []);
+  const juntar = (a, b) => ({ frescos: a.frescos.concat(b.frescos), recentes: a.recentes.concat(b.recentes) });
   const pools = {
     cartao: preparar(F.cartoes), questao: preparar(F.questoes), artigo: preparar(F.artigos),
-    marca: preparar(marcas.filter((x) => x.tipo === "pegadinha")).concat(preparar(marcas.filter((x) => x.tipo === "importante"))),
+    marca: juntar(preparar(marcas.filter((x) => x.tipo === "pegadinha")), preparar(marcas.filter((x) => x.tipo === "importante"))),
     julgado: preparar(F.julgados), mapa: preparar(F.mapa), prazo: preparar(F.prazos), dica: preparar(F.dicas),
   };
   const out = [], usadas = {};
-  let pos = Math.max(0, o.inicio || 0), seco = 0;
-  while (out.length < n && seco < FUGA_ROTA.length) {
-    const tp = FUGA_ROTA[pos % FUGA_ROTA.length];
-    pos++;
-    const pool = pools[tp];
-    if (!tipoAtivo(tp === "marca" ? "marca" : tp) || !pool.length) { seco++; continue; }
-    /* disciplina ainda não usada na rodada; sem ela, qualquer uma */
-    let k = pool.findIndex((x) => { const d = fugaNorm(x.disciplina || x.lei || ""); return !d || !usadas[d]; });
-    if (k < 0) k = 0;
-    const x = pool.splice(k, 1)[0];
-    out.push(x);
-    usadas[fugaNorm(x.disciplina || x.lei || "")] = true;
-    seco = 0;
-  }
+  let pos = Math.max(0, o.inicio || 0);
+  /* a corrente: primeiro só os frescos; se a rodada não fechar, os que descansam completam (do mais antigo ao mais novo) */
+  const passar = (qual) => {
+    let seco = 0;
+    while (out.length < n && seco < FUGA_ROTA.length) {
+      const tp = FUGA_ROTA[pos % FUGA_ROTA.length];
+      pos++;
+      const pool = pools[tp][qual];
+      if (!tipoAtivo(tp === "marca" ? "marca" : tp) || !pool.length) { seco++; continue; }
+      /* disciplina ainda não usada na rodada; sem ela, qualquer uma */
+      let k = pool.findIndex((x) => { const d = fugaNorm(x.disciplina || x.lei || ""); return !d || !usadas[d]; });
+      if (k < 0) k = 0;
+      const x = pool.splice(k, 1)[0];
+      out.push(x);
+      usadas[fugaNorm(x.disciplina || x.lei || "")] = true;
+      seco = 0;
+    }
+  };
+  passar("frescos");
+  if (out.length < n) passar("recentes");
   return { itens: out, disc: o.disc !== undefined ? o.disc : fugaDiscAtual(), proxInicio: pos % FUGA_ROTA.length };
 }
 
@@ -983,6 +1083,8 @@ function fugaPintarCartao(box, x, S) {
   const cx = fugaEl("div", "est-cartao fuga-cartao");
   cx.id = "fugaItem_" + S.i;
   cx.append(fugaEl("div", "est-cab", (c.titulo || "").trim() || n.topico || n.disciplina || ""));
+  const jv = fugaJaVistoEl(x);
+  if (jv) cx.append(jv);
   let reg = null;
   try { reg = typeof estcLerJSON === "function" ? (estcLerJSON(ESTC_CH_REGS, {})[x.uid] || null) : null; } catch (e) { reg = null; }
   if (reg && typeof ESTC_LEECH_LIMIAR !== "undefined" && (reg.l || 0) >= ESTC_LEECH_LIMIAR) cx.append(fugaEl("div", "est-leech", t("est_leech", { n: reg.l })));
@@ -1113,6 +1215,38 @@ function fugaChipsPintar() {
     b.setAttribute && b.setAttribute("aria-pressed", on ? "true" : "false");
     gD.append(b);
   });
+  /* (19.222.0) A REPETIÇÃO: quantos dias o item visto descansa, quanto do material ainda não apareceu, e zerar */
+  const gR = grupo(t("fuga_chips_rep"));
+  FUGA_ESPACOS.forEach((d) => {
+    const on = p.espaco === d;
+    const b = fugaBt((on ? "✓ " : "") + t(d === 1 ? "fuga_espaco_1" : "fuga_espaco", { d }), () => { fugaPrefDefinir({ espaco: d }); fugaChipsPintar(); },
+      "fuga-chip" + (on ? " fuga-chip-on" : ""), "btnFugaEspaco_" + d, t("fuga_espaco_tip", { d }));
+    b.setAttribute && b.setAttribute("aria-pressed", on ? "true" : "false");
+    gR.append(b);
+  });
+  if (F) {
+    const h = fugaHistLer();
+    let tot = 0, nunca = 0, desc = 0;
+    Object.keys(F).forEach((k) => {
+      if (!Array.isArray(F[k])) return;
+      F[k].forEach((x) => {
+        tot++;
+        const v = h[fugaChave(x)];
+        if (!Array.isArray(v)) nunca++;
+        else if (fugaDiasDesde(v[1]) < p.espaco) desc++;
+      });
+    });
+    const st = fugaEl("span", "fuga-hist-st", t("fuga_hist_st", { n: nunca, t: tot, d: desc }));
+    st.id = "fugaHistSt";
+    gR.append(st);
+  }
+  const bz = fugaBt(t("fuga_hist_zerar"), async () => {
+    const ok = typeof uiConfirm === "function" ? await uiConfirm(t("fuga_hist_zerar_conf")) : true;
+    if (!ok) return;
+    fugaHistZerar();
+    fugaChipsPintar();
+  }, "fuga-hist-zerar", "btnFugaHistZerar", t("fuga_hist_zerar_tip"));
+  gR.append(bz);
 }
 /* (19.189.0) O QUE A FUGA REGISTROU: as notas de cartão (agenda), as respostas de questão (histórico) e os cartões
  * mandados para "De novo". Ler, virar e "sabia/não sabia" dos outros itens não gravam nada — e a linha diz isso. */
@@ -1162,6 +1296,8 @@ function fugaPintar(resLegado) {
   if (S.fase === "resumo") return fugaPintarResumo(box, S);
   const x = S.itens[S.i];
   if (!x) return;
+  /* (19.222.0) apareceu: entra no histórico (e guarda como estava antes, para o aviso de repetido) */
+  fugaMostrou(x);
   box.append(fugaPassosEl(S));
   /* o cartão de verdade (com a nota da biblioteca): o desenho do estudo */
   if (x.tipo === "cartao" && x.nota && x.nota.card && x.uid) return fugaPintarCartao(box, x, S);
@@ -1173,6 +1309,8 @@ function fugaPintar(resLegado) {
   orig.title = fugaOrigem(x);
   cab.append(orig);
   c.append(cab);
+  const jv = fugaJaVistoEl(x);
+  if (jv) c.append(jv);
   if (x.tipo === "julgado") {
     c.append(fugaJurFrenteEl(x, S.revelado));
   } else {
