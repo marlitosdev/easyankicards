@@ -2217,6 +2217,15 @@ dialog.lb-dlg[open] #ledCorpo{flex:1 1 auto;min-height:0;overflow:auto;padding-r
 .led-ia-nota{color:var(--info)}
 .led-aviso{color:var(--atencao)}
 .led-tag-ia{color:var(--info);border-color:var(--info)}
+/* (19.221.0) a lei que o edital não cita (está aqui por vínculo ou por discursiva): selo neutro, tracejado, e o cartão mais apagado */
+.led-tag-fora{color:var(--sutil);border-color:var(--sutil);border-style:dashed}
+.led-tag-expresso{color:var(--ok);border-color:var(--ok)}
+.led-tag-assunto{color:var(--info);border-color:var(--info)}
+.led-como-assunto{color:var(--info)}
+.led-lac .led-lac-fora-expl{font-size:var(--fs-2)}
+.led-lei-fora{opacity:.8}
+.led-lac-fora-tit{margin-top:var(--esp-3);padding-top:var(--esp-2);border-top:1px solid var(--borda);font-size:var(--fs-2);font-weight:var(--peso-f);color:var(--sutil)}
+.led-so-edital{margin-left:auto}
 .led-tag-prio{color:var(--ok);border-color:var(--ok)}
 @media (max-width:600px){.led-lac-lin{flex-wrap:wrap}.led-lac-lin .led-lei-acoes{padding-left:0}}
 .led-anel{--p:0;flex:none;position:relative;width:40px;height:40px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;
@@ -9038,7 +9047,7 @@ dialog.ui-modal.mat-ficha-dlg[open]{display:flex;flex-direction:column;overflow-
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.220.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.221.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>

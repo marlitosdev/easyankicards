@@ -10,6 +10,12 @@
  *      artigos, ou só aparece nas discursivas); a lei que o edital cobra inteira continua inteira; a lei citada que não
  *      está na biblioteca vira lacuna "citada em N discursiva(s)", sem tópico (incluir não liga a tópico falso);
  *  F4. a tela mostra os temas que citam a lei e abre o tema direto; disciplina fora do edital tem seção própria.
+ *
+ * (19.221.0) O QUE O EDITAL EXIGE — "evitar que o usuário saia incluindo leis citadas indiretamente em outros materiais"
+ *  F6. cada lei diz como o edital a cobra: 📌 no edital (citada: número, sigla, nome ou artigo num tópico), 📎 provável
+ *      pelo assunto ("Licitações" → Lei 14.133, com o trecho do edital) ou "não exigida" (só vínculo seu ou discursiva);
+ *      nas que faltam, as que só uma discursiva cita ficam à parte ("Fora do edital"); o filtro "só as cobradas pelo
+ *      edital" esconde as não exigidas e mantém as prováveis pelo assunto; a lacuna pelo assunto conta como do edital.
  * ===================================================================== */
 const { rodar } = require("./fumaca.js");
 
@@ -116,6 +122,71 @@ async function testes() {
   if (bt) bt.onclick();
   ok(!api.$("dlgLeiBib").open && api.dsPropSel[e.id] === p2.id && api.loja.getItem("eac_ds_secao") === "propostas", "F4d abrir o tema fecha a tela e abre o leitor dele");
   void p3;
+
+  /* F6: o que o edital exige */
+  {
+    const M6 = api.ledModelo(e.id);
+    ok(M6.cobranca[ctn.id] && M6.cobranca[ctn.id].expresso.length && M6.cobranca[cf.id] && M6.cobranca[cf.id].expresso.indexOf("Imunidades") >= 0,
+      "F6 o CTN (arts. do tópico) e a CF ('CF' no tópico) são cobrados expressamente: " + JSON.stringify([M6.cobranca[ctn.id], M6.cobranca[cf.id]]));
+    ok(!M6.nominais.has(lef.id), "F6a a LEF, só de discursiva, não é exigida pelo edital");
+    const G6 = M6.lacunas.find((x) => x.chave === "lc:105");
+    ok(G6 && G6.noEdital === false, "F6b a LC 105 que falta, só citada numa discursiva, é 'fora do edital'");
+    api.loja.removeItem("eac_led_so_edital");
+    api.ledAbrir(e.id);
+    const cartao = (id) => api.$("ledCorpo").querySelectorAll("div").filter((x) => /^ledLei_/.test(x.id || "") && x.id.slice(-id.length) === id)[0];
+    const naTela = (id) => api.$("ledCorpo").querySelectorAll("[id=" + id + "]")[0] || null;
+    const tags = (el) => (el ? el.querySelectorAll("span").filter((x) => /led-tag/.test(x.className || "")) : []);
+    const cCtn = cartao(ctn.id), cLef = cartao(lef.id);
+    ok(cCtn && tags(cCtn).some((x) => /led-tag-expresso/.test(x.className)) && !tags(cCtn).some((x) => /led-tag-fora/.test(x.className)), "F6c o CTN leva '📌 no edital'");
+    const tf = cLef && tags(cLef).filter((x) => /led-tag-fora/.test(x.className))[0];
+    ok(tf && tf.textContent === api.t("led_tag_nao_citada") && tf.title === api.t("led_tag_nao_citada_ds") && !tags(cLef).some((x) => x.textContent === api.t("led_nao_ligada")),
+      "F6d a LEF leva 'não exigida no edital', diz que veio da discursiva, e não 'citada, sem tópico ligado'");
+    ok(!!api.$("ledLacFora") && /Fora do edital · 1/.test(api.$("ledLacFora").textContent) && /\(0 do edital · 1 fora dele\)/.test(api.$("ledLac").textContent),
+      "F6e nas que faltam, a LC 105 vai para 'Fora do edital', e o título diz a divisão: " + api.$("ledLac").textContent.slice(0, 120));
+    const bf = api.$("btnLedSoEdital");
+    ok(bf && bf.getAttribute("aria-pressed") === "false" && /\(2 fora\)/.test(bf.textContent), "F6f o filtro diz quantas estão fora: " + (bf && bf.textContent));
+    bf.onclick();
+    ok(api.loja.getItem("eac_led_so_edital") === "1" && !cartao(lef.id) && !!cartao(ctn.id) && !naTela("ledLacFora") && !!naTela("ledLacForaEsc"),
+      "F6g ligado, a LEF e a LC 105 somem (com o aviso de quantas), o CTN fica");
+    api.$("btnLedSoEdital").onclick();
+    ok(api.loja.getItem("eac_led_so_edital") === null && !!cartao(lef.id), "F6h desligado, tudo volta");
+    api.$("dlgLeiBib").close && api.$("dlgLeiBib").close();
+
+    /* pelo assunto: "Licitações" sem citar a Lei 14.133 */
+    const as = api.ledAssuntosNoTexto("Licitações: modalidades e dispensa. Processo administrativo fiscal.");
+    ok(as.length === 1 && as[0].canon === "Lei 14.133/2021" && as[0].assunto === "Licitações", "F6i o assunto 'Licitações' aponta a Lei 14.133 (o processo administrativo FISCAL não é a Lei 9.784): " + JSON.stringify(as));
+    ok(api.ledAssuntosDaDisciplina("Direito Constitucional").length === 1 && api.ledAssuntosDaDisciplina("Noções de Direito Administrativo").length === 0, "F6j a disciplina que é a própria lei");
+    const e2 = api.edCriar("PREF", ["# PREF | prova: " + daqui(30) + " | horas: 10",
+      "@ Direito Administrativo :: 5", "+ Licitações e contratos administrativos :: 5", "+ Improbidade administrativa :: 3", "+ Processo administrativo fiscal :: 2", "+ Atos administrativos :: 2",
+      "@ Direito Constitucional :: 4", "+ Direitos fundamentais :: 4"].join(NL));
+    const chAtos = api.matChave("Direito Administrativo", "Atos administrativos");
+    const chDf = api.matChave("Direito Constitucional", "Direitos fundamentais");
+    const l14 = api.leiGuardar({ nome: "Lei 14.133/2021 - Licitações e Contratos", texto: arts(10), topicos: [] });
+    const lSol = api.leiGuardar({ nome: "Lei 9.999/2020 - Lei solta", texto: arts(5), topicos: [chAtos] });
+    api.leiGuardar({ id: cf.id, topicos: [chDf] });
+    const M7 = api.ledModelo(e2.id);
+    const c14 = M7.cobranca[l14.id];
+    ok(c14 && !c14.expresso.length && c14.assunto.length === 1 && c14.assunto[0].assunto === "Licitações" && c14.assunto[0].topico === "Licitações e contratos administrativos" && M7.nominais.has(l14.id),
+      "F6k a Lei 14.133 da biblioteca é 'provável pelo assunto', com o trecho e o tópico: " + JSON.stringify(c14));
+    ok(M7.disciplinas.some((D) => D.lista.some((x) => x.id === l14.id)) && M7.semLigacao.some((x) => x.id === l14.id), "F6l ela entra no tópico do assunto (e é oferecida para ligar)");
+    const G8 = M7.lacunas.find((x) => /8\.429/.test(x.rotulo));
+    ok(G8 && G8.noEdital === true && (G8.porAssunto || [])[0].assunto === "Improbidade administrativa" && api.ledOrigens(G8).indexOf("assunto") >= 0,
+      "F6m a Lei 8.429 que falta vira lacuna 'provável pelo assunto' e conta como do edital: " + JSON.stringify(G8 && { r: G8.rotulo, a: G8.porAssunto, e: G8.noEdital }));
+    ok(!M7.lacunas.some((x) => /9\.784/.test(x.rotulo)), "F6n 'Processo administrativo fiscal' não pede a Lei 9.784");
+    const cCf = M7.cobranca[cf.id];
+    ok(cCf && cCf.assunto.some((A) => A.disciplina === "Direito Constitucional" && !A.topico), "F6o a CF, ligada em Direito Constitucional, é provável pela disciplina");
+    ok(!M7.nominais.has(lSol.id), "F6p a lei só ligada a um tópico, sem assunto nem citação, não é exigida");
+    api.ledAbrir(e2.id);
+    const c14el = cartao(l14.id);
+    ok(c14el && tags(c14el).some((x) => /led-tag-assunto/.test(x.className)) && /O edital pede “Licitações” \(tópico Licitações e contratos administrativos/.test(c14el.textContent),
+      "F6q o cartão diz '📎 provável pelo assunto' e mostra o trecho do edital");
+    const cSol = cartao(lSol.id);
+    ok(cSol && tags(cSol).some((x) => /led-tag-fora/.test(x.className) && x.title === api.t("led_tag_nao_citada_lig")), "F6r a lei só ligada diz 'não exigida', por vínculo seu");
+    api.$("btnLedSoEdital").onclick();
+    ok(!!cartao(l14.id) && !cartao(lSol.id), "F6s o filtro mantém a provável pelo assunto e esconde a só ligada");
+    api.loja.removeItem("eac_led_so_edital");
+    api.$("dlgLeiBib").close && api.$("dlgLeiBib").close();
+  }
 
   ["ds_esq_cartao", "ds_esq_cartao_tip", "ds_card_cab", "ds_card_enun", "ds_card_item", "ds_card_trecho", "led_em_ds", "led_ds_ver", "led_ds_abrir", "led_ds_disc", "led_lac_ds"].forEach((k) =>
     ["pt", "en"].forEach((l) => { api.setLanguage(l); ok(api.t(k) && api.t(k) !== k, "F5 falta " + k + " em " + l); }));

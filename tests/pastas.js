@@ -69,7 +69,11 @@ async function testes() {
     ok(nomes() === "Constituição Federal | LC 15/2009 Caruaru", "B3 escolher a pasta filtra a lista: " + nomes());
     api.$("leiBibPastas").querySelectorAll("button").filter((b) => /ISS Caruaru/.test(b.textContent))[0].onclick();
     /* (19.204.0) a pasta do edital abre por disciplina (as Leis do edital); a lista continua a um toque */
-    const naDisc = () => api.$("ledCorpo").querySelectorAll(".led-lei-nome").map((x) => x.textContent).join(" | ");
+    /* (19.221.0) o nome da lei sem os selos (📌 no edital, 📎 provável pelo assunto, não exigida…) */
+    const naDisc = () => api.$("ledCorpo").querySelectorAll(".led-lei-nome").map((x) => {
+      const selos = x.querySelectorAll ? x.querySelectorAll("span").map((s) => s.textContent).join("") : "";
+      return selos && x.textContent.endsWith(selos) ? x.textContent.slice(0, -selos.length) : x.textContent;
+    }).join(" | ");
     ok(!api.$("ledCorpo").hidden && api.$("leiBibLista").hidden && naDisc() === "CTN", "B4 a pasta do edital, por disciplina: as leis do edital: " + naDisc());
     api.leiBibVistaTrocar("lista");
     ok(nomes() === "CTN", "B4a na lista: as leis ligadas a tópicos dele: " + nomes());

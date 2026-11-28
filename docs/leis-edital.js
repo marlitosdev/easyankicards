@@ -100,6 +100,72 @@ const LED_CATALOGO = [
   ["Lei 4.504/1964", ["Estatuto da Terra"]],
 ];
 function ledSemAcento(s) { return String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim(); }
+
+/* (19.221.0) O ASSUNTO QUE TORNA A LEI OBRIGATÓRIA. Muito edital cobra "Licitações" ou "Improbidade administrativa"
+ * sem citar a lei; ninguém duvida de que a Lei 14.133 e a Lei 8.429 caem. Esta lista (curta e conservadora: só assunto
+ * que aponta UMA lei sem ambiguidade) reconhece o assunto no texto dos tópicos; a lei da biblioteca entra no tópico
+ * como "pelo assunto", e a que falta vira lacuna "pelo assunto". Os padrões valem sobre o texto sem acento e minúsculo.
+ * O "processo administrativo" fiscal, tributário, disciplinar, previdenciário ou sancionador não é a Lei 9.784. */
+const LED_ASSUNTOS = [
+  ["Lei 14.133/2021", [/\blicitac(?:ao|oes)\b/, /\bcontratos? administrativos?\b/]],
+  ["Lei 8.429/1992", [/\bimprobidade administrativa\b/]],
+  ["Lei 9.784/1999", [/\bprocesso administrativo\b(?! (?:fiscal|tribut|disciplinar|previdenci|sancionador))/]],
+  ["Lei Complementar 101/2000", [/\bresponsabilidade fiscal\b/]],
+  ["Lei 6.830/1980", [/\bexecuc(?:ao|oes) fisca(?:l|is)\b/]],
+  ["Lei 12.527/2011", [/\bacesso a informac(?:ao|oes)\b/]],
+  ["Lei 13.709/2018", [/\bprotecao de dados\b/]],
+  ["Lei 8.987/1995", [/\bconcess(?:ao|oes) (?:e permiss(?:ao|oes) )?de servicos? publicos?\b/]],
+  ["Lei 12.846/2013", [/\banticorrupcao\b/]],
+  ["Lei 4.717/1965", [/\bacao popular\b/]],
+  ["Lei 7.347/1985", [/\bacao civil publica\b/]],
+  ["Lei 12.016/2009", [/\bmandados? de seguranca\b/]],
+  ["Lei Complementar 123/2006", [/\bsimples nacional\b/]],
+  ["Lei 13.869/2019", [/\babuso de autoridade\b/]],
+  ["Lei 9.613/1998", [/\blavagem de (?:dinheiro|capitais)\b/]],
+  ["Lei 8.137/1990", [/\bcrimes? contra a ordem tributaria\b/]],
+  ["Lei 8.078/1990", [/\b(?:defesa|direitos?) do consumidor\b/]],
+];
+/* a DISCIPLINA que é a própria lei ("Direito Constitucional" é a CF): só marca a lei que já está na lista */
+const LED_ASSUNTOS_DISC = [
+  [/\bdireito constitucional\b/, ["Constituição Federal", "CF"]],
+  [/\b(?:direito|legislacao) tributari[ao]\b/, ["Lei 5.172/1966", "CTN"]],
+  [/\bdireito processual civil\b/, ["Lei 13.105/2015", "CPC"]],
+  [/\bdireito processual penal\b/, ["Decreto-Lei 3.689/1941", "CPP"]],
+  [/\bdireito penal\b/, ["Decreto-Lei 2.848/1940"]],
+  [/\bdireito civil\b/, ["Lei 10.406/2002"]],
+  [/\bdireito (?:processual )?do trabalho\b/, ["Decreto-Lei 5.452/1943", "CLT"]],
+  [/\bdireito do consumidor\b/, ["Lei 8.078/1990", "CDC"]],
+  [/\bdireito financeiro\b/, ["Lei 4.320/1964"]],
+];
+/* o texto sem acento, minúsculo e com o MESMO comprimento (o trecho achado se recorta do original) */
+function ledSemAcentoMesmo(s) {
+  /* letra a letra: cada uma vira UMA (sem acento, minúscula), e o trecho achado se recorta do original pelo mesmo índice */
+  const x = String(s || "");
+  let out = "";
+  for (let i = 0; i < x.length; i++) {
+    let c = x[i].normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+    if (c.length !== 1) c = c.length ? c[0] : " ";
+    out += c;
+  }
+  return out;
+}
+/* [{canon, assunto}] — o assunto como está escrito no edital */
+function ledAssuntosNoTexto(texto) {
+  const orig = String(texto || "").normalize("NFC");
+  const s = ledSemAcentoMesmo(orig);
+  const out = [];
+  LED_ASSUNTOS.forEach(([canon, res]) => {
+    for (const re of res) {
+      const m = re.exec(s);
+      if (m) { out.push({ canon, assunto: orig.slice(m.index, m.index + m[0].length) }); break; }
+    }
+  });
+  return out;
+}
+function ledAssuntosDaDisciplina(nome) {
+  const s = ledSemAcentoMesmo(nome);
+  return LED_ASSUNTOS_DISC.filter(([re]) => re.test(s)).map(([, rots]) => rots);
+}
 const ledCatIdx = (() => {
   const siglas = new Map(), nomes = [];
   LED_CATALOGO.forEach(([canon, ns]) => ns.forEach((x) => {
@@ -171,6 +237,7 @@ function ledOrigens(G) {
   if (G.ia || G.soIa) o.push("ia");
   if ((G.apelidos || []).length) o.push("sigla");
   if (G.porNome) o.push("nome");
+  if ((G.porAssunto || []).length) o.push("assunto");
   return o;
 }
 /* (item 3) O QUE MUDOU DESDE A ÚLTIMA VEZ que a tela foi aberta: as lacunas que entraram e as que saíram, com o motivo */
@@ -672,6 +739,8 @@ function ledModelo(edId) {
     if (!y) { y = { num: nn, numCru: c.numCru || c.num, onde: [] }; A.nums.push(y); }
     if (!y.onde.some((o) => o.nome === onde)) y.onde.push({ nome: onde, fonte });
   };
+  /* (19.221.0) lei da biblioteca → [{assunto, topico, disciplina}]: o edital pede o assunto sem citar a lei */
+  const assuntoDe = {};
   const lacunar = (rot, D0, tp, num, apelido, chaveFixa) => {
     const k = chaveFixa || ledChaveLacuna(rot);
     if (!k) return;
@@ -805,6 +874,27 @@ function ledModelo(edId) {
         anotar(nm);
         citar(k, nm, null, D, tp, true);
       });
+      /* (19.221.0) PELO ASSUNTO: o tópico pede "Licitações" sem citar a Lei 14.133. A lei da biblioteca entra no tópico
+       * (como a nomeada) e fica marcada "provável pelo assunto", com o trecho do edital; a que falta vira lacuna com a
+       * mesma marca. Não é "citada": não entra em "leis citadas no edital" nem no pedido à IA. */
+      ledAssuntosNoTexto(txt).forEach(({ canon, assunto }) => {
+        const l = casar(canon);
+        if (l) {
+          if (!achadas[l.id]) achadas[l.id] = new Set();
+          const A = assuntoDe[l.id] = assuntoDe[l.id] || [];
+          if (!A.some((x) => x.topico === tp.nome && x.disciplina === d.nome)) A.push({ assunto, topico: tp.nome, disciplina: d.nome });
+          return;
+        }
+        const k = ledChaveLacuna(canon);
+        if (!k) return;
+        const G = lac[k] = lac[k] || { chave: k, rotulo: canon, topicos: [], disciplinas: [], peso: 0, nums: new Set() };
+        G.porAssunto = G.porAssunto || [];
+        if (!G.porAssunto.some((x) => x.topico === tp.nome && x.disciplina === d.nome)) {
+          G.porAssunto.push({ assunto, topico: tp.nome, disciplina: d.nome, peso: tp.peso || 0 });
+          if (!G.topicos.some((x) => x.disciplina === d.nome && x.nome === tp.nome)) G.peso += tp.peso || 0;
+        }
+        if (G.disciplinas.indexOf(d.nome) < 0) G.disciplinas.push(d.nome);
+      });
       citas.push({ disciplina: d.nome, peso: d.peso || 0, nome: tp.nome, tpPeso: tp.peso || 0,
         cita: Array.from(cita.entries()).map(([r, ns]) => r + (ns.length ? " (art. " + ns.join(", ") + ")" : "")) });
       Object.keys(achadas).forEach((id) => {
@@ -816,6 +906,14 @@ function ledModelo(edId) {
         P.topicos.push(T);
         if (P.disciplinas.indexOf(d.nome) < 0) P.disciplinas.push(d.nome);
       });
+    });
+    /* (19.221.0) a disciplina que é a própria lei ("Direito Constitucional" → CF): marca a lei que já está nela */
+    ledAssuntosDaDisciplina(d.nome).forEach((rots) => {
+      let l = null;
+      for (const r of rots) { l = casar(r); if (l) break; }
+      if (!l || !D.leis[l.id]) return;
+      const A = assuntoDe[l.id] = assuntoDe[l.id] || [];
+      if (!A.some((x) => x.disciplina === d.nome && !x.topico)) A.push({ assunto: d.nome, topico: "", disciplina: d.nome });
     });
     dsDe(d.nome).forEach((q) => lerDs(q, D));
     D.lista = Object.keys(D.leis).map((k) => D.leis[k]).filter((x) => leiDe(x.id))
@@ -861,8 +959,12 @@ function ledModelo(edId) {
   discs.forEach((D) => { pesoDisc[D.nome] = D.peso; });
   (L.disciplinas || []).forEach((d) => { if (pesoDisc[d.nome] == null) pesoDisc[d.nome] = d.peso || 0; });
   const disp = ledDispensadas(e.id);
+  /* (19.221.0) "noEdital" era true para TODAS as lacunas, até as que só uma discursiva (o espelho, a resposta modelo)
+   * cita. Agora diz a verdade: um tópico do edital a cita, ou o texto do edital a nomeia (número, sigla ou nome). */
+  const noTextoEd = ledChavesNoEdital(e.texto || "");
   const lacunas = Object.keys(lac).map((k) => lac[k]).map((G) => Object.assign(G, {
-    pesoDisc: Math.max(0, ...G.disciplinas.map((n) => pesoDisc[n] || 0)), dispensada: !!disp[G.chave], noEdital: true }))
+    pesoDisc: Math.max(0, ...G.disciplinas.map((n) => pesoDisc[n] || 0)), dispensada: !!disp[G.chave],
+    noEdital: G.topicos.length > 0 || noTextoEd.has(G.chave) || (G.porAssunto || []).length > 0 }))
     .sort((a, b) => b.pesoDisc - a.pesoDisc || b.peso - a.peso || String(a.rotulo).localeCompare(String(b.rotulo)));
   /* as leis da biblioteca citadas em tópicos a que ainda não estão ligadas */
   const semLigacao = Object.keys(porLei).map((id) => ({ id, lei: porLei[id].lei,
@@ -875,6 +977,34 @@ function ledModelo(edId) {
   /* (19.164.0) a norma que só alterou uma lei da biblioteca não falta: o texto consolidado dela já a traz */
   ledSepararCobertas(M, lista);
   M.citadasEdital = Object.keys(cit).map((k) => cit[k]);
+  /* (19.221.0) AS LEIS DA BIBLIOTECA QUE O EDITAL CITA: nomeadas num tópico (número, sigla, nome) ou em qualquer ponto
+   * do texto do edital, ou com artigo citado num tópico ("art. 5º" no tópico de Constitucional). Fora disso, a lei está
+   * na lista só porque está LIGADA a um tópico ou porque uma DISCURSIVA a cita — e isso a tela diz (ledLeiEl). */
+  /* COMO O EDITAL COBRA CADA LEI (M.cobranca[id]):
+   *  · expresso — o edital a nomeia (num tópico ou em qualquer ponto do texto) ou cita artigo dela num tópico: certo;
+   *  · assunto  — o edital pede o assunto ("Licitações") ou a disciplina é a própria lei ("Direito Constitucional"),
+   *               sem citar a lei: provável, e a tela mostra o trecho do edital para a pessoa conferir;
+   *  · nada     — está na lista só por um vínculo da pessoa ou por uma discursiva: não é exigida pelo edital.
+   * M.nominais: as cobradas (expresso ou assunto) — o filtro "só as cobradas pelo edital" não esconde a provável. */
+  const cobranca = {};
+  const cb = (id) => (cobranca[id] = cobranca[id] || { expresso: [], assunto: [] });
+  const poe = (arr, v) => { if (v && arr.indexOf(v) < 0) arr.push(v); };
+  M.citadasEdital.forEach((C) => { if (C.leiId) (C.topicos || []).forEach((T) => poe(cb(C.leiId).expresso, T.nome)); });
+  Object.keys(porLei).forEach((id) => {
+    (porLei[id].topicos || []).forEach((T) => { if ((T.nums || []).length) poe(cb(id).expresso, T.nome + " (art. " + T.nums.slice(0, 3).join(", ") + (T.nums.length > 3 ? "…" : "") + ")"); });
+  });
+  try {
+    const tx = e.texto || "";
+    /* o texto inteiro inclui os tópicos: "no texto do edital" só para a que nenhum tópico nomeia (o cabeçalho, a lista
+     * de legislação do anexo) */
+    const noTexto = (l) => { if (l && !cb(l.id).expresso.length) poe(cb(l.id).expresso, t("led_como_texto")); };
+    mencoesDe(tx).forEach((r) => noTexto(casarCat(r)));
+    ledCitacoes(tx).forEach((c) => { if (c.rotulo) noTexto(casarCat(c.rotulo)); });
+    ledNomesNoTexto(tx).forEach((nm) => { if (!ledCanon(nm)) noTexto(ledCasarPorNome(nm, lista)); });
+  } catch (x) {}
+  Object.keys(assuntoDe).forEach((id) => { if (porLei[id]) assuntoDe[id].forEach((A) => cb(id).assunto.push(A)); });
+  M.cobranca = cobranca;
+  M.nominais = new Set(Object.keys(cobranca).filter((id) => cobranca[id].expresso.length || cobranca[id].assunto.length));
   M.artsFalta = Object.keys(artFalta).map((k) => artFalta[k]).sort((a, b) => String(a.nome).localeCompare(String(b.nome)));
   return M;
 }
@@ -937,6 +1067,11 @@ const LED_PEND_CH = "eac_lb_pend_aberta";          /* "1": a faixa do que falta 
 let ledRolar = "";
 let ledNaBibPintando = false;
 let ledExtras = [];
+
+/* (19.221.0) o filtro "só as citadas no edital" (lembrado) */
+const LED_SO_EDITAL_CH = "eac_led_so_edital";
+function ledSoEdital() { try { return localStorage.getItem(LED_SO_EDITAL_CH) === "1"; } catch (e) { return false; } }
+function ledSoEditalGuardar(sim) { try { if (sim) localStorage.setItem(LED_SO_EDITAL_CH, "1"); else localStorage.removeItem(LED_SO_EDITAL_CH); } catch (e) {} return !!sim; }
 
 function ledDiscFechadas(edId) {
   const o = ledLerMapa(LED_FECHADAS_CH)[String(edId)];
@@ -1213,8 +1348,33 @@ function ledLeiEl(M, D, k, x) {
   card.append(ledAnel(L2.pct, est, t("led_anel_aj", { p: L2.pct })));
   const tx = ledEl("div", "led-lei-txt");
   const nm = ledEl("div", "led-lei-nome", P.lei.nome);
-  if (!P.topicos.some((T) => T.ligada)) nm.append(ledEl("span", "led-tag", t("led_nao_ligada")));
+  /* "citada, sem tópico ligado" só quando um tópico do edital a cita (a lei só das discursivas não é "citada") */
+  if (P.topicos.length && !P.topicos.some((T) => T.ligada)) nm.append(ledEl("span", "led-tag", t("led_nao_ligada")));
+  /* (19.221.0) COMO O EDITAL COBRA ESTA LEI: expresso (certo), provável pelo assunto (com o trecho do edital, para
+   * conferir) ou não cobrada (está aqui por um vínculo seu ou por uma discursiva) */
+  const como = M.cobranca && M.cobranca[x.id];
+  let linhaAssunto = null;
+  if (como && como.expresso.length) {
+    const te = ledEl("span", "led-tag led-tag-expresso", t("led_tag_expresso"));
+    te.title = t("led_tag_expresso_tip", { l: como.expresso.slice(0, 5).join("; ") + (como.expresso.length > 5 ? "…" : "") });
+    nm.append(te);
+  } else if (como && como.assunto.length) {
+    const ta = ledEl("span", "led-tag led-tag-assunto", t("led_tag_assunto"));
+    ta.title = t("led_tag_assunto_tip");
+    nm.append(ta);
+    const A = como.assunto[0];
+    linhaAssunto = ledEl("div", "led-lei-meta led-como-assunto", A.topico
+      ? t("led_como_assunto", { a: A.assunto, t: A.topico, d: A.disciplina }) + (como.assunto.length > 1 ? " " + t("led_como_mais", { n: como.assunto.length - 1 }) : "")
+      : t("led_como_assunto_disc", { d: A.disciplina }));
+  } else if (M.nominais) {
+    const soDs = !P.topicos.length;
+    const tf = ledEl("span", "led-tag led-tag-fora", t("led_tag_nao_citada"));
+    tf.title = t(soDs ? "led_tag_nao_citada_ds" : "led_tag_nao_citada_lig");
+    nm.append(tf);
+    card.classList.add("led-lei-fora");
+  }
   tx.append(nm);
+  if (linhaAssunto) tx.append(linhaAssunto);
   const meta = [L2.modo === "cobrados" ? t("led_cob", { t: L2.total, l: L2.lidos }) : t("led_cob_lei", { t: L2.total, l: L2.lidos })];
   const outras = P.disciplinas.filter((n) => n !== D.nome);
   if (outras.length) meta.push(t("led_tambem", { d: outras.join(", ") }));
@@ -1278,6 +1438,16 @@ function ledMontar(opc) {
   rs.append(ledEl("span", "led-resumo-txt", t("led_resumo", { n: M.n, l: M.lidos, t: M.total, p: M.pct })));
   rs.append(ledBarra(M.pct));
   rs.append(ledInfo(t("led_como")));
+  /* (19.221.0) o filtro: só as leis que o edital cita (some o que está aqui por vínculo seu ou por discursiva) */
+  const soEd = ledSoEdital();
+  const nFora = Object.keys(M.leis).filter((id) => M.nominais && !M.nominais.has(id)).length
+    + (M.lacunas || []).filter((G) => !G.dispensada && !G.noEdital).length;
+  const bf = ledEl("button", "btn-min led-so-edital" + (soEd ? " btn-min-ok" : ""), t(soEd ? "led_so_edital_on" : "led_so_edital_off", { n: nFora }));
+  bf.type = "button"; bf.id = "btnLedSoEdital";
+  bf.setAttribute("aria-pressed", soEd ? "true" : "false");
+  bf.title = t("led_so_edital_tip");
+  bf.onclick = () => { ledSoEditalGuardar(!ledSoEdital()); ledPintar(); };
+  rs.append(bf);
   corpo.append(rs);
   /* (19.164.0) O QUE MUDOU desde a última vez (calculado só ao abrir, não a cada repintura) */
   if (ledCtx.recem) { ledCtx.recem = false; try { ledDif = ledDiferenca(M); if (ledDif) ledDif.edId = M.edId; } catch (e) { ledDif = null; } }
@@ -1288,7 +1458,8 @@ function ledMontar(opc) {
   let mostrou = 0;
   let alvo = ledRolar === "ledFoco" && ledCtx.topico ? "ledFoco" : "";
   M.disciplinas.forEach((D, k) => {
-    const itens = D.lista.filter((x) => (estado === "todas" || ledEstado(x.leit) === estado) && casa(M.leis[x.id].lei));
+    const itens = D.lista.filter((x) => (estado === "todas" || ledEstado(x.leit) === estado) && casa(M.leis[x.id].lei)
+      && (!soEd || !M.nominais || M.nominais.has(x.id)));
     if (!itens.length) return;
     mostrou++;
     const nd = ledNormDisc(D.nome);
@@ -1297,7 +1468,8 @@ function ledMontar(opc) {
   });
   /* as leis da pasta que o edital não cita: no fim, com o cartão da lista */
   ledExtras = ledExtrasDaPasta(M);
-  const ex = ledExtras.filter((l) => (estado === "todas" || (typeof leiBibEstadoDe === "function" ? leiBibEstadoDe(l) : "nao") === estado) && casa(l));
+  /* (19.221.0) as da pasta não são citadas pelo edital: com o filtro ligado, saem */
+  const ex = soEd ? [] : ledExtras.filter((l) => (estado === "todas" || (typeof leiBibEstadoDe === "function" ? leiBibEstadoDe(l) : "nao") === estado) && casa(l));
   if (ex.length && typeof leiBibCartao === "function" && typeof leiUsosDaLei === "function") {
     mostrou++;
     const sec = ledEl("details", "led-disc led-disc-outras");
@@ -1462,6 +1634,19 @@ function ledIaLer(texto) {
 }
 
 /* a sugestão da IA sobre o modelo: "+" vira lacuna (ou "já está na biblioteca"), "-" e "!" viram nota na lei */
+/* (19.221.0) as chaves de lacuna de toda lei que o texto do edital NOMEIA: pela citação com número ("Lei 8.429/92"),
+ * pela sigla ou nome popular (LIA, LGPD) e pelo nome sem número ("Estatuto dos Servidores") */
+function ledChavesNoEdital(texto) {
+  const S = new Set();
+  const add = (k) => { if (k) S.add(k); };
+  const tx = String(texto || "");
+  if (!tx.trim()) return S;
+  try { ledMencoes(tx).forEach((r) => { add(ledChaveLacuna(r)); add(ledChaveLacuna(ledRotuloLacuna(r))); }); } catch (e) {}
+  try { ledCitacoes(tx).forEach((c) => { if (c.rotulo) { add(ledChaveLacuna(c.rotulo)); add(ledChaveLacuna(ledRotuloLacuna(c.rotulo))); } }); } catch (e) {}
+  try { ledNomesNoTexto(tx).forEach((nm) => add(ledChaveNome(nm))); } catch (e) {}
+  return S;
+}
+
 function ledAplicarIa(M, casar, textoEdital) {
   M.iaNaoCai = {}; M.iaPrioridade = {}; M.iaJa = []; M.iaEm = "";
   const g = ledIaGuardado(M.edId);
@@ -1469,8 +1654,7 @@ function ledAplicarIa(M, casar, textoEdital) {
   M.iaEm = g.em || "";
   const disp = ledDispensadas(M.edId);
   /* o que o texto INTEIRO do edital nomeia (cabeçalho e linhas de disciplina também) */
-  const noTexto = new Set();
-  ledMencoes(textoEdital).forEach((r) => { const k = ledChaveLacuna(r); if (k) noTexto.add(k); });
+  const noTexto = ledChavesNoEdital(textoEdital);
   const pesoDe = {};
   (M.pesos || []).forEach((d) => { pesoDe[leisChaveComparavel(d.nome)] = d.peso; });
   g.itens.forEach((it) => {
@@ -1565,8 +1749,11 @@ function ledIncluida(G, id) {
   /* (19.164.0) a lei citada pelo nome casa pelo nome da lei incluída */
   if (!casou && G.porNome && l) casou = ledCasarPorNome(G.rotulo, [l]);
   let n = 0;
-  if (l && casou && casou.id === id && G.topicos.length) {
-    G.topicos.forEach((T) => { try { if (leiLigar(id, typeof matChaveViva === "function" ? matChaveViva(T.disciplina, T.nome) : matChave(T.disciplina, T.nome))) n++; } catch (e) {} });
+  /* (19.221.0) a lei pedida pelo assunto ("Licitações") é ligada aos tópicos do assunto também */
+  const tops = G.topicos.concat((G.porAssunto || []).filter((A) => A.topico && !G.topicos.some((T) => T.nome === A.topico && T.disciplina === A.disciplina))
+    .map((A) => ({ disciplina: A.disciplina, nome: A.topico })));
+  if (l && casou && casou.id === id && tops.length) {
+    tops.forEach((T) => { try { if (leiLigar(id, typeof matChaveViva === "function" ? matChaveViva(T.disciplina, T.nome) : matChave(T.disciplina, T.nome))) n++; } catch (e) {} });
     try { toastMsg(t("led_inc_ligada", { l: l.nome, n }), 6000); } catch (e) {}
   } else if (l) {
     try { toastMsg(t("led_inc_outra", { l: l.nome, r: G.rotulo }), 7000); } catch (e) {}
@@ -1594,7 +1781,11 @@ function ledPintarLacunas(M, corpo) {
   if (ativas.length || disp.length) {
     const sec = ledEl("section", "led-lac");
     sec.id = "ledLac";
-    sec.append(ledEl("div", "led-lac-tit", t("led_lac_tit", { n: ativas.length })));
+    /* (19.221.0) o que o edital cita, primeiro; o que só aparece nas discursivas (ou só a IA apontou), à parte e dito */
+    const doEdital = ativas.filter((G) => G.noEdital);
+    const fora = ativas.filter((G) => !G.noEdital);
+    sec.append(ledEl("div", "led-lac-tit", t("led_lac_tit", { n: ativas.length })
+      + (fora.length ? " " + t("led_lac_tit_partes", { e: doEdital.length, f: fora.length }) : "")));
     sec.append(ledInfo(t("led_lac_expl"), ledEl("p", "nota led-lac-crit", t("led_lac_criterio"))));
     const linha = (G, dispensada) => {
       const k = ledIdSeguro(G.chave);
@@ -1607,6 +1798,11 @@ function ledPintarLacunas(M, corpo) {
       if (ledDif && ledDif.edId === M.edId && (ledDif.entraram || []).some((x) => x.chave === G.chave)) nm.append(ledEl("span", "led-tag led-tag-novo", t("led_tag_novo")));
       if (G.prioridade) nm.append(ledEl("span", "led-tag led-tag-prio", t("led_tag_prio")));
       if (G.ia) nm.append(ledEl("span", "led-tag led-tag-ia", t("led_tag_ia")));
+      if (!G.noEdital) {
+        const tf = ledEl("span", "led-tag led-tag-fora", t("led_tag_fora"));
+        tf.title = t("led_tag_fora_tip");
+        nm.append(tf);
+      }
       tx.append(nm);
       const meta = [];
       if (G.topicos.length) meta.push(t("led_lac_em", { n: G.topicos.length, d: G.disciplinas.join(", ") }));
@@ -1614,9 +1810,16 @@ function ledPintarLacunas(M, corpo) {
       if (G.nums && G.nums.size) meta.push(t("led_arts", { f: Array.from(G.nums).slice(0, 8).join(", ") }));
       if ((G.ds || []).length) meta.push(t("led_lac_ds", { n: G.ds.length, l: G.ds.slice(0, 3).map((x) => x.tema).join("; ") + (G.ds.length > 3 ? "…" : "") }));
       if (meta.length) tx.append(ledEl("div", "led-lei-meta", meta.join(" · ")));
+      /* (19.221.0) pedida pelo assunto, sem ser citada: o trecho do edital, para conferir */
+      if ((G.porAssunto || []).length && !G.topicos.length) {
+        const A = G.porAssunto[0];
+        tx.append(ledEl("div", "led-lei-meta led-como-assunto", t("led_como_assunto", { a: A.assunto, t: A.topico, d: A.disciplina })
+          + (G.porAssunto.length > 1 ? " " + t("led_como_mais", { n: G.porAssunto.length - 1 }) : "")));
+      }
       if (G.ia && G.ia !== "—") tx.append(ledEl("div", "led-lei-meta led-ia-nota", t("led_ia_motivo", { m: G.ia })));
       if (G.prioridade && G.prioridade !== "—") tx.append(ledEl("div", "led-lei-meta led-ia-nota", t("led_ia_prio", { m: G.prioridade })));
       if (G.soIa && !G.noEdital) tx.append(ledEl("div", "led-lei-meta led-aviso", t("led_lac_so_ia")));
+      else if (!G.noEdital) tx.append(ledEl("div", "led-lei-meta led-aviso", t("led_lac_fora_aviso")));
       lin.append(tx);
       const ac = ledEl("div", "led-lei-acoes");
       if (dispensada) {
@@ -1638,7 +1841,17 @@ function ledPintarLacunas(M, corpo) {
       lin.append(ac);
       return lin;
     };
-    ativas.forEach((G) => sec.append(linha(G, false)));
+    doEdital.forEach((G) => sec.append(linha(G, false)));
+    if (fora.length && ledSoEdital()) {
+      const esc = ledEl("p", "nota led-lac-fora-esc", t("led_lac_fora_escondidas", { n: fora.length }));
+      esc.id = "ledLacForaEsc";
+      sec.append(esc);
+    } else if (fora.length) {
+      const sub = ledEl("div", "led-lac-fora-tit", t("led_lac_fora_tit", { n: fora.length }));
+      sub.id = "ledLacFora";
+      sec.append(sub, ledEl("p", "nota led-lac-fora-expl", t("led_lac_fora_expl")));
+      fora.forEach((G) => sec.append(linha(G, false)));
+    }
     if (!ativas.length) sec.append(ledEl("p", "nota", t("led_lac_nenhuma")));
     if (disp.length) {
       const b = ledEl("button", "btn-link led-lac-ver", t(ledVerDispensadas ? "led_lac_disp_esconder" : "led_lac_disp_ver", { n: disp.length }));
