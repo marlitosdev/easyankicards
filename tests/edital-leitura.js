@@ -122,7 +122,9 @@ async function testes() {
     ok(!!fix, "L5e ha o botao 'Unir as repetidas'");
     const aviso = achar(api.$("edPainel"), (e) => tem(e, "ed-aviso-leitura"))[0];
     ok(aviso && tem(aviso, "leit-leve") && /provisórios/.test(aviso.children[0].textContent) && /Português/.test(aviso.children[1].textContent), "L5f a faixa 'plano com problemas de leitura' aparece no painel, em tom leve, e diz quais: " + (aviso && aviso.textContent.slice(0, 120)));
-    ok(api.$("edPainel").children[1] === aviso, "L5g e fica logo depois da identidade do edital, antes dos paineis calculados");
+    /* (19.217.0) o topo (nome do edital) só existe sem o seletor ou com o aviso de desalinhamento: o aviso vem logo depois dele, ou primeiro */
+    const pc = api.$("edPainel").children;
+    ok(pc[tem(pc[0], "ed-topo") ? 1 : 0] === aviso, "L5g e fica logo depois da identidade do edital (quando há), antes dos paineis calculados");
     ok(/ed-acao-destaque/.test(cls(api.$("btnEditalColar"))), "L5h o botao 'Revisar o edital com a IA' ganha destaque");
     const ver = achar(aviso, (b) => b.textContent === api.t("ed_leit_ver"))[0];
     ok(!!ver, "L5i a faixa tem 'ver o que esta errado'");

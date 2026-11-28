@@ -4950,6 +4950,8 @@ function qsUiIniciar() {
       $("dlgQsResponder").close();
       qsUiRender();
       if (qsUiVoltarPara === "resumo") qsUiPintarBotaoResumo();
+      /* (19.217.0) aberta pelas portas do edital e fechada sem registrar: oferece lançar o tempo (depois da volta) */
+      if (typeof portaQsOferecer === "function") setTimeout(() => { try { portaQsOferecer(); } catch (e) {} }, 0);
     });
   }
   if ($("btnQsX")) $("btnQsX").onclick = () => { const f = $("btnQsSessFechar"); if (f && typeof f.onclick === "function") f.onclick(); };

@@ -36,6 +36,8 @@ let modoAtual = "cartoes";
 
 function trocarModo(id) {
   if (!MODOS.some((m) => m.id === id)) id = "cartoes";
+  /* (19.217.0) o Domínio ou o Painel aberto dentro da aba do edital fecha ao sair dela */
+  if (id !== "edital" && typeof portaVistaSoltar === "function") { try { portaVistaSoltar(); } catch (e) {} }
   modoAtual = id;
   MODOS.forEach((m) => {
     const s = document.getElementById(m.secao);

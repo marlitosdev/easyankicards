@@ -4817,17 +4817,12 @@ function edPintarPainel(r, plano) {
    * outro formato. Dois lugares mostrando o mesmo dado acabam divergindo,
    * e quando divergem ninguém sabe qual acreditar. O topo fica com o que
    * só ele tem: a identidade do edital. */
-  topo.append(nome);
-  const st = estatisticasDiario(7);
-  if (st.eventos) {
-    const linha = document.createElement("div");
-    linha.className = "ed-diario";
-    linha.title = t("ed_med_abrir");
-    linha.onclick = abrirDiario;
-    linha.textContent = t("ed_diario_7", { t: st.topicos, r: st.revisoes,
-      h: horasTexto(st.minutos) });
-    topo.append(linha);
-  }
+  /* (19.217.0) O DIAGNÓSTICO ENXUTO. O nome do edital já está no seletor, logo acima das portas, e a linha "últimos 7
+   * dias" repetia o diário, que tem botão próprio no topo: os dois saíram. O nome só fica sem o seletor (o texto solto
+   * na bancada, sem edital da lista aberto). A aba é o plano até a prova — cortes, buracos e ritmo; o tópico a tópico e
+   * o tempo por assunto moram nas portas. */
+  const comSeletor = typeof edAberto === "function" && !!edAberto();
+  if (!comSeletor) topo.append(nome);
   /* O aviso que dá o recado do painel inteiro: quando a contagem de tópicos
    * anda muito à frente do peso, o esforço está indo para o lado leve. */
   const pctTop = plano.total ? Math.round((plano.feitos / plano.total) * 100) : 0;
@@ -4840,7 +4835,7 @@ function edPintarPainel(r, plano) {
   /* "esta semana: 82 tópicos · 59h45" saiu: é exatamente o que o cabeçalho
    * da agenda, no topo da tela, já diz — e com o escopo certo (todos os
    * editais), enquanto aqui era só deste. */
-  box.append(topo);
+  if (topo.children.length) box.append(topo);
 
   /* -------- plano com problemas de leitura: avisa ANTES de tudo o que é calculado -------- */
   const avLeit = edAvisoLeitura(r);

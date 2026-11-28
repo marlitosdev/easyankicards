@@ -7998,6 +7998,9 @@ dialog.dom-dlg[open]{display:flex;flex-direction:column;width:min(1000px,96vw);h
 .dom-selo-linha{all:unset;box-sizing:border-box;cursor:pointer;font-size:10.5px;font-weight:800;padding:0 7px;border-radius:999px;white-space:nowrap;margin-left:4px}
 .dom-selo-linha:focus-visible{outline:2px solid var(--acao)}
 .ed-dom-termo{display:inline-flex;align-items:center;gap:var(--esp-2)}
+/* (19.217.0) na porta estreita (celular), o texto do termômetro desce para baixo da barra em vez de ser cortado */
+.ed-porta .ed-dom-termo{flex-wrap:wrap;max-width:100%;row-gap:var(--esp-1)}
+.ed-porta .dom-termo-txt{white-space:normal}
 /* (19.216.0) as três portas do edital */
 .ed-portas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--esp-2);margin:var(--esp-2) 0}
 .ed-porta{display:flex;flex-direction:column;align-items:flex-start;gap:var(--esp-1);min-width:0;text-align:left;font:inherit;color:var(--texto);
@@ -8010,6 +8013,8 @@ dialog.dom-dlg[open]{display:flex;flex-direction:column;width:min(1000px,96vw);h
 .ed-porta-pe{font-size:var(--fs-1);color:var(--sutil)}
 @media (max-width:600px){.ed-portas{gap:var(--esp-1)}.ed-porta{padding:var(--esp-1) var(--esp-2)}.ed-porta-pe{display:none}.ed-porta-tit{font-size:var(--fs-2)}.ed-porta-res{font-size:var(--fs-1)}}
 .ed-ag-fora{font-size:var(--fs-1);color:var(--sutil);margin:var(--esp-1) 0}
+/* (19.217.0) a trilha atrasada: o que a trilha pedia até ontem e não foi feito nela */
+.ed-ag-atraso{font-size:var(--fs-1);font-weight:var(--peso-m);color:var(--atencao);margin:var(--esp-1) 0}
 .dom-linha-ag{font-size:var(--fs-1);color:var(--sutil);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dom-linha-ag.dom-ag-sim{color:var(--acao)}
 .dom-termo-barra{display:inline-flex;width:72px;height:9px;border-radius:5px;overflow:hidden;background:rgba(127,127,127,.2)}
@@ -8861,6 +8866,14 @@ button.ed-st-item:hover{border-color:var(--acao);color:var(--info)}
 #secEdital[data-aba="agenda"] #edHub,#secEdital[data-aba="agenda"] #edBancada,
 #secEdital[data-aba="plano"] #edAgendaTopo,#secEdital[data-aba="plano"] #edDiag,
 #secEdital[data-aba="diag"] #edAgendaTopo,#secEdital[data-aba="diag"] #edHub,#secEdital[data-aba="diag"] #edPlano{display:none !important}
+/* (19.217.0) a porta aberta dentro da aba: o Domínio ou o Painel no lugar da aba, sem janela por cima */
+#secEdital[data-porta] #edAgendaTopo,#secEdital[data-porta] #edHub,#secEdital[data-porta] #edBancada{display:none !important}
+.ed-porta-vista{margin:var(--esp-2) 0}
+#secEdital dialog.dlg-encaixado[open]{position:static;inset:auto;display:flex;flex-direction:column;width:auto;max-width:none;
+  height:min(86dvh,920px);max-height:none;margin:0;border:1px solid var(--borda);border-radius:var(--r-g);box-shadow:none;animation:none;
+  background:var(--panel);overflow:hidden}
+#secEdital dialog.dlg-encaixado .dom-cheia-bt{display:none}
+@media (max-width:760px){#secEdital dialog.dlg-encaixado[open]{height:min(88dvh,920px);border-radius:var(--r-m)}}
 /* o Plano: lado a lado só quando cabem as duas colunas */
 .ed-plano{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:12px;align-items:start}
 .ed-plano>*{min-width:0}
@@ -9008,7 +9021,7 @@ dialog.ui-modal.mat-ficha-dlg[open]{display:flex;flex-direction:column;overflow-
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.216.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.217.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>
@@ -9468,6 +9481,10 @@ dialog.ui-modal.mat-ficha-dlg[open]{display:flex;flex-direction:column;overflow-
     <button type="button" class="ed-aba" id="btnEdAbaPlano" role="tab" aria-selected="false" data-aba="plano" data-i18n="ed_aba_plano"></button>
     <button type="button" class="ed-aba" id="btnEdAbaDiag" role="tab" aria-selected="false" aria-controls="edDiag" data-aba="diag" data-i18n="ed_aba_diag"></button>
   </div>
+  <!-- (19.217.0) A VISTA DA PORTA: o Domínio ("Pontos fracos") ou o Painel ("Panorama da prova") mora aqui enquanto
+       está aberto pela porta — o mesmo <dialog>, trazido para dentro da aba e aberto sem ser janela; a agenda, o plano
+       e o diagnóstico saem de vista (data-porta na seção). ✕, Esc, uma aba ou a porta da trilha o devolvem. -->
+  <div class="ed-porta-vista" id="edPortaVista" hidden></div>
   <div id="edAgendaTopo" class="ed-agenda-topo"></div>
 
   <!-- HUB: a lista de editais. É a tela inicial do modo. -->

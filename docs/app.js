@@ -29,7 +29,7 @@
  *     automática de que todo $("id") existe no index.html.
  */
 
-const VERSAO = "19.216.0";
+const VERSAO = "19.217.0";
 const $ = (id) => document.getElementById(id);
 let ultimoResult = null;
 let previewTimer = null;
@@ -717,7 +717,9 @@ if (typeof document !== "undefined" && document.addEventListener) {
   document.addEventListener("close", (ev) => {
     try {
       if (!ev || !ev.target || ev.target.tagName !== "DIALOG") return;
-      const algum = Array.from(document.querySelectorAll("dialog")).some((x) => x !== ev.target && x.open);
+      /* (19.217.0) o Domínio ou o Painel aberto dentro da aba não é janela: não segura a página parada */
+      const algum = Array.from(document.querySelectorAll("dialog")).some((x) => x !== ev.target && x.open
+        && !(x.classList && x.classList.contains("dlg-encaixado")));
       if (!algum) document.documentElement.classList.remove("tem-modal");
     } catch (e) {}
     /* (19.103.0) o painel de onde isto foi aberto volta, se for o caso */
@@ -728,6 +730,8 @@ if (typeof document !== "undefined" && document.addEventListener) {
 function abrirModal(id) {
   const d = typeof id === "string" ? document.getElementById(id) : id;
   if (!d) return null;
+  /* (19.217.0) aberto por uma porta do edital: o Domínio ou o Painel abre dentro da aba, sem ser janela (edital-hub.js) */
+  try { if (typeof portaVistaAbrir === "function" && portaVistaAbrir(d)) return d; } catch (e) {}
   try {
     if (!d.open) {
       d.showModal(); document.documentElement.classList.add("tem-modal");

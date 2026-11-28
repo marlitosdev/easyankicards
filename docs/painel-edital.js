@@ -560,8 +560,10 @@ function peDefinir(m) {
 
 /* TELA CHEIA, como o Domínio e as horas (lembrada; padrão: cheia) */
 function peCheiaTrocar(sim, lembrar) {
-  peCheia = sim === undefined ? !peCheia : !!sim;
   const dlg = $("dlgPainel");
+  /* (19.217.0) dentro da aba não há tela cheia (o botão nem aparece); a preferência lembrada fica como estava */
+  if (dlg && dlg.classList.contains("dlg-encaixado")) { sim = false; lembrar = false; }
+  peCheia = sim === undefined ? !peCheia : !!sim;
   if (dlg) dlg.classList.toggle("pe-cheia", peCheia);
   const b = $("btnPeCheia");
   if (b) { b.textContent = t(peCheia ? "dom_cheia_sair" : "dom_cheia"); b.setAttribute("aria-pressed", peCheia ? "true" : "false"); }
@@ -609,7 +611,8 @@ function peAbrir(opc) {
 
 if (typeof document !== "undefined" && $("dlgPainel")) {
   if ($("btnEdPainel")) $("btnEdPainel").onclick = () => peAbrir();
-  $("btnPeX").onclick = () => $("dlgPainel").close();
+  /* (19.217.0) dentro da aba (pela porta "Panorama da prova"), fechar é voltar para a aba */
+  $("btnPeX").onclick = () => { if (typeof portaVistaSoltarSe === "function" && portaVistaSoltarSe("dlgPainel")) return; $("dlgPainel").close(); };
   $("btnPeCheia").onclick = () => peCheiaTrocar(undefined, true);
   $("pePeriodo").onchange = () => peDefinir({ periodo: $("pePeriodo").value });
   $("btnPeMapa").onclick = () => { peFechar(); domAbrir(typeof editalAtual !== "undefined" ? editalAtual : ""); };

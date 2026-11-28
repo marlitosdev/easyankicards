@@ -341,7 +341,7 @@ function hubPintarAgenda() {
   if (!linhas.length) {
     /* (19.215.0) semana vazia: o Domínio não pode ler a lista da pintura anterior */
     hubUltimaAgenda = hubUltimaAgenda || { previsto: {}, metaMin: 0, dias: hubPref("dias", 5) };
-    Object.assign(hubUltimaAgenda, { itens: [], nHoje: 0, minHoje: 0, semanaDe, editais: ativos.map((e) => String(e.id)) });
+    Object.assign(hubUltimaAgenda, { itens: [], nHoje: 0, minHoje: 0, atraso: null, semanaDe, editais: ativos.map((e) => String(e.id)) });
     hubPortasPintar();
     const p = document.createElement("div");
     p.className = "ed-caixa-sub";
@@ -713,7 +713,20 @@ function hubPintarAgenda() {
   hubUltimaAgenda.minHoje = linhas.slice(0, nHoje).reduce((s2, i) => s2 + (Number(edMinSemana(i)) || 0), 0);
   hubUltimaAgenda.semanaDe = semanaDe;
   hubUltimaAgenda.editais = ativos.map((e) => String(e.id));
+  hubUltimaAgenda.atraso = hubTrilhaAtraso(SS, typeof edDiario !== "undefined" ? edDiario : [], hojeHub, hubAgendaDesde(ativos));
   hubPortasPintar();
+  /* (19.217.0) a trilha atrasada, dita logo abaixo dos dias (e na porta) */
+  const atr = hubUltimaAgenda.atraso;
+  if (atr) {
+    const al = document.createElement("div");
+    al.className = "ed-ag-atraso";
+    al.id = "hubTrilhaAtraso";
+    al.setAttribute("role", "status");
+    al.textContent = t("hub_trilha_atraso", { h: horasTexto(atr.min) })
+      + (atr.fora ? " " + t("hub_trilha_atraso_fora", { f: horasTexto(atr.fora) }) : "");
+    al.title = t("hub_trilha_atraso_tip", { e: horasTexto(atr.esperado), n: horasTexto(atr.naTrilha) });
+    cx.append(al);
+  }
   /* (19.216.0) O ESTUDO FORA DA TRILHA, dito na trilha: o que foi registrado hoje de tópicos que não estavam na agenda
    * (pelos pontos fracos, pelo painel, adiantando a semana seguinte) já conta na meta — sem esta linha, a cota de hoje
    * encolhia sem explicação */
@@ -3247,18 +3260,184 @@ function hubPortasPintar() {
   res.fracos = partes.length ? partes.join(" · ") : t("portas_fracos_nada");
   const rf = document.getElementById("portaFracosRes");
   if (rf) rf.textContent = res.fracos;
-  const na = edAbaAtual === "agenda";
-  const bt = document.getElementById("btnPortaTrilha");
-  if (bt) { bt.classList.toggle("ed-porta-on", na); bt.setAttribute("aria-pressed", na ? "true" : "false"); }
+  /* (19.217.0) a trilha atrasada também se diz na porta */
+  res.atraso = (ag && ag.atraso) || null;
+  if (rt && res.atraso) rt.textContent = res.trilha + " · " + t("portas_trilha_atraso", { h: horasTexto(res.atraso.min) });
+  /* a vista que sobrou vazia (a volta foi dispensada noutra tela) não segura a aba escondida */
+  portaVistaConferir();
+  const pv = portaVistaAtual();
+  const marca = { btnPortaTrilha: !pv && edAbaAtual === "agenda", btnPortaFracos: pv === "fracos", btnPortaPano: pv === "pano" };
+  Object.keys(marca).forEach((id) => {
+    const b = document.getElementById(id);
+    if (b) { b.classList.toggle("ed-porta-on", marca[id]); b.setAttribute("aria-pressed", marca[id] ? "true" : "false"); }
+  });
   return res;
 }
 function hubPortaFracos() {
   if (typeof domAbrir !== "function") return;
+  portaVistaArmar("fracos");
   domAbrir(typeof editalAtual !== "undefined" ? editalAtual : "", "", { aba: "prior" });
 }
 function hubPortaPano() {
-  if (typeof peAbrir === "function" && document.getElementById("dlgPainel")) peAbrir();
+  if (typeof peAbrir === "function" && document.getElementById("dlgPainel")) { portaVistaArmar("pano"); peAbrir(); }
   else if (typeof domAbrir === "function") domAbrir(typeof editalAtual !== "undefined" ? editalAtual : "");
+}
+
+/* (19.217.0) AS PORTAS ABREM DENTRO DA ABA.
+ * Na fase 1, "Pontos fracos" e "Panorama da prova" abriam o Domínio e o Painel como janela por cima: portas que não eram
+ * abas. Agora a janela muda de lugar: vai para #edPortaVista, logo abaixo das abas, aberta sem ser modal (show, não
+ * showModal), e a agenda, o plano e o diagnóstico saem de vista enquanto ela está ali. Continua sendo o mesmo <dialog>,
+ * com os mesmos botões, atalhos e "voltar": quando ela dá lugar a outra janela (a ficha, as questões), a volta armada a
+ * traz de novo para cá. Quem decide é abrirModal (app.js), que pergunta a portaVistaAbrir antes de abrir como janela.
+ * Aberto por outro caminho (a biblioteca, o botão "Mapa" do Painel), o Domínio continua sendo a janela de sempre. */
+let portaVista = null;  /* { porta: "fracos" | "pano", dlg: id do <dialog>, desde: ms, casa: { pai, prox } } */
+const PORTA_DLG = { fracos: "dlgDominio", pano: "dlgPainel" };
+
+function portaVistaAtual() { return portaVista ? portaVista.porta : ""; }
+
+/* a porta tocada: a próxima abertura do diálogo dela vai para dentro da aba */
+function portaVistaArmar(porta) {
+  if (!PORTA_DLG[porta]) return null;
+  if (portaVista && portaVista.porta !== porta) portaVistaSoltar();
+  if (!portaVista) portaVista = { porta, dlg: PORTA_DLG[porta], desde: Date.now(), casa: null };
+  return portaVista;
+}
+
+/* chamado por abrirModal: true quando o diálogo abriu dentro da aba (então não abre como janela) */
+function portaVistaAbrir(d) {
+  if (!portaVista || !d || d.id !== portaVista.dlg) return false;
+  const cx = document.getElementById("edPortaVista");
+  const sec = document.getElementById("secEdital");
+  const noEdital = typeof modoAtual === "undefined" || modoAtual === "edital";
+  if (!cx || !sec || !noEdital || !edAberto()) { portaVistaSoltar(); return false; }
+  if (d.parentNode !== cx) {
+    if (!portaVista.casa) portaVista.casa = { pai: d.parentNode, prox: d.nextSibling };
+    try { d.remove(); } catch (e) {}
+    cx.appendChild(d);
+  }
+  d.classList.add("dlg-encaixado");
+  try { if (!d.open) d.show(); } catch (e) {}
+  cx.hidden = false;
+  if (sec.setAttribute) sec.setAttribute("data-porta", portaVista.porta);
+  try { edAbaAplicar(); } catch (e) {}
+  return true;
+}
+
+/* fecha a vista: o diálogo volta para o lugar dele (fechado) e a aba de antes reaparece */
+function portaVistaSoltar() {
+  const v = portaVista;
+  portaVista = null;
+  const sec = document.getElementById("secEdital");
+  if (sec && sec.removeAttribute) sec.removeAttribute("data-porta");
+  const cx = document.getElementById("edPortaVista");
+  if (cx) cx.hidden = true;
+  const d = v ? document.getElementById(v.dlg) : null;
+  if (d) {
+    try { if (d.open) d.close(); } catch (e) {}
+    d.classList.remove("dlg-encaixado");
+    const casa = v.casa;
+    const pai = casa ? (casa.pai || document.body) : null;
+    if (pai && d.parentNode !== pai) {
+      try { d.remove(); } catch (e) {}
+      if (casa.prox && casa.prox.parentNode === pai) pai.insertBefore(d, casa.prox);
+      else pai.appendChild(d);
+    }
+  }
+  if (v) { try { edAbaAplicar(); } catch (e) {} }
+  return !!v;
+}
+/* o ✕ do Domínio e do Painel: dentro da aba, fechar é voltar para a aba */
+function portaVistaSoltarSe(id) {
+  if (!portaVista || portaVista.dlg !== id) return false;
+  portaVistaSoltar();
+  return true;
+}
+/* fechou: se foi para dar lugar a outra janela (a volta dele está armada), a vista continua sua e ele volta aqui */
+function portaVistaFechou(d) {
+  if (!portaVista || !d || d.id !== portaVista.dlg || d.open) return false;
+  if (portaVistaArmada(d.id)) return false;
+  portaVistaSoltar();
+  return true;
+}
+function portaVistaArmada(id) {
+  return typeof voltarPilha !== "undefined" && Array.isArray(voltarPilha) && voltarPilha.some((x) => x && x.painel === id);
+}
+/* a vista fechada, sem volta armada para ela, não esconde mais nada */
+function portaVistaConferir() {
+  if (!portaVista) return false;
+  const d = document.getElementById(portaVista.dlg);
+  if (d && d.open) return false;
+  if (portaVistaArmada(portaVista.dlg)) return false;
+  portaVistaSoltar();
+  return true;
+}
+/* Esc dentro da aba: o diálogo sem modal não recebe "cancel"; o Esc que o Domínio já tratou (a busca, o detalhe) fica lá */
+function portaVistaTecla(ev) {
+  if (!ev || ev.key !== "Escape" || ev.defaultPrevented || !portaVista) return false;
+  const d = document.getElementById(portaVista.dlg);
+  if (!d || !d.open) return false;
+  let ce = null;
+  try { ce = new Event("cancel", { cancelable: true }); } catch (e) { ce = null; }
+  if (ce && d.dispatchEvent) { d.dispatchEvent(ce); if (ce.defaultPrevented) return false; }
+  portaVistaSoltar();
+  return true;
+}
+
+/* (19.217.0) AS QUESTÕES DOS PONTOS FRACOS ENTRAM NA META. O tempo de uma sessão de questões só conta se for registrado;
+ * fechada sem registrar, meia hora de questões abertas pelo Domínio sumia da semana. Ao fechar uma sessão aberta pelas
+ * portas (respondida, ainda não lançada), o app oferece o registro, uma vez por sessão. Quem registra é o mesmo
+ * "Registrar estudo" da sessão (qsUiRegistrarEstudo), que já cuida de tópico misturado e do tempo ativo. */
+let portaQsOfertada = "";
+async function portaQsOferecer() {
+  if (!portaVista) return false;
+  const s = typeof qsSessaoAtual === "function" ? qsSessaoAtual() : null;
+  if (!s || !(s.respondidas || []).length || s.registrada) return false;
+  const comecou = new Date(s.comecou).getTime();
+  if (portaVista.desde && comecou && comecou < portaVista.desde - 1000) return false;
+  if (portaQsOfertada === s.comecou) return false;
+  portaQsOfertada = s.comecou;
+  const ta = typeof qsTempoAtivo === "function" ? qsTempoAtivo(s) : { min: 0 };
+  const min = Math.max(1, Math.min(240, Number(ta.min) || 0));
+  try { reg("PORTAS", "sessão de questões das portas fechada sem registro", s.respondidas.length + " respondidas · " + min + " min"); } catch (e) {}
+  const r = await uiEscolha(t("portas_qs_reg", { n: s.respondidas.length, h: horasTexto(min) }), [
+    { valor: "reg", rot: t("portas_qs_reg_sim"), classe: "btn-verde" },
+    { valor: "nao", rot: t("portas_qs_reg_nao") },
+  ]);
+  if (r !== "reg" || typeof qsUiRegistrarEstudo !== "function") return false;
+  await qsUiRegistrarEstudo();
+  return true;
+}
+
+/* (19.217.0) A TRILHA ATRASADA. O tempo fora da trilha conta na meta (19.216.0), e a cota de hoje encolhe com ele: quem
+ * estuda só pelos pontos fracos vê o medidor em dia e a trilha parada. O atraso é o que a trilha pedia até ontem (a meta
+ * repartida pelos dias de estudo que já passaram) menos o que foi feito nela (o tempo da semana até ontem, fora o
+ * registrado fora da trilha). Abaixo de meia hora não se diz nada. Os dias de antes de a agenda existir (desde: o
+ * edital ativo mais antigo foi criado nesta semana) não cobram nada: o edital criado no sábado não nasce atrasado. */
+const HUB_ATRASO_MIN = 30;
+function hubTrilhaAtraso(S, diario, hoje, desde) {
+  if (!S || !S.metaMin || !Array.isArray(S.dias)) return null;
+  const estudo = S.dias.filter((d) => d.estudo);
+  const passados = estudo.filter((d) => d.iso < hoje && (!desde || d.iso >= desde)).length;
+  if (!estudo.length || !passados) return null;
+  const esperado = Math.round((S.metaMin / estudo.length) * passados);
+  const feitoAntes = S.dias.filter((d) => d.iso < hoje).reduce((a, d) => a + (Number(d.feitoMin) || 0), 0);
+  const ini = S.semana && S.semana.ini ? S.semana.ini : "";
+  const fora = (diario || []).reduce((a, x) => (x && x.ft && x.a !== "pendente" && x.d && x.d >= ini && x.d < hoje) ? a + (Number(x.m) || 0) : a, 0);
+  const naTrilha = Math.max(0, feitoAntes - fora);
+  const min = esperado - naTrilha;
+  if (min < HUB_ATRASO_MIN) return null;
+  return { min, fora: Math.min(fora, min), esperado, naTrilha };
+}
+/* o dia (local) em que o edital ativo mais antigo foi criado; sem a data em algum deles, "" (a semana inteira vale) */
+function hubAgendaDesde(eds) {
+  let menor = "";
+  for (const e of (eds || [])) {
+    const d = e && e.criado ? new Date(e.criado) : null;
+    if (!d || isNaN(d.getTime())) return "";
+    const iso = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+    if (!menor || iso < menor) menor = iso;
+  }
+  return menor;
 }
 
 function edAbaAplicar() {
@@ -3268,12 +3447,14 @@ function edAbaAplicar() {
   const sec = document.getElementById("secEdital");
   if (sec && sec.setAttribute) sec.setAttribute("data-aba", edAbaAtual);
   const ids = { agenda: "btnEdAbaAgenda", plano: "btnEdAbaPlano", diag: "btnEdAbaDiag" };
+  /* (19.217.0) com o Domínio ou o Painel dentro da aba, nenhuma das três abas está à vista */
+  const comVista = !!portaVista;
   ED_ABAS.forEach((a) => {
     const b = document.getElementById(ids[a]);
     if (!b) return;
-    const sim = a === edAbaAtual;
+    const sim = a === edAbaAtual && !comVista;
     b.setAttribute("aria-selected", sim ? "true" : "false");
-    b.tabIndex = sim ? 0 : -1;
+    b.tabIndex = a === edAbaAtual ? 0 : -1;
   });
   const bp = document.getElementById("btnEdAbaPlano");
   if (bp) {
@@ -3299,6 +3480,8 @@ function edAbaAplicar() {
   if (ba) ba.title = t("ed_aba_agenda_tip");
 }
 function edAbaDefinir(aba, opc) {
+  /* (19.217.0) tocar numa aba (ou na porta da trilha) fecha o Domínio ou o Painel que estava dentro da aba */
+  portaVistaSoltar();
   edAbaAtual = ED_ABAS.indexOf(aba) >= 0 ? aba : "agenda";
   edAbaAplicar();
   try { reg("EDITAL", "aba", edAbaAtual); } catch (e) {}
@@ -3372,6 +3555,13 @@ function hubIniciar() {
   if (pFr) pFr.onclick = () => hubPortaFracos();
   const pPa = document.getElementById("btnPortaPano");
   if (pPa) pPa.onclick = () => hubPortaPano();
+  /* (19.217.0) a vista dentro da aba: o fechar (e o Esc) do Domínio e do Painel, e a oferta de registrar as questões */
+  ["dlgDominio", "dlgPainel"].forEach((id) => {
+    const d = document.getElementById(id);
+    if (d && d.addEventListener) d.addEventListener("close", () => { try { portaVistaFechou(d); } catch (e) {} });
+  });
+  const pv = document.getElementById("edPortaVista");
+  if (pv && pv.addEventListener) pv.addEventListener("keydown", (ev) => { try { portaVistaTecla(ev); } catch (e) {} });
   const dd = document.getElementById("btnEdDiagDominio");
   if (dd) dd.onclick = () => { if (typeof domAbrir === "function") domAbrir(typeof editalAtual !== "undefined" ? editalAtual : ""); };
   const nc = document.getElementById("btnEdNovoCriar");

@@ -58,8 +58,10 @@ const DOM_CH_CHEIA = "eac_dom_cheia";
 let domCheia = false;
 function domCheiaPreferida() { try { return localStorage.getItem(DOM_CH_CHEIA) !== "0"; } catch (e) { return true; } }
 function domCheiaTrocar(sim, lembrar) {
-  domCheia = sim === undefined ? !domCheia : !!sim;
   const dlg = $("dlgDominio");
+  /* (19.217.0) dentro da aba não há tela cheia (o botão nem aparece) */
+  if (dlg && dlg.classList.contains("dlg-encaixado")) { sim = false; lembrar = false; }
+  domCheia = sim === undefined ? !domCheia : !!sim;
   if (dlg) dlg.classList.toggle("dom-cheia", domCheia);
   const b = $("btnDomCheia");
   if (b) { b.textContent = t(domCheia ? "dom_cheia_sair" : "dom_cheia"); b.setAttribute("aria-pressed", String(domCheia)); }
@@ -1285,7 +1287,8 @@ function domAbrir(editalId, disciplina, opc) {
 if (typeof document !== "undefined" && $("dlgDominio")) {
   $("btnGerDominio").onclick = () => domAbrir();
   $("btnEdDominio").onclick = () => domAbrir(editalAtual);
-  $("btnDomX").onclick = () => $("dlgDominio").close();
+  /* (19.217.0) dentro da aba (pela porta "Pontos fracos"), fechar é voltar para a aba */
+  $("btnDomX").onclick = () => { if (typeof portaVistaSoltarSe === "function" && portaVistaSoltarSe("dlgDominio")) return; $("dlgDominio").close(); };
   $("domEdital").onchange = () => { domEditalId = $("domEdital").value; $("domFase").value = "1"; domSel = null; domSelAuto = false; domDetAberto = false; domLimite = DOM_LINHAS; domPintar(); };
   /* (19.193.0) a busca (com uma pausa curta: não refaz a tela a cada letra), o teclado e o Esc do detalhe */
   if ($("domBusca")) $("domBusca").oninput = () => { try { clearTimeout(domBuscaT); } catch (e) {} domBuscaT = setTimeout(() => domBuscaDefinir($("domBusca").value), 150); };
