@@ -59,7 +59,8 @@ async function testes() {
     const ini = html.indexOf('id="leiGavExibir"');
     const corpo = html.slice(ini, html.indexOf("<!-- SÓ EDITÁVEL", ini));
     const linhas = corpo.split('<div class="lei-pop-linha">').slice(1);
-    ok(linhas.length === 3 && !/id="btnLeiCheia"/.test(corpo), "P3 (19.183.0) tres linhas (letra, janela, localizador): a tela cheia virou o ⛶ do canto: " + linhas.length);
+    /* (19.218.0) a quarta linha: o que as referências dizem, ao lado delas (as glosas) */
+    ok(linhas.length === 4 && /id="btnLeiGlosas"/.test(corpo) && !/id="btnLeiCheia"/.test(corpo), "P3 (19.183.0) linhas (letra, janela, localizador e, desde a 19.218.0, as glosas): a tela cheia virou o ⛶ do canto: " + linhas.length);
     ok(["btnLeiMenor", "btnLeiMaior", "btnLeiFonteReset", "leiFonteAtual"].every((id) => linhas[0].indexOf('id="' + id + '"') >= 0)
       && ["btnLeiJanelaMenos", "btnLeiJanelaMais", "leiJanelaNome"].every((id) => linhas[1].indexOf('id="' + id + '"') >= 0), "P3a cada controle na sua linha");
     ok(ouvintes(api) === base + 2, "P4 abrir registra os ouvintes de clique fora e de Esc: " + (ouvintes(api) - base));

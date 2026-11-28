@@ -940,13 +940,22 @@ dialog.fuga-dlg{width:min(680px,96vw);max-width:min(680px,96vw)}
 .fuga-chip{border-radius:var(--r-pilula);opacity:.65}
 .fuga-chip-on{opacity:1;border-color:var(--acao);color:var(--acao)}
 .fuga-chip-sep{color:var(--sutil)}
+/* (19.218.0) o ⓘ e o ⚙ flutuam sobre o palco (top e max-height vêm de fugaPainelPor); dentro do ⚙, dois grupos com nome */
+.fuga-flutua{position:absolute;left:var(--esp-4);right:var(--esp-4);z-index:5;margin:0;background:var(--panel);box-shadow:var(--sombra-2);overflow:auto;overscroll-behavior:contain}
+.fuga-flutua-cab{display:flex;align-items:center;justify-content:space-between;gap:var(--esp-2)}
+.fuga-opcoes-aj{margin:var(--esp-1) 0 0;line-height:1.45}
+.fuga-chips-grupo{display:flex;flex-wrap:wrap;align-items:center;gap:var(--esp-1) var(--esp-2);flex:1 1 100%}
+.fuga-chips-rot{flex:0 0 100%;font-size:var(--fs-1);font-weight:var(--peso-f);color:var(--sutil);text-transform:uppercase;letter-spacing:.04em}
+.fuga-chip-zero{border-style:dashed}
+.fuga-como-txt.fuga-flutua{cursor:pointer}
 /* (19.214.0) UMA ROLAGEM SÓ, e as ações sempre à vista: a janela é uma coluna (até 94dvh) em que só o meio rola; as
    bolinhas ficam presas no alto do meio, as ações do item presas embaixo. Era um max-height de 60vh com as ações no fim
    do cartão: um artigo longo escondia o "virar" atrás da barra de rolagem interna. */
-dialog.fuga-dlg[open]{display:flex;flex-direction:column;max-height:94dvh;overflow-y:auto}
+/* (19.218.0) uma rolagem só: a janela não rola (overflow hidden), quem rola é o palco */
+dialog.fuga-dlg[open]{display:flex;flex-direction:column;max-height:94dvh;overflow:hidden;position:fixed}
 dialog.fuga-dlg[open] > *{flex:0 0 auto}
 dialog.fuga-dlg[open] > .fuga-palco{flex:1 1 auto}
-.fuga-palco{min-height:180px;overflow:auto;overscroll-behavior:contain}
+.fuga-palco{min-height:min(180px,30dvh);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--sutil) 55%,transparent) transparent;scrollbar-gutter:stable}
 .fuga-palco > .fuga-passos{position:sticky;top:0;z-index:2;margin:0;padding:var(--esp-1) 0 var(--esp-2);background:var(--panel)}
 .fuga-item > .fuga-acoes,.fuga-palco > .fuga-acoes,.fuga-palco > .fuga-notas,.fuga-palco > .fuga-feito{position:sticky;bottom:0;z-index:1;
   padding-bottom:var(--esp-1);background:linear-gradient(to top, var(--panel) 85%, transparent)}
@@ -2297,6 +2306,14 @@ dialog.lb-dlg.lb-cheia[open]{width:100vw;max-width:100vw;height:100vh;height:100
 /* A NOTA DA CITAÇÃO (v18.31.0): discreta, ao lado do link; inteira no balão */
 .cit-nota{font-size:.8em;color:var(--sutil);margin-left:4px;padding:0 6px;border:1px dashed var(--borda);border-radius:6px;cursor:pointer;white-space:normal}
 .cit-nota:hover{border-style:solid}
+/* (19.218.0) o gancho do texto da lei (sem nota sua), e as glosas do leitor de lei seca: em itálico e sem borda, para
+   não passar por nota; o texto vem de data-glosa (::after), fora do texto do documento */
+.cit-gancho,.lei-glosa{font-size:.8em;font-style:italic;color:var(--sutil);margin-left:var(--esp-1);padding:0 var(--esp-1);border-radius:var(--r-p);
+  background:color-mix(in srgb,var(--sutil) 10%,transparent);cursor:pointer;white-space:normal}
+.cit-gancho::after,.lei-glosa::after{content:attr(data-glosa)}
+.cit-gancho:hover,.lei-glosa:hover{color:var(--texto)}
+.car-lei-link + .cit-gancho{color:inherit;opacity:.75}
+.lei-glosa.lei-glosa-nota{font-style:normal;border:1px dashed var(--borda)}
 .car-lei-link + .cit-nota{color:inherit;opacity:.75}
 .lei-cita-nota{border:1px solid var(--borda);border-radius:8px;padding:6px 8px;margin:0 0 8px}
 .lei-cita-nota-ver{display:flex;gap:8px;align-items:flex-start;justify-content:space-between}
@@ -9021,7 +9038,7 @@ dialog.ui-modal.mat-ficha-dlg[open]{display:flex;flex-direction:column;overflow-
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.217.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.218.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>
@@ -10988,8 +11005,16 @@ dialog.ui-modal.mat-ficha-dlg[open]{display:flex;flex-direction:column;overflow-
     </span>
   </div>
   <div class="fuga-trilho" aria-hidden="true"><span id="fugaTrilho"></span></div>
-  <div class="nota fuga-painel fuga-como-txt" id="fugaComo" data-i18n="fuga_como_txt" hidden></div>
-  <div class="fuga-painel" id="fugaOpcoes" hidden><div class="fuga-chips" id="fugaChips"></div></div>
+  <!-- (19.218.0) o ⓘ e o ⚙ flutuam por cima do palco (não empurram mais o cartão para uma janelinha com barra própria) -->
+  <div class="nota fuga-painel fuga-flutua fuga-como-txt" id="fugaComo" data-i18n="fuga_como_txt" hidden></div>
+  <div class="fuga-painel fuga-flutua" id="fugaOpcoes" role="group" aria-labelledby="fugaOpcoesTit" hidden>
+    <div class="fuga-flutua-cab">
+      <b id="fugaOpcoesTit" data-i18n="fuga_opcoes_tit"></b>
+      <button type="button" class="btn-min btn-min-ok" id="btnFugaOpcoesOk" data-i18n="fuga_opcoes_ok"></button>
+    </div>
+    <p class="nota fuga-opcoes-aj" data-i18n="fuga_opcoes_aj"></p>
+    <div class="fuga-chips" id="fugaChips"></div>
+  </div>
   <div id="fugaLista" class="fuga-palco"></div>
   <div class="dlg-rodape">
     <button class="btn-min" id="btnFugaOutros" data-i18n="fuga_outros" data-i18n-title="fuga_outros_tip"></button>
@@ -11963,6 +11988,11 @@ dialog.ui-modal.mat-ficha-dlg[open]{display:flex;flex-direction:column;overflow-
     <div class="lei-pop-linha">
     <span class="nota" data-i18n="lei_loc_rot"></span>
     <button class="btn-min" id="btnLeiLoc" data-i18n-title="lei_loc_aj"></button>
+    </div>
+    <!-- (19.218.0) ao lado de cada referência ("nos termos do art. 195", "o inciso V"), o que ela diz -->
+    <div class="lei-pop-linha">
+    <span class="nota" data-i18n="lei_glosas_rot"></span>
+    <button class="btn-min" id="btnLeiGlosas" data-i18n-title="lei_glosas_aj"></button>
     </div>
   </div>
 

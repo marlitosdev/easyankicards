@@ -2029,6 +2029,8 @@ function qsUiLeiLink(c, q, lista, doTopico) {
   const nota = alvo.lei && typeof leiNotaDe === "function"
     ? leiNotaDe(alvo.lei.id, c.num) : "";
   b._citNota = nota;
+  /* (19.218.0) sem nota, o gancho vem do próprio texto da lei (citNotaEl o mostra ao lado) */
+  if (!nota && alvo.lei && typeof leiGancho === "function") { try { b._citGancho = leiGancho(alvo.lei, c); } catch (e) {} }
   b.title = alvo.lei
     ? t("qs_lei_link_ir", { l: alvo.lei.nome, a: c.numCru }) + (nota ? " · " + nota : "")
     : (c.rotulo ? t("qs_lei_link_sem", { l: c.rotulo })

@@ -17,6 +17,13 @@
  *  D2. a frente mostra o selo do tribunal, a identificação, a meta e a pergunta, sem link de citação (o balão
  *      mostrava a tese antes de virar);
  *  D3. virado: o título (enunciado ou tese), a tese e "ver o resumo".
+ *
+ * (19.218.0) O CABEÇALHO ABERTO TRAVAVA A ROLAGEM: com o ⚙ aberto no fluxo, o cartão ficava numa janelinha com barra
+ * própria dentro de uma janela que também rolava.
+ *  B2. o ⓘ e o ⚙ flutuam (não empurram o palco); a janela não rola, só o palco; barra fina e com as cores do tema;
+ *  B2a. o ⚙ tem título, "Pronto", uma linha que explica e dois grupos com nome; o ligado leva ✓ e aria-pressed;
+ *  B2b. "Pronto", o Esc (cancel) e um toque fora fecham o painel, sem fechar a fuga;
+ *  B2c. a roda do mouse fora do palco rola o palco; dentro dele (ou do painel), o navegador cuida.
  * ===================================================================== */
 const fs = require("fs");
 const path = require("path");
@@ -169,6 +176,61 @@ async function testes() {
     ok(/\.fuga-palco > \.fuga-passos\{position:sticky;top:0/.test(html), "B1b as bolinhas ficam presas no alto");
     ok(/\.fuga-item > \.fuga-acoes,[^{]*\{position:sticky;bottom:0/.test(html), "B1c as ações do item ficam presas embaixo");
     ok(/<button class="btn-min" id="btnFugaOutros"/.test(html), "C1h no HTML, 'outros 5' é secundário");
+  }
+
+  {
+    /* B2: o cabeçalho flutua e uma rolagem só (19.218.0) */
+    const html = fs.readFileSync(path.join(__dirname, "..", "docs", "index.html"), "utf8");
+    ok(/\.fuga-flutua\{position:absolute;/.test(html) && /class="fuga-painel fuga-flutua" id="fugaOpcoes"/.test(html) && /fuga-flutua fuga-como-txt" id="fugaComo"/.test(html),
+      "B2 o ⓘ e o ⚙ flutuam por cima do palco (não o empurram)");
+    ok(/dialog\.fuga-dlg\[open\]\{[^}]*overflow:hidden/.test(html) && /\.fuga-palco\{[^}]*overflow:auto[^}]*scrollbar-width:thin[^}]*scrollbar-color:/.test(html),
+      "B2' a janela não rola (só o palco), e a barra do palco é fina e da cor do tema");
+    const { api } = rodar();
+    const c = { tipo: "cartao", id: "cB2", disciplina: "Tributário", topico: "IBS", frente: "pergunta", verso: "resposta", peso: 1 };
+    api.fugaAbrir({ fontes: vazio({ cartoes: [c] }), disc: "", rnd: () => 0 });
+    api.$("btnFugaOpcoes").onclick();
+    const op = api.$("fugaOpcoes");
+    const txt = (el) => String((el && el.textContent) || "");
+    const achar = (raiz, f2, acc) => { const out = acc || []; if (!raiz) return out; Array.from(raiz.children || []).forEach((x) => { if (f2(x)) out.push(x); achar(x, f2, out); }); return out; };
+    const grupos = achar(api.$("fugaChips"), (x) => /fuga-chips-grupo/.test(x.className || ""));
+    const rot = (g) => txt(achar(g, (x) => /fuga-chips-rot/.test(x.className || ""))[0]);
+    ok(op.hidden === false && !!api.$("btnFugaOpcoesOk") && grupos.length === 2 && rot(grupos[0]) === api.t("fuga_chips_fontes") && rot(grupos[1]) === api.t("fuga_chips_dur"),
+      "B2a o ⚙ tem 'Pronto' e dois grupos com nome: " + grupos.map(rot).join(" | "));
+    const ch = api.$("btnFugaF_cartoes");
+    ok(/^✓ /.test(txt(ch)) && ch.getAttribute("aria-pressed") === "true" && /\(1\)/.test(txt(ch)), "B2a' a fonte ligada leva ✓ e diz quantos itens tem: " + txt(ch));
+    ok(/fuga-chip-zero/.test(api.$("btnFugaF_julgados").className) && api.$("btnFugaF_julgados").title.indexOf(api.t("fuga_f_zero")) >= 0, "B2a'' a fonte sem item avisa que está vazia");
+    ch.onclick();
+    ok(!/^✓/.test(txt(api.$("btnFugaF_cartoes"))) && api.$("btnFugaF_cartoes").getAttribute("aria-pressed") === "false", "B2a''' desligada, sem ✓");
+    api.$("btnFugaF_cartoes").onclick();
+    api.$("btnFugaOpcoesOk").onclick();
+    ok(op.hidden === true && api.$("dlgFuga").open === true && api.fugaPainelAberto() === false, "B2b 'Pronto' fecha o painel e a fuga continua");
+    const d = api.$("dlgFuga");
+    const disparar = (tipo, ev) => ((d._ouv && d._ouv[tipo]) || []).forEach((fn) => fn(ev));
+    api.$("btnFugaOpcoes").onclick();
+    let prevenido = false;
+    disparar("cancel", { preventDefault: () => { prevenido = true; } });
+    ok(op.hidden === true && prevenido, "B2b' o Esc fecha o painel (e não a fuga)");
+    api.$("btnFugaOpcoes").onclick();
+    disparar("pointerdown", { target: api.$("fugaLista") });
+    ok(op.hidden === true, "B2b'' um toque fora do painel o fecha");
+    api.$("btnFugaOpcoes").onclick();
+    disparar("pointerdown", { target: { closest: (sel) => (/#fugaOpcoes/.test(sel) ? op : null) } });
+    ok(op.hidden === false, "B2b''' um toque dentro do painel não o fecha");
+    api.$("btnFugaComo").onclick();
+    ok(api.$("fugaComo").hidden === false && op.hidden === true, "B2b4 um painel por vez");
+    api.$("fugaComo").onclick();
+    ok(api.$("fugaComo").hidden === true, "B2b5 tocar no texto do ⓘ o fecha");
+    const palco = api.$("fugaLista");
+    palco.scrollBy = null;
+    palco.scrollTop = 0;
+    let pv = false;
+    const fora = api.fugaRodaNoPalco({ deltaY: 120, deltaMode: 0, target: { closest: () => null }, preventDefault: () => { pv = true; } });
+    ok(fora === true && pv && palco.scrollTop === 120, "B2c a roda do mouse no topo ou no rodapé rola o palco: " + palco.scrollTop);
+    const dentro = api.fugaRodaNoPalco({ deltaY: 120, target: { closest: () => palco }, preventDefault: () => {} });
+    ok(dentro === false && palco.scrollTop === 120, "B2c' dentro do palco, quem rola é o navegador");
+    api.fugaRodaNoPalco({ deltaY: 3, deltaMode: 1, target: { closest: () => null }, preventDefault: () => {} });
+    ok(palco.scrollTop === 168, "B2c'' rolagem em linhas (deltaMode 1) vira pixels: " + palco.scrollTop);
+    d.close();
   }
 
   return Object.assign(falhas, { quantas: n });

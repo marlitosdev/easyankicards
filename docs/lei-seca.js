@@ -5559,6 +5559,61 @@ function leiNotaDeEm(l, num) {
   return l.notasArtigos[leiNumNormal(num)] || "";
 }
 
+/* (19.218.0) O GANCHO DE UMA REFERÊNCIA — o que ela diz, numa linha, AO LADO dela.
+ * Quem lê uma lei longa tropeça em "nos termos do art. 195", "ressalvado o inciso V", "art. 149-B, II, da CF" e tem de
+ * voltar (ou abrir a prévia) para lembrar do que se trata. O gancho responde ali mesmo: a NOTA que a pessoa escreveu
+ * para o artigo, se houver; sem nota, a primeira linha do próprio trecho citado ("II - imunidades"), limpa das
+ * remissões de redação ("(Incluído pela Emenda…)") e curta. Sem o artigo na biblioteca, nada (não se inventa). */
+let leiGanchoCache = new Map();
+function leiGanchoArtigos(l) {
+  const k = l.id + "|" + String(l.texto || "").length + "|" + Object.keys(l.alteracoes || {}).length;
+  let v = leiGanchoCache.get(k);
+  if (!v) {
+    v = new Map();
+    try { leiArtigosEfetivos(l).forEach((a) => { if (a && !v.has(a.num)) v.set(a.num, a); }); } catch (e) {}
+    if (leiGanchoCache.size > 8) leiGanchoCache.clear();
+    leiGanchoCache.set(k, v);
+  }
+  return v;
+}
+function leiGanchoLimpar(s) {
+  return String(s == null ? "" : s)
+    .replace(/==[!?§*~@]?/g, "")
+    .replace(/\(\s*(?:Inclu[íi]d|Reda[çc][ãa]o\s+dada|Vide|Acrescid|Renumerad|Vig[êe]ncia|Regulamento|Promulga|Revogad|Vetad|Produ[çc][ãa]o\s+de\s+efeito)[^)]*\)/gi, "")
+    .replace(/\s+/g, " ").trim()
+    .replace(/^([IVXLCDM]+)\s*[-–—]\s*/, "$1 – ")
+    .replace(/[\s;:,]+$/, "");
+}
+function leiGanchoCortar(s, max) {
+  const m = max || 70;
+  const x = String(s || "");
+  if (x.length <= m) return x;
+  const corte = x.slice(0, m - 1);
+  const esp = corte.lastIndexOf(" ");
+  return (esp > m * 0.6 ? corte.slice(0, esp) : corte).replace(/[\s,;:.]+$/, "") + "…";
+}
+/* { de: "nota" | "lei", texto } ou null. sub: a citação (num, incisos, paragrafos, alineas) */
+function leiGancho(l, sub, max) {
+  if (!l || !sub || !sub.num) return null;
+  const nota = leiNotaDeEm(l, sub.num);
+  if (nota) return { de: "nota", texto: nota };
+  const art = leiGanchoArtigos(l).get(sub.num);
+  if (!art || !art.texto || art.revogado) return null;
+  const linhas = String(art.texto).split("\n");
+  let un = [];
+  try { un = leiAcharUnidades(art.texto, sub) || []; } catch (e) { un = []; }
+  let txt = "";
+  if (un.length) {
+    /* a primeira linha de cada parte citada (o inciso, não as alíneas dele); duas no máximo */
+    txt = un.slice(0, 2).map((u) => leiGanchoLimpar(linhas[u.linha])).filter(Boolean).join(" · ");
+  } else {
+    const primeira = linhas.find((x) => String(x).trim()) || "";
+    txt = leiGanchoLimpar(primeira).replace(/^Art\.?\s*[\dº°ª]+(?:[-–][A-Z]{1,2})?\s*[º°ª]?\s*[.\-–]?\s*/i, "");
+  }
+  if (!txt) return null;
+  return { de: "lei", texto: leiGanchoCortar(txt, max || 70) };
+}
+
 /* (v18.83.0) "JÁ VI ESTE ARTIGO" — marcado à mão (ou pela fila dos nunca vistos), no próprio registro da lei, como as notas */
 function leiArtigoVistoMarcar(idLei, num, sim) {
   const l = leiDe(idLei);

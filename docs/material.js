@@ -1906,6 +1906,8 @@ function matCitLink(c, ctx) {
   /* (v18.49.0) o vínculo é SEU: dito no balão, além do 🔗 do CSS */
   if (c.permanente) b.title += " · " + t(c.soTopico ? "cit_perm_tip_topico" : "cit_perm_tip_tudo");
   b._citNota = nota;
+  /* (19.218.0) sem nota, o gancho vem do próprio texto da lei (o trecho citado, numa linha) */
+  if (!nota && alvo.lei && typeof leiGancho === "function") { try { b._citGancho = leiGancho(alvo.lei, c); } catch (e) {} }
   b.onclick = (ev) => {
     if (ev && ev.stopPropagation) ev.stopPropagation();
     citIr(c, b, ctx);
@@ -1921,12 +1923,28 @@ function citNotasVisiveis() {
 }
 function citNotaEl(link) {
   const nota = link && link._citNota;
-  if (!nota || !citNotasVisiveis()) return null;
+  const g = link && link._citGancho;
+  if ((!nota && !(g && g.texto)) || !citNotasVisiveis()) return null;
   const s = document.createElement("span");
-  s.className = "cit-nota";
-  s.textContent = "📝 " + (nota.length > 70 ? nota.slice(0, 69) + "…" : nota);
-  s.title = t("cit_nota_tit", { n: nota });
-  s.onclick = (ev) => { if (ev && ev.stopPropagation) ev.stopPropagation(); if (link.onclick) link.onclick(ev || {}); };
+  if (nota) {
+    s.className = "cit-nota";
+    s.textContent = "📝 " + (nota.length > 70 ? nota.slice(0, 69) + "…" : nota);
+    s.title = t("cit_nota_tit", { n: nota });
+    s.onclick = (ev) => { if (ev && ev.stopPropagation) ev.stopPropagation(); if (link.onclick) link.onclick(ev || {}); };
+    return s;
+  }
+  /* (19.218.0) SEM NOTA, O TRECHO DA LEI: "≈ II – imunidades", em itálico, para saber do que se trata sem abrir. Tocar
+   * abre a prévia já com a caixa da nota, para trocar o trecho pela sua frase. */
+  /* o texto vem do CSS (::after, data-glosa): ele aparece, mas não entra no texto do resumo — copiar, buscar e grifar
+   * continuam vendo só o que foi escrito */
+  s.className = "cit-gancho";
+  s.setAttribute("data-glosa", "≈ " + g.texto);
+  s.title = t("cit_gancho_tit", { n: g.texto });
+  s.onclick = (ev) => {
+    if (ev && ev.stopPropagation) ev.stopPropagation();
+    if (link.onclick) link.onclick(ev || {});
+    try { const d = document.getElementById("dlgLeiCitaPreview"); if (d && d.open && typeof leiCitaNotaEditar === "function") leiCitaNotaEditar(); } catch (e) {}
+  };
   return s;
 }
 

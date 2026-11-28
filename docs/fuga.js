@@ -907,7 +907,45 @@ function fugaPainel(qual) {
     if (b && b.setAttribute) b.setAttribute("aria-expanded", abre ? "true" : "false");
     if (b && b.classList) b.classList.toggle("fuga-redondo-on", !!abre);
   });
+  fugaPainelPor();
   return qual;
+}
+/* (19.218.0) O PAINEL FLUTUA. Aberto no fluxo, o ⚙ (sete fontes e a duração) empurrava o palco para baixo e o cartão
+ * ficava numa janelinha de 180 px com a sua própria barra de rolagem, dentro de uma janela que também rolava: duas
+ * barras, e a roda do mouse fora do cartão não fazia nada. Agora o ⓘ e o ⚙ abrem POR CIMA do palco, logo abaixo do
+ * trilho do relógio, com altura limitada e rolagem própria; o cartão continua do mesmo tamanho. Fecham pelo botão de
+ * novo, por "Pronto", pelo Esc ou por um toque fora deles. */
+function fugaPainelPor() {
+  if (typeof document === "undefined") return;
+  const dlg = document.getElementById("dlgFuga");
+  const tr = dlg && dlg.querySelector ? dlg.querySelector(".fuga-trilho") : null;
+  ["fugaComo", "fugaOpcoes"].forEach((id) => {
+    const el = document.getElementById(id);
+    if (!el || el.hidden || !el.style) return;
+    const topo = tr ? (Number(tr.offsetTop) || 0) + (Number(tr.offsetHeight) || 0) : 0;
+    el.style.top = topo + "px";
+    const alto = (Number(dlg && dlg.clientHeight) || 0) - topo - 12;
+    if (alto > 0) el.style.maxHeight = alto + "px";
+  });
+}
+function fugaPainelAberto() {
+  if (typeof document === "undefined") return false;
+  return ["fugaComo", "fugaOpcoes"].some((id) => { const e = document.getElementById(id); return !!(e && e.hidden === false); });
+}
+/* (19.218.0) UMA ROLAGEM SÓ: a janela não rola, quem rola é o palco. A roda do mouse em qualquer ponto da janela (o
+ * topo, o trilho, o rodapé) rola o palco — antes, fora do cartão ela não fazia nada. */
+function fugaRodaNoPalco(e) {
+  if (!e || e.ctrlKey || typeof document === "undefined") return false;
+  const palco = document.getElementById("fugaLista");
+  if (!palco) return false;
+  const alvo = e.target;
+  if (alvo && alvo.closest && alvo.closest("#fugaLista,#fugaComo,#fugaOpcoes")) return false;
+  const dy = (Number(e.deltaY) || 0) * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? (palco.clientHeight || 400) : 1);
+  if (!dy) return false;
+  if (palco.scrollBy) palco.scrollBy({ top: dy, left: 0 });
+  else palco.scrollTop = (palco.scrollTop || 0) + dy;
+  if (e.preventDefault) e.preventDefault();
+  return true;
 }
 /* AS BOLINHAS DA RODADA: dizem que há outros itens sem uma palavra. A atual em destaque; as respondidas com a cor do
  * resultado; tocar numa ainda sem resposta leva a ela. */
@@ -1044,23 +1082,36 @@ function fugaChipsPintar() {
   cx.innerHTML = "";
   const p = fugaPref();
   const F = fugaS && fugaS.fontes;
+  /* (19.218.0) DOIS GRUPOS COM NOME. Eram nove pílulas soltas, com um "·" separando as fontes da duração, e ligado e
+   * desligado diferiam só pela opacidade: não se via o que era cada uma nem o que estava valendo. Agora "De onde vêm os
+   * itens" e "Duração", cada um com o seu rótulo, e o ligado leva ✓. A fonte sem item agora diz que está vazia. */
+  const grupo = (rot) => {
+    const g = fugaEl("div", "fuga-chips-grupo");
+    g.append(fugaEl("span", "fuga-chips-rot", rot));
+    cx.append(g);
+    return g;
+  };
+  const gF = grupo(t("fuga_chips_fontes"));
   Object.keys(FUGA_FONTES).forEach((k) => {
     const n = F ? FUGA_FONTES[k].reduce((s, tp) => s + ((F[{ cartao: "cartoes", questao: "questoes", artigo: "artigos", prazo: "prazos", julgado: "julgados", marca: "marcas", mapa: "mapa", dica: "dicas" }[tp]] || []).length), 0) : null;
-    const b = fugaBt(t("fuga_f_" + k) + (n != null ? " (" + n + ")" : ""), () => {
+    const on = !!p.fontes[k];
+    const b = fugaBt((on ? "✓ " : "") + t("fuga_f_" + k) + (n != null ? " (" + n + ")" : ""), () => {
       fugaPrefDefinir({ fontes: { [k]: !fugaPref().fontes[k] } }); fugaChipsPintar();
       /* (19.194.0) com a fuga vazia, ligar uma fonte já sorteia */
       if (fugaS && fugaS.fase === "vazio") fugaNovaRodada();
     },
-      "fuga-chip" + (p.fontes[k] ? " fuga-chip-on" : ""), "btnFugaF_" + k, t("fuga_f_tip"));
-    b.setAttribute && b.setAttribute("aria-pressed", p.fontes[k] ? "true" : "false");
-    cx.append(b);
+      "fuga-chip" + (on ? " fuga-chip-on" : "") + (n === 0 ? " fuga-chip-zero" : ""), "btnFugaF_" + k,
+      t(on ? "fuga_f_tip_on" : "fuga_f_tip_off") + (n === 0 ? " " + t("fuga_f_zero") : ""));
+    b.setAttribute && b.setAttribute("aria-pressed", on ? "true" : "false");
+    gF.append(b);
   });
-  const sep = fugaEl("span", "fuga-chip-sep", "·");
-  cx.append(sep);
+  const gD = grupo(t("fuga_chips_dur"));
   [3, 5].forEach((m) => {
-    const b = fugaBt(t("fuga_min", { m }), () => { fugaPrefDefinir({ min: m }); if (fugaS) { fugaS.min = m; fugaFim = Date.now() + m * 60 * 1000; fugaTique(); try { if (!fugaRelogio) fugaRelogio = setInterval(fugaTique, 1000); } catch (e) {} } fugaChipsPintar(); },
-      "fuga-chip" + (p.min === m ? " fuga-chip-on" : ""), "btnFugaMin_" + m, t("fuga_min_tip"));
-    cx.append(b);
+    const on = p.min === m;
+    const b = fugaBt((on ? "✓ " : "") + t("fuga_min", { m }), () => { fugaPrefDefinir({ min: m }); if (fugaS) { fugaS.min = m; fugaFim = Date.now() + m * 60 * 1000; fugaTique(); try { if (!fugaRelogio) fugaRelogio = setInterval(fugaTique, 1000); } catch (e) {} } fugaChipsPintar(); },
+      "fuga-chip" + (on ? " fuga-chip-on" : ""), "btnFugaMin_" + m, t("fuga_min_tip"));
+    b.setAttribute && b.setAttribute("aria-pressed", on ? "true" : "false");
+    gD.append(b);
   });
 }
 /* (19.189.0) O QUE A FUGA REGISTROU: as notas de cartão (agenda), as respostas de questão (histórico) e os cartões
@@ -1369,8 +1420,22 @@ function fugaPintarResumo(box, S) {
     liga("btnFugaOpcoes", () => fugaPainel("fugaOpcoes"));
     liga("btnFugaFechar", () => fugaFechar());
     liga("btnFugaX", () => fugaFechar());
+    /* (19.218.0) os painéis flutuantes: "Pronto" fecha o ⚙; tocar no texto do ⓘ fecha o ⓘ */
+    liga("btnFugaOpcoesOk", () => fugaPainel(""));
+    liga("fugaComo", () => fugaPainel(""));
     /* teclas: espaço vira, S sabia, N não sabia, → próximo; nunca enquanto se digita */
     const d = document.getElementById("dlgFuga");
+    if (d && d.addEventListener) {
+      /* (19.218.0) com um painel aberto, o Esc fecha o painel (não a fuga); um toque fora dele também o fecha */
+      d.addEventListener("cancel", (e) => { if (fugaPainelAberto()) { if (e && e.preventDefault) e.preventDefault(); fugaPainel(""); } });
+      d.addEventListener("pointerdown", (e) => {
+        if (!fugaPainelAberto()) return;
+        const alvo = e && e.target;
+        if (alvo && alvo.closest && alvo.closest("#fugaComo,#fugaOpcoes,#btnFugaComo,#btnFugaOpcoes")) return;
+        fugaPainel("");
+      });
+      d.addEventListener("wheel", (e) => { try { fugaRodaNoPalco(e); } catch (x) {} }, { passive: false });
+    }
     /* (19.186.0) fechar por qualquer caminho encerra a fuga (o Esc não passa pelo "voltar ao estudo") */
     if (d && d.addEventListener) d.addEventListener("close", () => fugaAoFechar());
     if (d && d.addEventListener) d.addEventListener("keydown", (e) => {

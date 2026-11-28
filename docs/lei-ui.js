@@ -693,6 +693,24 @@ function leiLocDefinir(sim) {
   return sim;
 }
 
+/* (19.218.0) liga e desliga as glosas (a mesma chave da nota ao lado das citações no resumo) e redesenha a leitura */
+function leiGlosasDefinir(sim) {
+  const ligar = sim === undefined ? !(typeof citNotasVisiveis === "function" ? citNotasVisiveis() : true) : !!sim;
+  try { localStorage.setItem(typeof CIT_NOTAS_CHAVE !== "undefined" ? CIT_NOTAS_CHAVE : "eac_cit_notas", ligar ? "1" : "0"); } catch (e) {}
+  leiGlosasPintarBotao();
+  try { if (leiIdAtual) leiPintarLeitura(); } catch (e) {}
+  try { leiReg("leitura", ligar ? "glosas ligadas" : "glosas desligadas", ""); } catch (e) {}
+  return ligar;
+}
+function leiGlosasPintarBotao() {
+  const b = $("btnLeiGlosas");
+  if (!b) return;
+  const sim = typeof citNotasVisiveis === "function" ? citNotasVisiveis() : true;
+  b.textContent = t(sim ? "lei_glosas_on" : "lei_glosas_off");
+  b.setAttribute("aria-pressed", sim ? "true" : "false");
+  b.className = "btn-min" + (sim ? " btn-min-ok" : "");
+}
+
 function leiLocPintarBotao() {
   const b = $("btnLeiLoc");
   if (!b) return;
@@ -2407,6 +2425,8 @@ function leiPintarLeitura() {
      * sem sair da leitura atual (ver leiLigarCitacoesEm). */
     leiLigarCitacoesEm(corpo, a.num, false, l);
     try { leiRelativasResolver(corpo, a); } catch (e) {}
+    /* (19.218.0) ao lado de cada referência, o que ela diz (a nota ou o trecho): sem voltar no texto para lembrar */
+    try { leiGlosasPintar(corpo, l); } catch (e) {}
 
     bloco.append(cab);
     if (chips) bloco.append(chips);
@@ -3041,7 +3061,61 @@ function leiCitaLigarCitacoes(p, lei, art) {
     const c = b._cit;
     b.onclick = (ev) => { if (ev && ev.stopPropagation) ev.stopPropagation(); leiCitaSeguir(c); };
   });
+  /* (19.218.0) as referências de dentro da prévia também dizem o que são */
+  try { leiGlosasPintar(p, lei); } catch (e) {}
   return bts.length;
+}
+
+/* (19.218.0) AS GLOSAS DO LEITOR. Depois de desenhado um artigo (e resolvidas as referências soltas — "o inciso V" é o
+ * do § em que a frase está), cada link de referência ganha ao lado uma glosa curta: "📝 sua nota" ou "≈ o trecho
+ * citado". Uma vez por alvo em cada artigo: "art. 195" citado cinco vezes no mesmo artigo não ganha cinco glosas. Tocar
+ * na glosa é o mesmo que tocar no link. Liga e desliga junto com a nota ao lado das citações (Aa). */
+function leiGlosasPintar(raiz, lei) {
+  if (!raiz || !raiz.children) return 0;
+  if (typeof citNotasVisiveis === "function" && !citNotasVisiveis()) return 0;
+  if (typeof leiGancho !== "function") return 0;
+  let lista = null;
+  const leiDaCit = (c) => {
+    if (c.mesmaLei || c.relativa) return lei || null;
+    if (c.leiId) { try { return leiDe(c.leiId); } catch (e) { return null; } }
+    if (!c.rotulo) return null;
+    try { if (!lista) lista = leisLista(); return leiCasarRotulo(c.rotulo, lista); } catch (e) { return null; }
+  };
+  const bts = [];
+  const descer = (el) => Array.from((el && el.children) || []).forEach((x) => {
+    if (/\blei-cita-link\b/.test(String(x.className || ""))) bts.push(x); else descer(x);
+  });
+  descer(raiz);
+  const vistos = new Set();
+  let n = 0;
+  bts.forEach((b) => {
+    const c = b._cit;
+    if (!c || b._glosa) return;
+    const L = leiDaCit(c);
+    if (!L) return;
+    const k = L.id + "|" + c.num + "|" + (c.paragrafos || []).join(",") + "|" + (c.incisos || []).join(",") + "|" + (c.alineas || []).join(",");
+    if (vistos.has(k)) return;
+    vistos.add(k);
+    let g = null;
+    try { g = leiGancho(L, c, 60); } catch (e) { g = null; }
+    if (!g || !g.texto) return;
+    const s = document.createElement("span");
+    s.className = "lei-glosa" + (g.de === "nota" ? " lei-glosa-nota" : "");
+    /* pelo CSS (::after): aparece ao lado, mas não entra no texto da lei (copiar, buscar e grifar não a veem) */
+    s.setAttribute("data-glosa", (g.de === "nota" ? "📝 " : "≈ ") + g.texto);
+    s.title = t(g.de === "nota" ? "cit_nota_tit" : "cit_gancho_tit", { n: g.texto });
+    s.onclick = (ev) => {
+      if (ev && ev.stopPropagation) ev.stopPropagation();
+      if (b.onclick) b.onclick(ev || {});
+      if (g.de !== "nota") { try { if ($("dlgLeiCitaPreview") && $("dlgLeiCitaPreview").open) leiCitaNotaEditar(); } catch (e) {} }
+    };
+    const pai = b.parentNode;
+    if (!pai || !pai.insertBefore) return;
+    pai.insertBefore(s, b.nextSibling || null);
+    b._glosa = s;
+    n++;
+  });
+  return n;
 }
 
 function leiCitaCtxOriginal() {
@@ -11290,6 +11364,9 @@ function leiIniciar() {
   if ($("leiLeitura")) $("leiLeitura").onscroll = () => { leiFlutAgendar(); leiLocAgendar(); if (typeof leiConsAgendar === "function") leiConsAgendar(); };
   liga("btnLeiLoc", "localizador (exibição)", () => leiLocDefinir(!leiLocLigado()));
   leiLocPintarBotao();
+  /* (19.218.0) as glosas ao lado das referências: o mesmo ajuste da nota ao lado das citações no resumo */
+  liga("btnLeiGlosas", "glosas das referências (exibição)", () => leiGlosasDefinir());
+  leiGlosasPintarBotao();
   liga("btnLeiFilaMais", "menu das leis do tópico", () => leiGaveta("leiFila"));
   if (typeof leiConsIniciar === "function") leiConsIniciar();
   liga("btnLeiCheia", "tela cheia", () => leiCheiaTrocar());
