@@ -50,7 +50,10 @@ async function testes() {
   ok(comDiario[K] && comDiario[K].qFeitas === 4, "A1f registro ANTERIOR à última atividade: continua em andamento");
 
   /* ---- A2–A3: uma miniatura do edital ---- */
-  const EDITAL = ["# ISS teste | prova: 2026-11-29 | horas: 25",
+  /* (19.223.0) a prova a 60 dias de HOJE DE VERDADE: a data fixa (29/11/2026) passou, e o plano de uma prova que já
+   * passou sai vazio — o teste quebrava no dia seguinte, sem nada ter mudado no app */
+  const PROVA = (() => { const x = new Date(Date.now() + 60 * 86400000); return x.getFullYear() + "-" + String(x.getMonth() + 1).padStart(2, "0") + "-" + String(x.getDate()).padStart(2, "0"); })();
+  const EDITAL = ["# ISS teste | prova: " + PROVA + " | horas: 25",
     "@ Sistema Tributário Brasileiro :: 5",
     "+ Suspensão, extinção e exclusão do crédito tributário :: 5",
     "+ Limitações ao poder de tributar :: 5",
@@ -64,7 +67,7 @@ async function testes() {
     "sistema tributário brasileiro›limitações ao poder de tributar": { e: "feito", d: "2026-10-01" },
   };
   const stb = (p) => p.fila.filter((i) => i.disciplina === "Sistema Tributário Brasileiro").map((i) => i.nome + (i.ehRevisao ? "↻" : "") + (i.andamento ? "▶" : ""));
-  const base = { horas: 25, prova: "2026-11-29", feitos, fatores: {} };
+  const base = { horas: 25, prova: PROVA, feitos, fatores: {} };
   const sem = api.montarPlano(r, Object.assign({}, base, { andamento: {} }));
   ok(/↻$/.test(stb(sem)[0]) && /↻$/.test(stb(sem)[1]) && stb(sem).indexOf("Administração tributária municipal") > 1,
     "A2 sem andamento: as revisões vencidas primeiro (o comportamento de antes): " + stb(sem).join(" > "));

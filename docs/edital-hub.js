@@ -222,6 +222,8 @@ function hubPintarAgenda() {
   tit.textContent = t("hub_agenda_tit");
   cab.append(tit, hubControlesAgenda());
   cx.append(cab);
+  /* (19.223.0) a passagem de bastão: dita no alto da agenda */
+  try { const pa = hubPassagemAvisoEl(); if (pa) cx.append(pa); } catch (e) {}
   /* (19.172.0) a 15 dias ou menos da prova: a Revisão 360° (montar, ou o andamento dela) */
   let temRv = false;
   try { const rv = typeof rvAvisoEl === "function" ? rvAvisoEl() : null; if (rv) { cx.append(rv); temRv = true; } } catch (e) {}
@@ -3132,7 +3134,127 @@ function hubRenomearAplicar(e, n) {
 /* ------------------------------------------------------------------
  * A ROTA: hub ou bancada, nunca os dois
  * ------------------------------------------------------------------ */
+/* =====================================================================
+ * (19.223.0) A PASSAGEM DE BASTÃO — o que acontece quando a prova do edital em foco passa
+ *
+ * O relato: "o ISS Caruaru ocorreu ontem; contudo, na agenda da semana o edital continua como ativo e principal". O que
+ * havia: a pessoa deixara visíveis na agenda só os editais em foco (ISS e TCE-PE, escondendo os outros). No dia seguinte
+ * à prova, nenhum visível estava ativo, e a agenda caía num plano B MUDO — mostrava TODOS os ativos ("4 de 4 editais ·
+ * 100 h/semana", dois deles sem data); o seletor do topo continuava no ISS (as portas, o Domínio e o Painel também); e o
+ * diagnóstico dizia "na agenda: sim" para o ISS e "não" para a SEFAZ, o contrário da tela.
+ *
+ * A ESTRATÉGIA (uma vez por prova, dita e reversível):
+ *  1. QUANDO: um edital em foco (visível na agenda, ou o escolhido no topo) teve a prova passada;
+ *  2. PARA QUEM: o ativo de prova MAIS PRÓXIMA (pré-edital e sem data só na falta dele) — não "todos";
+ *  3. O QUE MUDA: se nenhum visível ficou ativo, a agenda passa a mostrar o sucessor (o filtro guardado é ajustado); se o
+ *     escolhido no topo foi o que passou, o topo passa para o sucessor (entre os visíveis, se houver);
+ *  4. O AVISO: "🏁 A prova do ISS foi em 29/11 — o foco passou para a SEFAZ (prova 20/12, faltam 20 dias)", com "marcar
+ *     o que caiu", "ver todos os editais" e "desfazer" (devolve o filtro e o edital de antes). "ok" fecha.
+ * O registro de cada passagem fica em eac_ag_passagens: o edital encerrado já tratado não é tratado de novo (se a pessoa
+ * voltar a pô-lo em foco, é escolha dela). */
+const HUB_PASSAGENS = "eac_ag_passagens";
+let hubPassando = false;
+function hubPassagensLer() {
+  try { const o = JSON.parse(localStorage.getItem(HUB_PASSAGENS) || "{}"); return o && typeof o === "object" && !Array.isArray(o) ? o : {}; } catch (e) { return {}; }
+}
+function hubPassagensGravar(o) { try { localStorage.setItem(HUB_PASSAGENS, JSON.stringify(o || {})); } catch (e) {} }
+/* o sucessor: a prova datada mais próxima; sem ela, o primeiro sem data; pré-edital só na falta dos dois */
+function hubSucessor(ativos, hoje) {
+  const lista = (ativos || []).filter(Boolean);
+  const comData = lista.filter((e) => !edEhPrevisto(e)).map((e) => ({ e, s: edSituacao(e, hoje) }))
+    .filter((x) => x.s.dias != null).sort((a, b) => a.s.dias - b.s.dias);
+  if (comData.length) return comData[0].e;
+  return lista.find((e) => !edEhPrevisto(e)) || lista[0] || null;
+}
+/* a passagem (se houver uma a fazer agora): ajusta o filtro, registra e diz se o topo tem de trocar */
+function hubPassagem(hoje) {
+  const todos = (typeof editais !== "undefined" && Array.isArray(editais)) ? editais : [];
+  if (todos.length < 2) return null;
+  const sit = (e) => edSituacao(e, hoje);
+  const enc = todos.filter((e) => sit(e).grupo === "encerrado");
+  const ativos = todos.filter((e) => sit(e).grupo !== "encerrado");
+  if (!enc.length || !ativos.length) return null;
+  const P = hubPassagensLer();
+  const ocultos = hubEdOcultosLer().slice();
+  const atual = typeof editalAtual !== "undefined" && editalAtual ? String(editalAtual) : "";
+  const emFoco = (e) => ocultos.indexOf(String(e.id)) < 0 || String(e.id) === atual;
+  /* a prova mais recente primeiro: é dela que o aviso fala, e é ela que "marcar o que caiu" abre */
+  const novos = enc.filter((e) => !P[e.id] && emFoco(e)).sort((a, b) => String(sit(b).prova).localeCompare(String(sit(a).prova)));
+  if (!novos.length) return null;
+  const visAtivos = ativos.filter((e) => ocultos.indexOf(String(e.id)) < 0);
+  const precisaFiltro = !visAtivos.length;
+  const precisaTopo = novos.some((e) => String(e.id) === atual);
+  const hj = typeof hojeISO === "function" ? hojeISO() : new Date().toISOString().slice(0, 10);
+  novos.forEach((e) => { P[e.id] = { em: hj }; });
+  if (!precisaFiltro && !precisaTopo) { hubPassagensGravar(P); return null; }
+  const suc = hubSucessor(precisaFiltro ? ativos : visAtivos, hoje);
+  if (!suc) { hubPassagensGravar(P); return null; }
+  const rec = { de: novos.map((e) => String(e.id)), para: String(suc.id), em: hj, mostrar: true,
+    antes: { ocultos, atual }, filtro: precisaFiltro, topo: precisaTopo };
+  if (precisaFiltro) {
+    hubEdOcultos = ocultos.filter((id) => id !== String(suc.id));
+    hubEdOcultosGravar();
+  }
+  P._ultima = rec;
+  hubPassagensGravar(P);
+  try { reg("EDITAL", "passagem de bastão: a prova passou, o foco foi para o próximo",
+    novos.map((e) => e.nome).join(", ") + " → " + suc.nome + (precisaFiltro ? " · agenda" : "") + (precisaTopo ? " · topo" : "")); } catch (e) {}
+  return Object.assign({ trocarTopo: precisaTopo }, rec);
+}
+/* o aviso da última passagem, no alto da agenda, até "ok" */
+function hubPassagemAvisoEl() {
+  const P = hubPassagensLer();
+  const r = P._ultima;
+  if (!r || !r.mostrar) return null;
+  const achar = (id) => editais.find((e) => String(e.id) === String(id)) || null;
+  const para = achar(r.para);
+  const de = (r.de || []).map(achar).filter(Boolean);
+  if (!para || !de.length) return null;
+  const sDe = edSituacao(de[0]), sPara = edSituacao(para);
+  const cx = document.createElement("div");
+  cx.className = "ed-passagem";
+  cx.id = "hubPassagem";
+  cx.setAttribute("role", "status");
+  const dataBr = (iso) => String(iso || "").split("-").reverse().join("/");
+  const tx = document.createElement("div");
+  tx.className = "ed-passagem-txt";
+  tx.textContent = t(de.length > 1 ? "hub_pass_txt_n" : "hub_pass_txt", { de: de[0].nome, n: de.length - 1, d: dataBr(sDe.prova), para: para.nome })
+    + " " + (sPara.dias != null ? t("hub_pass_prova", { d: dataBr(sPara.prova), n: sPara.dias }) : t("hub_pass_sem_data"));
+  cx.append(tx);
+  const ac = document.createElement("div");
+  ac.className = "ed-passagem-acoes";
+  const bt = (id, rot, tip, fn, cls) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.id = id; b.className = "btn-min" + (cls ? " " + cls : ""); b.textContent = rot; b.title = tip || "";
+    b.onclick = fn; ac.append(b); return b;
+  };
+  const fechar = () => { const Q = hubPassagensLer(); if (Q._ultima) Q._ultima.mostrar = false; hubPassagensGravar(Q); };
+  bt("btnPassagemMarcar", t("hub_pass_marcar", { e: de[0].nome }), t("hub_pass_marcar_tip"), () => { fechar(); hubAbrirEdital(de[0].id); }, "btn-min-ok");
+  if (r.filtro) bt("btnPassagemTodos", t("hub_pass_todos"), t("hub_pass_todos_tip"), () => { fechar(); hubEdOcultos = []; hubEdOcultosGravar(); hubRender(); });
+  bt("btnPassagemDesfazer", t("hub_pass_desfazer"), t("hub_pass_desfazer_tip"), () => {
+    fechar();
+    hubEdOcultos = (r.antes && r.antes.ocultos) || [];
+    hubEdOcultosGravar();
+    try { reg("EDITAL", "passagem de bastão desfeita", para.nome); } catch (e) {}
+    if (r.topo && r.antes && r.antes.atual && achar(r.antes.atual)) { hubPassando = true; try { hubAbrirEdital(r.antes.atual); } finally { hubPassando = false; } }
+    else hubRender();
+  });
+  bt("btnPassagemOk", t("hub_pass_ok"), "", () => { fechar(); hubRender(); });
+  cx.append(ac);
+  return cx;
+}
+
 function hubRender() {
+  /* (19.223.0) a passagem de bastão, antes de pintar: se o topo troca, abrir o sucessor já repinta tudo */
+  if (!hubPassando) {
+    let ps = null;
+    try { ps = hubPassagem(); } catch (e) { ps = null; }
+    if (ps && ps.trocarTopo) {
+      hubPassando = true;
+      try { hubAbrirEdital(ps.para); } finally { hubPassando = false; }
+      return;
+    }
+  }
   const aberto = edAberto();
   const hub = document.getElementById("edHub");
   const banc = document.getElementById("edBancada");

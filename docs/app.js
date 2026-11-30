@@ -29,7 +29,7 @@
  *     automática de que todo $("id") existe no index.html.
  */
 
-const VERSAO = "19.222.0";
+const VERSAO = "19.223.0";
 const $ = (id) => document.getElementById(id);
 let ultimoResult = null;
 let previewTimer = null;
@@ -5020,7 +5020,10 @@ function diagEditais(L) {
       const dc = typeof dsDiscursivaDe === "function" ? dsDiscursivaDe(e).dc : null;
       const disc = !dc ? "não" : dc.fase2 ? "em data própria " + dc.fase2.prova.split("-").reverse().join("/") + (dc.pontos ? ", " + dc.pontos + " pts" : ", formato a cadastrar")
         : dc.pontos + " pts" + (dc.linhas && dc.linhas.max ? ", " + edLinhasTxt(dc.linhas, true) + " linhas" : "");
-      const vis = typeof hubEdVisivel === "function" ? hubEdVisivel(e.id) : true;
+      /* (19.223.0) "na agenda" é o que a agenda MOSTRA (sem o encerrado; com o plano B quando nenhum visível está ativo),
+       * não o filtro guardado — ele dizia "sim" para o ISS encerrado e "não" para a SEFAZ que estava na tela */
+      const vis = typeof hubEditaisNaVista === "function" ? hubEditaisNaVista().some((x) => x && x.id === e.id)
+        : (typeof hubEdVisivel === "function" ? hubEdVisivel(e.id) : true);
       L.push("· " + (e.nome || "?") + " | prova " + (s.prova ? s.prova.split("-").reverse().join("/") : "sem data")
         + (s.grupo === "encerrado" ? " (já passou)" : s.dias != null ? " (faltam " + s.dias + ")" : "")
         + " | " + (cfg.horas || "?") + "h/sem | " + r.disciplinas.length + " disc., " + tops + " tópicos, " + feitos + " estudados"

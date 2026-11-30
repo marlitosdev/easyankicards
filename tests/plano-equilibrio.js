@@ -119,7 +119,11 @@ async function testes() {
     ok(api.hubLerHoras("10") === 600 && api.hubLerHoras("10h30") === 630 && api.hubLerHoras("7,5") === 450 && api.hubLerHoras("7:30") === 450 && api.hubLerHoras("abc") === 0,
       "R1 as horas digitadas sao lidas em varios formatos");
     const e = { id: "e1", nome: "Teste", progresso: {} };
-    const ctx = { e, r, s: { prova: "2026-11-29", dias: 30 }, cfg: r.cfg || {}, plano: api.montarPlano(r, Object.assign({}, base, { tempoRecente: so, modos: { geral: "auto", disc: {} } })) };
+    /* (19.223.0) o cenário conta as semanas a partir de HOJE DE VERDADE: a prova fixa (29/11/2026) chegou e passou — com
+     * ela perto, as duas cargas cabiam tudo; passada, nenhuma cabia nada, e o R2 falhava sem nada ter mudado no app. A
+     * prova a 30 dias de hoje, como o "dias: 30" já dizia. */
+    const prova30 = (() => { const x = new Date(Date.now() + 30 * 86400000); return x.getFullYear() + "-" + String(x.getMonth() + 1).padStart(2, "0") + "-" + String(x.getDate()).padStart(2, "0"); })();
+    const ctx = { e, r, s: { prova: prova30, dias: 30 }, cfg: r.cfg || {}, plano: api.montarPlano(r, Object.assign({}, base, { tempoRecente: so, modos: { geral: "auto", disc: {} } })) };
     const c1 = api.hubCenario(60, ctx), c25 = api.hubCenario(25 * 60, ctx);
     ok(c1 && c25 && c1.pend === c25.pend && c1.cabem < c25.cabem && c25.pesoPct >= c1.pesoPct, "R2 com menos horas cabem menos topicos: " + JSON.stringify([c1, c25]));
     api.hubRitmoRecusar(460);

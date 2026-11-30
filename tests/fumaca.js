@@ -943,7 +943,7 @@ function rodar(opc) {
     /* a gaveta crua: alguns testes precisam simular o TEMPO passando
      * (um adiamento que vence), e nao ha como fazer isso pela porta da
      * frente sem esperar dias de verdade */
-    loja: localStorage, hubPintarAgenda, faDispensadosDaSemana, hubFiltroDisciplina, hubDiscEscolhidas, hubDiscTudoOculto, hubRegistrarFiltro, hubDiscOcultas, hubEditaisNaVista,
+    loja: localStorage, hubPintarAgenda, faDispensadosDaSemana, hubFiltroDisciplina, hubDiscEscolhidas, hubDiscTudoOculto, hubRegistrarFiltro, hubDiscOcultas, hubEditaisNaVista, hubPassagem, diagEditais, hubSucessor, hubPassagensLer, hubPassagemAvisoEl,
     registroFiltrado, regDentroDoPeriodo, diagPintarPeriodos,
     regSeMudou, regRepeticao, edRegistrarConteudo, medirArmazenamento,
     estadoArmazenamento: () => estadoArmazen,

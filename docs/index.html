@@ -8048,6 +8048,10 @@ dialog.dom-dlg[open]{display:flex;flex-direction:column;width:min(1000px,96vw);h
 .ed-porta-pe{font-size:var(--fs-1);color:var(--sutil)}
 @media (max-width:600px){.ed-portas{gap:var(--esp-1)}.ed-porta{padding:var(--esp-1) var(--esp-2)}.ed-porta-pe{display:none}.ed-porta-tit{font-size:var(--fs-2)}.ed-porta-res{font-size:var(--fs-1)}}
 .ed-ag-fora{font-size:var(--fs-1);color:var(--sutil);margin:var(--esp-1) 0}
+/* (19.223.0) a passagem de bastão: a prova do edital em foco passou e o foco foi para o próximo */
+.ed-passagem{display:flex;flex-wrap:wrap;align-items:center;gap:var(--esp-2);margin:var(--esp-2) 0;padding:var(--esp-2) var(--esp-3);border:1px solid var(--info);border-radius:var(--r-m);background:color-mix(in srgb,var(--info) 8%,transparent)}
+.ed-passagem-txt{flex:1 1 320px;font-size:var(--fs-2)}
+.ed-passagem-acoes{display:flex;flex-wrap:wrap;gap:var(--esp-1)}
 /* (19.217.0) a trilha atrasada: o que a trilha pedia até ontem e não foi feito nela */
 .ed-ag-atraso{font-size:var(--fs-1);font-weight:var(--peso-m);color:var(--atencao);margin:var(--esp-1) 0}
 .dom-linha-ag{font-size:var(--fs-1);color:var(--sutil);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -9056,7 +9060,7 @@ dialog.ui-modal.mat-ficha-dlg[open]{display:flex;flex-direction:column;overflow-
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.222.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.223.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>
