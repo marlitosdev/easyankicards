@@ -102,7 +102,7 @@ async function testes() {
     const dentro = (id) => achar(menu, (c) => c.id === id).length === 1;
     ok(dentro("btnLeiAtualizarVersao") && dentro("btnLeiMapa"), "P2 atualizar e mapa moram no menu");
     ok(achar(menu, (c) => eh(c, "a") && /lei-fonte/.test(c.className || "")).length === 1, "P2a o link da fonte tambem");
-    ok(achar(menu, (c) => eh(c, "button") && /btn-min/.test(c.className || "")).length === 3, "P2b tres botoes no menu (procedencia, atualizar, mapa)");
+    ok(achar(menu, (c) => eh(c, "button") && /btn-min/.test(c.className || "")).length === 4 && dentro("btnLeiVigencia"), "P2b quatro botoes no menu (procedencia, atualizar, mapa e, desde a 19.226.0, ✦ esta atualizada?)");
     ok(/consultada em 2026-01-01/.test(proc.textContent), "P3 o texto da data continua a vista: " + proc.textContent.slice(0, 80));
     /* escolher uma ação fecha o menu */
     menu.open = true;

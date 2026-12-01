@@ -293,11 +293,11 @@ async function testes() {
     api.$("leiIrBusca").value = ""; api.leiIrPintar();
     ok(api.$("leiIrLegenda").hidden === false, "A4a voltando a arvore, ela volta");
 
-    /* O MENU DA PROCEDÊNCIA: as quatro linhas no mesmo formato, e o alerta À VISTA */
+    /* O MENU DA PROCEDÊNCIA: as cinco linhas no mesmo formato (19.226.0: + "✦ está atualizada?"), e o alerta À VISTA */
     const menu = achar(api.$("leiProc"), (c) => eh(c, "details") && /lei-mais/.test(c.className || ""))[0];
     const itens = achar(menu, classe(/lei-mais-item/));
-    ok(itens.length === 4 && eh(itens[0], "a") && itens.slice(1).every((x) => eh(x, "button")), "P1 o link da fonte e os tres botoes tem o mesmo formato: " + itens.map((x) => x.tag || x.tagName).join(","));
-    ok(/^🔗 abrir a fonte/.test(itens[0].textContent) && /^📝/.test(itens[1].textContent) && /^🔄/.test(itens[2].textContent) && /^🗺️/.test(itens[3].textContent), "P1a cada linha tem o seu icone: " + itens.map((x) => x.textContent.slice(0, 4)).join(" "));
+    ok(itens.length === 5 && eh(itens[0], "a") && itens.slice(1).every((x) => eh(x, "button")), "P1 o link da fonte e os tres botoes tem o mesmo formato: " + itens.map((x) => x.tag || x.tagName).join(","));
+    ok(/^🔗 abrir a fonte/.test(itens[0].textContent) && /^📝/.test(itens[1].textContent) && /^🔄/.test(itens[2].textContent) && /^🗺️/.test(itens[3].textContent) && /^✦/.test(itens[4].textContent), "P1a cada linha tem o seu icone: " + itens.map((x) => x.textContent.slice(0, 4)).join(" "));
     const selo = achar(itens[3], classe(/lei-mais-alerta/))[0];
     ok(selo && selo.textContent === "3 alertas" && /lei-mais-alerta-no/.test(menu.className), "P2 o menu mostra quantos alertas ha, sem abrir o mapa: " + (selo && selo.textContent));
     ok(achar(grade(api), classe(/lei-ir-cel-alerta/)).length === 3, "P2a o numero do menu e' o de artigos com o sinal no mapa (tracejados): " + achar(grade(api), classe(/lei-ir-cel-alerta/)).length);

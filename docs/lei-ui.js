@@ -1130,6 +1130,8 @@ function leiPintarProcedencia() {
     d.textContent = t("lei_sem_procedencia");
   }
   cx.append(d);
+  /* (19.226.0) o selo da conferência "está atualizada?" feita com a IA (lei-vigencia.js) */
+  if (typeof lvgSeloEl === "function") { try { const sv = lvgSeloEl(l); if (sv) cx.append(sv); } catch (e) {} }
   cx.append(menu);
 
   const b = document.createElement("button");
@@ -1160,6 +1162,17 @@ function leiPintarProcedencia() {
     bM.title = t("lei_mapa_btn_aj");
     bM.onclick = fecha(() => leiMapaAbrir());
     corpo.append(bM);
+
+    /* (19.226.0) ✦ ESTÁ ATUALIZADA? — a IA confere pela impressão digital da lei; nada é aplicado sozinho */
+    if (typeof lvgAbrir === "function") {
+      const bV = document.createElement("button");
+      bV.className = "btn-min lei-mais-item";
+      bV.id = "btnLeiVigencia";
+      bV.textContent = t("lvg_menu");
+      bV.title = t("lvg_menu_tip");
+      bV.onclick = fecha(() => lvgAbrir(l.id));
+      corpo.append(bV);
+    }
 
     /* ARTIGOS REPETIDOS NUMA LEI JÁ GUARDADA. A conferência da criação só
      * vale para o que se cola de agora em diante; a lei que entrou antes

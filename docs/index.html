@@ -1841,6 +1841,26 @@ dialog.lei-sep-dlg{width:min(860px,96vw);max-width:860px}
 .lei-dup-ia-st{color:var(--sutil)}
 .lei-dup-ia-res .btn-min{align-self:flex-start}
 .lei-dup-chip.ia{color:var(--info);border-color:var(--info)}
+/* (19.226.0) ✦ a lei está atualizada? (lei-vigencia.js) */
+.lvg-digital{display:flex;flex-direction:column;gap:var(--esp-1);font-size:var(--fs-2);color:var(--sutil);border:1px dashed var(--borda);border-radius:var(--r-p);padding:var(--esp-2);margin:var(--esp-2) 0}
+.lvg-dig-ant{color:var(--texto)}
+.lvg-resp{width:100%;box-sizing:border-box;margin:0 0 var(--esp-2);font-size:var(--fs-2);min-height:0;height:calc(var(--esp-6) * 4)}
+.lvg-res{display:flex;flex-direction:column;gap:var(--esp-2);margin-top:var(--esp-3);font-size:var(--fs-2);overflow-wrap:anywhere}
+.lvg-cab{font-weight:var(--peso-f);font-size:var(--fs-3);border-left:3px solid var(--ok);padding-left:var(--esp-2)}
+.lvg-cab.alerta{border-left-color:var(--atencao)}
+.lvg-aviso{color:var(--atencao)}
+.lvg-item{border:1px solid var(--borda);border-radius:var(--r-m);padding:var(--esp-2);display:flex;flex-direction:column;gap:var(--esp-1)}
+.lvg-item.ok{border-color:var(--ok)}
+.lvg-item.conferir{border-color:var(--atencao)}
+.lvg-item.conhecida{opacity:.75}
+.lvg-item-cab{display:flex;flex-wrap:wrap;gap:var(--esp-2);align-items:center}
+.lvg-check.bom{color:var(--ok)}
+.lvg-check.ruim{color:var(--erro)}
+.lvg-url{word-break:break-all}
+.lvg-sec{font-weight:var(--peso-f)}
+.lvg-selo{margin-left:var(--esp-2)}
+.lvg-selo.ok{color:var(--ok);border-color:var(--ok)}
+.lvg-selo.alerta{color:var(--atencao);border-color:var(--atencao)}
 /* "aceitar todos" / "recusar todos" LIGADO: cheio e com o visto, para não depender só da cor */
 .lei-pre-cab .btn-min[aria-pressed="true"]{background:var(--verde);color:#fff;border-color:var(--ok);font-weight:800}
 .lei-pre-cab .btn-min.lei-pre-nao[aria-pressed="true"]{background:var(--vermelho);border-color:var(--vermelho)}
@@ -9073,7 +9093,7 @@ dialog.ui-modal.mat-ficha-dlg[open]{display:flex;flex-direction:column;overflow-
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.225.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.226.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>
@@ -11076,6 +11096,26 @@ dialog.ui-modal.mat-ficha-dlg[open]{display:flex;flex-direction:column;overflow-
   </details>
   <div class="dlg-rodape">
     <button class="btn btn-cinza" id="btnLiFechar" data-i18n="help_close"></button>
+  </div>
+</dialog>
+<!-- (19.226.0) ✦ A LEI ESTÁ ATUALIZADA? (lei-vigencia.js): a impressão digital vai à IA, a resposta é conferida, nada é aplicado sozinho -->
+<dialog id="dlgLeiVig" class="ui-modal diag-modal">
+  <div class="vka-cab">
+    <h3 id="lvgTitulo"></h3>
+    <button type="button" class="dlg-x" id="btnLvgX" data-i18n-title="help_close">✖</button>
+  </div>
+  <p class="nota" data-i18n="lvg_ajuda"></p>
+  <div id="lvgDigital" class="lvg-digital"></div>
+  <div class="lei-dup-ia-acoes">
+    <button type="button" class="btn-min" id="btnLvgCopiar" data-i18n="lvg_copiar"></button>
+    <span id="lvgGemini"></span>
+  </div>
+  <textarea id="lvgResp" rows="6" class="lvg-resp" data-i18n-ph="lvg_resp_ph"></textarea>
+  <button type="button" class="btn-min btn-min-ok" id="btnLvgLer" data-i18n="lvg_ler"></button>
+  <div id="lvgRes"></div>
+  <div class="dlg-rodape">
+    <button class="btn btn-verde" id="btnLvgGuardar" data-i18n="lvg_guardar" data-i18n-title="lvg_guardar_tip" disabled></button>
+    <button class="btn btn-cinza" id="btnLvgFechar" data-i18n="help_close"></button>
   </div>
 </dialog>
 <!-- (19.177.0) o mapa da IA (mapa-ia.js): copiar o pedido, colar a resposta, conferir no resumo, usar -->
@@ -14902,6 +14942,7 @@ window.__sqlPromise = initSqlJs({
 <script src="lei-vinculo.js"></script>
 <script src="lei-consulta.js"></script>
 <script src="lei-importantes.js"></script>
+<script src="lei-vigencia.js"></script>
 <script src="modos.js"></script>
 <script>
 /* Separados de propósito: se a tela do edital falhar, a barra de modos ainda
