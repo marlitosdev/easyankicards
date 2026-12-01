@@ -53,7 +53,7 @@ async function testes() {
   /* sufixo separado continua sendo texto */
   const sep = ["Art. 359-M - A pena aplica-se em dobro.", "Art. 359-N. Outro."].join(NL);
   ok(nums(sep) === "359-M, 359-N", "S3 'Art. 359-M - A pena…' é o 359-M (o 'A' separado é a primeira palavra do texto): " + nums(sep));
-  ok(nums(["Art. 5º-A. Texto.", "Art. 5º-B. Texto."].join(NL)) === "5º-A, 5º-B", "S3a um sufixo só continua como era: " + nums(["Art. 5º-A. Texto.", "Art. 5º-B. Texto."].join(NL)));
+  ok(nums(["Art. 5º-A. Texto.", "Art. 5º-B. Texto."].join(NL)) === "5-A, 5-B", "S3a um sufixo só continua como era (19.227.0: o 5º-A é o 5-A): " + nums(["Art. 5º-A. Texto.", "Art. 5º-B. Texto."].join(NL)));
   /* remissão */
   const cit = a.leiCitacoesNoTexto("aplica-se o art. 359-M-A do Código Penal ao caso");
   ok(cit.length === 1 && String(cit[0].num).replace(/\s/g, "") === "359-M-A", "S4 a remissão 'art. 359-M-A' é ao 359-M-A: " + JSON.stringify(cit.map((c) => c.num)));

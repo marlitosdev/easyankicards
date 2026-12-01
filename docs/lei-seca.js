@@ -110,18 +110,84 @@ const LEI_RE_FECHO = /\d{1,3}\s*[ºo°]\s*(?:anivers[áa]rio\s+)?da\s+Independ[�
 /* O número do artigo como se MOSTRA: sem espaços, e com o ordinal escrito como ordinal. Texto de PDF
  * traz "42O" (letra O) ou "1o"/"1°" no lugar do "º": é o mesmo artigo, e o "42O" ia para o mapa. */
 function leiNumCruLimpo(bruto) {
-  return String(bruto).replace(/\s+/g, "").replace(/(\d)[oO°]$/, "$1º");
+  /* (19.227.0) também antes do sufixo: "8o-A" (Planalto) e "8O-A" (PDF) mostram "8º-A" */
+  return String(bruto).replace(/\s+/g, "").replace(/(\d)[oO°]$/, "$1º").replace(/(\d)[oO°](?=[-–][A-Za-z])/, "$1º");
 }
 
 /* Ordinal do artigo: "1º" e "1" são o MESMO artigo escrito de dois
  * jeitos. Sem normalizar, "onde parei" gravado como "1º" nunca mais
- * encontraria o artigo lido de um texto que escreve "1". */
+ * encontraria o artigo lido de um texto que escreve "1".
+ *
+ * (19.227.0) O ORDINAL ANTES DO SUFIXO TAMBÉM SAI: "8o-A" (como o Planalto escreve na LC 116), "8º-A" (como a citação
+ * escreve) e "8-A" são o MESMO artigo. Antes o ordinal só saía do fim, e o art. 8º-A virava três identidades — "8O-A"
+ * no texto, "8º-A" numa citação, "8-A" noutra —, e a citação "art. 8º-A" não achava o artigo "Art. 8o-A". O que já
+ * estava guardado com o número antigo é renomeado por leisMigrarNumOrdinal. */
 function leiNumNormal(bruto) {
   return String(bruto || "")
     .replace(/\s+/g, "")
     .replace(/(\d)[ºo°ª]$/i, "$1")
+    .replace(/(\d)[ºo°ª](?=[-–][A-Za-z])/i, "$1")
     .replace(/[–]/g, "-")
     .toUpperCase();
+}
+
+/* (19.227.0) o que foi guardado com o número antigo ("8O-A", "8º-B") passa ao novo ("8-A", "8-B"): notas por artigo,
+ * alterações, repetidos conferidos, "onde parei" e os ★ importantes. Roda ao carregar as leis (e de novo após restaurar
+ * um backup antigo): só lê as chaves e só grava se algo mudou. Chave nova que já existe não é sobrescrita. */
+const LEI_RE_NUM_ORD_SUFIXO = /\d[ºoO°ª]\s*[-–][A-Za-z]/;
+function leiMigrarNumOrdinal(l) {
+  const campos = {};
+  if (!l || typeof l !== "object") return { mudou: false, campos };
+  const velho = (k) => LEI_RE_NUM_ORD_SUFIXO.test(String(k == null ? "" : k));
+  const mapa = (o) => {
+    if (!o || typeof o !== "object" || Array.isArray(o) || !Object.keys(o).some(velho)) return null;
+    const r = {};
+    Object.keys(o).forEach((k) => { if (!velho(k)) r[k] = o[k]; });
+    Object.keys(o).forEach((k) => { if (velho(k)) { const nk = leiNumNormal(k); if (r[nk] === undefined) r[nk] = o[k]; } });
+    return r;
+  };
+  const na = mapa(l.notasArtigos);
+  if (na) campos.notasArtigos = na;
+  const al = mapa(l.alteracoes);
+  if (al) campos.alteracoes = al;
+  if (Array.isArray(l.repetidosOk) && l.repetidosOk.some(velho)) {
+    campos.repetidosOk = l.repetidosOk.map((k) => (velho(k) ? leiNumNormal(k) : k)).filter((x, i, a) => a.indexOf(x) === i);
+  }
+  if (velho(l.parei)) campos.parei = leiNumNormal(l.parei);
+  return { mudou: Object.keys(campos).length > 0, campos };
+}
+function leisMigrarNumOrdinal() {
+  let n = 0;
+  try {
+    const tudo = leisLerTudo();
+    Object.keys(tudo).forEach((id) => {
+      const m = leiMigrarNumOrdinal(tudo[id]);
+      if (m.mudou) { tudo[id] = Object.assign({}, tudo[id], m.campos); n++; }
+    });
+    if (n && !leisGravarTudo(tudo)) return -1;
+  } catch (e) { return -1; }
+  /* os ★ importantes (lei-importantes.js): { "lei|edital": { arts: { num: … } } } */
+  try {
+    const raw = localStorage.getItem("eac_lei_importantes");
+    if (raw && LEI_RE_NUM_ORD_SUFIXO.test(raw)) {
+      const o = JSON.parse(raw);
+      let mi = false;
+      Object.keys(o || {}).forEach((k) => {
+        const arts = o[k] && o[k].arts;
+        if (!arts) return;
+        Object.keys(arts).forEach((a) => {
+          if (!LEI_RE_NUM_ORD_SUFIXO.test(a)) return;
+          const na = leiNumNormal(a);
+          if (arts[na] === undefined) arts[na] = arts[a];
+          delete arts[a];
+          mi = true;
+        });
+      });
+      if (mi) { localStorage.setItem("eac_lei_importantes", JSON.stringify(o)); n++; }
+    }
+  } catch (e) {}
+  if (n > 0) { try { if (typeof reg === "function") reg("LEI", "números de artigo com ordinal antes do sufixo renomeados (8O-A → 8-A)", n + " lei(s)/lista(s)"); } catch (e) {} }
+  return n;
 }
 
 /* Peso para ordenar. O art. 5º-A vem DEPOIS do 5º e ANTES do 6º — é
@@ -132,6 +198,7 @@ function leiNumOrdem(num) {
    * o 8-B. Sem isto os dois ficavam sem ordem (999999): o Art. 9 que vem depois parecia voltar na numeração, era lido
    * como remissão, juntado à linha de cima — e sumia da lei. Só a ORDEM: a identidade do artigo (leiNumNormal, chave de
    * notas, marcador e vínculos já guardados) continua a mesma. */
+  /* (19.227.0) leiNumNormal já tira esse ordinal; a troca fica para números guardados antes disso */
   const n = leiNumNormal(num).replace(/(\d)[ºO°ª](?=-)/, "$1");
   const m = n.match(/^(\d+)(?:-([A-Z]))?(?:-([A-Z]))?$/);
   if (!m) return 999999;
@@ -5578,7 +5645,8 @@ function leisGravarTudo(o) {
 /* começa a migração em segundo plano assim que LEIS_CHAVE existe — não trava nada */
 if (typeof leisIdbMigrar === "function") {
   /* (v18.53.0) a leitura aberta ANTES de as leis chegarem desenhou os links como "sem lei": redesenha uma vez */
-  Promise.resolve(leisIdbMigrar()).then(() => { try { if (typeof citRepintarAposLeis === "function") citRepintarAposLeis(); } catch (e) {}
+  Promise.resolve(leisIdbMigrar()).then(() => { try { leisMigrarNumOrdinal(); } catch (e) {}
+    try { if (typeof citRepintarAposLeis === "function") citRepintarAposLeis(); } catch (e) {}
     /* (19.159.0) o leitor das discursivas também */
     try { if (typeof dsRepintarAposLeis === "function") dsRepintarAposLeis(); } catch (e) {} });
 }

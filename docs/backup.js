@@ -474,6 +474,8 @@ function restaurarBackup(bk, opc) {
       throw bkErro("conferir", k, ok);
     }
   }
+  /* (19.227.0) um backup de antes guarda números de artigo como "8O-A": passam ao número de hoje ("8-A") */
+  try { if (typeof leisMigrarNumOrdinal === "function") leisMigrarNumOrdinal(); } catch (e) {}
   return aplicar.length;
 }
 

@@ -7,7 +7,8 @@
  * à Lei Complementar nº 116" não era reconhecida como anexo. A tela apontava o problema sem causa nem correção.
  *
  * O QUE PRECISA SER VERDADE:
- *  P1. a ORDEM de "8o-A"/"8º-B" é a do 8-A/8-B; a IDENTIDADE (leiNumNormal) não muda — é chave de notas e marcadores;
+ *  P1. a ORDEM de "8o-A"/"8º-B" é a do 8-A/8-B; (19.227.0) e a IDENTIDADE também: "8o-A", "8º-A" e "8-A" são o 8-A
+ *      (o que estava guardado com o número antigo é renomeado — tests/lei-num-ordinal.js);
  *  P2. a sequência 8º · 8o-A · 8º-B · 9º · 10 não tem problema, e o Art. 9 não vira remissão;
  *  P3. "Lista de serviços anexa à Lei…" (linha de título) vira anexo; "da lista anexa;" dentro de inciso, não;
  *  P4. artigo com letra sem o artigo-base antes (2º → 3º-A) é ponto grave;
@@ -68,7 +69,7 @@ async function testes() {
     const { api } = rodar();
     ok(api.leiNumOrdem("8o-A") === 801 && api.leiNumOrdem("8º-B") === 802 && api.leiNumOrdem("8O-A") === 801 && api.leiNumOrdem("8-A") === 801 && api.leiNumOrdem("9º") === 900,
       "P1a a ordem do 8o-A e do 8º-B é a do 8-A e do 8-B: " + [api.leiNumOrdem("8o-A"), api.leiNumOrdem("8º-B")].join(","));
-    ok(api.leiNumNormal("8º-A") === "8º-A" && api.leiNumNormal("8º") === "8", "P1b a identidade do artigo não muda (é chave de notas, marcador e vínculos)");
+    ok(api.leiNumNormal("8º-A") === "8-A" && api.leiNumNormal("8o-A") === "8-A" && api.leiNumNormal("8º") === "8", "P1b (19.227.0) a identidade do 8º-A, do 8o-A e do 8-A é a mesma");
   }
 
   /* P2 + P3 */

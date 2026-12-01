@@ -53,7 +53,7 @@ async function testes() {
       "Art. 10 - A não ser que haja, vale.", "Art. 18 - A Para fins desta lei.", "Art. 33 - O Juízo decidirá.",
       "Art. 39 - A Fazenda Pública cobrará."].join("\n");
     const arts2 = p.leiArtigos(t2);
-    ok(arts2.map((a) => a.num).join(",") === "1,2,3,4,8º-A,9,10,18-A,33,39", "A4 a letra que pode seguir o artigo 'a' fica no texto: " + nums(t2));
+    ok(arts2.map((a) => a.num).join(",") === "1,2,3,4,8-A,9,10,18-A,33,39", "A4 (19.227.0: o 8º-A é o 8-A) a letra que pode seguir o artigo 'a' fica no texto: " + nums(t2));
     ok(arts2[2].corpo.indexOf("A Dívida Ativa") === 0 && arts2[8].corpo.indexOf("O Juízo") === 0 && arts2[9].corpo.indexOf("A Fazenda") === 0,
       "A4a e ela volta para o corpo: " + arts2[2].corpo.slice(0, 16) + " | " + arts2[8].corpo.slice(0, 10) + " | " + arts2[9].corpo.slice(0, 10));
     ok(arts2[7].num === "18-A" && arts2[7].corpo.indexOf("Para fins") === 0, "A4b 'Art. 18 - A Para fins…' continua 18-A ('a para' nao existe): " + arts2[7].num + "/" + arts2[7].corpo.slice(0, 12));
@@ -71,7 +71,7 @@ async function testes() {
     const rec2 = {}; rec2[man[1].id] = true;
     const lida3 = p.leiLerLei(t2, { recusados: rec2 });
     const nums3 = lida3.artigos.map((a) => a.num).join(",");
-    ok(nums3 === "1,2,3,4,8º-A,9,10,18,33,39", "A7 recusar o 'manteve' relê sem a letra: " + nums3);
+    ok(nums3 === "1,2,3,4,8-A,9,10,18,33,39", "A7 recusar o 'manteve' relê sem a letra: " + nums3);
     const a18 = lida3.artigos.find((a) => a.num === "18");
     ok(a18 && a18.corpo.indexOf("A Para fins") === 0, "A7a e o 'A' volta para o corpo: " + (a18 ? a18.corpo.slice(0, 20) : "?"));
   }
