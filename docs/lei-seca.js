@@ -2689,6 +2689,7 @@ function leiRepetidosNoArtigo(texto, ignorar, opc) {
     });
     Object.keys(porChave).forEach((k) => {
       let L = porChave[k].slice().sort((x, y) => x.i - y.i);
+      let numeracao = "";
       if (L.length < 2) return;
       const u0 = L[0].u;
       /* inciso, alínea e item: só repetidos LADO A LADO (o mesmo pai, sem irmão no meio) */
@@ -2701,6 +2702,22 @@ function leiRepetidosNoArtigo(texto, ignorar, opc) {
         } });
         L = lado;
         if (L.length < 2) return;
+        /* (19.224.0) NUMERAÇÃO REPETIDA NO PRÓPRIO TEXTO, NÃO REDAÇÃO REPETIDA. LC 214/2025, arts. 444 e 462, § 4º:
+         * "I - a revenda…; II - não se comprove o ingresso…; e II - o bem seja revendido…" — e nenhum III. São três
+         * dispositivos diferentes; o segundo "II" é o III com o número errado. Continua na conferência (é por ela que
+         * a pessoa corrige o número no ✎ do artigo, e aí a citação ao "III" acha o inciso), mas DITO como é: motivo
+         * "numeracao", com o número que falta. Vale quando: são dois, lado a lado, de texto diferente, nenhum com marca de
+         * redação, revogação, veto ou inclusão, e o número seguinte NÃO existe (I, II, II sem III; I, I, III sem II). */
+        if (L.length === 2 && !u0.sufixo) {
+          const irmaos = est.unidades.filter((y) => y.pai === u0.pai && y.tipo === u0.tipo && !y.sufixo);
+          const tem = (v) => irmaos.some((y) => y.valor === v);
+          const corpoDe = (x) => linhas.slice(x.u.linha, x.u.linhaFim + 1).join("\n");
+          const neutro = (x) => { const tp = leiSinaisDoArtigo({ corpo: corpoDe(x) }).tipo; return !tp || tp === "incompleto"; };
+          const semRotulo = (x) => leiNormalizaTexto(corpoDe(x)).replace(/^\S+\s*[-–—.)]\s*/, "");
+          if (semRotulo(L[0]) !== semRotulo(L[1]) && L.every(neutro) && !tem(u0.valor + 1)) {
+            numeracao = u0.tipo === "inciso" ? leiValorRomano(u0.valor + 1) : u0.tipo === "alinea" ? String.fromCharCode(97 + u0.valor) + ")" : String(u0.valor + 1);
+          }
+        }
       }
       if (!L.every((x) => x.u.soLinhas)) return;
       const num = a.num + "#" + u0.chave;
@@ -2716,7 +2733,7 @@ function leiRepetidosNoArtigo(texto, ignorar, opc) {
       grupos.push({
         num, numCru: a.numCru + " — " + rot, rotulo: a.rotulo + " — " + rot,
         candidatos: cands, sugerido: s.melhor.indice, confianca: s.confianca,
-        motivo: s.motivo, fonte: s.fonte, intra: true,
+        motivo: numeracao ? "numeracao" : s.motivo, fonte: s.fonte, intra: true, esperado: numeracao || undefined,
         ordem: leiNumOrdem(a.num) * 100000 + 1 + Math.min(u0.linha, 900),
       });
     });

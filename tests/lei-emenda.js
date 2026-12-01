@@ -21,6 +21,12 @@
  *  6. Mas a pessoa pode querer ver: o que a conferência normal apontaria aparece como INFORMAÇÃO, num bloco
  *     RECOLHIDO, à parte da conferência — fora da linha de estado, da contagem de avisos e do grupo de
  *     ajustes. Guarda se estava aberto ao repintar, vai para o relatório, e só existe quando há o que mostrar.
+ *
+ * (19.224.0) NUMERAÇÃO REPETIDA NO TEXTO NÃO É REDAÇÃO REPETIDA — LC 214/2025, arts. 444 e 462, § 4º: "I…; II…; e II…"
+ * e nenhum III. A conferência perguntava qual manter; a resposta certa era "as duas".
+ *  7. dois incisos lado a lado com o mesmo número, texto diferente, sem marca nenhuma e o número seguinte ausente:
+ *     continua na conferência (é por ela que se corrige o número), com o motivo "numeracao" e o número que falta (III);
+ *     com o seguinte presente, com redação nova ao lado ou com texto igual: o motivo de sempre.
  * ===================================================================== */
 const fs = require("fs");
 const { rodar } = require("./fumaca.js");
@@ -339,6 +345,31 @@ async function testes() {
     const conta = (k) => (i18n.match(new RegExp("\\n  \"" + k + "\": ", "g")) || []).length;
     ok(chaves2.every((k) => conta(k) === 2), "N8 as frases novas existem em portugues E em ingles");
     ok(/<div id="leiMapaAjustes"><\/div>\s*<!--[^>]*-->\s*<div id="leiMapaInfo"><\/div>/.test(fs.readFileSync(require("path").join(__dirname, "..", "docs", "index.html"), "utf8")), "N9a o espaco da informacao existe, depois dos ajustes");
+  }
+
+  /* 7 (19.224.0): a numeração repetida no próprio texto */
+  {
+    const { api } = rodar();
+    const NL7 = String.fromCharCode(10);
+    const A444 = ["Art. 444. Fica concedido crédito presumido de IBS relativo à importação.",
+      "", "§ 4º O importador deverá recolher IBS correspondente ao crédito presumido, quando:",
+      "", "I - a revenda não cumpra a exigência disposta no caput;",
+      "", "II - não se comprove o ingresso do bem no estabelecimento de destino nos prazos; e",
+      "", "II - o bem seja revendido para fora da Zona Franca de Manaus.",
+      "", "§ 5º (VETADO).", "", "Art. 445. Outro."].join(NL7);
+    const g7 = api.leiRepetidosNoArtigo(A444);
+    ok(g7.length === 1 && g7[0].motivo === "numeracao" && g7[0].esperado === "III" && g7[0].confianca === "fraca",
+      "R7 I, II, II (sem III): dito como erro de numeração do texto, com o III que falta: " + JSON.stringify(g7.map((g) => [g.motivo, g.esperado])));
+    ok(/o segundo é o III com o número errado/i.test(api.t("lei_dup_num_intra", { e: "III" })), "R7d o texto da conferência diz isso");
+    const comIII = A444.replace("§ 5º (VETADO).", "III - outro inciso de verdade." + NL7 + NL7 + "§ 5º (VETADO).");
+    const g7a = api.leiRepetidosNoArtigo(comIII);
+    ok(g7a.length === 1 && g7a[0].motivo !== "numeracao", "R7a com o III presente, o II repetido é a conferência de sempre");
+    const redacao = A444.replace("II - o bem seja revendido para fora da Zona Franca de Manaus.", "II - não se comprove o ingresso do bem no destino nos prazos. (Redação dada pela Lei Complementar nº 227, de 2026)");
+    const g7b = api.leiRepetidosNoArtigo(redacao);
+    ok(g7b.length === 1 && g7b[0].motivo !== "numeracao", "R7b com a redação nova ao lado, não é erro de numeração");
+    const igual = A444.replace("II - o bem seja revendido para fora da Zona Franca de Manaus.", "II - não se comprove o ingresso do bem no estabelecimento de destino nos prazos; e");
+    const g7c = api.leiRepetidosNoArtigo(igual);
+    ok(g7c.length === 1 && g7c[0].motivo !== "numeracao", "R7c com o texto igual (cópia), não é erro de numeração");
   }
 
   return Object.assign(falhas, { quantas: n });

@@ -5735,7 +5735,9 @@ function leiDupPintar() {
     } else if (g.intra) {
       const mo = document.createElement("div");
       mo.className = "lei-dup-motivo";
-      mo.textContent = t(g.motivo === "sequencia" ? "lei_dup_seq_intra" : "lei_dup_fraca_intra");
+      /* (19.224.0) a numeração repetida do próprio texto (I, II, II sem III): dita como é, com o número que falta */
+      mo.textContent = g.motivo === "numeracao" ? t("lei_dup_num_intra", { e: g.esperado || "" })
+        : t(g.motivo === "sequencia" ? "lei_dup_seq_intra" : "lei_dup_fraca_intra");
       card.append(mo);
     }
 
