@@ -1828,6 +1828,19 @@ dialog.lei-sep-dlg{width:min(860px,96vw);max-width:860px}
 .lei-dup-confer{margin:10px 0;border:1px dashed var(--borda);border-radius:10px;padding:6px 10px}
 .lei-dup-confer>summary{cursor:pointer;font-weight:700}
 .lei-dup-confer .lei-dup-grupo{margin-top:8px}
+/* (19.225.0) ✦ pedir ajuda à IA em cada artigo repetido (leiDupIaEl, lei-ui.js) */
+.lei-dup-ia{margin-top:var(--esp-2);border-top:1px dashed var(--borda);padding-top:var(--esp-2);font-size:var(--fs-2)}
+.lei-dup-ia>summary{cursor:pointer;font-weight:var(--peso-f);color:var(--info)}
+.lei-dup-ia-acoes{display:flex;flex-wrap:wrap;gap:var(--esp-2);align-items:center;margin:var(--esp-2) 0}
+.lei-dup-ia textarea{width:100%;box-sizing:border-box;margin:0 0 var(--esp-2);font-size:var(--fs-2);min-height:0;height:calc(var(--esp-6) * 3)}
+.lei-dup-ia-res{margin-top:var(--esp-2);padding:var(--esp-2);border-radius:var(--r-p);border-left:3px solid var(--ok);display:flex;flex-direction:column;gap:var(--esp-1);overflow-wrap:anywhere}
+.lei-dup-ia-res.alerta{border-left-color:var(--atencao)}
+.lei-dup-ia-dec{font-weight:var(--peso-f)}
+.lei-dup-ia-ev.bom{color:var(--ok)}
+.lei-dup-ia-ev.ruim{color:var(--erro)}
+.lei-dup-ia-st{color:var(--sutil)}
+.lei-dup-ia-res .btn-min{align-self:flex-start}
+.lei-dup-chip.ia{color:var(--info);border-color:var(--info)}
 /* "aceitar todos" / "recusar todos" LIGADO: cheio e com o visto, para não depender só da cor */
 .lei-pre-cab .btn-min[aria-pressed="true"]{background:var(--verde);color:#fff;border-color:var(--ok);font-weight:800}
 .lei-pre-cab .btn-min.lei-pre-nao[aria-pressed="true"]{background:var(--vermelho);border-color:var(--vermelho)}
@@ -9060,7 +9073,7 @@ dialog.ui-modal.mat-ficha-dlg[open]{display:flex;flex-direction:column;overflow-
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.224.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.225.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>

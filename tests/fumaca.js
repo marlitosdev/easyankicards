@@ -854,6 +854,7 @@ function rodar(opc) {
     leiMesAbrir, leiMesPintar, leiMesConfirmar, leiMesDistintas, leiMesCtxAtual: () => leiMesCtx,
     leiDuplicadosAbrir, leiDupPintar, leiDupConfirmar, leiDupCancelar, leiDupSugestoes,
     leiDupCtxAtual: () => leiDupCtx,
+    leiDupIaPedido, leiDupIaLer, leiDupIaUsar, leiDupIaTrecho, leiDupIaAchou,
     leiIrAbrir, leiSepConferir, leiSepSuspeitas, leiSepRodape, leiSepSeparar, leiAltFilaLista, leiAltFilaAdicionar, leiAltFilaArquivos, leiAltFilaPintar, leiAltFilaComecar, leiFilaItem, leiFilaOrdenar, leiFluxoGarantir, leiFluxoEtapa, leiFluxoTexto, leiFluxoAbrir, leiFluxoCopiar, leiFluxosLer, leiFluxoAtual: () => leiFluxo, leiRelatorioFluxo, leiSepPendentes, leiSepIrNumero, leiSepProximo, leiSepMarcar, leiSepCtxAtual: () => leiSepCtx,
     leiRepetidosDaLei, leiRevisarRepetidos,
     leiSujoDefinir: (v) => { leiSujo = v; },

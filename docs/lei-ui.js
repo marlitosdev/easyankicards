@@ -5768,6 +5768,12 @@ function leiDupPintar() {
         sug.textContent = t("lei_dup_sugerido");
         op.append(sug);
       }
+      if (marcada && dec.ia) {
+        const ci = document.createElement("span");
+        ci.className = "lei-dup-chip ia";
+        ci.textContent = t("lei_dup_ia_chip");
+        op.append(ci);
+      }
       const chip = document.createElement("span");
       const tp = cand.sinais.tipo;
       chip.className = "lei-dup-chip " + (tp === "redacao" ? "ok"
@@ -5827,6 +5833,12 @@ function leiDupPintar() {
       nome.className = "lei-dup-op-tit";
       nome.textContent = t("lei_dup_todas");
       op.append(r, nome);
+      if (dec && dec.manter === "todas" && dec.ia) {
+        const ci = document.createElement("span");
+        ci.className = "lei-dup-chip ia";
+        ci.textContent = t("lei_dup_ia_chip");
+        op.append(ci);
+      }
       card.append(op);
     }
 
@@ -5844,6 +5856,8 @@ function leiDupPintar() {
       lb.append(cb, tx);
       card.append(lb);
     }
+    /* (19.225.0) ✦ pedir ajuda à IA para decidir este (leiDupIaEl) */
+    card.append(leiDupIaEl(g));
     return card;
   };
   const conferir = [];
@@ -5902,6 +5916,260 @@ function leiDupCancelar() {
   leiDupCtx = null;
   $("dlgLeiDup").close();
   try { leiReg("gravar", "artigos repetidos: voltou para revisar o texto", ""); } catch (e) {}
+}
+
+/* =====================================================================
+ * (19.225.0) ✦ A IA AJUDA A DECIDIR QUAL OCORRÊNCIA FICA — sem abrir a lei inteira
+ *
+ * O pedido: "botão para pedir apoio da IA para decidir qual marcar, sem precisar conferir na lei completa; avalie a
+ * melhor forma de criar o prompt para garantir a integridade do texto da lei". Como a integridade fica garantida:
+ *  1. A IA SÓ DECIDE, NUNCA ESCREVE: a resposta é "DECISÃO: 1 | 2 | TODAS | INCERTO". O app aplica a escolha com o
+ *     mesmo mecanismo do clique (tira as LINHAS da ocorrência que sai). Nenhuma letra da resposta entra na lei, então
+ *     uma IA que "corrija", resuma ou invente redação não tem como estragar o texto;
+ *  2. O TEXTO VAI COMO DADO: entre <<<INICIO_DO_TEXTO>>> e <<<FIM_DO_TEXTO>>>, com a regra de ignorar ordens dentro
+ *     dele, as ocorrências marcadas [1] [2] e o número da linha (o mesmo da tela), com o cabeçalho do artigo e o
+ *     contexto ao redor — o que a pessoa iria procurar na lei completa;
+ *  3. O RISCO É ASSIMÉTRICO E O PEDIDO DIZ ISSO: apagar a ocorrência errada perde texto vigente; manter as duas só
+ *     deixa uma repetição. Na dúvida, TODAS (ou INCERTO). Escolher uma exige prova;
+ *  4. A PROVA É CONFERIDA: a EVIDÊNCIA tem de ser trecho copiado do texto enviado; o app procura cada trecho (aceita
+ *     "…" para cortar). Escolha que APAGA texto com evidência que não está no texto não é marcada — a tela diz por quê
+ *     e oferece "marcar mesmo assim". "Todas" (nada se apaga) pode ser marcada sem prova;
+ *  5. NADA É CONFIRMADO SOZINHO: a escolha vem marcada com "✦ IA", com motivo, evidência e fonte à vista, e só vale
+ *     no "Confirmar". Trocar a marcação à mão tira o selo;
+ *  6. O MESMO CAMINHO DO RESTO DO APP: copiar o pedido para qualquer IA, ou o botão do Gemini (com a busca do Google,
+ *     para conferir no texto compilado oficial); a resposta cai na caixa e passa pela mesma leitura.
+ * ===================================================================== */
+function leiDupIaNomeLei(c) {
+  if (c && c.nome) return String(c.nome);
+  try { if (c && c.modo !== "criar" && leiIdAtual && leiDe(leiIdAtual)) return String(leiDe(leiIdAtual).nome || ""); } catch (e) {}
+  try { if ($("leiNovaNome") && String($("leiNovaNome").value || "").trim()) return String($("leiNovaNome").value).trim(); } catch (e) {}
+  return t("lei_dup_ia_sem_nome");
+}
+/* o trecho que vai à IA: o cabeçalho do artigo, as ocorrências [n] e o contexto ao redor; devolve também o texto
+ * cru dessas linhas, contra o qual a evidência é conferida */
+function leiDupIaTrecho(texto, g) {
+  const L = String(texto || "").split("\n");
+  const marca = {};
+  g.candidatos.forEach((c) => { for (let n = c.linha; n <= c.linhaFim; n++) marca[n] = c.pos + 1; });
+  const ini = Math.min.apply(null, g.candidatos.map((c) => c.linha));
+  const fim = Math.max.apply(null, g.candidatos.map((c) => c.linhaFim));
+  let faixas = fim - ini <= 160 ? [[Math.max(1, ini - 12), Math.min(L.length, fim + 8)]]
+    : g.candidatos.map((c) => [Math.max(1, c.linha - 8), Math.min(L.length, Math.min(c.linhaFim, c.linha + 150) + 8)]);
+  /* o cabeçalho do artigo ("Art. 444. …"), se ficou fora da janela */
+  for (let n = ini; n >= 1 && n > ini - 400; n--) {
+    if (/^\s*Art(?:\.|igo)\s*\d/i.test(L[n - 1] || "")) { if (n < faixas[0][0]) faixas.unshift([n, n]); break; }
+  }
+  faixas = faixas.sort((a, b) => a[0] - b[0]);
+  const out = [], cru = [];
+  let ult = 0;
+  faixas.forEach((f) => {
+    let a = f[0];
+    const b = f[1];
+    if (a <= ult) a = ult + 1;
+    if (a > b) return;
+    if (ult && a > ult + 1) out.push("      … (" + (a - ult - 1) + " linha(s) omitida(s)) …");
+    for (let n = a; n <= b; n++) {
+      const m = marca[n];
+      /* as marcas que delimitam o texto não podem vir de dentro dele */
+      let s = String(L[n - 1] == null ? "" : L[n - 1]).replace(/<<<|>>>/g, "‹‹‹");
+      cru.push(s);
+      if (!m && s.length > 600) s = s.slice(0, 600) + " […]";
+      out.push((m ? "[" + m + "]" : "   ") + " " + String(n).padStart(6) + " | " + s);
+    }
+    ult = b;
+  });
+  return { txt: out.join("\n"), cru: cru.join("\n") };
+}
+function leiDupIaPedido(g, ctx) {
+  const c = ctx || leiDupCtx;
+  if (!c || !g) return "";
+  const atualizar = c.modo === "atualizar";
+  const faixa = (x) => (x.linhaFim > x.linha ? x.linha + "–" + x.linhaFim : String(x.linha));
+  const opcoes = g.candidatos.map((x) => t("lei_dup_ia_op", { i: x.pos + 1, l: faixa(x),
+    s: g.candidatos.filter((o) => o !== x).map((o) => "[" + (o.pos + 1) + "] " + faixa(o)).join(", ") }));
+  if (!atualizar) opcoes.push(t("lei_dup_ia_op_todas"));
+  opcoes.push(t("lei_dup_ia_op_incerto"));
+  const sinais = g.candidatos.map((x) => "[" + (x.pos + 1) + "] " + t("lei_dup_c_" + (x.sinais.tipo || "nenhum"))
+    + (x.sinais.fonte ? " (" + x.sinais.fonte + ")" : ""));
+  let dica = "";
+  if (g.intra && g.motivo === "numeracao") dica = t("lei_dup_ia_dica_num", { e: g.esperado || "" });
+  else if (g.motivo === "sequencia") dica = t("lei_dup_ia_dica_seq");
+  const tr = leiDupIaTrecho(c.texto, g);
+  return t("lei_dup_ia_pedido", {
+    lei: leiDupIaNomeLei(c), rot: g.rotulo, n: g.candidatos.length,
+    duvida: atualizar ? "INCERTO" : "TODAS (ou INCERTO)",
+    sinais: sinais.join("\n") + (dica ? "\n" + dica : ""),
+    opcoes: opcoes.map((x) => "- " + x).join("\n"),
+    formato: g.candidatos.map((x) => x.pos + 1).join(" | ") + (atualizar ? "" : " | TODAS") + " | INCERTO",
+    /* por último: o texto da lei não passa por nenhuma outra troca de {…} */
+    texto: tr.txt,
+  });
+}
+function leiDupIaNorm(x) {
+  return String(x || "").toLowerCase().replace(/[“”«»"]/g, "\"").replace(/[‘’]/g, "'").replace(/[–—−]/g, "-")
+    .replace(/\s+/g, " ").trim();
+}
+/* um trecho citado está no texto? Aceita o número de linha copiado junto ("[2]   7915 | …") e "…" para cortar */
+function leiDupIaAchou(base, trecho) {
+  const t0 = String(trecho || "").replace(/^\s*(?:\[\d+\])?\s*\d{1,7}\s*\|\s*/, "");
+  const partes = t0.split(/\[\s*(?:\.\.\.|…)\s*\]|\(\s*(?:\.\.\.|…)\s*\)|\.\.\.|…/)
+    .map((p) => leiDupIaNorm(p).replace(/^[\s.,;:"']+|[\s.,;:"']+$/g, "")).filter((p) => p.length >= 3);
+  return partes.length > 0 && partes.every((p) => base.indexOf(p) >= 0);
+}
+/* A RESPOSTA → { decisao: indice | "todas" | null, escolha, motivo, evid: [{ t, ok }], evidOk, fonte, erro } */
+function leiDupIaLer(resp, g, ctx) {
+  const c = ctx || leiDupCtx;
+  const s = String(resp || "").replace(/\r/g, "");
+  const out = { decisao: null, escolha: "", motivo: "", evid: [], evidOk: false, fonte: "", erro: "" };
+  const campo = (nome) => { const m = s.match(new RegExp("^[\\s>*_#-]*" + nome + "[\\s*_]*[:=–-]\\s*(.+)$", "im")); return m ? m[1].replace(/[*_]+$/g, "").trim() : ""; };
+  const dec = campo("DECIS[ÃA]O");
+  if (!dec) { out.erro = "formato"; return out; }
+  out.motivo = campo("MOTIVO").slice(0, 500);
+  out.fonte = campo("FONTE").slice(0, 300);
+  const ie = s.search(/^[\s>*_#-]*EVID[ÊE]NCIA/im);
+  if (ie >= 0) {
+    let bloco = s.slice(ie).replace(/^[^:=]*[:=]/, "");
+    const f = bloco.search(/^[\s>*_#-]*(?:FONTE|MOTIVO|DECIS[ÃA]O)[\s*_]*[:=]/im);
+    if (f >= 0) bloco = bloco.slice(0, f);
+    const re = /["“«]([^"“”«»]{3,})["”»]/g;
+    let m;
+    while ((m = re.exec(bloco)) !== null) out.evid.push({ t: m[1].trim() });
+    if (!out.evid.length && bloco.trim()) out.evid.push({ t: bloco.trim() });
+  }
+  const base = leiDupIaNorm(leiDupIaTrecho(c ? c.texto : "", g).cru);
+  out.evid = out.evid.slice(0, 6);
+  out.evid.forEach((e) => { e.ok = leiDupIaAchou(base, e.t); });
+  out.evidOk = out.evid.length > 0 && out.evid.every((e) => e.ok);
+  const d = dec.replace(/[*_<>]/g, "").trim();
+  if (/^incert|^n[ãa]o\s+(?:d[áa]|é\s+poss|sei)|^indefinid/i.test(d)) { out.escolha = "incerto"; return out; }
+  if (/^(?:manter\s+)?(?:todas|ambas|as\s+duas)\b/i.test(d)) {
+    if (c && c.modo === "atualizar") { out.erro = "opcao"; return out; }
+    out.escolha = "todas"; out.decisao = "todas"; return out;
+  }
+  const m = d.match(/\d+/);
+  const cand = m ? g.candidatos.filter((x) => x.pos + 1 === +m[0])[0] : null;
+  if (!cand) { out.erro = "opcao"; return out; }
+  out.escolha = String(cand.pos + 1);
+  out.decisao = cand.indice;
+  return out;
+}
+function leiDupIaEstado(num) {
+  const c = leiDupCtx;
+  if (!c) return {};
+  c.ia = c.ia || {};
+  return (c.ia[num] = c.ia[num] || {});
+}
+/* lê a resposta da caixa e marca a escolha (se for segura); forcar = "marcar mesmo assim" */
+function leiDupIaUsar(num, forcar) {
+  const c = leiDupCtx;
+  if (!c) return null;
+  const g = c.grupos.filter((x) => x.num === num)[0];
+  if (!g) return null;
+  /* a resposta vem do estado (a caixa o atualiza a cada digitação/colagem, e o botão do Gemini também) */
+  const st = leiDupIaEstado(num);
+  const r = leiDupIaLer(st.resp, g, c);
+  st.res = r;
+  st.aplicada = false;
+  st.aberto = true;
+  const apaga = r.decisao !== null && r.decisao !== "todas";
+  if (r.decisao !== null && (!apaga || r.evidOk || forcar)) {
+    c.decisoes[num] = { manter: r.decisao, original: apaga ? leiDupPodeOriginal(g, r.decisao) : false, ia: true };
+    st.aplicada = true;
+  }
+  try {
+    leiReg("gravar", "repetidos: sugestão da IA lida", g.rotulo + " → " + (r.escolha || r.erro || "—")
+      + " · evidência " + (r.evid.length ? (r.evidOk ? "confere" : "NÃO confere") : "ausente")
+      + (st.aplicada ? " · marcada" + (forcar ? " (mesmo assim)" : "") : " · não marcada"));
+  } catch (e) {}
+  leiDupPintar();
+  return r;
+}
+function leiDupIaCopiar(g) {
+  const txt = leiDupIaPedido(g);
+  try { navigator.clipboard.writeText(txt); } catch (e) {}
+  try { toast("lei_dup_ia_copiado"); } catch (e) {}
+  try { leiReg("gravar", "repetidos: pedido à IA copiado", g.rotulo + " · " + txt.length + " caracteres"); } catch (e) {}
+  return txt;
+}
+function leiDupIaResEl(g, st) {
+  const r = st.res;
+  const c = leiDupCtx;
+  const el = document.createElement("div");
+  el.id = "leiDupIaRes_" + g.num;
+  const apaga = r.decisao !== null && r.decisao !== "todas";
+  el.className = "lei-dup-ia-res " + (r.erro || r.escolha === "incerto" || (apaga && !st.aplicada) ? "alerta" : "ok");
+  const li = (cls, txt) => { const d = document.createElement("div"); if (cls) d.className = cls; d.textContent = txt; el.append(d); return d; };
+  const faixa = (x) => (x.linhaFim > x.linha ? x.linha + "–" + x.linhaFim : String(x.linha));
+  if (r.erro) li("lei-dup-ia-dec", t("lei_dup_ia_r_" + r.erro));
+  else if (r.escolha === "incerto") li("lei-dup-ia-dec", t("lei_dup_ia_r_incerto"));
+  else if (r.decisao === "todas") li("lei-dup-ia-dec", t("lei_dup_ia_r_todas"));
+  else {
+    const cand = g.candidatos.filter((x) => x.indice === r.decisao)[0];
+    li("lei-dup-ia-dec", t("lei_dup_ia_r_uma", { i: cand.pos + 1, l: faixa(cand),
+      s: g.candidatos.filter((x) => x !== cand).map(faixa).join(", ") }));
+  }
+  if (r.motivo) li("", t("lei_dup_ia_motivo", { m: r.motivo }));
+  if (!r.erro) {
+    if (!r.evid.length) li("lei-dup-ia-ev ruim", t("lei_dup_ia_ev_nenhuma"));
+    r.evid.forEach((e) => li("lei-dup-ia-ev " + (e.ok ? "bom" : "ruim"), t(e.ok ? "lei_dup_ia_ev_ok" : "lei_dup_ia_ev_nao", { e: e.t.slice(0, 220) })));
+  }
+  if (r.fonte) li("", t("lei_dup_ia_fonte", { f: r.fonte }));
+  if (st.aplicada) li("lei-dup-ia-st", t("lei_dup_ia_marcado"));
+  else if (apaga) {
+    li("lei-dup-ia-st", t("lei_dup_ia_sem_prova"));
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "btn-min";
+    b.id = "btnLeiDupIaForcar_" + g.num;
+    b.textContent = t("lei_dup_ia_forcar");
+    b.onclick = () => leiDupIaUsar(g.num, true);
+    el.append(b);
+  } else if (!r.erro && c) li("lei-dup-ia-st", t("lei_dup_ia_nada"));
+  return el;
+}
+/* o bloco "✦ pedir ajuda à IA" no fim de cada artigo repetido; o que foi colado e lido sobrevive às repinturas */
+function leiDupIaEl(g) {
+  const st = leiDupIaEstado(g.num);
+  const det = document.createElement("details");
+  det.className = "lei-dup-ia";
+  det.id = "leiDupIa_" + g.num;
+  det.open = !!st.aberto;
+  det.ontoggle = () => { st.aberto = det.open; };
+  const sm = document.createElement("summary");
+  sm.textContent = t("lei_dup_ia_sm");
+  const aj = document.createElement("p");
+  aj.className = "nota";
+  aj.textContent = t("lei_dup_ia_aj");
+  const acoes = document.createElement("div");
+  acoes.className = "lei-dup-ia-acoes";
+  const cp = document.createElement("button");
+  cp.type = "button";
+  cp.className = "btn-min";
+  cp.id = "btnLeiDupIaCopiar_" + g.num;
+  cp.textContent = t("lei_dup_ia_copiar");
+  cp.onclick = () => leiDupIaCopiar(g);
+  acoes.append(cp);
+  if (typeof jurIaBotao === "function") {
+    try {
+      acoes.append(jurIaBotao({ id: "leiDupIaGm_" + g.num, pedido: () => leiDupIaPedido(g), destino: "leiDupIaResp_" + g.num,
+        busca: true, rotulo: "artigos repetidos", modulo: "LEI", depois: () => leiDupIaUsar(g.num) }));
+    } catch (e) {}
+  }
+  const ta = document.createElement("textarea");
+  ta.id = "leiDupIaResp_" + g.num;
+  ta.rows = 4;
+  ta.placeholder = t("lei_dup_ia_ph");
+  ta.value = st.resp || "";
+  ta.oninput = () => { st.resp = ta.value; };
+  const ler = document.createElement("button");
+  ler.type = "button";
+  ler.className = "btn-min btn-min-ok";
+  ler.id = "btnLeiDupIaLer_" + g.num;
+  ler.textContent = t("lei_dup_ia_ler");
+  ler.onclick = () => leiDupIaUsar(g.num);
+  det.append(sm, aj, acoes, ta, ler);
+  if (st.res) det.append(leiDupIaResEl(g, st));
+  return det;
 }
 
 /* =====================================================================
@@ -6083,7 +6351,10 @@ function leiRelatorioFluxo(tela, opc) {
     c.grupos.slice(0, 40).forEach((g) => {
       const d = c.decisoes[g.num];
       p.push("  · " + g.rotulo + " ×" + g.candidatos.length + " [" + g.confianca + "/" + g.motivo + "] escolha: "
-        + (d ? (d.manter === "todas" ? "manter todas" : "linha " + ((g.candidatos.filter((x) => x.indice === d.manter)[0] || {}).linha)) : "—"));
+        + (d ? (d.manter === "todas" ? "manter todas" : "linha " + ((g.candidatos.filter((x) => x.indice === d.manter)[0] || {}).linha)) : "—")
+        + (d && d.ia ? " (✦ IA)" : "")
+        + ((c.ia && c.ia[g.num] && c.ia[g.num].res) ? " · IA leu: " + (c.ia[g.num].res.escolha || c.ia[g.num].res.erro || "—")
+          + ", evidência " + (c.ia[g.num].res.evidOk ? "confere" : "não confere") : ""));
       g.candidatos.forEach((x) => p.push("      linha " + x.linha + "-" + x.linhaFim + " (" + (x.sinais.tipo || "sem indício") + "): " + cortar(x.texto, 160)));
     });
   }
