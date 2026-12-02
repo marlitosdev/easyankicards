@@ -84,7 +84,10 @@ function pasEdIndice() {
   const eds = typeof editais !== "undefined" && Array.isArray(editais) ? editais : [];
   let vs = [];
   try { vs = typeof citVinculosLer === "function" ? citVinculosLer() : []; } catch (e) { vs = []; }
-  const sig = eds.map((e) => e.id + ":" + String(e.texto || "").length + ":" + (e.nome || "")).join("|") + "#"
+  /* (19.231.0) o cabeçalho do edital (onde mora a data da prova) e o dia de hoje entram na assinatura: a ordem das pastas
+   * é pela prova mais próxima, e muda quando a data muda ou o dia vira */
+  const hojeSig = new Date().toDateString();
+  const sig = hojeSig + "@" + eds.map((e) => e.id + ":" + String(e.texto || "").length + ":" + (e.nome || "") + ":" + String(e.texto || "").slice(0, 400)).join("|") + "#"
     + vs.map((v) => (v.k || "") + (v.leiId || "") + (v.jurId || "") + (v.nenhum ? "0" : "")).join("|");
   if (pasEdCache && pasEdCache.sig === sig) return pasEdCache;
   const lista = [];
@@ -94,9 +97,14 @@ function pasEdIndice() {
     const cfg = (r && r.cfg) || {};
     const chaves = new Set();
     ((r && r.disciplinas) || []).forEach((d) => (d.topicos || []).forEach((tp) => chaves.add(pasNormChave(typeof matChave === "function" ? matChave(d.nome, tp.nome) : d.nome + "›" + tp.nome))));
-    let enc = false;
-    try { enc = typeof edSituacao === "function" && edSituacao(e).grupo === "encerrado"; } catch (x) { enc = false; }
-    lista.push({ id: String(e.id), nome: e.nome || cfg.concurso || "?", concurso: String(cfg.concurso || "").trim(), chaves, encerrado: enc });
+    let enc = false, dias = null, desde = null;
+    try {
+      const sit = typeof edSituacao === "function" ? edSituacao(e) : null;
+      enc = !!sit && sit.grupo === "encerrado";
+      dias = sit && typeof sit.dias === "number" && !isNaN(sit.dias) ? sit.dias : null;
+      desde = sit && typeof sit.desde === "number" && !isNaN(sit.desde) ? sit.desde : null;
+    } catch (x) { enc = false; dias = null; desde = null; }
+    lista.push({ id: String(e.id), nome: e.nome || cfg.concurso || "?", concurso: String(cfg.concurso || "").trim(), chaves, encerrado: enc, dias, desde });
   });
   const usos = new Map();
   vs.forEach((v) => {
@@ -155,15 +163,23 @@ function pasEditaisDe(chaves, idx) {
   return out;
 }
 function pasIndice() { try { return typeof matIndiceConcursos === "function" ? matIndiceConcursos() : new Map(); } catch (e) { return new Map(); } }
+/* (19.231.0) A ORDEM DAS PASTAS DE EDITAL: a prova mais próxima primeiro; as sem data, depois (pelo nome); as de prova já
+ * passada, no fim (a mais recente primeiro). Era só pelo nome. */
+function pasEdOrdenar(lista) {
+  const nome = (a, b) => String(a.nome).localeCompare(String(b.nome));
+  const ativos = lista.filter((e) => !e.encerrado);
+  const comData = ativos.filter((e) => e.dias != null).sort((a, b) => a.dias - b.dias || nome(a, b));
+  const semData = ativos.filter((e) => e.dias == null).sort(nome);
+  const passados = lista.filter((e) => e.encerrado).sort((a, b) => (a.desde == null ? 1e9 : a.desde) - (b.desde == null ? 1e9 : b.desde) || nome(a, b));
+  return comData.concat(semData, passados);
+}
 /* as pastas para mostrar: as de edital (por id; as de prova já passada no fim) e as livres. Sem editais cadastrados,
  * as de edital saem do índice de concursos que a pessoa passar (o modo antigo). */
 function pasTodas(idx) {
   const ix = pasEdIndice();
   let eds;
   if (ix.lista.length) {
-    const ord = (a, b) => a.nome.localeCompare(b.nome);
-    eds = ix.lista.filter((e) => !e.encerrado).sort(ord).concat(ix.lista.filter((e) => e.encerrado).sort(ord))
-      .map((e) => ({ id: "ed:" + e.id, nome: e.nome, edital: true, encerrado: e.encerrado }));
+    eds = pasEdOrdenar(ix.lista).map((e) => ({ id: "ed:" + e.id, nome: e.nome, edital: true, encerrado: e.encerrado, dias: e.dias }));
   } else {
     const nomes = [];
     (idx || new Map()).forEach((ccs) => (ccs || []).forEach((cc) => { if (nomes.indexOf(cc) < 0) nomes.push(cc); }));
@@ -329,8 +345,7 @@ function pasPintar() {
   const nomesEd = [];
   if (cxE) {
     cxE.innerHTML = "";
-    const ord = (a, b) => a.nome.localeCompare(b.nome);
-    ix.lista.filter((e) => !e.encerrado).sort(ord).concat(ix.lista.filter((e) => e.encerrado).sort(ord)).forEach((ed) => {
+    pasEdOrdenar(ix.lista).forEach((ed) => {
       const mot = pasEdMotivo(ed, item, ix);
       if (mot) nomesEd.push(ed.nome);
       const li = document.createElement("div");

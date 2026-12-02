@@ -7013,7 +7013,7 @@ let leiBibAba = "estudar";
 let leiBibOrdem = "padrao";
 let leiBibCob = "todas";
 const LEI_BIB_FILTROS = "eac_lb_filtros";
-const LEI_BIB_ESTADOS = ["todas", "nao", "lendo", "ok"];
+const LEI_BIB_ESTADOS = ["todas", "nao", "lendo", "ok", "falta"];
 const LEI_BIB_ORDENS = ["padrao", "progresso", "nome"];
 const LEI_BIB_COBS = ["todas", "expresso", "assunto", "fora"];
 function leiBibChavePasta() { return leiBibFiltro === "sem" ? "#sem" : (leiBibPasta || "*"); }
@@ -7109,7 +7109,11 @@ function leiBibLista(semEstado) {
   if (M && typeof ledConjunto === "function") {
     const C = (M.conjunto || ledConjunto(M)).filter((c) => (semEstado || leiBibEstado === "todas" || c.estados.has(leiBibEstado))
       && (leiBibCob === "todas" || c.cob === leiBibCob) && leiBibCasaBusca(c.l, q));
-    return leiBibOrdenar(C.map((c) => ({ l: c.l, usos: leiUsosDaLei(c.l, idx), c })));
+    /* (19.231.0) as que faltam incluir, junto das outras (com o selo "pendente de inclusão") */
+    const F = (semEstado || leiBibEstado === "todas" || leiBibEstado === "falta") && typeof ledCobLacuna === "function"
+      ? (M.lacunas || []).filter((G) => !G.dispensada && (leiBibCob === "todas" || ledCobLacuna(G) === leiBibCob) && ledFaltaCasa(G, q)) : [];
+    return leiBibOrdenar(C.map((c) => ({ l: c.l, usos: leiUsosDaLei(c.l, idx), c }))
+      .concat(F.map((G) => ({ l: { id: "", nome: G.rotulo }, falta: G, c: { peso: (G.pesoDisc || 0) * 1000 + (G.peso || 0), pct: 0 } }))));
   }
   return leiBibOrdenar(leisLista().map((l) => ({ l, usos: leiUsosDaLei(l, idx) })).filter(({ l, usos }) => {
     if (!semEstado && leiBibEstado !== "todas" && leiBibEstadoDe(l) !== leiBibEstado) return false;
@@ -7124,6 +7128,7 @@ function leiBibLista(semEstado) {
 function leiBibOrdenar(lista) {
   const nome = (x) => String(x.l.nome || "");
   const pct = (x) => (x.c ? x.c.pct : (leiBibMetaDe(x.l).pct || 0));
+  /* (19.231.0) as que faltam incluir vêm antes das começadas em "menos lidas primeiro" (0% lido) */
   if (leiBibOrdem === "progresso") return lista.slice().sort((a, b) => pct(a) - pct(b) || nome(a).localeCompare(nome(b)));
   if (leiBibOrdem === "nome") return lista.slice().sort((a, b) => nome(a).localeCompare(nome(b)));
   if (lista.some((x) => x.c)) return lista.slice().sort((a, b) => ((b.c && b.c.peso) || 0) - ((a.c && a.c.peso) || 0) || nome(a).localeCompare(nome(b)));
@@ -7307,6 +7312,7 @@ function leiBibPintar(opc) {
   const pend = !!edVista && leiBibAba === "pend";
   /* fora do edital, "nome" é a ordem de sempre */
   if (!edVista && leiBibOrdem === "nome") leiBibOrdem = "padrao";
+  if (!edVista && leiBibEstado === "falta") leiBibEstado = "todas";
   let M = null;
   if (edVista && typeof ledMontarNaBib === "function") {
     if (o.carregando) {
@@ -7384,8 +7390,10 @@ function leiBibPintar(opc) {
   if ($("leiBibEstados")) {
     const cxE = $("leiBibEstados");
     cxE.innerHTML = "";
-    [["todas", t("lei_bib_e_todas", { n: contaEst.todas })], ["nao", t("lei_bib_e_nao", { n: contaEst.nao })], ["lendo", t("lei_bib_e_lendo", { n: contaEst.lendo })], ["ok", t("lei_bib_e_ok", { n: contaEst.ok })]].forEach(([k, rot]) => {
-      cxE.append(mkBt("btnLeiBibE_" + k, "btn-min pas-chip", rot, leiBibEstado === k, () => { leiBibEstado = k; leiBibFiltrosGuardar(); leiBibPintar({ reusar: true }); }));
+    const estados = [["todas", t("lei_bib_e_todas", { n: contaEst.todas })], ["nao", t("lei_bib_e_nao", { n: contaEst.nao })], ["lendo", t("lei_bib_e_lendo", { n: contaEst.lendo })], ["ok", t("lei_bib_e_ok", { n: contaEst.ok })]];
+    if (edVista && (contaEst.falta || leiBibEstado === "falta")) estados.push(["falta", t("lei_bib_e_falta", { n: contaEst.falta || 0 })]);
+    estados.forEach(([k, rot]) => {
+      cxE.append(mkBt("btnLeiBibE_" + k, "btn-min pas-chip" + (k === "falta" ? " lb-e-falta" : ""), rot, leiBibEstado === k, () => { leiBibEstado = k; leiBibFiltrosGuardar(); leiBibPintar({ reusar: true }); }));
     });
   }
   /* (19.230.0) A COBRANÇA (pasta de edital): citadas no edital · prováveis pelo assunto · fora do edital */
@@ -7463,7 +7471,7 @@ function leiBibPintar(opc) {
     p.textContent = t(leiBibFiltroAtivo() ? "led_vazio_filtro" : "lei_bib_vazio");
     cx.append(p);
   }
-  lista.forEach((it) => cx.append(leiBibCartao(it)));
+  lista.forEach((it) => cx.append(it.falta && typeof ledFaltaEl === "function" && M ? ledFaltaEl(M, it.falta, "l") : leiBibCartao(it)));
   if (dlg && rolagem) dlg.scrollTop = rolagem;
 }
 

@@ -161,7 +161,7 @@ async function testes() {
     ok(/2 de 5 artigos cobrados lidos/.test(api.$("ledResumo").textContent), "L8 o resumo do edital: " + api.$("ledResumo").textContent);
     /* (19.204.0) a fileira da leitura da biblioteca filtra as disciplinas, pelo que o edital cobra */
     const estE = () => ["todas", "nao", "lendo", "ok"].map((k) => api.$("btnLeiBibE_" + k).textContent).join(" | ");
-    ok(/^Todas · 3 \| Não começadas · 2 \| Em leitura · 1 \| ✓ Lidas · 0$/.test(estE()), "L8a a leitura conta as leis do edital: " + estE());
+    ok(/^Todas · 4 \| Não começadas · 2 \| Em leitura · 1 \| ✓ Lidas · 0$/.test(estE()), "L8a a leitura conta as leis do edital (e a que falta incluir): " + estE());
     /* (o $ do DOM falso ainda acha o que saiu da tela: confere dentro do corpo) */
     const naTela = (id) => api.$("ledCorpo").querySelectorAll("div").some((x) => x.id === id);
     api.$("btnLeiBibE_ok").onclick();

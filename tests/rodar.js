@@ -630,7 +630,7 @@ async function main() {
                     ["o art. 8º-A é um só: 8o-A, 8º-A e 8-A, com o que estava guardado renomeado", nordT],
                     ["o sumário do PDF sai e a linha partida junta; resolução tem nome; tirar o sumário da lei guardada", sumT],
                     ["decisões: copiar/baixar só as últimas 24 h ou os últimos 7 dias, na hora local", dprT],
-                    ["biblioteca de leis: um só conjunto por edital, abas Estudar/Pendências, filtros com contagem e lembrados por pasta", borT],
+                    ["biblioteca de leis: um só conjunto por edital, abas Estudar/Pendências, filtros com contagem e lembrados por pasta; pastas pela prova mais próxima; as leis que faltam junto das outras; resolução, IN e portaria citadas", borT],
                     ["registro: gravação recusada e eventos do edital", registroT],
                     [colagem.pulado ? "colagem de HTML (PULADO: sem jsdom)"
                                     : "colagem: HTML vira marcação do app", colagem.falhas]];

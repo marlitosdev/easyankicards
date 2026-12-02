@@ -628,7 +628,10 @@ function ledCitacoes(texto) {
 }
 
 /* A lei nomeada SEM artigo ("LC 116/03", "Lei nº 4.320/64", "CTN"): conta como lei do tópico se estiver na biblioteca. */
-const LED_RE_MENCAO = /(?:^|[^\wÀ-ú])((?:Constitui[çc][ãa]o(?:\s+Federal)?|CF(?:\/88)?|CRFB|Lei\s+Complementar(?:\s+(?:Municipal|Estadual|Federal))?\s*[nN]?\.?\s*[ºo°]?\.?\s*\d[\d.]{0,8}(?:\s*\/\s*\d{2,4})?|LC\s*[nN]?\.?\s*[ºo°]?\.?\s*\d[\d.]{0,8}(?:\s*\/\s*\d{2,4})?|Decreto[\s-]?Lei\s*[nN]?\.?\s*[ºo°]?\.?\s*\d[\d.]{0,8}(?:\s*\/\s*\d{2,4})?|Emenda\s+Constitucional\s*[nN]?\.?\s*[ºo°]?\.?\s*\d{1,4}(?:\s*\/\s*\d{2,4})?|EC\s*[nN]?\.?\s*[ºo°]?\.?\s*\d{1,4}(?:\s*\/\s*\d{2,4})?|Lei(?:\s+(?:Municipal|Estadual|Federal))?\s*[nN]?\.?\s*[ºo°]?\.?\s*\d[\d.]{0,8}(?:\s*\/\s*\d{2,4})?|Decreto(?:\s+(?:Municipal|Estadual|Federal))?\s*[nN]?\.?\s*[ºo°]?\.?\s*\d[\d.]{0,8}(?:\s*\/\s*\d{2,4})?|[A-Z]{3,6}))(?![\wÀ-ú])/g;
+const LED_RE_MENCAO = /(?:^|[^\wÀ-ú])((?:Constitui[çc][ãa]o(?:\s+Federal)?|CF(?:\/88)?|CRFB|Lei\s+Complementar(?:\s+(?:Municipal|Estadual|Federal))?\s*[nN]?\.?\s*[ºo°]?\.?\s*\d[\d.]{0,8}(?:\s*\/\s*\d{2,4})?|LC\s*[nN]?\.?\s*[ºo°]?\.?\s*\d[\d.]{0,8}(?:\s*\/\s*\d{2,4})?|Decreto[\s-]?Lei\s*[nN]?\.?\s*[ºo°]?\.?\s*\d[\d.]{0,8}(?:\s*\/\s*\d{2,4})?|Emenda\s+Constitucional\s*[nN]?\.?\s*[ºo°]?\.?\s*\d{1,4}(?:\s*\/\s*\d{2,4})?|EC\s*[nN]?\.?\s*[ºo°]?\.?\s*\d{1,4}(?:\s*\/\s*\d{2,4})?|Lei(?:\s+(?:Municipal|Estadual|Federal))?\s*[nN]?\.?\s*[ºo°]?\.?\s*\d[\d.]{0,8}(?:\s*\/\s*\d{2,4})?|Decreto(?:\s+(?:Municipal|Estadual|Federal))?\s*[nN]?\.?\s*[ºo°]?\.?\s*\d[\d.]{0,8}(?:\s*\/\s*\d{2,4})?|(?:Resolu[çc][ãa]o|Instru[çc][ãa]o\s+Normativa|Portaria)(?:\s+Conjunta)?(?:\s+[A-Z][A-Za-z]{1,9}(?:\/[A-Z][A-Za-z]{1,9})?){0,2}\s*[nN]?\.?\s*[ºo°]?\.?\s*\d[\d.]{0,8}(?:\s*\/\s*\d{2,4})?|[A-Z]{3,6}))(?![\wÀ-ú])/g;
+/* (19.231.0) AS INFRALEGAIS: "Resolução CGIBS nº 6/2026", "Instrução Normativa RFB nº 2.121/2022", "Portaria Conjunta
+ * RFB/PGFN nº 1/2023". O edital da SEFAZ-AL pede o Regulamento do IBS assim, e a menção só pegava a sigla solta
+ * ("CGIBS"): a resolução não virava nem lei do tópico nem "falta na biblioteca". */
 function ledMencoes(texto) {
   const out = [];
   const re = new RegExp(LED_RE_MENCAO.source, "g");
@@ -1205,6 +1208,70 @@ function ledCobDe(M, id) {
   if (c && c.assunto.length) return "assunto";
   return "fora";
 }
+/* =====================================================================
+ * (19.231.0) A LEI QUE FALTA, JUNTO DAS OUTRAS
+ *
+ * O RELATO: "a lista das disciplinas do edital não mostrou 'legislação tributária estadual'". A disciplina só tinha
+ * leis que faltam na biblioteca, e a aba Estudar só mostrava as leis guardadas: a disciplina sumia, e as leis dela só
+ * apareciam na aba Pendências. Agora cada lei que falta aparece DENTRO da disciplina que a cita, com o selo
+ * "pendente de inclusão" e "＋ incluir"; a disciplina que só tem leis faltando aparece também; e a fileira da leitura
+ * ganha "⚠ Faltam incluir", para ver só elas.
+ * ===================================================================== */
+function ledCobLacuna(G) {
+  if (!G.noEdital) return "fora";
+  if ((G.porAssunto || []).length && !(G.topicos || []).length) return "assunto";
+  return "expresso";
+}
+function ledFaltaCasa(G, q) {
+  if (!q) return true;
+  const k = typeof leiTxtChave === "function" ? leiTxtChave([G.rotulo].concat(G.apelidos || []).join(" ")) : String(G.rotulo || "").toLowerCase();
+  return k.indexOf(q) >= 0;
+}
+function ledFaltasPorDisc(M) {
+  const m = {};
+  (M.lacunas || []).filter((G) => !G.dispensada).forEach((G) => (G.disciplinas || []).forEach((nome) => {
+    const k = ledNormDisc(nome);
+    if (!(m[k] = m[k] || []).some((x) => x.chave === G.chave)) m[k].push(G);
+  }));
+  return m;
+}
+/* o cartão da lei que falta: o selo chamativo, onde o edital a cita e "＋ incluir" / "dispensar" ali mesmo */
+function ledFaltaEl(M, G, k) {
+  const s = ledIdSeguro(G.chave);
+  const card = ledEl("div", "led-lei led-lei-falta");
+  card.id = "ledFalta_" + k + "_" + s;
+  const ic = ledEl("span", "led-falta-ic", "＋");
+  ic.setAttribute("aria-hidden", "true");
+  card.append(ic);
+  const tx = ledEl("div", "led-lei-txt");
+  const nm = ledEl("div", "led-lei-nome", G.rotulo);
+  const tg = ledEl("span", "led-tag led-tag-pendente", t("led_falta_tag"));
+  tg.title = t("led_falta_tag_tip");
+  nm.append(tg);
+  const cb = ledCobLacuna(G);
+  if (cb === "assunto") nm.append(ledEl("span", "led-tag led-tag-assunto", t("led_tag_assunto")));
+  if (cb === "fora") nm.append(ledEl("span", "led-tag led-tag-fora", t("led_tag_fora")));
+  tx.append(nm);
+  const meta = [];
+  if ((G.topicos || []).length) meta.push(t("led_falta_em", { n: G.topicos.length, t: G.topicos.slice(0, 3).map((T) => T.nome).join("; ") + (G.topicos.length > 3 ? "…" : "") }));
+  if (G.nums && G.nums.size) meta.push(t("led_arts", { f: Array.from(G.nums).slice(0, 8).join(", ") }));
+  if ((G.ds || []).length) meta.push(t("led_lac_ds", { n: G.ds.length, l: G.ds.slice(0, 3).map((x) => x.tema).join("; ") + (G.ds.length > 3 ? "…" : "") }));
+  if (meta.length) tx.append(ledEl("div", "led-lei-meta", meta.join(" · ")));
+  card.append(tx);
+  const ac = ledEl("div", "led-lei-acoes");
+  const bi = ledEl("button", "btn-min btn-min-ok", t("led_lac_incluir"));
+  bi.type = "button"; bi.id = "btnLedFaltaInc_" + k + "_" + s;
+  bi.title = t("led_lac_incluir_aj");
+  bi.onclick = () => ledIncluir(G);
+  const bd = ledEl("button", "btn-min", t("led_lac_dispensar"));
+  bd.type = "button"; bd.id = "btnLedFaltaDisp_" + k + "_" + s;
+  bd.title = t("led_lac_dispensar_aj");
+  bd.onclick = () => { ledDispensar(M.edId, G.chave, true); ledPintar(); };
+  ac.append(bi, bd);
+  card.append(ac);
+  return card;
+}
+
 function ledConjunto(M) {
   if (!M) return [];
   const por = {};
@@ -1236,11 +1303,17 @@ function ledContar(M, q) {
   const C = (M && (M.conjunto || ledConjunto(M))) || [];
   const estF = typeof leiBibEstado !== "undefined" ? leiBibEstado : "todas";
   const cobF = typeof leiBibCob !== "undefined" ? leiBibCob : "todas";
-  const est = { todas: 0, nao: 0, lendo: 0, ok: 0 };
+  const est = { todas: 0, nao: 0, lendo: 0, ok: 0, falta: 0 };
   const cob = { todas: 0, expresso: 0, assunto: 0, fora: 0 };
   C.filter((c) => !q || typeof leiBibCasaBusca !== "function" || leiBibCasaBusca(c.l, q)).forEach((c) => {
     if (cobF === "todas" || c.cob === cobF) { est.todas++; c.estados.forEach((s) => { est[s]++; }); }
     if (estF === "todas" || c.estados.has(estF)) { cob.todas++; cob[c.cob]++; }
+  });
+  /* (19.231.0) as que faltam incluir: aparecem em "todas" e em "faltam incluir" */
+  ((M && M.lacunas) || []).filter((G) => !G.dispensada && ledFaltaCasa(G, q)).forEach((G) => {
+    const cb = ledCobLacuna(G);
+    if (cobF === "todas" || cb === cobF) { est.todas++; est.falta++; }
+    if (estF === "todas" || estF === "falta") { cob.todas++; cob[cb]++; }
   });
   return { est, cob, n: C.length };
 }
@@ -1423,7 +1496,7 @@ function ledPendCorpoEl(M, V) {
 }
 
 /* UMA DISCIPLINA: o cabeçalho (nome, peso, leis, artigos cobrados lidos e a barra) e as leis dela, dobrável */
-function ledDiscEl(M, D, k, itens, aberta) {
+function ledDiscEl(M, D, k, itens, aberta, faltas) {
   const sec = ledEl("details", "led-disc");
   sec.id = "ledDisc_" + k;
   sec.open = aberta;
@@ -1431,6 +1504,7 @@ function ledDiscEl(M, D, k, itens, aberta) {
   const sm = ledEl("summary", "led-disc-cab");
   sm.append(ledEl("span", "led-disc-nome", D.nome));
   sm.append(ledEl("span", "led-disc-meta", t("led_disc_meta", { p: D.peso, n: D.lista.length })));
+  if ((faltas || []).length) sm.append(ledEl("span", "led-disc-falta", t("led_disc_falta", { n: faltas.length })));
   if (D.total) {
     const pg = ledEl("span", "led-disc-prog");
     pg.append(ledEl("span", "", t("led_disc_arts", { l: D.lidos, t: D.total })));
@@ -1439,6 +1513,7 @@ function ledDiscEl(M, D, k, itens, aberta) {
   }
   sec.append(sm);
   itens.forEach((x) => sec.append(ledLeiEl(M, D, k, x)));
+  (faltas || []).forEach((G) => sec.append(ledFaltaEl(M, G, k)));
   return sec;
 }
 
@@ -1583,19 +1658,33 @@ function ledMontar(opc) {
       return arr;
     };
     const grupos = [];
+    const faltas = estado === "todas" || estado === "falta" ? ledFaltasPorDisc(M) : {};
+    const faltasDe = (nome) => (faltas[ledNormDisc(nome)] || []).filter((G) => (cobF === "todas" || ledCobLacuna(G) === cobF) && ledFaltaCasa(G, q));
     M.disciplinas.forEach((D, k) => {
-      const itens = ordena(D.lista.filter((x) => (estado === "todas" || ledEstado(x.leit) === estado) && casa(M.leis[x.id].lei) && cobOk(x.id)));
-      if (itens.length) grupos.push({ D, k, itens });
+      const itens = estado === "falta" ? [] : ordena(D.lista.filter((x) => (estado === "todas" || ledEstado(x.leit) === estado) && casa(M.leis[x.id].lei) && cobOk(x.id)));
+      const fl = faltasDe(D.nome);
+      if (itens.length || fl.length) grupos.push({ D, k, itens, faltas: fl });
     });
+    /* (19.231.0) a disciplina do edital sem nenhuma lei na biblioteca, só com as que faltam ("Legislação Tributária
+     * Estadual"): aparece também, no lugar do peso dela */
+    const ja = new Set(M.disciplinas.map((D) => ledNormDisc(D.nome)));
+    (M.pesos || []).forEach((p, i) => {
+      const nd = ledNormDisc(p.nome);
+      if (ja.has(nd)) return;
+      ja.add(nd);
+      const fl = faltasDe(p.nome);
+      if (fl.length) grupos.push({ D: { nome: p.nome, peso: p.peso || 0, lista: [], total: 0, lidos: 0, pct: 0 }, k: "f" + i, itens: [], faltas: fl });
+    });
+    grupos.sort((a, b) => (b.D.peso || 0) - (a.D.peso || 0));
     /* as leis da pasta que o edital não cita ("fora"): no fim, com o cartão da lista */
     const ex = ledExtras.filter((l) => (cobF === "todas" || cobF === "fora")
       && (estado === "todas" || (typeof leiBibEstadoDe === "function" ? leiBibEstadoDe(l) : "nao") === estado) && casa(l));
     /* (19.230.0) a navegação: recolher/abrir todas e um atalho por disciplina */
     const nav = ledNavEl(M, grupos, fechadas);
     if (nav) est.append(nav);
-    grupos.forEach(({ D, k, itens }) => {
+    grupos.forEach(({ D, k, itens, faltas: fl }) => {
       const nd = ledNormDisc(D.nome);
-      est.append(ledDiscEl(M, D, k, itens, !fechadas[nd]));
+      est.append(ledDiscEl(M, D, k, itens, !fechadas[nd], fl));
       if (ledRolar === "disc:" + nd) alvo = "ledDisc_" + k;
     });
     if (ex.length && typeof leiBibCartao === "function" && typeof leiUsosDaLei === "function") {
@@ -1638,8 +1727,9 @@ function ledNavEl(M, grupos, fechadas) {
   bt.type = "button"; bt.id = "btnLedNavTodas";
   bt.onclick = () => { grupos.forEach(({ D }) => ledDiscGuardar(M.edId, D.nome, !algumaAberta)); ledPintar({ reusar: true }); };
   nav.append(bt);
-  grupos.forEach(({ D, k, itens }) => {
-    const b = ledEl("button", "btn-min led-nav-ir", D.nome + " · " + itens.length);
+  grupos.forEach(({ D, k, itens, faltas }) => {
+    const nf = (faltas || []).length;
+    const b = ledEl("button", "btn-min led-nav-ir" + (nf ? " led-nav-falta" : ""), D.nome + " · " + (itens.length ? itens.length : "") + (nf ? (itens.length ? " + " : "") + "⚠" + nf : ""));
     b.type = "button"; b.id = "btnLedIr_" + k;
     b.title = t("led_nav_ir_aj", { d: D.nome });
     b.onclick = () => {
@@ -1708,6 +1798,12 @@ function ledChaveLacuna(rot) {
   if (!k) return "";
   if (k.especie === "constituicao") return "constituicao:";
   if (!k.especie || !k.numero) return "";
+  /* (19.231.0) a infralegal leva o órgão na chave: "Resolução CGIBS 6" e "Resolução CMN 6" são normas diferentes */
+  if (/^(?:resolucao|in|portaria)$/.test(k.especie)) {
+    const o = (typeof leiTxtChave === "function" ? leiTxtChave(rot) : String(rot).toLowerCase())
+      .match(/(?:resolu\S*|normativa|portaria)\s+(?:conjunta\s+)?([a-z]{2,10}(?:\/[a-z]{2,10})?)(?=\s|$)/);
+    if (o) return k.especie + "-" + o[1] + ":" + k.numero;
+  }
   return k.especie + ":" + k.numero;
 }
 

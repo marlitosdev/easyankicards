@@ -145,7 +145,7 @@ async function testes() {
       "F6e nas que faltam, a LC 105 vai para 'Fora do edital', e o título diz a divisão: " + api.$("ledLac").textContent.slice(0, 120));
     /* (19.230.0) o "só as cobradas pelo edital" virou a fileira da COBRANÇA, com a contagem de cada tipo */
     const cob = (k) => api.$("leiBibCob").querySelectorAll("button").filter((b) => b.id === "btnLeiBibCob_" + k)[0];
-    ok(cob("expresso") && /citadas no edital · 2/.test(cob("expresso").textContent) && /fora do edital · 1/.test(cob("fora").textContent) && cob("todas").getAttribute("aria-pressed") === "true",
+    ok(cob("expresso") && /citadas no edital · 2/.test(cob("expresso").textContent) && /fora do edital · 2/.test(cob("fora").textContent) && cob("todas").getAttribute("aria-pressed") === "true",
       "F6f a cobrança conta cada tipo: " + api.$("leiBibCob").textContent);
     cob("expresso").onclick();
     ok(api.leiBibFiltrosAtuais().cob === "expresso" && !cartao(lef.id) && !!cartao(ctn.id) && !!naTela("ledLacFora") && /"cob":"expresso"/.test(api.loja.getItem("eac_lb_filtros")),
