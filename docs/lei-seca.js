@@ -2256,15 +2256,48 @@ function leiPreprocessar(texto, opc) {
   const pag = [];
   sem.forEach((x, i) => { if (!emAnexo[i + 1] && !noSumario[i + 1] && LEI_RE_PAGINA_CLARA.test(x)) pag.push(i + 1); });
   let cadeia = [];
-  const fechaCadeia = () => { if (cadeia.length >= 5) cadeia.forEach((c) => pag.push(c.ln)); cadeia = []; };
+  let ultimaCadeia = null;   /* (19.236.0) a última sequência aceita: os anexos podem continuá-la */
+  /* (19.236.0) o número DENTRO do sumário conta para a sequência ("1" na capa, "2"…"5" nas páginas do sumário, "6" no
+   * corpo — Resolução CGIBS 6), mas não entra na lista: sai junto com o sumário */
+  const fechaCadeia = () => {
+    if (cadeia.length >= 5) { cadeia.forEach((c) => { if (!c.noSum) pag.push(c.ln); }); ultimaCadeia = cadeia; }
+    cadeia = [];
+  };
   sem.forEach((x, i) => {
     const m = x.match(LEI_RE_PAGINA_SOLTA);
-    if (!m || emAnexo[i + 1] || noSumario[i + 1]) return;
+    if (!m || emAnexo[i + 1]) return;
     const v = Number(m[1]);
+    if (noSumario[i + 1]) {
+      if (cadeia.length && v === cadeia[cadeia.length - 1].v + 1) cadeia.push({ v, ln: i + 1, noSum: true });
+      return;
+    }
     if (cadeia.length && v === cadeia[cadeia.length - 1].v + 1) cadeia.push({ v, ln: i + 1 });
     else { fechaCadeia(); cadeia = [{ v, ln: i + 1 }]; }
   });
   fechaCadeia();
+  /* (19.236.0) A NUMERAÇÃO QUE CONTINUA NOS ANEXOS, SEM RODAPÉ. Na Resolução CGIBS 6 o corpo termina na página 205 e
+   * os anexos vão de 206 a 252 — só o número, sem cabeçalho para servir de posição (1d). Aceita só o que CONTINUA a
+   * sequência do corpo (+1, sem pular), dentro dos anexos, cada número a uma distância de página (até 3 vezes o
+   * espaço típico entre as páginas do corpo, e não colado ao anterior): a numeração de uma tabela começa em 1 e anda de linha em linha. */
+  const pagAnexoSeq = [];
+  if (ultimaCadeia && ultimaCadeia.length >= 10) {
+    const fora = ultimaCadeia.filter((c) => !c.noSum);
+    const gaps = fora.slice(1).map((c, q) => c.ln - fora[q].ln).sort((a, b) => a - b);
+    const tipico = gaps[gaps.length >> 1] || 0;
+    let esperado = ultimaCadeia[ultimaCadeia.length - 1].v + 1;
+    let ultLn = ultimaCadeia[ultimaCadeia.length - 1].ln;
+    if (tipico >= 10) {
+      for (let i = ultLn; i < sem.length; i++) {
+        if (!emAnexo[i + 1]) continue;
+        const m = sem[i].match(LEI_RE_PAGINA_SOLTA);
+        if (!m || Number(m[1]) !== esperado) continue;
+        const d = i + 1 - ultLn;
+        if (d < Math.min(8, tipico / 3)) continue;   /* a última página de uma tabela pode ser curta (241: 20 linhas) */
+        if (d > tipico * 3) break;
+        pagAnexoSeq.push(i + 1); esperado++; ultLn = i + 1;
+      }
+    }
+  }
   const ancoras = Array.from(new Set(pag)).sort((a, b) => a - b);
 
   /* 1c. cabeçalho e rodapé repetidos a cada página.
@@ -2349,6 +2382,8 @@ function leiPreprocessar(texto, opc) {
   /* os números de página DENTRO DOS ANEXOS: o número solto que fica exatamente onde o número costuma ficar em relação
    * ao rodapé (na LC 15/2009 de Caruaru, 2 linhas abaixo do "Prefeitura…"). Pela posição, e não pela sequência: a
    * numeração de uma tabela (1, 2, 3…) chega aos mesmos números e não pode ser confundida. */
+  /* (a continuação nos anexos, pagAnexoSeq, NÃO serve de âncora de cabeçalho: perto dela só há o cabeçalho da TABELA,
+   * "ITEM NCM/SH DESCRIÇÃO COMERCIAL", que se repete em cada página e não pode sair — entra só no 1d) */
   const pagTodos = ancoras.slice();
   const numerosDosAnexos = () => posicoesDoNumero.forEach((p) => p.linhas.forEach((ln) => {
     const alvo = ln + p.d;
@@ -2364,7 +2399,7 @@ function leiPreprocessar(texto, opc) {
   }
 
   /* 1d. número de página: os de fora dos anexos (1b) e os de dentro (pela posição junto do rodapé) */
-  const pagFim = Array.from(new Set(pagTodos)).sort((a, b) => a - b).filter((ln) => !remover[ln]);
+  const pagFim = Array.from(new Set(pagTodos.concat(pagAnexoSeq))).sort((a, b) => a - b).filter((ln) => !remover[ln]);
   if (pagFim.length) {
     pagFim.forEach((ln) => { remover[ln] = true; });
     mudancas.push({ id: "pag", grupo: "pagina", linhas: pagFim, ocorrencias: pagFim.length,
@@ -2468,7 +2503,11 @@ function leiPreprocessar(texto, opc) {
       if (minuscula) { falso = true; motivo = "minuscula"; }
       else if (!fechou && !cabe) { falso = true; motivo = "sequencia"; }
     }
-    if (d && j >= 0 && /[;,]\s*$/.test(x)) { falso = true; motivo = "divisao"; }
+    /* (19.236.0) a linha de cima que FECHOU em ponto (ou numa nota entre parênteses) encerra o dispositivo: a divisão
+     * que vem depois, terminada em vírgula, é um título longo partido pelo PDF ("Seção III - Do Transporte Coletivo de
+     * Passageiros Rodoviário Intermunicipal e Interestadual," / "Ferroviário, Hidroviário…", na Resolução CGIBS 6),
+     * não um item de lista — os itens vêm depois de ":" ou ";" */
+    if (d && j >= 0 && /[;,]\s*$/.test(x) && !/[.)]\s*$/.test(efetiva[j])) { falso = true; motivo = "divisao"; }
     /* (v19.23.0) O ÚLTIMO ITEM DA MESMA LISTA termina em ponto: "LIVRO III – …;" (marcado) e, na linha seguinte,
      * "LIVRO IV – Estabelece as Disposições Gerais, Transitórias e Finais." — sem isto, o último item virava um
      * LIVRO de verdade, cortando o Art. 2º e pondo os artigos seguintes debaixo dele */
@@ -2540,7 +2579,12 @@ function leiPreprocessar(texto, opc) {
    * só sai se a pessoa marcar. */
   mudancas.forEach((m) => {
     if (m.grupo !== "cabecalho" && m.grupo !== "pagina" && m.grupo !== "sumario") return;
-    const risco = (m.linhas || []).filter((ln) => LEI_RE_SINAL_CONTEUDO.test(String(sem[ln - 1] == null ? "" : sem[ln - 1])));
+    /* (19.236.0) no sumário, o TÍTULO DE DIVISÃO (LIVRO, TÍTULO, CAPÍTULO, SEÇÃO, ANEXO…) não é texto de lei, mesmo com
+     * "%" no nome: na Resolução CGIBS 6, "CAPÍTULO II - DA REDUÇÃO EM TRINTA POR CENTO…" e "ANEXO V - … 100% DE
+     * CRÉDITO…" seguravam as 563 linhas do sumário inteiro. Só o título: uma linha pontilhada qualquer com percentual
+     * ("Alíquota de 17% nas operações internas ….. 14") pode ser tabela da lei e continua segurando. */
+    const entrada = (s) => m.grupo === "sumario" && LEI_RE_INDICE_DIVISAO.test(s);
+    const risco = (m.linhas || []).filter((ln) => { const s = String(sem[ln - 1] == null ? "" : sem[ln - 1]); return LEI_RE_SINAL_CONTEUDO.test(s) && !entrada(s); });
     if (risco.length) { m.riscoLei = risco; m.mantido = true; }
   });
   const ordem = { tachado: -1, invisiveis: 0, sumario: 0.5, cabecalho: 1, pagina: 2, grafia: 3, letras: 3.5, remissao: 4, quebra: 4.5, anexo: 5 };
