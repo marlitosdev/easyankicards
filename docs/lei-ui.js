@@ -9402,11 +9402,15 @@ async function leiArquivoHtmlLido(file, alvoId) {
   try {
     if (alvoId === "leiUpdTexto") leiFluxoGarantir("atualizar", leiIdAtual ? leiDe(leiIdAtual) : null);
     else if (!leiIdAtual) leiFluxoGarantir("criar", null);
-    leiFluxoEtapa("entrada", t("lei_fx_r_arquivo", { a: String(file.name || "?"), x: "." + tipo, c: r.texto.length, l: r.texto.split("\n").length, n: r.n }),
-      [t("lei_fx_d_comeco") + " " + r.texto.replace(/\s+/g, " ").slice(0, 200)]);
+    /* (19.233.0) a moldura do site (menu, rodapé, formulários) que ficou de fora: quanto e o começo dela, para conferir */
+    const det = [t("lei_fx_d_comeco") + " " + r.texto.replace(/\s+/g, " ").slice(0, 200)];
+    if (r.bloco) det.push(t("lei_fx_d_moldura", { c: r.bloco.fora, a: r.bloco.amostra }));
+    leiFluxoEtapa("entrada", t("lei_fx_r_arquivo", { a: String(file.name || "?"), x: "." + tipo, c: r.texto.length, l: r.texto.split("\n").length, n: r.n }), det);
   } catch (e) {}
-  toastMsg(r.n ? t("lei_arq_ok", { n: r.n }) : t(tipo === "docx" ? "lei_arq_ok0_docx" : "lei_arq_ok0", { c: r.texto.length }), 9000);
-  try { leiReg("gravar", "arquivo ." + tipo + " lido: " + r.texto.length + " caractere(s), " + r.n + " trecho(s) riscado(s)", String(file.name || "")); } catch (e) {}
+  toastMsg((r.n ? t("lei_arq_ok", { n: r.n }) : t(tipo === "docx" ? "lei_arq_ok0_docx" : "lei_arq_ok0", { c: r.texto.length }))
+    + (r.bloco ? " " + t("lei_arq_moldura", { c: r.bloco.fora }) : ""), 9000);
+  try { leiReg("gravar", "arquivo ." + tipo + " lido: " + r.texto.length + " caractere(s), " + r.n + " trecho(s) riscado(s)"
+    + (r.bloco ? " · moldura do site de fora: " + r.bloco.fora + " caractere(s)" : ""), String(file.name || "")); } catch (e) {}
   return true;
 }
 

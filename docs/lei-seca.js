@@ -1488,7 +1488,8 @@ function leiSegmentosDoHtml(html, opc) {
   const blocos = !!(opc && opc.blocos);
   let riscado = 0, pulando = 0, ligado = 0;
   const VAZIAS = { br: 1, img: 1, hr: 1, meta: 1, link: 1, input: 1, wbr: 1 };
-  const re = /<!--[\s\S]*?-->|<(\/?)([a-zA-Z][a-zA-Z0-9]*)\b([^>]*)>|([^<]+)/g;
+  /* (19.233.0) "<!DOCTYPE html>" e outras declarações "<!…>" também são marcação (sobrava "!DOCTYPE html>" no texto) */
+  const re = /<!--[\s\S]*?-->|<![^>]*>|<(\/?)([a-zA-Z][a-zA-Z0-9]*)\b([^>]*)>|([^<]+)/g;
   let m;
   while ((m = re.exec(String(html == null ? "" : html)))) {
     if (m[4] !== undefined) {
@@ -1662,13 +1663,96 @@ function leiDecodificarArquivoHtml(bytes) {
   if (cs) { try { return new TextDecoder(cs).decode(u8); } catch (e) { /* charset que o navegador não conhece: cai abaixo */ } }
   try { return new TextDecoder("utf-8", { fatal: true }).decode(u8); } catch (e) { return new TextDecoder("windows-1252").decode(u8); }
 }
-/* o arquivo → { texto, n, motivo }: o texto puro (sem a página em volta) com ~~ em volta do que está riscado */
+/* =====================================================================
+ * (19.233.0) O BLOCO DA LEI NA PÁGINA — pela ESTRUTURA do HTML, não pelo texto
+ *
+ * A página salva de um site (LegisWeb e parecidos) traz a lei dentro de um bloco e, em volta, o menu ("Dúvidas
+ * Frequentes", "Esqueci minha senha"…), o rodapé (telefones, "Política de Privacidade", cookies) e os formulários
+ * (login, "Agende uma apresentação"). Lido como texto, tudo isso virava lei — e o rodapé, colado no último anexo.
+ *
+ * A REGRA, para qualquer site: o bloco da lei é o elemento MAIS INTERNO que contém pelo menos 80% dos "Art. N" da
+ * página. Dele se sobe um nível de cada vez só enquanto o que vem junto é pouco (até 1.500 caracteres — o título, a
+ * data de publicação, a ementa) e não tem cara de site (telefone 0800, login, senha, cookies, privacidade, área do
+ * assinante), ou quando o que vem junto é um ANEXO sem cara de site. Página sem artigos (menos de 5), ou cuja lei é a
+ * página inteira (o Planalto: tudo no <body>), não é cortada.
+ * ===================================================================== */
+const LEI_RE_HTML_NAVEGACAO = /\b(?:class|id|role)\s*=\s*["'][^"']*(?:breadcrumb|navbar|navigation|hidden-print|d-print-none|no-?print|share|compartilh|social|redes-sociais)[^"']*["']/i;
+const LEI_RE_MOLDURA_SITE = /\b0800\b|fale conosco|pol[íi]tica de privacidade|termos? de uso|\bcookies?\b|esqueci (?:a |minha )?senha|\blogin\b|\bsenha\s*:|[áa]rea do assinante|whatsapp|direitos reservados/i;
+function leiHtmlBlocoDaLei(html) {
+  const s = String(html == null ? "" : html);
+  const VAZIAS = { br: 1, img: 1, hr: 1, meta: 1, link: 1, input: 1, wbr: 1, area: 1, base: 1, col: 1, source: 1, param: 1, track: 1, embed: 1 };
+  const raiz = { tag: "#", ini: 0, fim: s.length, arts: 0, txt: 0, pai: null, filhos: [] };
+  let atual = raiz, pulando = 0, m;
+  const re = /<!--[\s\S]*?-->|<![^>]*>|<(\/?)([a-zA-Z][a-zA-Z0-9]*)\b([^>]*)>|([^<]+)/g;
+  while ((m = re.exec(s))) {
+    if (m[4] !== undefined) {
+      if (pulando) continue;
+      const n = (m[4].match(/\bArt(?:igo)?\.?\s*\d/g) || []).length;
+      const tam = m[4].replace(/\s+/g, " ").trim().length;
+      for (let e = atual; e; e = e.pai) { e.arts += n; e.txt += tam; }
+      continue;
+    }
+    if (!m[2]) continue;
+    const tag = m[2].toLowerCase();
+    if (VAZIAS[tag]) continue;
+    if (m[1]) {
+      for (let e = atual; e && e !== raiz; e = e.pai) {
+        if (e.tag !== tag) continue;
+        if (e.pula) pulando = Math.max(0, pulando - 1);
+        e.fim = m.index + m[0].length;
+        atual = e.pai;
+        break;
+      }
+      continue;
+    }
+    if (/\/\s*$/.test(m[3])) continue;
+    const no = { tag, ini: m.index, fim: s.length, arts: 0, txt: 0, pai: atual, filhos: [], pula: /^(?:script|style|head|title|noscript|template)$/.test(tag),
+      /* navegação, compartilhar, botões e o que o próprio site marca como "não imprimir" */
+      lixo: /^(?:nav|form|button|select|aside)$/.test(tag) || LEI_RE_HTML_NAVEGACAO.test(m[3] || "") };
+    atual.filhos.push(no);
+    atual = no;
+    if (no.pula) pulando++;
+  }
+  const total = raiz.arts;
+  if (total < 5) return null;
+  let b = null, prof = -1;
+  (function andar(e, p) {
+    if (e.arts < total * 0.8) return;
+    if (p > prof) { b = e; prof = p; }
+    e.filhos.forEach((f) => andar(f, p + 1));
+  })(raiz, 0);
+  const inteira = (e) => !e || e === raiz || e.tag === "html" || e.tag === "body";
+  if (inteira(b)) return null;
+  const fora = (p, e) => leiHtmlParaTexto(s.slice(p.ini, e.ini) + "<div></div>" + s.slice(e.fim, p.fim));
+  while (b.pai && !inteira(b.pai)) {
+    const p = b.pai;
+    const f = fora(p, b);
+    if (LEI_RE_MOLDURA_SITE.test(f)) break;
+    if (p.txt - b.txt <= 1500 || /\bANEXO\b/.test(f)) { b = p; continue; }
+    break;
+  }
+  /* dentro do bloco: os trechos de navegação (caminho de páginas, "Voltar", "Compartilhar:", botões) sem artigo nenhum */
+  const lixo = [];
+  (function achar(e) { e.filhos.forEach((f) => { if (f.lixo && !f.arts) lixo.push([f.ini, f.fim]); else achar(f); }); })(b);
+  let limpo = "", pos = b.ini;
+  lixo.forEach(([a, z]) => { limpo += s.slice(pos, a) + "<div></div>"; pos = z; });
+  limpo += s.slice(pos, b.fim);
+  const deFora = leiHtmlParaTexto(s.slice(0, b.ini) + "<div></div>" + lixo.map(([a, z]) => s.slice(a, z)).join("<div></div>") + "<div></div>" + s.slice(b.fim));
+  if (!deFora.trim()) return null;
+  return { ini: b.ini, fim: b.fim, tag: b.tag, html: limpo, fora: deFora.length, amostra: deFora.replace(/\s+/g, " ").trim().slice(0, 160) };
+}
+
+/* o arquivo → { texto, n, motivo, bloco }: o texto puro (sem a página em volta) com ~~ em volta do que está riscado;
+ * bloco = { fora, amostra } quando a moldura do site ficou de fora (leiHtmlBlocoDaLei) */
 function leiTextoDeArquivoHtml(bytes) {
-  const html = typeof bytes === "string" ? bytes : leiDecodificarArquivoHtml(bytes);
+  const html0 = typeof bytes === "string" ? bytes : leiDecodificarArquivoHtml(bytes);
+  let bloco = null;
+  try { bloco = leiHtmlBlocoDaLei(html0); } catch (e) { bloco = null; }
+  const html = bloco ? bloco.html : html0;
   const plain = leiHtmlParaTexto(html);
   if (!plain) return { texto: "", n: 0, motivo: "vazio" };
   const r = leiMarcarTachado(plain, html);
-  return { texto: r.texto, n: r.n, motivo: r.motivo };
+  return { texto: r.texto, n: r.n, motivo: r.motivo, bloco: bloco ? { fora: bloco.fora, amostra: bloco.amostra } : null };
 }
 
 /* =====================================================================
