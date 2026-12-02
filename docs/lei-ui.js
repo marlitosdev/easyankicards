@@ -1190,6 +1190,19 @@ function leiPintarProcedencia() {
       cx.append(bR);
     }
 
+    /* (19.228.0) O SUMÁRIO DO PDF QUE FICOU NA LEI GUARDADA: o índice ("LIVRO I … ...... 6") não serve ao app (o "ir
+     * para…" e o mapa são o índice daqui) e atrapalha a leitura. Aviso à vista; o toque mostra o que sai e pede o OK. */
+    const sumL = typeof leiAcharSumario === "function" ? leiAcharSumario(String(l.texto || "").split("\n")) : null;
+    if (sumL) {
+      const bS = document.createElement("button");
+      bS.className = "btn-min btn-min-perigo";
+      bS.id = "btnLeiSumario";
+      bS.textContent = t("lei_sum_aviso", { n: sumL.entradas });
+      bS.title = t("lei_sum_aviso_aj", { a: sumL.ini, b: sumL.fim });
+      bS.onclick = () => leiTirarSumario();
+      cx.append(bS);
+    }
+
     /* NUMERAÇÃO FORA DE SEQUÊNCIA: quase sempre é o leitor que entendeu o
      * texto errado (remissão lida como artigo, trecho faltando). Só CRITICA:
      * o toque mostra onde; quem corrige é quem cola. */
@@ -1216,6 +1229,31 @@ function leiPintarProcedencia() {
   }
   /* (19.183.0) o selo das leis que esta altera fecha a linha */
   leiAlvoSeloPintar();
+}
+
+/* (19.228.0) tira o sumário do PDF de uma lei já guardada: só as linhas dele (do título "SUMÁRIO" à última linha com
+ * pontilhado), depois da confirmação, que mostra o começo e quantas linhas saem. Nada mais do texto muda. */
+async function leiTirarSumario() {
+  if (leiSujo && leiIdAtual) leiGravar();
+  const l = leiIdAtual ? leiDe(leiIdAtual) : null;
+  if (!l) return false;
+  const L = String(l.texto || "").split("\n");
+  const s = leiAcharSumario(L);
+  if (!s) return false;
+  const amostra = s.linhas.map((ln) => L[ln - 1]).filter((x) => String(x).trim()).slice(0, 3)
+    .map((x) => "· " + String(x).replace(/(?:\.\s?){5,}/g, " … ").replace(/\s+/g, " ").trim().slice(0, 90)).join("\n");
+  const ok = await uiConfirm(t("lei_sum_conf", { n: s.entradas, a: s.ini, b: s.fim, x: amostra }), { ok: t("lei_sum_conf_ok") });
+  if (!ok) { try { leiReg("gravar", "sumário do PDF: mantido", l.nome || l.id); } catch (e) {} return false; }
+  const fora = {};
+  s.linhas.forEach((ln) => { fora[ln] = true; });
+  const novo = L.filter((_, i) => !fora[i + 1]).join("\n").replace(/\n{3,}/g, "\n\n").replace(/^\s+/, "");
+  leiGuardar({ id: l.id, texto: novo });
+  if ($("leiTexto")) $("leiTexto").value = novo;
+  leiSujo = false;
+  try { leiReg("gravar", "sumário do PDF tirado da lei", (l.nome || l.id) + " · linhas " + s.ini + "–" + s.fim + " · " + s.entradas + " entrada(s)"); } catch (e) {}
+  leiPintar();
+  toast("lei_sum_tirado");
+  return true;
 }
 
 /* Os repetidos de uma lei guardada, sem refazer a leitura a cada repintura
@@ -5195,8 +5233,11 @@ function leiGravar(opc) {
     const ente = leiEnteDoTexto(txt);
     /* (19.49.0) o nome escolhido no assistente (passo 2) vence o do cabeçalho */
     const escolhido = typeof leiNovaNomeEscolhido === "function" ? leiNovaNomeEscolhido() : null;
+    /* (19.228.0) sem nome reconhecido e sem tópico aberto (a lei incluída pela biblioteca), o nome era " — ": agora é
+     * a primeira linha que diz o que é a norma (o título), e só na falta dela "Lei sem nome" */
+    const semTopico = !String(leiAtual.disciplina || "").trim() && !String(leiAtual.topico || "").trim();
     const nome = (escolhido && escolhido.nome) || (ident ? ident.nome
-      : (leiAtual.disciplina + " — " + leiAtual.topico));
+      : (semTopico ? leiNomeDoTitulo(txt) : (leiAtual.disciplina + " — " + leiAtual.topico)));
     /* A LEI JÁ EXISTE NA BIBLIOTECA? Sem esta pergunta, colar a mesma lei num
      * segundo tópico caía no mesmo registro e SUBSTITUÍA o texto e a lista de
      * tópicos do primeiro. A pessoa escolhe: usar a que existe, usar e
@@ -7683,7 +7724,8 @@ function leiMesFechar() {
  * numeração (leiNumeracao): artigos fora de sequência quase sempre são o
  * leitor errando, e a pessoa vê onde antes de seguir.
  * ===================================================================== */
-const LEI_PRE_GRUPOS = ["tachado", "invisiveis", "cabecalho", "pagina", "grafia", "letras", "remissao", "anexo"];
+/* (19.228.0) + "sumario" (o índice do PDF, que sai) e "quebra" (as linhas partidas pelo PDF, que se juntam) */
+const LEI_PRE_GRUPOS = ["sumario", "tachado", "invisiveis", "cabecalho", "pagina", "grafia", "letras", "remissao", "quebra", "anexo"];
 /* trecho colado com poucos artigos não tem sequência a criticar */
 const LEI_NUMERACAO_MIN_ARTIGOS = 8;
 /* (v19.24.0) A GRAVIDADE DE CADA GRUPO, a mesma cor na tela inteira e no relatório:
@@ -7692,7 +7734,7 @@ const LEI_NUMERACAO_MIN_ARTIGOS = 8;
  *  · "segura"    (cinza)    — limpeza que não muda o conteúdo (riscado = texto revogado, que fica no histórico;
  *    número de página; caractere invisível; grafia de cabeçalho de artigo).
  * Os dois primeiros PRECISAM DO SEU OLHO e vêm primeiro; as limpezas seguras ficam recolhidas, já aceitas. */
-const LEI_PRE_GRAVIDADE = { cabecalho: "apaga", remissao: "estrutura", anexo: "estrutura",
+const LEI_PRE_GRAVIDADE = { cabecalho: "apaga", sumario: "apaga", remissao: "estrutura", quebra: "estrutura", anexo: "estrutura",
   tachado: "segura", invisiveis: "segura", pagina: "segura", grafia: "segura", letras: "segura" };
 function leiPreGravidade(g) { return LEI_PRE_GRAVIDADE[g] || "segura"; }
 let leiPreCtx = null;
@@ -7955,6 +7997,23 @@ function leiPreJanelaModelo(c, itens, vista, oc) {
     leiPreVizinhas(L, ult, 1, LEI_PRE_JAN_CTX).forEach((n) => out.push(ctx(n, "depois")));
     return { linhas: out, provas, mais, igual: fica && !aceitas };
   }
+  if (g === "sumario") {
+    const nums = (m.linhas || []).filter((n) => String(L[n - 1]).trim());
+    leiPreVizinhas(L, m.linhas[0], -1, LEI_PRE_JAN_CTX).forEach((n) => out.push(ctx(n, "antes")));
+    if (fica && aceitas) out.push({ corte: nums.length });
+    else nums.slice(0, LEI_PRE_JAN_MAX_ALVO).forEach((n) => out.push(alvo(n, [{ t: leiPreLinhaLimpa(L[n - 1]), k: fica ? "" : "sai" }])));
+    leiPreVizinhas(L, m.linhas[m.linhas.length - 1], 1, LEI_PRE_JAN_CTX).forEach((n) => out.push(ctx(n, "depois")));
+    return { linhas: out, provas, mais: fica && aceitas ? 0 : Math.max(0, nums.length - LEI_PRE_JAN_MAX_ALVO), maisChave: "lei_pre_jan_mais_sumario", igual: fica && !aceitas };
+  }
+  if (g === "quebra") {
+    (m.pares || []).slice(0, 3).forEach((p, q) => {
+      if (q) out.push({ sep: "⋯" });
+      const a = leiPreLinhaLimpa(L[p[0] - 1]).trim(), b = leiPreLinhaLimpa(L[p[1] - 1]).trim();
+      if (fica && aceitas) out.push({ n: p[0], alvo: true, partes: leiPreCortarPartes([{ t: a, k: "" }, { t: " ", k: "" }, { t: b, k: "junta" }], LEI_PRE_JAN_LARG * 2) });
+      else { out.push(ctx(p[0], "antes")); out.push(alvo(p[1], [{ t: b, k: fica ? "" : "junta" }])); }
+    });
+    return { linhas: out, provas, mais: Math.max(0, (m.pares || []).length - 3), maisChave: "lei_pre_jan_mais_quebra", igual: fica && !aceitas };
+  }
   let alvos;
   if (LEI_PRE_OCORRENCIAS.indexOf(g) >= 0) alvos = [m.linhas[Math.max(0, Math.min(oc || 0, m.linhas.length - 1))]];
   else if (g === "tachado") { alvos = (m.linhas || []).filter((n) => String(L[n - 1]).trim()); mais = Math.max(0, alvos.length - LEI_PRE_JAN_MAX_ALVO); alvos = alvos.slice(0, LEI_PRE_JAN_MAX_ALVO); }
@@ -8005,7 +8064,7 @@ function leiPreJanelaTexto(c, itens, vista, oc) {
   const marca = (p) => (p.k === "sai" ? "[-" + p.t + "-]" : p.k === "entra" ? "[+" + p.t + "+]" : p.k === "junta" ? "[^" + p.t + "^]" : p.k === "prot" ? "{" + p.t + "}" : p.k === "anexo" ? "[#" + p.t + "#]" : p.t);
   return mod.linhas.map((r) => (r.corte ? "        ✂ " + r.corte + " linha(s) tirada(s)" : r.sep ? "        ── " + r.sep
     : "        " + String(r.n).padStart(5, " ") + (r.alvo ? " ▸ " : " | ") + r.partes.map(marca).join("").replace(/\s+/g, " ").slice(0, 220)))
-    .concat(mod.mais ? ["        … e mais " + mod.mais + " linha(s)" + (itens[0].grupo === "anexo" ? " do anexo" : " riscada(s)")] : [])
+    .concat(mod.mais ? ["        … e mais " + mod.mais + (itens[0].grupo === "anexo" ? " linha(s) do anexo" : itens[0].grupo === "sumario" ? " linha(s) do sumário" : itens[0].grupo === "quebra" ? " junção(ões)" : " linha(s) riscada(s)")] : [])
     .concat(mod.nota ? ["        (" + mod.nota + ")"] : []);
 }
 function leiPreJanelaEl(c, itens) {
@@ -8162,12 +8221,13 @@ function leiPreMapaPintar(c, soNum) {
     if (b.recusado) return;
     (b.trechos || []).forEach((tr) => faixa(tr.ini, tr.fim, "prot", t("lei_pre_mapa_prot", { a: tr.ini, b: tr.fim }), () => leiPreRolarAte($("leiPreGrupo_alteracao"))));
   });
+  mud.filter((m) => m.grupo === "sumario").forEach((m) => faixa(m.ini, m.fim, "sumario", t("lei_pre_mapa_sumario", { i: m.ini, f: m.fim, n: m.ocorrencias }), () => leiPreIrPara(c, m)));
   mud.filter((m) => m.grupo === "anexo").forEach((m) => faixa(m.linhas[0], m.linhas[1], "anexo", t("lei_pre_mapa_anexo", { a: m.titulo, i: m.linhas[0], f: m.linhas[1] }), () => leiPreIrPara(c, m)));
   /* uma casa por 1% do texto; em cada uma, a sugestão mais grave (e quantas há ali) */
   const peso = { apaga: 3, estrutura: 2, segura: 1 };
   const casas = {};
   mud.forEach((m) => {
-    if (m.grupo === "anexo") return;
+    if (m.grupo === "anexo" || m.grupo === "sumario") return;
     const lns = LEI_PRE_OCORRENCIAS.indexOf(m.grupo) >= 0 ? (m.linhas || []) : [(m.linhas || [])[0]];
     lns.forEach((ln) => {
       if (!ln) return;
@@ -8511,6 +8571,8 @@ function leiPreItemEl(c, m) {
   else if (m.grupo === "cabecalho") rot = t("lei_pre_item_linhas", { n: m.ocorrencias, l: linhasTxt });
   else if (m.grupo === "tachado") rot = t("lei_pre_tch_item", { n: m.ocorrencias, l: linhasTxt }) + " — " + t("lei_pre_tch_" + m.tipo);
   else if (m.grupo === "grafia" || m.grupo === "letras") rot = t("lei_pre_item_linha", { l: m.linhas[0] });
+  else if (m.grupo === "sumario") rot = t("lei_pre_item_sumario", { n: m.ocorrencias, a: m.ini, b: m.fim });
+  else if (m.grupo === "quebra") rot = t("lei_pre_item_quebra", { n: m.ocorrencias });
   else rot = t("lei_pre_item_linha", { l: m.linhas[0] }) + " — " + t("lei_pre_rem_" + m.motivo);
   cab.append(linha("lei-pre-ctx", rot), leiPreEscolhaEl(c, [m], leiPreRotulos(m.grupo, (m.linhas || []).length, false)));
   el.append(cab);
@@ -8856,9 +8918,9 @@ function leiPrePintar() {
   if (leg) {
     leg.innerHTML = "";
     const tem = (gs) => c.pre.mudancas.some((m) => gs.indexOf(m.grupo) >= 0);
-    const cores = [["sai", tem(["cabecalho", "pagina", "tachado", "invisiveis", "grafia", "letras"])],
+    const cores = [["sai", tem(["cabecalho", "pagina", "tachado", "invisiveis", "grafia", "letras", "sumario"])],
       ["entra", tem(["grafia", "letras"]) || c.pre.mudancas.some((m) => m.grupo === "tachado" && m.cabecalhos && Object.keys(m.cabecalhos).length)],
-      ["junta", tem(["remissao"])], ["anexo", tem(["anexo"])], ["prot", ((c.pre && c.pre.blocos) || []).length > 0]].filter((x) => x[1]);
+      ["junta", tem(["remissao", "quebra"])], ["anexo", tem(["anexo"])], ["prot", ((c.pre && c.pre.blocos) || []).length > 0]].filter((x) => x[1]);
     cores.forEach(([k]) => {
       const it = document.createElement("span");
       it.className = "lei-pre-leg";
@@ -8986,12 +9048,12 @@ function leiDecColagem(c, original) {
         decisao = d === "separar" ? "aceitou" : d === "descartar" ? "mudou" : "recusou";
         escolha = d === "descartar" ? "descartar" : "";
       } else decisao = d ? "aceitou" : "recusou";
-      const sai = m.grupo === "cabecalho" || m.grupo === "pagina" || m.grupo === "tachado" || anexo;
+      const sai = m.grupo === "cabecalho" || m.grupo === "pagina" || m.grupo === "tachado" || m.grupo === "sumario" || anexo;
       let nums = m.linhas || [];
       if (anexo) { nums = []; for (let k = m.linhas[0]; k <= m.linhas[1] && nums.length < 60; k++) nums.push(k); }
       const linhas = sai ? nums.slice(0, 60).map((k) => ({ linha: k, texto: L[k - 1] || "" })) : [];
       const risco = m.grupo === "grafia" || m.grupo === "letras" || m.grupo === "invisiveis" ? "baixo"
-        : m.grupo === "remissao" || m.grupo === "tachado" ? "medio"
+        : m.grupo === "remissao" || m.grupo === "tachado" || m.grupo === "quebra" || m.grupo === "sumario" ? "medio"
         : anexo ? (d === "descartar" ? "alto" : "medio")
         : decRiscoDoTexto(linhas.map((x) => x.texto));
       return {

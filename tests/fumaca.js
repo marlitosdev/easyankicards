@@ -856,6 +856,7 @@ function rodar(opc) {
     leiDupCtxAtual: () => leiDupCtx,
     leiDupIaPedido, leiDupIaLer, leiDupIaUsar, leiDupIaTrecho, leiDupIaAchou,
     leiNumCruLimpo, leiMigrarNumOrdinal, leisMigrarNumOrdinal,
+    leiAcharSumario, leiAcharQuebras, leiNomeDoTitulo, leiTirarSumario,
     lvgDigital, lvgPedido, lvgLer, lvgArtsDe, lvgSelo, lvgPendentes, lvgAbrir, lvgLerResposta, lvgGuardar, lvgColarAlteradora, lvgCtxAtual: () => lvgCtx,
     leiIrAbrir, leiSepConferir, leiSepSuspeitas, leiSepRodape, leiSepSeparar, leiAltFilaLista, leiAltFilaAdicionar, leiAltFilaArquivos, leiAltFilaPintar, leiAltFilaComecar, leiFilaItem, leiFilaOrdenar, leiFluxoGarantir, leiFluxoEtapa, leiFluxoTexto, leiFluxoAbrir, leiFluxoCopiar, leiFluxosLer, leiFluxoAtual: () => leiFluxo, leiRelatorioFluxo, leiSepPendentes, leiSepIrNumero, leiSepProximo, leiSepMarcar, leiSepCtxAtual: () => leiSepCtx,
     leiRepetidosDaLei, leiRevisarRepetidos,

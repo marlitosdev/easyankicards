@@ -1949,6 +1949,105 @@ function leiGrafiaDaLinha(linha, opc) {
   return s === orig ? null : s;
 }
 
+/* (19.228.0) O SUMÁRIO DO PDF. A Resolução CGIBS nº 6/2026 (252 páginas) abre com 560 linhas de sumário — "LIVRO I -
+ * DAS NORMAS COMUNS ......... 6", "ANEXO V - BENS FABRICADOS NA ZFM ......" —, e o leitor as tomava pela lei: LIVRO I
+ * três vezes, cinco anexos falsos, e o último deles ("ANEXO V") engolia o preâmbulo verdadeiro até o Art. 1º. O sumário é
+ * a CORRIDA de linhas com pontilhado de índice (8 ou mais, com no máximo 4 linhas sem pontilhado entre elas: a entrada
+ * que quebrou, o número da página), a partir do título "SUMÁRIO"/"ÍNDICE" logo antes. Sem o título, só vale se vier
+ * antes do primeiro artigo (pontilhado dentro de anexo é formulário, não índice). Devolve as linhas (1..) ou null. */
+const LEI_RE_SUMARIO_TIT = /^[\s*#>_-]*(?:SUM[ÁA]RIO|[ÍI]NDICE(?:\s+SISTEM[ÁA]TICO)?)\s*:?\s*$/i;
+const LEI_RE_SUMARIO_LIDER = /(?:\.\s?){5,}\s*\d{0,4}\s*$|…{2,}\s*\d{0,4}\s*$/;
+function leiAcharSumario(linhas) {
+  const L = linhas || [];
+  let melhor = null, ini = -1, fim = -1, n = 0, gap = 0;
+  const fecha = () => { if (n >= 8 && (!melhor || n > melhor.n)) melhor = { ini, fim, n }; ini = -1; n = 0; gap = 0; };
+  for (let i = 0; i < L.length; i++) {
+    const s = String(L[i] == null ? "" : L[i]);
+    if (!s.trim()) continue;
+    if (LEI_RE_SUMARIO_LIDER.test(s)) { if (ini < 0) ini = i; fim = i; n++; gap = 0; }
+    else if (ini >= 0) { gap++; if (gap > 4) fecha(); }
+  }
+  fecha();
+  if (!melhor) return null;
+  let a = melhor.ini, titulo = false;
+  for (let i = melhor.ini - 1, vistas = 0; i >= 0 && vistas < 6; i--) {
+    if (!String(L[i]).trim()) continue;
+    vistas++;
+    if (LEI_RE_SUMARIO_TIT.test(L[i])) { a = i; titulo = true; break; }
+  }
+  if (!titulo) {
+    const primeiroArt = L.findIndex((x) => /^[\s>*]*Art(?:igo)?\.?\s*\d/.test(String(x || "")) && !LEI_RE_SUMARIO_LIDER.test(String(x)));
+    if (primeiroArt >= 0 && primeiroArt < melhor.fim) return null;
+  }
+  const out = [];
+  for (let i = a; i <= melhor.fim; i++) out.push(i + 1);
+  return { ini: a + 1, fim: melhor.fim + 1, linhas: out, entradas: melhor.n, titulo };
+}
+
+/* (19.228.0) A LINHA PARTIDA PELO PDF. Cada linha da página virava um parágrafo: "Art. 1º O Imposto … entre Estados,
+ * Distrito" / "Federal e Municípios, de que trata…" — o leitor mostrava a frase cortada em três. Junta-se à linha de cima
+ * a linha que CONTINUA a frase: a de cima é longa (60% da largura típica do texto — linha curta é fim de parágrafo,
+ * título ou célula de tabela) e não termina como termina um parágrafo (. ; : ! ? “; e” “; ou” ou parêntese), e a de
+ * baixo não começa um dispositivo (Art., §, Parágrafo único, inciso, alínea, item, divisão, anexo, nota de redação).
+ * Nunca dentro de anexo (tabela) nem de bloco de alteração. Só se propõe quando o texto é mesmo partido (20 ou mais
+ * junções e 5% das linhas): colagem do Planalto, com um parágrafo por linha, não é tocada. */
+function leiFimDeParagrafo(s, minLarg) {
+  const x = String(s || "").trim();
+  if (x.length < minLarg) return true;
+  /* a abreviação no fim da linha não fecha a frase: "(Art." / "12, § 4º, da LC…)", "nos termos do art." / "26;" */
+  if (/(?:\b(?:arts?|incs?|al|fls?|p)\.|\bn[º°o]\.?|§)$/i.test(x)) return false;
+  /* a palavra partida com hífen ("NFS-" / "e", "(Cide-" / "Combustíveis)") continua */
+  if (/[A-Za-zÀ-ú]-$/.test(x)) return false;
+  if (/[.;:!?…]["”'»\]]*$/.test(x) || /\)$/.test(x) || /[-–—]$/.test(x)) return true;
+  if (/[;,]\s+(?:e|ou)$/i.test(x)) return true;
+  if (LEI_RE_DIVISAO.test(x) || (x === x.toUpperCase() && /[A-ZÀ-Ú]{3}/.test(x))) return true;
+  return false;
+}
+function leiComecaDispositivo(s) {
+  const x = String(s || "").trim();
+  if (/^[>*]*\s*(?:Art(?:igo)?\.?\s*\d|§|Par[áa]grafo\s+[úu]nico)/i.test(x)) return true;
+  if (/^[IVXLCDM]{1,7}\s*[-–—.)]\s/.test(x) || /^[a-z]\)\s/.test(x) || /^\d{1,3}[.)]\s/.test(x)) return true;
+  if (/^\(?\s*(?:reda[çc][ãa]o\s+dada|inclu[íi]d[oa]|revogad[oa]|vide\b|vig[êe]ncia|produ[çc][ãa]o\s+de\s+efeito)/i.test(x)) return true;
+  if (LEI_RE_DIVISAO.test(x) || leiEhTituloDeAnexo(x)) return true;
+  if (x === x.toUpperCase() && /[A-ZÀ-Ú]{4}/.test(x) && x.length <= 120) return true;
+  return false;
+}
+const LEI_RE_FIM_CONECTIVO = /\s(?:d[oa]s?|n[oa]s?|[oa]s?|aos?|pel[oa]s?|e|ou|com|em|de|referid[oa]s?\s+n[oa]s?)\s*$/i;
+/* sai(k): a linha vai sair (cabeçalho, número de página, sumário) — pula-se, sem cortar a frase;
+ * corta(k): anexo ou bloco de alteração — nada se junta através dela */
+/* jaJunta(k): a linha já vai para cima por outra sugestão (remissão): não se propõe de novo, mas o fim DELA é o fim do
+ * parágrafo para a linha de baixo ("… disposto no" / "art. 271." / "§ 1º As pessoas…": o § 1º é parágrafo novo) */
+function leiAcharQuebras(efetiva, sai, corta, jaJunta) {
+  const vivas = [];
+  efetiva.forEach((x, k) => { if (!sai(k) && !corta(k) && String(x).trim()) vivas.push(String(x).trim().length); });
+  if (!vivas.length) return [];
+  vivas.sort((a, b) => a - b);
+  const p90 = vivas[Math.floor(vivas.length * 0.9)];
+  const minLarg = Math.max(40, Math.round(p90 * 0.6));
+  const pares = [];
+  let prev = -1, brancos = 0;
+  efetiva.forEach((x, k) => {
+    const s = String(x == null ? "" : x);
+    if (sai(k)) return;
+    if (corta(k)) { prev = -1; return; }
+    if (!s.trim()) { brancos++; return; }
+    if (jaJunta && jaJunta(k)) { prev = k; brancos = 0; return; }
+    const cima = prev >= 0 ? String(efetiva[prev] || "").trim() : "";
+    const st = s.trim();
+    /* "… nos termos do" / "§ 2º do art. 27.", "… serão tratadas no" / "Livro II.", "… da RFB e do" / "CGIBS.": depois de
+     * preposição ou artigo, o que começa a linha é remissão, não dispositivo novo ("Art." fica com a remissão de sempre) */
+    const depoisDeConectivo = LEI_RE_FIM_CONECTIVO.test(" " + cima) && !/^[>*]*\s*Art/i.test(st);
+    /* "…;" / "ou" — o "e"/"ou" do fim do inciso que caiu sozinho na linha de baixo */
+    const soConjuncao = /^(?:e|ou)$/i.test(st) && /;$/.test(cima);
+    /* "… operações anteriores." / "(Art. 51 da LC 214/2025)" — a referência ao dispositivo da lei-base, sozinha */
+    const notaDeArtigo = /^\(\s*Arts?\.\s*\d[^()]*\)\s*[.;,]?$/i.test(st) && cima && !LEI_RE_DIVISAO.test(cima) && cima !== cima.toUpperCase();
+    if (prev >= 0 && brancos <= 2 && (soConjuncao || notaDeArtigo
+      || (!leiFimDeParagrafo(cima, minLarg) && (!leiComecaDispositivo(s) || depoisDeConectivo)))) pares.push([prev + 1, k + 1]);
+    prev = k; brancos = 0;
+  });
+  return pares.length >= 20 && pares.length >= vivas.length * 0.05 ? pares : [];
+}
+
 function leiPreprocessar(texto, opc) {
   const linhas = String(texto == null ? "" : texto).replace(/\r\n?/g, "\n").split("\n");
   const sem0 = linhas.map((x) => x.replace(LEI_RE_INVISIVEIS, ""));
@@ -1963,6 +2062,10 @@ function leiPreprocessar(texto, opc) {
    * destruíam (na LC 214: 326 linhas, 72 aspas e 32 colagens). O texto fica como veio. */
   const cit = leiLerCitacoes(sem);
   const protegidas = cit.citadas;
+  /* (19.228.0) o sumário do PDF: sai inteiro, e nenhuma outra análise o lê (anexo, página, cabeçalho, remissão) */
+  const sumario = leiAcharSumario(sem);
+  const noSumario = {};
+  if (sumario) sumario.linhas.forEach((ln) => { noSumario[ln] = true; });
   const trilha = (s) => String(s).replace(/\s+/g, " ").trim(); const cola = (s, n) => { const x = trilha(s); if (x.length <= n) return x; const c = x.slice(-n); const i = c.indexOf(" "); return i >= 0 && i < 24 ? c.slice(i + 1) : c; };
 
   /* 1a. caracteres invisíveis (hífen opcional, espaço de largura zero…) */
@@ -1985,7 +2088,7 @@ function leiPreprocessar(texto, opc) {
   if (!(opc && opc.semAnexos)) {
     let dentroAx = false;
     sem.forEach((x, i) => {
-      if (protegidas.has(i + 1)) return;
+      if (protegidas.has(i + 1) || noSumario[i + 1]) return;
       if (leiEhTituloDeAnexo(x)) dentroAx = true;
       else if (dentroAx && LEI_RE_ARTIGO.test(x) && /^[\s>*]*Art/.test(x)) dentroAx = false;
       if (dentroAx) emAnexo[i + 1] = true;
@@ -1997,12 +2100,12 @@ function leiPreprocessar(texto, opc) {
    * de item de tabela não é número de página: na LC 214 eram 445 linhas). Os de dentro dos anexos vêm em 1d, pelo
    * lugar que ocupam junto do rodapé. */
   const pag = [];
-  sem.forEach((x, i) => { if (!emAnexo[i + 1] && LEI_RE_PAGINA_CLARA.test(x)) pag.push(i + 1); });
+  sem.forEach((x, i) => { if (!emAnexo[i + 1] && !noSumario[i + 1] && LEI_RE_PAGINA_CLARA.test(x)) pag.push(i + 1); });
   let cadeia = [];
   const fechaCadeia = () => { if (cadeia.length >= 5) cadeia.forEach((c) => pag.push(c.ln)); cadeia = []; };
   sem.forEach((x, i) => {
     const m = x.match(LEI_RE_PAGINA_SOLTA);
-    if (!m || emAnexo[i + 1]) return;
+    if (!m || emAnexo[i + 1] || noSumario[i + 1]) return;
     const v = Number(m[1]);
     if (cadeia.length && v === cadeia[cadeia.length - 1].v + 1) cadeia.push({ v, ln: i + 1 });
     else { fechaCadeia(); cadeia = [{ v, ln: i + 1 }]; }
@@ -2021,12 +2124,18 @@ function leiPreprocessar(texto, opc) {
    *  · nunca um pedaço de frase (começa em minúscula, "018, de…", ou fecha um parêntese que não abriu). */
   const ondeEsta = {};
   sem.forEach((x, i) => {
-    if (protegidas.has(i + 1)) return;
+    if (protegidas.has(i + 1) || noSumario[i + 1]) return;
     const k = trilha(x);
     if (k.length < 20) return;
     (ondeEsta[k] = ondeEsta[k] || []).push(i + 1);
   });
   const remover = {};                 /* linha (1..) já destinada a sair */
+  if (sumario) {
+    sumario.linhas.forEach((ln) => { remover[ln] = true; });
+    const vistas = sumario.linhas.filter((ln) => String(sem[ln - 1]).trim());
+    mudancas.push({ id: "sum", grupo: "sumario", linhas: sumario.linhas, ocorrencias: sumario.entradas, ini: sumario.ini, fim: sumario.fim,
+      antes: vistas.slice(0, 3).map((ln) => trilha(sem[ln - 1]).replace(/(?:\.\s?){5,}/g, " … ").slice(0, 80)).join(" · "), depois: "" });
+  }
   const comAncoras = ancoras.length >= 5;
   const posicoesDoNumero = [];   /* {linhas do cabeçalho/rodapé, d: distância até o número de página} */
   const aceitos = {};
@@ -2222,6 +2331,7 @@ function leiPreprocessar(texto, opc) {
 
   /* 4. anexos: cada "ANEXO X" vai até o próximo anexo ou o próximo artigo */
   const anx = [];
+  const dentroAnx = {};
   efetiva.forEach((x, i) => {
     if (remover[i + 1] || protegidas.has(i + 1)) return;
     if (opc && opc.semAnexos) return;     /* lei que ALTERA: os anexos são lidos por leiAnexosDaAlteradora */
@@ -2236,6 +2346,7 @@ function leiPreprocessar(texto, opc) {
       if (LEI_RE_ARTIGO.test(efetiva[j]) && /^[\s>*]*Art/.test(efetiva[j])) { fim = j - 1; break; }
     }
     while (fim > ini && (remover[fim + 1] || !efetiva[fim].trim())) fim--;
+    for (let q = ini; q <= fim; q++) dentroAnx[q + 1] = true;
     let titulo = trilha(efetiva[ini]);
     const prox = efetiva[ini + 1] !== undefined ? trilha(efetiva[ini + 1]) : "";
     if (prox && prox.length <= 110 && prox === prox.toUpperCase() && /[A-ZÀ-Ú]{3}/.test(prox)) titulo += " — " + prox;
@@ -2250,7 +2361,21 @@ function leiPreprocessar(texto, opc) {
     mudancas.push(anxMud);
   });
 
-  const ordem = { tachado: -1, invisiveis: 0, cabecalho: 1, pagina: 2, grafia: 3, letras: 3.5, remissao: 4, anexo: 5 };
+  /* 5. (19.228.0) as linhas partidas pelo PDF (leiAcharQuebras): uma sugestão só, com todas as junções */
+  {
+    const remLinhas = {};
+    mudancas.forEach((m) => { if (m.grupo === "remissao") remLinhas[m.linhas[0]] = true; });
+    const pares = leiAcharQuebras(efetiva, (k) => !!remover[k + 1],
+      (k) => protegidas.has(k + 1) || !!dentroAnx[k + 1] || !!emAnexo[k + 1], (k) => !!remLinhas[k + 1]);
+    if (pares.length) {
+      const [a0, b0] = pares[0];
+      mudancas.push({ id: "que", grupo: "quebra", linhas: pares.map((p) => p[1]), pares, ocorrencias: pares.length,
+        antes: trilha(efetiva[a0 - 1]).slice(-80) + " ⏎ " + trilha(efetiva[b0 - 1]).slice(0, 80),
+        depois: trilha(efetiva[a0 - 1]).slice(-80) + " " + trilha(efetiva[b0 - 1]).slice(0, 80) });
+    }
+  }
+
+  const ordem = { tachado: -1, invisiveis: 0, sumario: 0.5, cabecalho: 1, pagina: 2, grafia: 3, letras: 3.5, remissao: 4, quebra: 4.5, anexo: 5 };
   mudancas.sort((x, y) => (ordem[x.grupo] - ordem[y.grupo]) || (x.linhas[0] - y.linhas[0]));
   return { mudancas, linhas: linhas.length, blocos: cit.blocos, protegidas: protegidas.size, identificadores };
 }
@@ -2320,9 +2445,9 @@ function leiAplicarPreprocesso(texto, mudancas, decisoes) {
     }
   });
   (mudancas || []).forEach((c) => {
-    if ((c.grupo === "cabecalho" || c.grupo === "pagina") && vale(c)) {
+    if ((c.grupo === "cabecalho" || c.grupo === "pagina" || c.grupo === "sumario") && vale(c)) {
       c.linhas.forEach((ln) => { if (cur[ln - 1]) cur[ln - 1].x = true; });
-      resumo[c.grupo] += c.linhas.length; mexeu = true;
+      resumo[c.grupo] = (resumo[c.grupo] || 0) + c.linhas.length; mexeu = true;
     }
   });
   (mudancas || []).forEach((c) => {
@@ -2347,6 +2472,22 @@ function leiAplicarPreprocesso(texto, mudancas, decisoes) {
     cur[j].t = cur[j].t.replace(/\s+$/, "") + " " + cur[i].t.trim();
     cur[i].x = true;
     resumo.remissao++; mexeu = true;
+  });
+  /* (19.228.0) as linhas partidas pelo PDF: cada uma vai para o fim da linha viva de cima */
+  (mudancas || []).forEach((c) => {
+    if (c.grupo !== "quebra" || !vale(c)) return;
+    c.linhas.forEach((ln) => {
+      const i = ln - 1;
+      if (!cur[i] || cur[i].x || !cur[i].t.trim()) return;
+      let j = i - 1;
+      while (j >= 0 && (cur[j].x || !cur[j].t.trim())) j--;
+      if (j < 0) return;
+      const cima = cur[j].t.replace(/\s+$/, "");
+      /* a palavra partida com hífen junta sem espaço ("NFS-" + "e" = "NFS-e") */
+      cur[j].t = cima + (/[A-Za-zÀ-ú]-$/.test(cima) && /^[A-Za-zÀ-ú]/.test(cur[i].t.trim()) ? "" : " ") + cur[i].t.trim();
+      cur[i].x = true;
+      resumo.quebra = (resumo.quebra || 0) + 1; mexeu = true;
+    });
   });
   (mudancas || []).forEach((c) => {
     if (c.grupo !== "anexo") return;
@@ -4611,6 +4752,10 @@ function leiEspecieChave(e) {
   if (/decreto/.test(s)) return "decreto";
   if (/constitui/.test(s)) return "constituicao";
   if (/\blei\b/.test(s)) return "lei";
+  /* (19.228.0) as infralegais (leiIdentificar as reconhece) */
+  if (/resolu[cç][aã]o/.test(s)) return "resolucao";
+  if (/instru[cç][aã]o\s+normativa/.test(s)) return "in";
+  if (/portaria/.test(s)) return "portaria";
   return "";
 }
 
@@ -5541,6 +5686,14 @@ const LEI_RE_NOTA =
  * compilada. */
 const LEI_MAX_ARTIGOS_EMENDA = 60;
 
+/* (19.228.0) sem nome reconhecido: a primeira linha que é título (nem número de página, nem sumário, nem artigo) */
+function leiNomeDoTitulo(texto) {
+  const L = String(texto || "").slice(0, 8000).split("\n").map((x) => x.replace(/\s+/g, " ").trim()).filter(Boolean);
+  const x = L.find((s) => s.length >= 8 && s.length <= 140 && !/^\d{1,4}$/.test(s) && !LEI_RE_SUMARIO_TIT.test(s)
+    && !LEI_RE_SUMARIO_LIDER.test(s) && !/^Art(?:igo)?\.?\s*\d/i.test(s));
+  return x ? x.replace(/[.,;:]+$/, "") : (typeof t === "function" ? t("lei_nova_sem_nome") : "Lei sem nome");
+}
+
 function leiIdentificar(texto, quantosArtigos) {
   const cru = String(texto || "");
   /* as primeiras linhas, e não os primeiros 1200 caracteres: o título
@@ -5581,9 +5734,24 @@ function leiIdentificar(texto, quantosArtigos) {
    * que é o que separa título de menção */
   const RE_TIT =
     /^[\s*#>_-]*(LEI|LEI\s+COMPLEMENTAR|DECRETO[\s-]?LEI|DECRETO|EMENDA\s+CONSTITUCIONAL|MEDIDA\s+PROVIS[ÓO]RIA)\s*(?:N?[ºo°.]?\s*)?([\d.]{3,9}|\d{1,2}(?=\s*,?\s*DE\s+))(?:\s*,?\s*DE\s+.{0,40}?(\d{4}))?/i;
-  let m = null;
+  /* (19.228.0) AS NORMAS INFRALEGAIS: "RESOLUÇÃO CGIBS Nº 6, DE 30 DE ABRIL DE 2026" não era reconhecida, e a norma nascia
+   * com o nome " — " (disciplina e tópico vazios). Resolução, portaria, instrução normativa, deliberação e ato
+   * declaratório, com o órgão entre a espécie e o número ("CGIBS", "RFB", "SEFAZ/PE"), quando houver. */
+  const RE_INFRA =
+    /^[\s*#>_-]*(RESOLU[ÇC][ÃA]O|PORTARIA|INSTRU[ÇC][ÃA]O\s+NORMATIVA|DELIBERA[ÇC][ÃA]O|ATO\s+DECLARAT[ÓO]RIO(?:\s+INTERPRETATIVO)?)(\s+CONJUNTA)?(?:\s+([A-Z][A-Z0-9]{1,12}(?:\/[A-Z0-9]{1,10})?))?\s+N?[ºo°.]?\s*([\d.]{1,9})(?:\s*,?\s*DE\s+.{0,40}?(\d{4}))?/i;
+  let m = null, infra = null;
   const ate = Math.min(linhas.length, 40);
-  for (let i = 0; i < ate && !m; i++) m = linhas[i].match(RE_TIT);
+  for (let i = 0; i < ate && !m && !infra; i++) { m = linhas[i].match(RE_TIT); if (!m) infra = linhas[i].match(RE_INFRA); }
+  if (infra) {
+    const esp = leiTxtChave(infra[1]);
+    const bonitoI = /resolu/.test(esp) ? "Resolução" : /portaria/.test(esp) ? "Portaria" : /instru/.test(esp) ? "Instrução Normativa"
+      : /delibera/.test(esp) ? "Deliberação" : /interpret/.test(esp) ? "Ato Declaratório Interpretativo" : "Ato Declaratório";
+    const orgao = infra[3] && !/^n[ºo°]?$/i.test(infra[3]) ? infra[3].toUpperCase() : "";
+    const numeroI = String(infra[4]).replace(/\.$/, "");
+    const anoI = infra[5] || "";
+    const nomeI = (bonitoI + (infra[2] ? " Conjunta" : "") + (orgao ? " " + orgao : "") + " " + numeroI + (anoI ? "/" + anoI : "")).trim();
+    return { especie: bonitoI, numero: numeroI, ano: anoI, orgao, nome: nomeI, curto: nomeI };
+  }
   if (!m) return null;
 
   /* 3. O NÚMERO DE ARTIGOS DESMENTE O NOME */
