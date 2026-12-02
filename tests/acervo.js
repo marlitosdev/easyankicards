@@ -66,6 +66,15 @@ function rodarCaso(ctx, dir) {
   if (caso.primeiro != null) confere(arts.length && String(arts[0].num) === String(caso.primeiro), "primeiro artigo: " + (arts[0] && arts[0].num));
   if (caso.ultimo != null) confere(arts.length && String(arts[arts.length - 1].num) === String(caso.ultimo), "último artigo: " + (arts.length && arts[arts.length - 1].num));
   esperaN("anexos", caso.anexos, (res.anexos || []).length);
+  /* (19.235.0) as conferências da árvore: "tipo" ou "tipo:sub" → quantos */
+  if (caso.arvore) {
+    const conta2 = {};
+    ((janela.leiConferirArvore || api.leiConferirArvore)(res.texto, arts) || []).forEach((p) => {
+      conta2[p.tipo] = (conta2[p.tipo] || 0) + p.n;
+      if (p.sub) conta2[p.tipo + ":" + p.sub] = (conta2[p.tipo + ":" + p.sub] || 0) + p.n;
+    });
+    Object.keys(caso.arvore).forEach((k) => esperaN("árvore " + k, caso.arvore[k], conta2[k] || 0));
+  }
   avaliar(caso.deveFicar, true, false);
   avaliar(caso.naoDeveFicar, false, false);
   const metas = caso.metas || {};

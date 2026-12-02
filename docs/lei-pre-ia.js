@@ -85,8 +85,13 @@ function lpiPontos(c) {
   const limpo = String(res.texto || "").split("\n");
   const lista = [];
   try {
-    leiComoConferencias(c, res, arts).conferir.filter((p) => p.tipo !== "numeracao")
-      .forEach((p) => lista.push({ tipo: p.tipo, texto: leiComoTexto(p), trecho: "" }));
+    /* (19.235.0) o ponto com linha (as conferências da árvore) leva o trecho, como os da numeração */
+    leiComoConferencias(c, res, arts).conferir.filter((p) => p.tipo !== "numeracao").forEach((p) => {
+      const n = Number(p.linha) || 0;
+      const marca = {}; if (n) marca[n] = true;
+      const nums = n ? lpiVizinhas(limpo, n, -1, 3).concat([n], lpiVizinhas(limpo, n, 1, 2)) : [];
+      lista.push({ tipo: p.tipo, texto: leiComoTexto(p), trecho: n ? lpiTrecho(limpo, nums, marca, "limpo") : "" });
+    });
   } catch (e) {}
   try {
     if (arts.length >= LEI_NUMERACAO_MIN_ARTIGOS && !c.semNumeracao && !leiEhAlteradora(c.texto)) {

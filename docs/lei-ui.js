@@ -8823,6 +8823,14 @@ function leiComoTexto(p) {
   if (p.tipo === "espacado") return t("lei_como_espacado", { n: p.n });
   if (p.tipo === "numeracao") return t("lei_como_num", { n: p.n });
   if (p.tipo === "risco_lei") return t(p.marcadas ? "lei_como_risco_lei_marcada" : "lei_como_risco_lei", { n: p.n });
+  /* (19.235.0) as conferências da árvore (leiConferirArvore) */
+  if (p.tipo === "artigo_vazio") return t("lei_como_art_vazio", { n: p.n, l: (p.lista || []).join(", ") });
+  if (p.tipo === "dispositivos") {
+    const ex = (p.exemplos || []).map((e) => t("lei_como_disp_ex_" + p.sub, { a: e.art, r: e.rot === "§" ? "§" : e.rot, de: e.rot === "§" ? e.de + "º" : e.de, para: e.rot === "§" ? e.para + "º" : e.para })).join("; ");
+    return t("lei_como_disp_" + p.sub, { n: p.n, ex });
+  }
+  if (p.tipo === "divisao_ordem") return t("lei_como_div_ordem", { n: p.n, ex: (p.exemplos || []).map((e) => e.rot + (e.sub === "repetido" ? " " + t("lei_como_div_rep2") : "")).join("; ") });
+  if (p.tipo === "moldura_site") return t("lei_como_moldura", { n: p.n, ex: (p.exemplos || []).map((e) => "«" + e.texto + "»").join("; ") });
   return p.tipo;
 }
 /* a lista de conferências do texto como ficaria (a numeração entra como uma linha que aponta o painel de baixo) */
@@ -8831,6 +8839,11 @@ function leiComoConferencias(c, res, arts) {
   if (arts.length >= LEI_NUMERACAO_MIN_ARTIGOS && !c.semNumeracao && !leiEhAlteradora(c.texto)) {
     const num = leiNumeracao(arts);
     if (num.problemas.length) como.conferir.push({ gravidade: num.graves.length ? "grave" : "leve", tipo: "numeracao", n: num.problemas.length });
+  }
+  /* (19.235.0) dentro da árvore: artigo sem texto, dispositivos e divisões fora de ordem, moldura de site — em toda lei
+   * com artigos (a numeração pede um mínimo de artigos; isto não) */
+  if (arts.length && !leiEhAlteradora(c.texto)) {
+    try { leiConferirArvore(res.texto, arts).forEach((p) => como.conferir.push(p)); } catch (e) {}
   }
   /* (19.232.0) NADA DE LEI SAI SEM PROVA: a sugestão de apagar que alcança linha com cara de texto de lei veio desmarcada;
    * marcada pela pessoa, o aviso fica GRAVE */
@@ -8877,6 +8890,8 @@ function leiPreComoPintar(c, res, arts) {
       li.textContent = (p.gravidade === "grave" ? "✖ " : p.gravidade === "aviso" ? "⚠ " : "· ") + leiComoTexto(p);
       /* (19.157.0) o artigo grande demais: onde um anexo pode começar, com "separar daqui" */
       if ((p.tipo === "gigante" || p.tipo === "longo") && p.num) { try { li.append(leiPreAnexoAcoesEl(c, res, arts, p)); } catch (e) {} }
+      /* (19.235.0) o ponto com linha: "ver no texto", ali mesmo (o texto como vai ficar) */
+      if (p.linha && /^(?:artigo_vazio|dispositivos|divisao_ordem|moldura_site)$/.test(p.tipo)) { try { li.append(leiDupContextoEl(res.texto, { linha: p.linha, linhaFim: p.linha })); } catch (e) {} }
       ul.append(li);
     });
     box.append(ul);

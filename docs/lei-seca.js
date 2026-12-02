@@ -3859,6 +3859,99 @@ function leiIntRomano(n) {
   T.forEach(([v, sy]) => { while (k >= v) { r += sy; k -= v; } });
   return r;
 }
+
+/* =====================================================================
+ * (19.235.0) A ÁRVORE DA LEI, CONFERIDA ANTES DE GRAVAR
+ *
+ * A leitura (leiLerLei) já monta a lei como árvore — divisões e, nelas, os artigos com as suas linhas (parágrafos,
+ * incisos, alíneas). As conferências de antes olhavam a numeração dos ARTIGOS, os anexos e o tamanho. Faltava olhar
+ * DENTRO da árvore, onde a cópia ruim também deixa marca:
+ *  · artigo_vazio  — só o número ("Art. 5º" e logo o Art. 6º), sem estar revogado ou vetado: o texto dele se perdeu ou
+ *                    foi parar em outro artigo;
+ *  · dispositivos  — dentro de um artigo, o parágrafo, o inciso ou a alínea que PULA (II → IV) ou REPETE (II, II): o
+ *                    pulo é leve (a fonte pode ter tirado o revogado); a repetição é aviso (redação antiga que ficou);
+ *  · divisao_ordem — CAPÍTULO III depois do I, dentro do mesmo TÍTULO (o número conta de novo em cada divisão de cima);
+ *  · moldura_site  — linha com cara de site (telefone 0800, login, senha, cookies, privacidade) que escapou: é a rede de
+ *                    segurança da leitura pela estrutura do HTML (leiHtmlBlocoDaLei).
+ * Cada item traz a linha (para o "ver" e para o pedido à IA) e exemplos. Nada é mudado: só apontado.
+ * ===================================================================== */
+const LEI_RE_PARAGRAFO_DISP = /^\s*§\s*(\d{1,3})\s*[ºo°]?(\s*-\s*[A-Z])?(?![\d])/;
+const LEI_RE_INCISO_DISP = /^\s*([IVXLCDM]{1,8})(\s*-\s*[A-Z](?![a-zà-ú]))?\s*[-–—]\s*\S/;
+const LEI_RE_ALINEA_DISP = /^\s*([a-z])\)\s*\S/;
+function leiConferirArvore(texto, arts) {
+  const out = [];
+  const A = arts || [];
+  /* artigo só com o número */
+  /* o corpo já vem sem o "Art. N"; sai só o sufixo de letra que sobrar ("-A.") — não a primeira letra do texto ("Um.") */
+  const vazios = A.filter((a) => !a.revogacao && !/[A-Za-zÀ-ú]{2}/.test(String(a.corpo || "").replace(/^\s*[-–—]\s*[A-Z](?![A-Za-zÀ-ú])[.\s:–—-]*/, "")));
+  if (vazios.length) out.push({ gravidade: "aviso", tipo: "artigo_vazio", n: vazios.length, lista: vazios.slice(0, 8).map((a) => a.numCru || a.num), linha: vazios[0].linha });
+  /* dentro de cada artigo: § e incisos e alíneas em sequência */
+  const probs = [];
+  A.forEach((a) => {
+    const L = String(a.texto || "").split("\n");
+    let par = 0, inc = 0, ali = 0;
+    const nota = (tipo, rot, de, para, k) => probs.push({ tipo, art: a.numCru || a.num, rot, de, para, linha: a.linha + k });
+    L.forEach((x, k) => {
+      if (/^\s*\(/.test(x)) return;                                  /* nota de redação */
+      let m = x.match(LEI_RE_PARAGRAFO_DISP);
+      if (m && k > 0) {
+        if (!m[2]) { const v = Number(m[1]); if (v === par) nota("repetido", "§", par, v, k); else if (v > par + 1 && par > 0) nota("salto", "§", par, v, k); if (v > par) par = v; }
+        inc = 0; ali = 0;
+        return;
+      }
+      if (/^\s*Par[áa]grafo\s+[úu]nico/i.test(x)) { inc = 0; ali = 0; return; }
+      m = x.match(LEI_RE_INCISO_DISP);
+      if (m && !m[2]) {
+        const v = leiRomanoInt(m[1]);
+        if (v) {
+          if (v === 1) inc = 1;
+          else if (v === inc) nota("repetido", "inciso", leiIntRomano(inc), m[1], k);
+          else if (v > inc + 1 && inc > 0) { nota("salto", "inciso", leiIntRomano(inc), m[1], k); inc = v; }
+          else if (v > inc) inc = v;
+          ali = 0;
+          return;
+        }
+      }
+      m = x.match(LEI_RE_ALINEA_DISP);
+      if (m) {
+        const v = m[1].charCodeAt(0) - 96;
+        if (v === 1) ali = 1;
+        else if (v === ali) nota("repetido", "alínea", m[1], m[1], k);
+        else if (v > ali + 1 && ali > 0) { nota("salto", "alínea", String.fromCharCode(96 + ali), m[1], k); ali = v; }
+        else if (v > ali) ali = v;
+      }
+    });
+  });
+  const rep = probs.filter((p) => p.tipo === "repetido"), sal = probs.filter((p) => p.tipo === "salto");
+  if (rep.length) out.push({ gravidade: "aviso", tipo: "dispositivos", sub: "repetido", n: rep.length, exemplos: rep.slice(0, 4), linha: rep[0].linha });
+  if (sal.length) out.push({ gravidade: "leve", tipo: "dispositivos", sub: "salto", n: sal.length, exemplos: sal.slice(0, 4), linha: sal[0].linha });
+  /* as divisões em sequência, contando de novo dentro de cada divisão de cima */
+  const NIVEL = { parte: 0, livro: 1, titulo: 2, subtitulo: 2.5, capitulo: 3, secao: 4, subsecao: 5 };
+  const ultimo = {};
+  const divs = [];
+  String(texto || "").split("\n").forEach((x, i) => {
+    if (leiCasarArtigo(x)) return;
+    const m = x.match(LEI_RE_DIVISAO);
+    if (!m) return;
+    const tipo = leiTipoDivisao(m[1]).replace(/-/g, "");
+    const nv = NIVEL[tipo];
+    if (nv == null) return;
+    const num = /^[ÚU]NIC/i.test(m[2]) ? 1 : /^\d/.test(m[2]) ? parseInt(m[2], 10) : leiRomanoInt(String(m[2]).replace(/-[A-Z]$/, ""));
+    if (!num || /-[A-Z]$/.test(m[2])) { if (num) ultimo[tipo] = num; return; }
+    Object.keys(NIVEL).forEach((t) => { if (NIVEL[t] > nv) delete ultimo[t]; });
+    const ant = ultimo[tipo] || 0;
+    if (num === ant) divs.push({ sub: "repetido", rot: m[1].toUpperCase() + " " + m[2].toUpperCase(), linha: i + 1 });
+    else if (num > ant + 1 && ant > 0) divs.push({ sub: "salto", rot: m[1].toUpperCase() + " " + m[2].toUpperCase(), de: ant, linha: i + 1 });
+    ultimo[tipo] = num;
+  });
+  if (divs.length) out.push({ gravidade: "leve", tipo: "divisao_ordem", n: divs.length, exemplos: divs.slice(0, 4), linha: divs[0].linha });
+  /* a moldura de site que escapou */
+  const site = [];
+  String(texto || "").split("\n").forEach((x, i) => { if (x.length <= 200 && LEI_RE_MOLDURA_SITE.test(x)) site.push({ linha: i + 1, texto: x.trim().slice(0, 80) }); });
+  if (site.length >= 2) out.push({ gravidade: "aviso", tipo: "moldura_site", n: site.length, exemplos: site.slice(0, 3), linha: site[0].linha });
+  return out;
+}
+
 function leiComoVaiFicar(texto, anexos, artsProntos) {
   const tx = String(texto || "");
   const arts = artsProntos || leiArtigos(tx);
