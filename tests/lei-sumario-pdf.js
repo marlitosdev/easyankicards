@@ -146,10 +146,10 @@ async function testes() {
     api.leiGuardar({ id: "lei_res_teste", nome: "Resolução Teste 6/2026", texto: PDF, notasArtigos: { "1": "a nota" } });
     api.leiAbrirAvulsa("lei_res_teste");
     const bt = api.$("btnLeiSumario");
-    ok(bt && /sumário do PDF no texto \(10 entradas\)/.test(bt.textContent), "S5 o aviso na faixa da lei: " + (bt && bt.textContent));
+    ok(bt && /sumário ou índice no texto \(10 entradas\)/.test(bt.textContent), "S5 o aviso na faixa da lei: " + (bt && bt.textContent));
     let p = api.leiTirarSumario();
     await tique();
-    ok(/Tirar o sumário do PDF desta lei\?/.test(api.$("uiModalMsg").textContent) && /linhas 5–/.test(api.$("uiModalMsg").textContent), "S5a a confirmação diz o que sai");
+    ok(/Tirar o sumário \(índice\) desta lei\?/.test(api.$("uiModalMsg").textContent) && /linhas 5–/.test(api.$("uiModalMsg").textContent), "S5a a confirmação diz o que sai");
     api._uiFechar(false);
     await p;
     ok(/SUMÁRIO/.test(api.leiDe("lei_res_teste").texto), "S5b cancelar não muda nada");
@@ -163,7 +163,42 @@ async function testes() {
     ok(!/SUMÁRIO/.test(l.texto) && !/\.{5}/.test(l.texto) && /RESOLVE:/.test(l.texto) && l.notasArtigos["1"] === "a nota" && api.leiArtigos(l.texto).length === api.leiArtigos(PDF).length,
       "S5c OK: só o sumário sai; artigos e notas ficam");
     ok(l.texto.replace(/\n{3,}/g, "\n\n") === esperado.replace(/\n{3,}/g, "\n\n").replace(/^\s+/, ""), "S5d o resto do texto é exatamente o que era");
-    ok(!api.$("btnLeiSumario") || !String(api.$("leiProc").textContent).includes("sumário do PDF"), "S5e o aviso some");
+    ok(!api.$("btnLeiSumario") || !String(api.$("leiProc").textContent).includes("sumário ou índice"), "S5e o aviso some");
+  }
+  /* S6 (19.233.0): O ÍNDICE SEM PONTILHADO — confirmado pelos títulos que reaparecem no corpo (LegisWeb) */
+  {
+    const { api } = rodar();
+    const caps = ["DA INCIDÊNCIA", "DO FATO GERADOR", "DA BASE DE CÁLCULO", "DAS ALÍQUOTAS", "DA SUJEIÇÃO PASSIVA", "DAS PENALIDADES", "DAS DISPOSIÇÕES FINAIS"];
+    const rom = ["I", "II", "III", "IV", "V", "VI", "VII"];
+    const corpo = [];
+    caps.forEach((c, i) => { corpo.push("CAPÍTULO " + rom[i] + " - " + c, "Art. " + (2 * i + 1) + "º Texto " + (2 * i + 1) + ".", "Art. " + (2 * i + 2) + "º Texto " + (2 * i + 2) + "."); });
+    corpo.push("Governador do Estado", "ANEXO I SUBSTITUIÇÃO TRIBUTÁRIA RELATIVA ÀS OPERAÇÕES ANTECEDENTES", "1 Operações de produtores.");
+    const indice = ["ÍNDICE REMISSIVO"].concat(caps.map((c, i) => "CAPÍTULO " + rom[i] + " - " + c + " Art. " + (2 * i + 1) + "° ao " + (2 * i + 2)),
+      ["ANEXO I SUBSTITUIÇÃO TRIBUTÁRIA RELATIVA ÀS OPERAÇÕES ANTECEDENTES"]);
+    const topo = ["Lei Nº 1 DE 01/01/2020", "Dispõe sobre o imposto."];
+    const preamb = ["O Governador do Estado,", "Faz saber que a Assembleia decreta e eu sanciono a seguinte Lei:"];
+    const T = topo.concat(indice, [""], preamb, corpo);
+    const s6 = api.leiAcharSumario(T);
+    ok(s6 && s6.porTitulos && s6.ini === 3 && s6.fim === 3 + indice.length - 1 && s6.entradas === 8 && s6.confirmadas >= 7,
+      "S6 o índice sem pontilhado é achado pelos títulos que reaparecem no corpo, do título à última entrada (com o ANEXO): " + JSON.stringify(s6 && { i: s6.ini, f: s6.fim, n: s6.entradas, c: s6.confirmadas }));
+    const pre = api.leiPreprocessar(T.join(NL));
+    const sm = pre.mudancas.filter((m) => m.grupo === "sumario")[0];
+    const res = api.leiAplicarPreprocesso(T.join(NL), pre.mudancas, Object.fromEntries(pre.mudancas.map((m) => [m.id, m.grupo === "anexo" ? "separar" : !m.mantido])));
+    ok(sm && !/ÍNDICE REMISSIVO|Art\. 1° ao 2/.test(res.texto) && /Faz saber que a Assembleia decreta/.test(res.texto) && /^Lei Nº 1/.test(res.texto.trim()) && res.anexos.length === 1,
+      "S6a na revisão: o índice sai, o título, a ementa e o preâmbulo ficam, e só o anexo de verdade vira anexo");
+    /* no corpo, o capítulo e o nome em linhas separadas */
+    const corpo2 = [];
+    caps.forEach((c, i) => { corpo2.push("CAPÍTULO " + rom[i], c, "Art. " + (i + 1) + "º Texto."); });
+    ok(api.leiAcharSumario(indice.concat(preamb, corpo2)) !== null, "S6b confirma também com o nome do capítulo na linha de baixo");
+    /* o começo verdadeiro de uma lei não é índice */
+    const comeco = ["LIVRO I", "TÍTULO I", "CAPÍTULO I", "Seção I", "Subseção I", "CAPÍTULO II", "Art. 1º Texto.", "Art. 2º Texto.", "CAPÍTULO III", "Art. 3º Texto."];
+    ok(api.leiAcharSumario(comeco) === null, "S6c o começo da lei com as divisões seguidas não é índice (não se repetem no corpo)");
+    /* títulos que não reaparecem: não é índice */
+    const outros = ["ÍNDICE"].concat(["A", "B", "C", "D", "E", "F", "G"].map((x) => "CAPÍTULO " + x + " - TEMA " + x + " Art. 1")).concat(["Art. 1º Texto.", "CAPÍTULO X - OUTRO", "Art. 2º Texto."]);
+    ok(api.leiAcharSumario(outros) === null, "S6d sem os títulos no corpo, não é índice");
+    /* a lista de divisões DENTRO de um artigo (depois do Art. 1º) não é índice */
+    const lista = ["Art. 1º Este Código se divide assim:"].concat(caps.map((c, i) => "CAPÍTULO " + rom[i] + " - " + c + ";"), corpo);
+    ok(api.leiAcharSumario(lista) === null, "S6e a lista de capítulos dentro de um artigo não é índice");
   }
   return Object.assign(falhas, { quantas: n });
 }

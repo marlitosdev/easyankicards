@@ -2045,9 +2045,73 @@ function leiGrafiaDaLinha(linha, opc) {
  * a CORRIDA de linhas com pontilhado de índice (8 ou mais, com no máximo 4 linhas sem pontilhado entre elas: a entrada
  * que quebrou, o número da página), a partir do título "SUMÁRIO"/"ÍNDICE" logo antes. Sem o título, só vale se vier
  * antes do primeiro artigo (pontilhado dentro de anexo é formulário, não índice). Devolve as linhas (1..) ou null. */
-const LEI_RE_SUMARIO_TIT = /^[\s*#>_-]*(?:SUM[ÁA]RIO|[ÍI]NDICE(?:\s+SISTEM[ÁA]TICO)?)\s*:?\s*$/i;
+const LEI_RE_SUMARIO_TIT = /^[\s*#>_-]*(?:SUM[ÁA]RIO|[ÍI]NDICE(?:\s+(?:SISTEM[ÁA]TICO|REMISSIVO|GERAL))?)\s*:?\s*$/i;
 const LEI_RE_SUMARIO_LIDER = /(?:\.\s?){5,}\s*\d{0,4}\s*$|…{2,}\s*\d{0,4}\s*$/;
+/* (19.233.0) a linha de índice que é um TÍTULO de divisão (ou de anexo), com ou sem a referência dos artigos no fim */
+const LEI_RE_INDICE_DIVISAO = /^[\s*#>_-]*(?:LIVRO|PARTE|T[ÍI]TULO|CAP[ÍI]TULO|SE[ÇC][ÃA]O|SUBSE[ÇC][ÃA]O|ANEXO)\b/i;
+/* a chave de um título para comparar o índice com o corpo: sem a referência dos artigos ("Art. 3° ao 5°"), sem o
+ * pontilhado e o número da página, sem acento, pontuação e caixa */
+function leiChaveTituloIndice(s) {
+  return leiTxtChave(String(s || "").replace(/\s*\bArts?\.?\s*\d[\s\S]*$/i, "").replace(/(?:\.\s?){3,}[\s\S]*$/, "").replace(/…+[\s\S]*$/, "")
+    .replace(/\s+\d{1,4}\s*$/, "")).replace(/[^a-z0-9]+/g, " ").trim();
+}
+/* (19.233.0) O ÍNDICE SEM PONTILHADO. A Lei 5.900/1996 salva do LegisWeb abre com o "ÍNDICE REMISSIVO": 44 linhas como
+ * "CAPÍTULO III - DA NÃO INCIDÊNCIA… Art. 3° ao 5°" e, no fim, "ANEXO I …" e "ANEXO II …" — sem pontilhado nem número
+ * de página, o detector do sumário do PDF não o via, e a lei ganhava 17 capítulos a mais. O índice é a CORRIDA de 6 ou
+ * mais linhas de título de divisão (ou de anexo), ANTES do primeiro artigo, cujos títulos REAPARECEM no corpo da lei (60%
+ * ou mais deles): é essa confirmação que separa o índice do começo verdadeiro de uma lei ("TÍTULO I" / "CAPÍTULO I" /
+ * "Art. 1º"), que não se repete. O título "ÍNDICE"/"SUMÁRIO" logo antes vai junto. */
+function leiAcharIndicePorTitulos(L) {
+  const primeiroArt = L.findIndex((x) => /^[\s>*]*Art(?:igo)?\.?\s*\d/.test(String(x || "")));
+  if (primeiroArt < 0) return null;
+  let melhor = null, ini = -1, fim = -1, n = 0, outras = 0, brancas = 0;
+  const fecha = () => { if (n >= 6 && n >= (n + outras) * 0.8 && (!melhor || n > melhor.n)) melhor = { ini, fim, n }; ini = -1; n = 0; outras = 0; brancas = 0; };
+  for (let i = 0; i < primeiroArt; i++) {
+    const s = String(L[i] == null ? "" : L[i]);
+    if (!s.trim()) { if (ini >= 0 && ++brancas > 2) fecha(); continue; }
+    if (LEI_RE_INDICE_DIVISAO.test(s)) { if (ini < 0) ini = i; fim = i; n++; brancas = 0; }
+    else if (ini >= 0) {
+      /* a linha que não é título só continua o índice se for o pedaço de uma entrada quebrada: curta e com outro título
+       * logo depois. O preâmbulo ("O Governador do Estado…", "Faz saber…") encerra o índice — sem isto, o primeiro
+       * capítulo do corpo entrava no índice quando o preâmbulo era curto */
+      let j = i + 1;
+      while (j < primeiroArt && !String(L[j] == null ? "" : L[j]).trim()) j++;
+      if (s.trim().length <= 80 && j < primeiroArt && LEI_RE_INDICE_DIVISAO.test(String(L[j]))) outras++;
+      else fecha();
+    }
+  }
+  fecha();
+  if (!melhor) return null;
+  /* a confirmação: os títulos do índice no corpo (o título sozinho, ou "CAPÍTULO I" + o nome na linha de baixo) */
+  const corpo = new Set();
+  for (let i = melhor.fim + 1; i < L.length; i++) {
+    const s = String(L[i] || "");
+    if (!LEI_RE_INDICE_DIVISAO.test(s)) continue;
+    corpo.add(leiChaveTituloIndice(s));
+    let j = i + 1;
+    while (j < L.length && !String(L[j] || "").trim()) j++;
+    if (j < L.length) corpo.add(leiChaveTituloIndice(s + " " + L[j]));
+  }
+  const entradas = [];
+  for (let i = melhor.ini; i <= melhor.fim; i++) if (LEI_RE_INDICE_DIVISAO.test(String(L[i] || ""))) entradas.push(leiChaveTituloIndice(L[i]));
+  const achadas = entradas.filter((k) => k && corpo.has(k)).length;
+  if (achadas < entradas.length * 0.6) return null;
+  let a = melhor.ini, titulo = false;
+  for (let i = melhor.ini - 1, vistas = 0; i >= 0 && vistas < 3; i--) {
+    if (!String(L[i]).trim()) continue;
+    vistas++;
+    if (LEI_RE_SUMARIO_TIT.test(L[i])) { a = i; titulo = true; break; }
+  }
+  const out = [];
+  for (let i = a; i <= melhor.fim; i++) out.push(i + 1);
+  return { ini: a + 1, fim: melhor.fim + 1, linhas: out, entradas: entradas.length, titulo, confirmadas: achadas, porTitulos: true };
+}
 function leiAcharSumario(linhas) {
+  const pontilhado = leiAcharSumarioPontilhado(linhas);
+  if (pontilhado) return pontilhado;
+  try { return leiAcharIndicePorTitulos(linhas || []); } catch (e) { return null; }
+}
+function leiAcharSumarioPontilhado(linhas) {
   const L = linhas || [];
   let melhor = null, ini = -1, fim = -1, n = 0, gap = 0;
   const fecha = () => { if (n >= 8 && (!melhor || n > melhor.n)) melhor = { ini, fim, n }; ini = -1; n = 0; gap = 0; };
