@@ -1873,6 +1873,23 @@ dialog.lei-sep-dlg{width:min(860px,96vw);max-width:860px}
 .lei-pre-antes{display:block;font-size:12px;line-height:1.5;background:rgba(239,68,68,.12);border-radius:4px;padding:2px 5px;margin:3px 0;text-decoration:line-through;overflow-wrap:anywhere}
 .lei-pre-depois{display:block;font-size:12px;line-height:1.5;background:rgba(34,197,94,.14);border-radius:4px;padding:2px 5px;margin:3px 0;overflow-wrap:anywhere}
 .lei-pre-ctx{display:block;font-size:11.5px;color:var(--sutil);overflow-wrap:anywhere}
+/* (19.232.0) a sugestão de apagar que alcança linha com cara de texto de lei */
+.lei-pre-risco-lei{display:block;margin:var(--esp-1) 0;padding:var(--esp-1) var(--esp-2);border-left:3px solid var(--erro);font-size:var(--fs-2);font-weight:var(--peso-m);color:var(--erro)}
+/* (19.232.0) a ajuda da IA na revisão da colagem (lei-pre-ia.js) */
+.lei-pre-ia-cx[hidden]{display:none}
+.lei-pre-ia-cx{margin:0 0 var(--esp-3)}
+.lei-pre-ia{border:1px solid var(--info);border-radius:var(--r-m);padding:var(--esp-2) var(--esp-3);background:var(--panel)}
+.lei-pre-ia-sm{cursor:pointer;font-size:var(--fs-3);font-weight:var(--peso-f);color:var(--info)}
+.lei-pre-ia-acoes{display:flex;flex-wrap:wrap;gap:var(--esp-2);align-items:center;margin:var(--esp-2) 0}
+.lei-pre-ia-resp{width:100%;box-sizing:border-box;min-height:0;height:calc(var(--esp-6) * 3);margin:0 0 var(--esp-2);font-size:var(--fs-2)}
+.lei-pre-ia-res{display:flex;flex-direction:column;gap:var(--esp-2);margin-top:var(--esp-2)}
+.lei-pre-ia-item{border-top:1px solid var(--borda);padding:var(--esp-2) 0 0;font-size:var(--fs-2)}
+.lei-pre-ia-tit{font-weight:var(--peso-f);font-size:var(--fs-3);margin:0 0 var(--esp-1)}
+.lei-pre-ia-ev{margin:var(--esp-1) 0}
+.lei-pre-ia-ok{color:var(--ok)}
+.lei-pre-ia-alerta{color:var(--atencao)}
+.lei-pre-ia-bt{border-color:var(--info);color:var(--info)}
+.lei-pre-ia-bt[hidden]{display:none}
 .lei-pre-consequencia{font-size:11.5px;color:var(--atencao);margin:4px 0 0}
 .lei-pre-num{border:1px solid var(--laranja-borda,#e8940a);border-radius:10px;padding:9px 11px;background:var(--panel);margin-top:10px}
 /* (v19.24.0) gravidade: vermelho apaga linhas · amarelo muda a estrutura · cinza limpeza segura */
@@ -9124,7 +9141,7 @@ dialog.ui-modal.mat-ficha-dlg[open]{display:flex;flex-direction:column;overflow-
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.231.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.232.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>
@@ -12997,6 +13014,7 @@ dialog.ui-modal.mat-ficha-dlg[open]{display:flex;flex-direction:column;overflow-
       <span class="lei-pre-ferr">
         <button type="button" class="btn-min" id="btnLeiPreAjudaVer" aria-expanded="false" data-i18n="lei_pre_como_funciona"></button>
         <button type="button" class="btn-min lei-fx-btn" id="btnLeiPreFx" data-i18n="lei_fx_btn" data-i18n-title="lei_fx_btn_tip"></button>
+        <button type="button" class="btn-min lei-pre-ia-bt" id="btnLeiPreIa" data-i18n="lpi_bt" hidden></button>
         <button class="btn-min" id="btnLeiRelPre" data-i18n="lei_rel_btn" title="Copia o que está nesta tela — o que o app entendeu, o que sugeriu e o que você escolheu — e as últimas linhas do registro. Cole numa conversa para relatar um problema. Nada é enviado sozinho."></button>
       </span>
     </div>
@@ -13009,6 +13027,8 @@ dialog.ui-modal.mat-ficha-dlg[open]{display:flex;flex-direction:column;overflow-
   <!-- (v19.24.0) COMO A LEI VAI FICAR: a estrutura que vai ser criada e o que nela parece errado (artigo gigante, anexo
        repetido ou faltando…) — é no resultado que o erro aparece. (19.108.0) A numeração vem logo abaixo dele. -->
   <div id="leiPreComo" class="lei-pre-como" hidden></div>
+  <!-- (19.232.0) a IA ajuda a decidir e a corrigir (lei-pre-ia.js): escolhe entre as ações do app, com evidência conferida -->
+  <div id="leiPreIa" class="lei-pre-ia-cx" hidden></div>
   <div id="leiPreNumeracao" class="lei-pre-num" hidden></div>
   <!-- (v19.132.0) os números com letra no texto ("Art. 3º - A Dívida…"), como o app leu e a troca na hora -->
   <div id="leiPreSufixos" class="lei-pre-suf" hidden></div>
@@ -14984,6 +15004,7 @@ window.__sqlPromise = initSqlJs({
 <script src="lei-consulta.js"></script>
 <script src="lei-importantes.js"></script>
 <script src="lei-vigencia.js"></script>
+<script src="lei-pre-ia.js"></script>
 <script src="modos.js"></script>
 <script>
 /* Separados de propósito: se a tela do edital falhar, a barra de modos ainda

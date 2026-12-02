@@ -1,0 +1,137 @@
+/* =====================================================================
+ * NADA DE LEI SAI SEM PROVA, E A IA NA REVISÃO DA COLAGEM (19.232.0)
+ *
+ * O RELATO: a Lei 5.900/1996 de Alagoas salva do LegisWeb. "MULTA - equivalente a 50% (cinquenta por cento) do valor do
+ * imposto." (arts. 80, 81, 82) era apagada como cabeçalho de página; o índice do começo terminava com "ANEXO I …" e
+ * "ANEXO II …", que viravam anexos e engoliam o preâmbulo. E: "onde está o botão de pedir ajuda para a IA decidir o que
+ * precisa ser feito? Criar uma interface de correção onde a IA ajude a corrigir os pontos apontados".
+ *
+ * O QUE PRECISA SER VERDADE:
+ *  Z1. linha com percentual, valor, "por cento", "equivalente a N" ou que começa com Multa/Pena nunca é cabeçalho; o
+ *      cabeçalho de verdade continua saindo;
+ *  Z2. sugestão de apagar que alcança linha assim vem desmarcada, diz quais linhas, e a revisão avisa (grave se marcada);
+ *  Z3. título de anexo antes do primeiro artigo não é anexo (o preâmbulo fica); o anexo depois dos artigos continua;
+ *  I1. o pedido à IA leva os pontos e as sugestões com as linhas numeradas, as regras e o formato — não a lei inteira;
+ *  I2. a resposta é lida: ação por sugestão (com "NÃO APLICAR" acentuado), ação por ponto, evidência conferida perto da
+ *      linha dita; id que não existe e ação que não vale para o item são recusados;
+ *  I3. "usar todas as conferidas" aplica só as com prova; "usar" uma a uma; a sem prova pede "mesmo assim";
+ *  I4. a tela mostra o botão e o painel; lida a resposta, cada item com a decisão e a prova;
+ *  I5. confirmada a revisão, a decisão que veio da IA vai para o histórico com o caminho "ia".
+ * ===================================================================== */
+const { rodar } = require("./fumaca.js");
+
+async function testes() {
+  const falhas = [];
+  let n = 0;
+  const ok = (c, m) => { n++; if (!c) falhas.push(m); };
+  const NL = String.fromCharCode(10);
+  const MULTA = "MULTA - equivalente a 50% (cinquenta por cento) do valor do imposto.";
+  const CAB = "Diário Oficial do Estado de Teste - Edição Extra";
+  const montar = () => {
+    const L = ["ANEXO I – TABELA DE ALÍQUOTAS", "ANEXO II – LISTA DE MERCADORIAS", "O GOVERNADOR DO ESTADO DE TESTE, faço saber que a Assembleia Legislativa decreta e eu sanciono a seguinte Lei:"];
+    for (let i = 1; i <= 30; i++) {
+      L.push("Art. " + i + (i < 10 ? "º" : ".") + " Falta de recolhimento do imposto no caso " + i + " previsto nesta Lei:");
+      if (i % 4 === 1) L.push(MULTA);
+      if (i % 6 === 0) L.push(CAB);
+    }
+    L.push("ANEXO I – TABELA DE ALÍQUOTAS", "1 Mercadorias em geral 17", "2 Cesta básica 7");
+    return L.join(NL);
+  };
+  const texto = montar();
+  const { api } = rodar();
+  api.matIniciar && api.matIniciar(); api.leiIniciar && api.leiIniciar();
+
+  /* Z1 / Z3 */
+  const pre = api.leiPreprocessar(texto);
+  const cabs = pre.mudancas.filter((m) => m.grupo === "cabecalho");
+  const L = texto.split(NL);
+  const linhaDe = (x) => L.indexOf(x) + 1;
+  ok(!cabs.some((m) => m.linhas.some((ln) => L[ln - 1] === MULTA)), "Z1 a linha da multa (com percentual) não é cabeçalho");
+  ok(cabs.some((m) => m.linhas.length >= 4 && m.linhas.every((ln) => L[ln - 1] === CAB)), "Z1a o cabeçalho de verdade continua saindo: " + JSON.stringify(cabs.map((m) => m.linhas)));
+  ok(api.LEI_RE_SINAL_CONTEUDO.test("Pena - reclusão, de 2 a 5 anos") && api.LEI_RE_SINAL_CONTEUDO.test("multa de R$ 500,00") && !api.LEI_RE_SINAL_CONTEUDO.test(CAB),
+    "Z1b o sinal de texto de lei: pena, valor, percentual — não o cabeçalho");
+  const anx = pre.mudancas.filter((m) => m.grupo === "anexo");
+  ok(anx.length === 1 && anx[0].linhas[0] > linhaDe("O GOVERNADOR DO ESTADO DE TESTE, faço saber que a Assembleia Legislativa decreta e eu sanciono a seguinte Lei:"),
+    "Z3 o título de anexo antes do Art. 1º não vira anexo (o preâmbulo fica); o do fim continua: " + JSON.stringify(anx.map((m) => m.linhas)));
+
+  /* Z2: o sumário com uma linha de percentual vem desmarcado e avisado */
+  {
+    const pt = (k) => " " + ".".repeat(k);
+    const S = ["SUMÁRIO"];
+    for (let i = 1; i <= 9; i++) S.push("CAPÍTULO " + i + " - DAS DISPOSIÇÕES DO TEMA " + i + pt(12) + " " + (i + 2));
+    S.push("Alíquota de 17% nas operações internas" + pt(10) + " 14");
+    for (let i = 1; i <= 12; i++) S.push("Art. " + i + "º Texto do artigo " + i + ".");
+    const t2 = S.join(NL);
+    const p2 = api.leiPreprocessar(t2);
+    const sm = p2.mudancas.filter((m) => m.grupo === "sumario")[0];
+    ok(sm && sm.mantido === true && (sm.riscoLei || []).length === 1 && S[sm.riscoLei[0] - 1].indexOf("17%") >= 0, "Z2 o sumário que alcança linha com percentual vem desmarcado, com a linha anotada");
+    api.leiRevisarColagemAbrir({ modo: "criar", texto: t2, pre: api.leiPreAnalisar(t2).pre, aoConfirmar: () => {} });
+    const c2 = api.leiPreCtxAtual();
+    ok(c2.decisoes[sm.id] === false && /com cara de texto de lei/.test(api.$("leiPreComo").textContent), "Z2a a revisão avisa e a sugestão não está marcada: " + api.$("leiPreComo").textContent.slice(0, 200));
+    c2.decisoes[sm.id] = true;
+    const como = api.leiComoConferencias(c2, api.leiAplicarPreprocesso(t2, c2.pre.mudancas, c2.decisoes), []);
+    const r = como.conferir.filter((p) => p.tipo === "risco_lei")[0];
+    ok(r && r.gravidade === "grave" && r.marcadas === 1, "Z2b marcada pela pessoa, o aviso fica grave");
+    api.leiPreCancelar();
+  }
+
+  /* I1: o pedido */
+  api.leiRevisarColagemAbrir({ modo: "criar", texto, pre: api.leiPreAnalisar(texto).pre, aoConfirmar: () => {} });
+  const c = api.leiPreCtxAtual();
+  const cab = c.pre.mudancas.filter((m) => m.grupo === "cabecalho")[0];
+  const an = c.pre.mudancas.filter((m) => m.grupo === "anexo")[0];
+  const pedido = api.lpiPedido(c);
+  ok(pedido.indexOf("[SUGESTAO " + cab.id + "]") >= 0 && pedido.indexOf("[SUGESTAO " + an.id + "]") >= 0 && /\[colado\] \d+ ▸ /.test(pedido) && /NÃO reescreva a lei/.test(pedido) && /\[FIM\]/.test(pedido),
+    "I1 o pedido traz cada sugestão com o id, as linhas numeradas (▸ a alterada), a regra de não reescrever e o formato");
+  ok(pedido.indexOf("Art. 17. Falta de recolhimento do imposto no caso 17") < 0, "I1a só os trechos das sugestões, não a lei inteira");
+
+  /* I2: a leitura */
+  const lc = cab.linhas[0];
+  const resp = ["Segue:", "[SUGESTAO " + cab.id + "]", "ACAO: NÃO APLICAR", "MOTIVO: parece cabeçalho, mas quero manter", "EVIDENCIA: " + lc + " «Diário Oficial do Estado de Teste»",
+    "[SUGESTAO " + an.id + "]", "AÇÃO: DESCARTAR", "MOTIVO: tabela repetida", "EVIDÊNCIA: " + an.linhas[0] + " «TABELA DE ALÍQUOTAS»",
+    "[SUGESTAO " + cab.id + "]", "ACAO: SEPARAR", "EVIDENCIA: " + lc + " «Diário Oficial»",
+    "[SUGESTAO inexistente:9]", "ACAO: APLICAR",
+    "[PONTO 1]", "ACAO: Corrigir à mão", "DIAGNOSTICO: o artigo 3 está colado", "EVIDENCIA: " + (lc + 30) + " «Falta de recolhimento do imposto no caso 1 »", "FONTE: https://exemplo.gov.br/lei",
+    "[FIM]"].join(NL);
+  const r = api.lpiLer(resp, c);
+  const s1 = r.sugs[0], s2 = r.sugs[1], s3 = r.sugs[2], s4 = r.sugs[3];
+  ok(!r.erro && r.sugs.length === 4 && r.pontos.length === 1, "I2 quatro sugestões e um ponto lidos: " + JSON.stringify({ e: r.erro, s: r.sugs.length, p: r.pontos.length }));
+  ok(s1.acao === "NAO_APLICAR" && s1.valor === false && s1.evidOk === true, "I2a 'NÃO APLICAR' acentuado, com a evidência conferida na linha dita: " + JSON.stringify({ a: s1.acao, v: s1.valor, e: s1.evid }));
+  ok(s2.acao === "DESCARTAR" && s2.valor === "descartar" && s2.evidOk === true, "I2b o anexo: DESCARTAR (com 'AÇÃO' e 'EVIDÊNCIA' acentuados)");
+  ok(s3.erro === "acao" && s4.erro === "id", "I2c SEPARAR num cabeçalho e um id que não existe são recusados");
+  const p1 = r.pontos[0];
+  ok(p1.n === 1 && p1.acao === "CORRIGIR_A_MAO" && p1.evidOk === false && /exemplo\.gov\.br/.test(p1.fonte), "I2d o ponto: 'Corrigir à mão', a fonte, e o trecho citado longe da linha dita não confere");
+
+  /* I3: usar */
+  const st = api.lpiEstado(c);
+  st.resp = resp;
+  api.lpiLerResposta();
+  ok(api.lpiUsar("inexistente:9") === false && api.lpiUsar(cab.id + "x") === false, "I3 id inválido não se usa");
+  const nUsadas = api.lpiUsarTodas();
+  ok(nUsadas === 2 && c.decisoes[cab.id] === false && c.decisoes[an.id] === "descartar" && st.aplicadas[cab.id] === false, "I3a 'usar todas as conferidas': as duas com prova: " + nUsadas);
+  st.res.sugs[0].evidOk = false;
+  c.decisoes[cab.id] = true;
+  ok(api.lpiUsar(cab.id) === false && c.decisoes[cab.id] === true && api.lpiUsar(cab.id, true) === true && c.decisoes[cab.id] === false, "I3b sem prova, só 'mesmo assim'");
+
+  /* I4: a tela */
+  api.lpiLerResposta();
+  ok(api.$("leiPreIa").hidden === false && api.$("btnLeiPreIa").hidden === false && /Pedir à IA/.test(api.$("leiPreIa").textContent), "I4 o botão e o painel da IA aparecem na revisão");
+  const res = api.$("leiPreIa").querySelectorAll("div").filter((x) => x.id === "lpiRes")[0];
+  ok(res && /Ponto 1 — corrigir à mão/.test(res.textContent) && /linha \d+ NÃO confere/.test(res.textContent) && /escolha da IA em uso/.test(res.textContent),
+    "I4a lida a resposta, cada item com a decisão e a prova: " + (res && res.textContent.slice(0, 300)));
+
+  /* I5: o histórico */
+  api.leiPreConfirmar();
+  const dec = api.decLer().filter((d) => d.regra === "colagem.cabecalho").slice(-1)[0];
+  ok(dec && dec.via === "ia" && dec.decisao === "recusou", "I5 a decisão que veio da IA vai para o histórico com o caminho 'ia': " + JSON.stringify(dec && { v: dec.via, d: dec.decisao }));
+
+  /* os textos, nas duas línguas */
+  ["lpi_bt", "lpi_sm", "lpi_aj", "lpi_copiar", "lpi_ler", "lpi_pedido", "lpi_usar_todas", "lpi_usar", "lpi_usar_mesmo", "lpi_ev_ok", "lpi_ev_nao", "lpi_r_formato",
+    "lpi_acao_seguir", "lpi_acao_corrigir_a_mao", "lpi_acao_nao_aplicar", "lei_pre_risco_lei", "lei_como_risco_lei", "lei_como_risco_lei_marcada"].forEach((k) =>
+    ["pt", "en"].forEach((l) => { api.setLanguage(l); ok(api.t(k) && api.t(k) !== k, "T falta " + k + " em " + l); }));
+  api.setLanguage("pt");
+
+  return Object.assign(falhas, { quantas: n });
+}
+
+module.exports = { testes };

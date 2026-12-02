@@ -8709,6 +8709,8 @@ function leiPreItemEl(c, m) {
   else rot = t("lei_pre_item_linha", { l: m.linhas[0] }) + " — " + t("lei_pre_rem_" + m.motivo);
   cab.append(linha("lei-pre-ctx", rot), leiPreEscolhaEl(c, [m], leiPreRotulos(m.grupo, (m.linhas || []).length, false)));
   el.append(cab);
+  /* (19.232.0) a sugestão alcança linha com cara de texto de lei: veio desmarcada, e diz quais */
+  if ((m.riscoLei || []).length) el.append(linha("lei-pre-risco-lei", t("lei_pre_risco_lei", { n: m.riscoLei.length, l: m.riscoLei.slice(0, 6).join(", ") + (m.riscoLei.length > 6 ? "…" : "") })));
   el.append(leiPreJanelaEl(c, [m]));
   /* de ONDE vem: o trecho da colagem ao redor da primeira linha do item */
   if ((m.linhas || []).length) el.append(leiDupContextoEl(c.texto, { linha: m.linhas[0], linhaFim: m.linhas[0] }));
@@ -8820,6 +8822,7 @@ function leiComoTexto(p) {
   if (p.tipo === "anexo_faltando") return t("lei_como_anexo_falta", { l: p.lista.join(", ") });
   if (p.tipo === "espacado") return t("lei_como_espacado", { n: p.n });
   if (p.tipo === "numeracao") return t("lei_como_num", { n: p.n });
+  if (p.tipo === "risco_lei") return t(p.marcadas ? "lei_como_risco_lei_marcada" : "lei_como_risco_lei", { n: p.n });
   return p.tipo;
 }
 /* a lista de conferências do texto como ficaria (a numeração entra como uma linha que aponta o painel de baixo) */
@@ -8828,9 +8831,17 @@ function leiComoConferencias(c, res, arts) {
   if (arts.length >= LEI_NUMERACAO_MIN_ARTIGOS && !c.semNumeracao && !leiEhAlteradora(c.texto)) {
     const num = leiNumeracao(arts);
     if (num.problemas.length) como.conferir.push({ gravidade: num.graves.length ? "grave" : "leve", tipo: "numeracao", n: num.problemas.length });
-    const ordem = { grave: 0, aviso: 1, leve: 2 };
-    como.conferir.sort((x, y) => ordem[x.gravidade] - ordem[y.gravidade]);
   }
+  /* (19.232.0) NADA DE LEI SAI SEM PROVA: a sugestão de apagar que alcança linha com cara de texto de lei veio desmarcada;
+   * marcada pela pessoa, o aviso fica GRAVE */
+  const risco = ((c.pre && c.pre.mudancas) || []).filter((m) => (m.riscoLei || []).length);
+  if (risco.length) {
+    const marcadas = risco.filter((m) => leiPreAceita(c, m));
+    como.conferir.push({ gravidade: marcadas.length ? "grave" : "aviso", tipo: "risco_lei", marcadas: marcadas.length,
+      n: (marcadas.length ? marcadas : risco).reduce((a, m) => a + m.riscoLei.length, 0) });
+  }
+  const ordem = { grave: 0, aviso: 1, leve: 2 };
+  como.conferir.sort((x, y) => ordem[x.gravidade] - ordem[y.gravidade]);
   return como;
 }
 /* O PAINEL "COMO A LEI VAI FICAR", no topo da revisão: a estrutura que vai ser criada e o que nela parece errado */
@@ -9041,6 +9052,8 @@ function leiPrePintar() {
   const lida = leiLerLei(res.texto, { recusados: c.ajRec });
   const arts = lida.artigos;
   const como = leiPreComoPintar(c, res, arts);
+  /* (19.232.0) a ajuda da IA para decidir e corrigir (lei-pre-ia.js) */
+  try { if (typeof lpiPintar === "function") lpiPintar(c, como); } catch (e) {}
   /* (19.108.0) OS TRÊS NÚMEROS no lugar do parágrafo, da linha do contador e dos atalhos */
   leiPreNumsPintar(c, { soNum, nRever, rever, seguras, aceitas, como });
   /* (19.108.0) O MAPA DO TEXTO: uma marca onde cada sugestão age; um toque leva até ela */
@@ -9194,7 +9207,9 @@ function leiDecColagem(c, original) {
         ref: anexo ? t("dec_linhas", { l: m.linhas[0] + "–" + m.linhas[1] }) : leiDecRefLinhas(m.linhas),
         motivo: t("lei_pre_h_" + m.grupo) + (m.motivo ? " [" + m.motivo + "]" : ""),
         risco, decisao, escolha,
-        via: original ? "texto_original" : (d === padrao ? "padrao" : "manual"),
+        /* (19.232.0) "ia": a escolha que ficou é a que a IA sugeriu e a pessoa usou (lei-pre-ia.js) */
+        via: original ? "texto_original" : (c.ia && c.ia.aplicadas && c.ia.aplicadas[m.id] !== undefined && c.ia.aplicadas[m.id] === d ? "ia"
+          : (d === padrao ? "padrao" : "manual")),
         proposta: { acao: anexo ? "separar" : (sai ? "remover" : "corrigir"), amostra: m.antes || "", depois: m.depois || "",
           n: m.ocorrencias || nums.length || 1, linhas },
       };

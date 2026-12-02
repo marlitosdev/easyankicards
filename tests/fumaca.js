@@ -15,7 +15,7 @@ const ARQUIVOS = ["i18n.js", "parser.js", "anki.js", "app.js", "idb-guarda.js",
                   "cartao-melhorar.js", "idb-leis.js", "lei-seca.js", "lei-ui.js", "lei-nova.js", "lei-pdf.js", "leis-edital.js", "juris-conferir.js", "juris-mapa.js", "idb-questoes.js", "questoes.js", "questoes-pdf.js", "fatos.js", "cobertura-fonte.js", "preparar.js", "figuras.js", "integridade.js", "abas.js", "rascunho.js", "copiar-questao.js", "grifo.js", "tinta.js", "geracao-log.js", "registro-tudo.js", "idb-decisoes.js", "decisoes.js", "lixeira.js", "cartao-qualidade.js", "cartao-elevar.js", "gerenciador.js", "agendador-cartoes.js", "estudo-cartoes.js", "cobertura-cartoes.js", "dominio-assunto.js", "dominio-ui.js", "edital-vert-ui.js", "dominio-evolucao.js", "banca-alvo.js", "cartoes-lei.js", "horas-assunto.js", "painel-edital.js", "ramos.js", "resumo-ia.js", "resumo-paragrafo.js", "resumo-lidas.js", "pacote.js",
   "dificuldade.js",
   "plano-log.js", "analise-estudo.js", "questoes-hist.js", "questoes-ui.js",
-                  "fora-da-agenda.js", "edital.js", "edital-vert.js", "editais.js", "vinculos.js", "vizinhos.js", "idb-juris.js", "juris.js", "juris-catalogo.js", "juris-ia.js", "ia-consumo.js", "juris-ui.js", "pastas.js", "pre-edital.js", "prompts-cartao.js", "cartoes-material.js", "edital-hub.js", "edital-ui.js", "edital-pontua.js", "discursivas.js", "discursiva-agenda.js", "lei-correcoes.js", "lei-mapa-historia.js", "revisao-360.js", "fuga.js", "mapa-mental.js", "mapa-ia.js", "mapa-curadoria.js", "mapa-imprimir.js", "lei-vinculo.js", "lei-consulta.js", "lei-importantes.js", "lei-vigencia.js", "modos.js"];
+                  "fora-da-agenda.js", "edital.js", "edital-vert.js", "editais.js", "vinculos.js", "vizinhos.js", "idb-juris.js", "juris.js", "juris-catalogo.js", "juris-ia.js", "ia-consumo.js", "juris-ui.js", "pastas.js", "pre-edital.js", "prompts-cartao.js", "cartoes-material.js", "edital-hub.js", "edital-ui.js", "edital-pontua.js", "discursivas.js", "discursiva-agenda.js", "lei-correcoes.js", "lei-mapa-historia.js", "revisao-360.js", "fuga.js", "mapa-mental.js", "mapa-ia.js", "mapa-curadoria.js", "mapa-imprimir.js", "lei-vinculo.js", "lei-consulta.js", "lei-importantes.js", "lei-vigencia.js", "lei-pre-ia.js", "modos.js"];
 
 /* Seletor de pobre: entende "tag" e "tag[attr=valor]", que é tudo que o
  * app usa. Sem isso não dá para testar tela em lista (a bandeja de
@@ -787,6 +787,7 @@ function rodar(opc) {
     matRecentesLer, matLembrarRecente, matReabrirRecente, matPintarRecentes, matEstadoEstudo, matEstadoTexto, matTopicosSemMaterial, MAT_RECENTES_CHAVE,
     bkAguardarGravacoes,
     jurCacheForcarTeste, jurCacheAtual, jurIdbSuportado, bkLerJuris, plBytesJuris,
+    leiComoConferencias, lpiPedido, lpiLer, lpiUsar, lpiUsarTodas, lpiLerResposta, lpiEstado, lpiSugestoes, lpiPontos, LEI_RE_SINAL_CONTEUDO,
     ledConjunto, ledContar, ledCobDe, ledPendContar, ledContagemPasta, leiBibAbaTrocar, leiBibLimparFiltros, leiBibFiltrosCarregar, leiNomeVisivel, leiBibFiltrosAtuais: () => ({ aba: leiBibAba, ordem: leiBibOrdem, cob: leiBibCob, estado: leiBibEstado }),
     decAbrir, decPintar, decCopiar, decBaixar, decApagar, decRiscoDoTexto, decTituloDaRegra, decDoPeriodo, decPeriodoAtual, decDefinirPeriodo, decLocal, decFuso, decPintarPeriodo, decDataCurta,
     decLimites: (max, chars) => { decMax = max; decMaxChars = chars; },

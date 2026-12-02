@@ -1408,6 +1408,12 @@ const LEI_RE_ITEM_NUMERADO = /^\s*\d{1,3}\s*[.)]\s+\S/;
 /* (19.106.0) A LINHA DA PENA ("Pena - reclusão, de 4 (quatro) a 8 (oito) anos, e multa."): uma lei penal repete a mesma
  * pena em vários crimes, espaçada como um rodapé — e nunca é cabeçalho de página. */
 const LEI_RE_LINHA_PENA = /^\s*Penas?\s*[-–—:]\s*\S/i;
+/* (19.232.0) NADA DE LEI SAI SEM PROVA. "MULTA - equivalente a 50% (cinquenta por cento) do valor do imposto." aparece
+ * três vezes na Lei 5.900/1996 de Alagoas (arts. 80, 81 e 82), espaçada como um rodapé — e a limpeza a apagava como
+ * cabeçalho de página. Linha com percentual, valor em reais, "por cento", "equivalente a N" ou que começa com
+ * "Multa"/"Pena" é TEXTO DE LEI: nunca é cabeçalho, e qualquer sugestão de apagar que a alcance vem desmarcada e
+ * avisada (leiPreprocessar, no fim). */
+const LEI_RE_SINAL_CONTEUDO = /\d\s*%|\bR\$\s*\d|\bpor\s+cento\b|^\s*(?:multas?|penas?)\b|\bequivalente\s+a\s+\d/i;
 function leiLinhaDeConteudo(linha) {
   const s = String(linha || "").trim();
   return LEI_RE_ITEM_NUMERADO.test(s) || /[;:]\s*$/.test(s) || /[;,]\s*(?:e|ou)\s*$/i.test(s);
@@ -2155,6 +2161,7 @@ function leiPreprocessar(texto, opc) {
     const todas = ondeEsta[k];
     if (leiLinhaEstrutural(k) || leiLinhaDeConteudo(k)) return;
     if (LEI_RE_LINHA_PENA.test(k)) return;                /* a pena de um crime, repetida em vários */
+    if (LEI_RE_SINAL_CONTEUDO.test(k)) return;            /* (19.232.0) a multa, o percentual, o valor: é lei */
     if (/^[\d\s.,;:()\-–—/%R$]+$/.test(k)) return;       /* linha de tabela, só números */
     if (leiPedacoDeFrase(k)) return;
     /* o NOME de uma divisão: vem logo depois de "CAPÍTULO II"/"SEÇÃO I" SOZINHO (sem o nome na mesma linha) — mesmo que
@@ -2332,9 +2339,14 @@ function leiPreprocessar(texto, opc) {
   /* 4. anexos: cada "ANEXO X" vai até o próximo anexo ou o próximo artigo */
   const anx = [];
   const dentroAnx = {};
+  /* (19.232.0) ANEXO VEM DEPOIS DOS ARTIGOS. Na Lei 5.900/1996 salva do LegisWeb, o índice do começo termina com "ANEXO I
+   * …" e "ANEXO II …": lidos como anexo, o segundo engolia o preâmbulo ("O Governador do Estado… decreta") até o Art. 1º,
+   * e os anexos de verdade apareciam "repetidos". O título de anexo ANTES do primeiro artigo é do índice: não vira anexo. */
+  const primeiroArt = efetiva.findIndex((x, i) => !remover[i + 1] && LEI_RE_ARTIGO.test(x) && /^[\s>*]*Art/.test(x));
   efetiva.forEach((x, i) => {
     if (remover[i + 1] || protegidas.has(i + 1)) return;
     if (opc && opc.semAnexos) return;     /* lei que ALTERA: os anexos são lidos por leiAnexosDaAlteradora */
+    if (primeiroArt >= 0 && i < primeiroArt) return;
     const m = x.match(LEI_RE_ANEXO_MAIUSCULO) || x.match(LEI_RE_ANEXO_SOZINHO) || (leiEhAnexoNomeado(x) ? [x] : null);
     if (m) anx.push(i);
   });
@@ -2375,6 +2387,14 @@ function leiPreprocessar(texto, opc) {
     }
   }
 
+  /* (19.232.0) A REDE DE SEGURANÇA: sugestão que APAGA linha (cabeçalho, número de página, sumário) e alcança linha com
+   * cara de texto de lei (LEI_RE_SINAL_CONTEUDO) vem DESMARCADA, com as linhas anotadas — a revisão avisa (risco_lei) e
+   * só sai se a pessoa marcar. */
+  mudancas.forEach((m) => {
+    if (m.grupo !== "cabecalho" && m.grupo !== "pagina" && m.grupo !== "sumario") return;
+    const risco = (m.linhas || []).filter((ln) => LEI_RE_SINAL_CONTEUDO.test(String(sem[ln - 1] == null ? "" : sem[ln - 1])));
+    if (risco.length) { m.riscoLei = risco; m.mantido = true; }
+  });
   const ordem = { tachado: -1, invisiveis: 0, sumario: 0.5, cabecalho: 1, pagina: 2, grafia: 3, letras: 3.5, remissao: 4, quebra: 4.5, anexo: 5 };
   mudancas.sort((x, y) => (ordem[x.grupo] - ordem[y.grupo]) || (x.linhas[0] - y.linhas[0]));
   return { mudancas, linhas: linhas.length, blocos: cit.blocos, protegidas: protegidas.size, identificadores };
