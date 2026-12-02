@@ -787,7 +787,7 @@ function rodar(opc) {
     matRecentesLer, matLembrarRecente, matReabrirRecente, matPintarRecentes, matEstadoEstudo, matEstadoTexto, matTopicosSemMaterial, MAT_RECENTES_CHAVE,
     bkAguardarGravacoes,
     jurCacheForcarTeste, jurCacheAtual, jurIdbSuportado, bkLerJuris, plBytesJuris,
-    decAbrir, decPintar, decCopiar, decBaixar, decApagar, decRiscoDoTexto, decTituloDaRegra,
+    decAbrir, decPintar, decCopiar, decBaixar, decApagar, decRiscoDoTexto, decTituloDaRegra, decDoPeriodo, decPeriodoAtual, decDefinirPeriodo, decLocal, decFuso, decPintarPeriodo, decDataCurta,
     decLimites: (max, chars) => { decMax = max; decMaxChars = chars; },
     leiEdAbrir, leiEdSalvar, leiEdApagar, leiEdTrocar, leiEdSujo,
     leiFonteDefinir, leiFontePintar, leiFonteCarregar, leiJanelaMudar, leiJanelaAplicar, LEI_JANELAS,

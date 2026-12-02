@@ -27,6 +27,30 @@ let decResumo = null;          /* as contagens por regra das decisões já dobra
 let decSeq = 0;
 let decFiltro = { area: "", decisao: "" };
 
+/* (19.229.0) O QUE COPIAR/BAIXAR. O histórico inteiro passa de 400 decisões (meio megabyte) e quase sempre só
+ * interessa o que aconteceu agora há pouco — a lei que acabou de ser incluída. "24h" e "7d" levam só as decisões
+ * desse período (o cabeçalho diz qual, e as contagens por regra são as DO PERÍODO); "tudo" é o de sempre, com as
+ * contagens já dobradas. A escolha fica lembrada neste aparelho. */
+const DEC_PERIODOS = { "24h": 24 * 3600 * 1000, "7d": 7 * 24 * 3600 * 1000, tudo: 0 };
+const DEC_PERIODO_CHAVE = "eac_dec_periodo";
+let decPeriodo = "";
+
+/* (19.229.0) A HORA É A LOCAL, não a UTC: o "q" de cada registro continua em ISO (UTC, para ordenar e comparar),
+ * mas o que se mostra e o que se exporta para leitura dizem a hora do aparelho — "2026-12-01 21:59:16", com o fuso
+ * no cabeçalho. Antes, uma decisão das 21h59 de 1º/12 (Brasília) aparecia como "2026-12-02 00:59" e o arquivo
+ * baixado nessa noite saía com a data do dia seguinte. */
+function decLocal(q, soData) {
+  const d = q instanceof Date ? q : new Date(typeof q === "number" ? q : String(q || ""));
+  if (isNaN(d.getTime())) return String(q || "");
+  const p2 = (n) => String(n).padStart(2, "0");
+  const dia = d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate());
+  return soData ? dia : dia + " " + p2(d.getHours()) + ":" + p2(d.getMinutes()) + ":" + p2(d.getSeconds());
+}
+function decFuso() {
+  const m = -new Date().getTimezoneOffset(), a = Math.abs(m);
+  return "UTC" + (m >= 0 ? "+" : "-") + String(Math.floor(a / 60)).padStart(2, "0") + ":" + String(a % 60).padStart(2, "0");
+}
+
 const DEC_AREAS = ["colagem", "repetidos", "versao", "apagar", "ajuste"];
 /* "automatico": o app fez sozinho e a pessoa ainda não decidiu (conta como "sem decisão" nas taxas) */
 const DEC_DECISOES = ["aceitou", "recusou", "mudou", "escolheu", "sem_decisao", "automatico"];
@@ -183,12 +207,13 @@ function decRiscoDoTexto(textos) {
   return (textos || []).some((x) => DEC_RE_RISCO.test(String(x))) ? "alto" : "baixo";
 }
 
-/* as contagens por regra: o que está na íntegra + o que já foi dobrado */
-function decPorRegra() {
+/* as contagens por regra: o que está na íntegra + o que já foi dobrado.
+ * (19.229.0) Com uma LISTA (as decisões de um período), conta só ela — o que foi dobrado não tem data. */
+function decPorRegra(lista) {
   decCarregar();
   const m = {};
-  Object.keys(decResumo || {}).forEach((k) => { m[k] = Object.assign({ regra: k }, decResumo[k]); });
-  (decLista || []).forEach((r) => {
+  if (!lista) Object.keys(decResumo || {}).forEach((k) => { m[k] = Object.assign({ regra: k }, decResumo[k]); });
+  (lista || decLista || []).forEach((r) => {
     const s = m[r.regra] = m[r.regra]
       || { regra: r.regra, area: r.area, sug: 0, ace: 0, rec: 0, mud: 0, esc: 0, sem: 0, cer: 0, err: 0 };
     s.sug++;
@@ -209,12 +234,41 @@ function decPorRegra() {
   }).sort((x, y) => y.sug - x.sug || (x.regra < y.regra ? -1 : 1));
 }
 
-/* O histórico em linhas de JSON (uma por linha): a primeira é o cabeçalho, com as estatísticas por regra */
-function decExportar() {
+function decPeriodoAtual() {
+  if (!decPeriodo) { try { decPeriodo = localStorage.getItem(DEC_PERIODO_CHAVE) || ""; } catch (e) {} }
+  if (!Object.prototype.hasOwnProperty.call(DEC_PERIODOS, decPeriodo)) decPeriodo = "24h";
+  return decPeriodo;
+}
+
+function decDefinirPeriodo(p) {
+  if (!Object.prototype.hasOwnProperty.call(DEC_PERIODOS, p)) return false;
+  decPeriodo = p;
+  try { localStorage.setItem(DEC_PERIODO_CHAVE, p); } catch (e) {}
+  return true;
+}
+
+/* as decisões do período (da mais velha para a mais nova, como na lista); "tudo" (ou um período que não existe) = todas.
+ * Registro sem data legível fica de fora de "24h" e "7d" — não há como saber se é recente. */
+function decDoPeriodo(p, agora) {
   decCarregar();
-  const cab = { tipo: "cabecalho", app: typeof VERSAO !== "undefined" ? VERSAO : "", gerado: new Date().toISOString(),
-    registros: decLista.length, regras: decPorRegra() };
-  return [JSON.stringify(cab)].concat(decLista.map((r) => JSON.stringify(Object.assign({ tipo: "decisao" }, r)))).join("\n") + "\n";
+  const ms = DEC_PERIODOS[p];
+  if (!ms) return decLista.slice();
+  const desde = (agora || Date.now()) - ms;
+  return decLista.filter((r) => { const q = Date.parse(r.q); return !isNaN(q) && q >= desde; });
+}
+
+/* O histórico em linhas de JSON (uma por linha): a primeira é o cabeçalho, com as estatísticas por regra.
+ * (19.229.0) Com um período ("24h", "7d"), só as decisões dele; sem período (ou "tudo"), o histórico todo. */
+function decExportar(periodo, agora) {
+  decCarregar();
+  const parcial = !!DEC_PERIODOS[periodo];
+  const lista = parcial ? decDoPeriodo(periodo, agora) : decLista;
+  const cab = { tipo: "cabecalho", app: typeof VERSAO !== "undefined" ? VERSAO : "", gerado: decLocal(agora || Date.now()), fuso: decFuso(),
+    registros: lista.length, regras: decPorRegra(parcial ? lista : undefined) };
+  if (parcial) Object.assign(cab, { periodo, desde: decLocal((agora || Date.now()) - DEC_PERIODOS[periodo]), totalNoAparelho: decLista.length });
+  /* "quando" = o "q" na hora local, logo depois dele */
+  const comQuando = (r) => { const o = {}; Object.keys(r).forEach((k) => { o[k] = r[k]; if (k === "q") o.quando = decLocal(r.q); }); return o; };
+  return [JSON.stringify(cab)].concat(lista.map((r) => JSON.stringify(Object.assign({ tipo: "decisao" }, comQuando(r))))).join("\n") + "\n";
 }
 
 function decLimpar() {
@@ -233,7 +287,8 @@ function decTituloDaRegra(regra) {
   return v === k ? s : v;
 }
 
-function decDataCurta(iso) { return String(iso || "").slice(0, 16).replace("T", " "); }
+/* (19.229.0) na hora local (era o ISO em UTC cortado) */
+function decDataCurta(iso) { return decLocal(iso).slice(0, 16); }
 
 function decRegraEl(s) {
   const el = document.createElement("div");
@@ -362,6 +417,7 @@ function decPintar() {
       fx.append(b);
     });
   });
+  decPintarPeriodo();
   /* a lista, do mais novo para o mais velho */
   cx.innerHTML = "";
   const todas = decLista.slice().reverse().filter((r) =>
@@ -382,6 +438,30 @@ function decPintar() {
   }
 }
 
+/* o que copiar/baixar: "últimas 24 h (n)", "últimos 7 dias (n)", "tudo (n)" — e os dois botões dizem o período */
+function decPintarPeriodo() {
+  const px = $("decPeriodo");
+  if (!px) return;
+  const atual = decPeriodoAtual();
+  px.innerHTML = "";
+  const rot = document.createElement("span");
+  rot.className = "nota";
+  rot.textContent = t("dec_periodo_rot");
+  px.append(rot);
+  Object.keys(DEC_PERIODOS).forEach((p) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "btn-min" + (p === atual ? " mat-ligado" : "");
+    b.id = "btnDecP_" + p;
+    b.textContent = t("dec_periodo_" + p, { n: decDoPeriodo(p).length });
+    b.onclick = () => { decDefinirPeriodo(p); decPintarPeriodo(); };
+    px.append(b);
+  });
+  const c = $("btnDecCopiar"), d = $("btnDecBaixar");
+  if (c) c.textContent = t("dec_copiar_" + atual);
+  if (d) d.textContent = t("dec_baixar_" + atual);
+}
+
 function decAbrir() {
   if (!$("dlgDecisoes")) return false;
   decFiltro = { area: "", decisao: "" };
@@ -390,9 +470,19 @@ function decAbrir() {
   return true;
 }
 
-function decCopiar() {
-  const txt = decExportar();
-  const ok = () => { try { toast("dec_copiado"); } catch (e) {} };
+/* (19.229.0) sem nada no período, avisa em vez de copiar um arquivo só com o cabeçalho */
+function decNadaNoPeriodo(p) {
+  if (!DEC_PERIODOS[p] || decDoPeriodo(p).length) return false;
+  try { uiAlert(t("dec_periodo_vazio_" + p)); } catch (e) {}
+  return true;
+}
+
+function decCopiar(periodo) {
+  const p = periodo || decPeriodoAtual();
+  if (decNadaNoPeriodo(p)) return "";
+  const txt = decExportar(p);
+  const n = decDoPeriodo(p).length;
+  const ok = () => { try { toastMsg(t("dec_copiado_n", { n }), 1800); } catch (e) {} };
   try {
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(txt).then(ok, () => { try { leiRelatorioMostrar(txt); } catch (e) {} });
@@ -403,9 +493,12 @@ function decCopiar() {
   return txt;
 }
 
-function decBaixar() {
-  const txt = decExportar();
-  try { baixarArquivo(txt, "eac-decisoes-" + new Date().toISOString().slice(0, 10) + ".jsonl", "application/x-ndjson"); } catch (e) {}
+function decBaixar(periodo) {
+  const p = periodo || decPeriodoAtual();
+  if (decNadaNoPeriodo(p)) return "";
+  const txt = decExportar(p);
+  const sufixo = DEC_PERIODOS[p] ? "-" + p : "";
+  try { baixarArquivo(txt, "eac-decisoes-" + decLocal(Date.now(), true) + sufixo + ".jsonl", "application/x-ndjson"); } catch (e) {}
   return txt;
 }
 
