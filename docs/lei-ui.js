@@ -7006,6 +7006,52 @@ let leiBibTexto = "";
 /* (v19.12.0) a pasta escolhida na fileira (pastas.js): "" = todas; "ed:<concurso>" = a do edital; senão, a livre */
 let leiBibPasta = "";
 let leiBibMeta = {};
+/* (19.230.0) A BIBLIOTECA ORGANIZADA: na pasta de um edital, duas ABAS — "Estudar" (as leis, com os filtros) e
+ * "Pendências" (o que falta incluir, ligar ou conferir) —; uma barra de filtros só (leitura · cobrança · ordem · agrupar ·
+ * limpar), com a contagem de cada opção; e os filtros LEMBRADOS POR PASTA (a do edital e a livre não se misturam). */
+let leiBibAba = "estudar";
+let leiBibOrdem = "padrao";
+let leiBibCob = "todas";
+const LEI_BIB_FILTROS = "eac_lb_filtros";
+const LEI_BIB_ESTADOS = ["todas", "nao", "lendo", "ok"];
+const LEI_BIB_ORDENS = ["padrao", "progresso", "nome"];
+const LEI_BIB_COBS = ["todas", "expresso", "assunto", "fora"];
+function leiBibChavePasta() { return leiBibFiltro === "sem" ? "#sem" : (leiBibPasta || "*"); }
+function leiBibFiltrosGuardar() {
+  try {
+    const m = JSON.parse(localStorage.getItem(LEI_BIB_FILTROS) || "{}") || {};
+    m[leiBibChavePasta()] = { estado: leiBibEstado, ordem: leiBibOrdem, cob: leiBibCob };
+    localStorage.setItem(LEI_BIB_FILTROS, JSON.stringify(m));
+  } catch (e) {}
+}
+function leiBibFiltrosCarregar() {
+  let f = null;
+  try { f = (JSON.parse(localStorage.getItem(LEI_BIB_FILTROS) || "{}") || {})[leiBibChavePasta()]; } catch (e) { f = null; }
+  f = f || {};
+  leiBibEstado = LEI_BIB_ESTADOS.indexOf(f.estado) >= 0 ? f.estado : "todas";
+  leiBibOrdem = LEI_BIB_ORDENS.indexOf(f.ordem) >= 0 ? f.ordem : "padrao";
+  leiBibCob = LEI_BIB_COBS.indexOf(f.cob) >= 0 ? f.cob : "todas";
+}
+function leiBibFiltroAtivo() {
+  return leiBibEstado !== "todas" || leiBibCob !== "todas" || leiBibOrdem !== "padrao" || !!String(leiBibTexto || "").trim();
+}
+function leiBibLimparFiltros() {
+  leiBibEstado = "todas"; leiBibOrdem = "padrao"; leiBibCob = "todas"; leiBibTexto = "";
+  if ($("leiBibBusca")) $("leiBibBusca").value = "";
+  leiBibFiltrosGuardar();
+  try { leiReg("lei", "biblioteca de leis: filtros limpos", leiBibChavePasta()); } catch (e) {}
+  leiBibPintar({ reusar: true });
+  return true;
+}
+function leiBibAbaTrocar(a) {
+  leiBibAba = a === "pend" ? "pend" : "estudar";
+  try { leiReg("lei", "biblioteca de leis: aba", leiBibAba === "pend" ? "pendências" : "estudar"); } catch (e) {}
+  leiBibPintar({ reusar: true });
+  try { if ($("ledCorpo")) $("ledCorpo").scrollTop = 0; } catch (e) {}
+  return leiBibAba;
+}
+/* (19.230.0) o nome sem a sobra de separador no fim ("Lei Complementar 214/2025 -") */
+function leiNomeVisivel(nome) { return String(nome || "").replace(/[\s\-–—:·|]+$/, ""); }
 
 function leiConcursoAtualNome() {
   try { return (typeof concursoAtual === "function" && (concursoAtual() || {}).nome) || ""; }
@@ -7052,17 +7098,36 @@ function leiBibEstadoDe(l) {
   if (m.pct >= 100) return "ok";
   return m.parei ? "lendo" : "nao";
 }
-function leiBibLista() {
+/* (19.230.0) semEstado: sem o filtro da leitura (para contar a fileira dela) */
+function leiBibLista(semEstado) {
   const idx = (typeof matIndiceConcursos === "function") ? matIndiceConcursos() : null;
   const atual = leiConcursoAtualNome();
   const q = leiTxtChave(leiBibTexto);
-  return leisLista().map((l) => ({ l, usos: leiUsosDaLei(l, idx) })).filter(({ l, usos }) => {
-    if (leiBibEstado !== "todas" && leiBibEstadoDe(l) !== leiBibEstado) return false;
+  /* a pasta de um edital: o conjunto das Leis do edital (ledConjunto), com a cobrança e a ordem pelo peso */
+  const edId = leiBibEdDaPasta();
+  const M = edId && typeof ledUltimo !== "undefined" && ledUltimo && String(ledUltimo.edId) === String(edId) ? ledUltimo : null;
+  if (M && typeof ledConjunto === "function") {
+    const C = (M.conjunto || ledConjunto(M)).filter((c) => (semEstado || leiBibEstado === "todas" || c.estados.has(leiBibEstado))
+      && (leiBibCob === "todas" || c.cob === leiBibCob) && leiBibCasaBusca(c.l, q));
+    return leiBibOrdenar(C.map((c) => ({ l: c.l, usos: leiUsosDaLei(c.l, idx), c })));
+  }
+  return leiBibOrdenar(leisLista().map((l) => ({ l, usos: leiUsosDaLei(l, idx) })).filter(({ l, usos }) => {
+    if (!semEstado && leiBibEstado !== "todas" && leiBibEstadoDe(l) !== leiBibEstado) return false;
     if (leiBibPasta && typeof pasContem === "function" && !pasContem(leiBibPasta, { t: "lei", id: l.id, topicos: l.topicos || [] }, idx)) return false;
     if (leiBibFiltro === "sem" && usos.length) return false;
     if (leiBibFiltro === "concurso" && !(atual && usos.some((u) => u.concurso === atual))) return false;
     return leiBibCasaBusca(l, q);
-  });
+  }));
+}
+/* a ordem: "padrao" (no edital, o peso da disciplina e dos tópicos; fora dele, o nome), "progresso" (as menos lidas
+ * primeiro) e "nome" */
+function leiBibOrdenar(lista) {
+  const nome = (x) => String(x.l.nome || "");
+  const pct = (x) => (x.c ? x.c.pct : (leiBibMetaDe(x.l).pct || 0));
+  if (leiBibOrdem === "progresso") return lista.slice().sort((a, b) => pct(a) - pct(b) || nome(a).localeCompare(nome(b)));
+  if (leiBibOrdem === "nome") return lista.slice().sort((a, b) => nome(a).localeCompare(nome(b)));
+  if (lista.some((x) => x.c)) return lista.slice().sort((a, b) => ((b.c && b.c.peso) || 0) - ((a.c && a.c.peso) || 0) || nome(a).localeCompare(nome(b)));
+  return lista;
 }
 function leiBibCasaBusca(l, q) {
   if (!q) return true;
@@ -7093,14 +7158,17 @@ function leiBibEdDaPasta() {
   try { ed = typeof pasEdAchar === "function" ? pasEdAchar(leiBibPasta) : null; } catch (e) { ed = null; }
   return ed && typeof ledEdital === "function" && ledEdital(ed.id) ? String(ed.id) : "";
 }
-function leiBibVendoEdital() { return leiBibVistaLer() === "disc" ? leiBibEdDaPasta() : ""; }
+/* (19.230.0) nas duas vistas: a lista também tem o topo do edital (resumo, faixa) e a aba das pendências */
+function leiBibVendoEdital() { return leiBibEdDaPasta(); }
 /* a porta das "Leis do edital" (ledAbrir): a biblioteca na pasta do edital, por disciplina, sem busca nem filtro */
 function leiBibAbrirNoEdital(edId) {
   /* (19.212.0) aberta de novo pela porta: uma volta antiga para a biblioteca não vale mais (ela já está aqui) */
   if (typeof voltarLimpar === "function") voltarLimpar("dlgLeiBib");
   leiBibPasta = "ed:" + edId;
   leiBibFiltro = "todas";
+  leiBibFiltrosCarregar();
   leiBibEstado = "todas";
+  leiBibAba = "estudar";
   leiBibVista = "disc";
   leiBibTexto = "";
   if ($("leiBibBusca")) $("leiBibBusca").value = "";
@@ -7146,6 +7214,7 @@ function leiBibEstadoAgora() {
   /* na vista por disciplina (as leis do edital), quem rola é o #ledCorpo, não a lista */
   const corpo = $("ledCorpo");
   return { rolCorpo: corpo && corpo.scrollTop ? corpo.scrollTop : 0, pasta: leiBibPasta, filtro: leiBibFiltro, estado: leiBibEstado, vista: leiBibVista, texto: leiBibTexto,
+    aba: leiBibAba, ordem: leiBibOrdem, cob: leiBibCob,
     busca: $("leiBibBusca") ? String($("leiBibBusca").value || "") : "",
     rolLista: lista && lista.scrollTop ? lista.scrollTop : 0, rolDlg: dlg && dlg.scrollTop ? dlg.scrollTop : 0 };
 }
@@ -7155,6 +7224,9 @@ function leiBibReabrir(st) {
   if (s.filtro !== undefined) leiBibFiltro = s.filtro;
   if (s.estado !== undefined) leiBibEstado = s.estado;
   if (s.vista !== undefined) leiBibVista = s.vista;
+  if (s.aba !== undefined) leiBibAba = s.aba;
+  if (s.ordem !== undefined) leiBibOrdem = s.ordem;
+  if (s.cob !== undefined) leiBibCob = s.cob;
   leiBibTexto = s.texto || "";
   if ($("leiBibBusca")) $("leiBibBusca").value = s.busca || "";
   leiBibPintar();
@@ -7203,6 +7275,8 @@ function leiBibAbrir() {
   /* aberta pelo menu (não pelo ⚖ de um tópico): sem o destaque de um tópico antigo */
   if (typeof ledLimparFoco === "function") ledLimparFoco();
   if ($("leiBibBusca")) $("leiBibBusca").value = "";
+  leiBibAba = "estudar";
+  leiBibFiltrosCarregar();
   leiBibPintar();
   abrirModal("dlgLeiBib");
   try { leiBibCheiaTrocar(localStorage.getItem(LEI_BIB_CHEIA) === "1", false); } catch (e) {}
@@ -7221,16 +7295,33 @@ function leiBibPintar(opc) {
       $("btnLeiBibAjuda").setAttribute("aria-expanded", String(abrir));
     };
   }
-  const atual = leiConcursoAtualNome();
   if ($("leiBibBusca")) $("leiBibBusca").placeholder = t("lei_bib_busca");
-  void atual;
   const todas = leisLista();
+  /* (19.230.0) a pasta de um edital monta as Leis do edital ANTES da fileira das pastas: o chip dela conta o mesmo
+   * conjunto que a tela mostra */
+  const idxP = typeof pasIndice === "function" ? pasIndice() : null;
+  if (leiBibPasta && typeof pasTodas === "function" && !pasTodas(idxP).some((p) => p.id === leiBibPasta)) leiBibPasta = "";
+  const edVista = leiBibEdDaPasta();
+  if (!edVista) leiBibAba = "estudar";
+  const emLista = leiBibVistaLer() === "lista";
+  const pend = !!edVista && leiBibAba === "pend";
+  /* fora do edital, "nome" é a ordem de sempre */
+  if (!edVista && leiBibOrdem === "nome") leiBibOrdem = "padrao";
+  let M = null;
+  if (edVista && typeof ledMontarNaBib === "function") {
+    if (o.carregando) {
+      if ($("ledTopo")) $("ledTopo").innerHTML = "";
+      if ($("ledCorpo")) { $("ledCorpo").innerHTML = ""; const p = document.createElement("p"); p.className = "nota"; p.textContent = t("led_carregando"); $("ledCorpo").append(p); }
+    } else {
+      M = ledMontarNaBib(edVista, o);
+      if (M && typeof ledContagemGuardar === "function") ledContagemGuardar(M);
+    }
+  }
   /* (v19.12.0) as pastas: a fileira acima da lista (uma pasta apagada deixa de estar escolhida) */
   if (typeof pasFileira === "function" && $("leiBibPastas")) {
-    const idxP = typeof pasIndice === "function" ? pasIndice() : null;
-    if (leiBibPasta && !pasTodas(idxP).some((p) => p.id === leiBibPasta)) leiBibPasta = "";
     pasFileira({ cx: $("leiBibPastas"), idx: idxP, itens: todas.map((l) => ({ t: "lei", id: l.id, topicos: l.topicos || [] })), sel: leiBibPasta,
-      escolher: (id) => { leiBibPasta = id; if (id) leiBibFiltro = "todas"; leiBibPintar(); } });
+      contar: (p) => (p && p.edital && !p.encerrado && typeof ledContagemPasta === "function" ? ledContagemPasta(p) : null),
+      escolher: (id) => { leiBibPasta = id; if (id) leiBibFiltro = "todas"; leiBibAba = "estudar"; leiBibFiltrosCarregar(); leiBibPintar(); } });
     /* (19.98.0) "sem tópico" no fim da mesma fileira (era uma segunda fileira com "Todas / Do concurso atual") */
     const nSem = todas.filter((l) => !(l.topicos || []).length).length;
     if (nSem || leiBibFiltro === "sem") {
@@ -7242,7 +7333,7 @@ function leiBibPintar(opc) {
       b.setAttribute("aria-pressed", on ? "true" : "false");
       b.textContent = t("lei_bib_f_sem_n", { n: nSem });
       b.title = t("lei_bib_f_sem_aj");
-      b.onclick = () => { leiBibFiltro = on ? "todas" : "sem"; if (!on) leiBibPasta = ""; leiBibPintar(); };
+      b.onclick = () => { leiBibFiltro = on ? "todas" : "sem"; if (!on) leiBibPasta = ""; leiBibFiltrosCarregar(); leiBibPintar(); };
       $("leiBibPastas").append(b);
     }
     /* (19.204.0) as pastas numa linha só, que rola de lado: a escolhida fica à vista */
@@ -7256,65 +7347,99 @@ function leiBibPintar(opc) {
       if (sel && sel.scrollIntoView && !o.carregando) sel.scrollIntoView({ block: "nearest", inline: "nearest" });
     } catch (e) {}
   }
-  /* (19.204.0) A PASTA DE UM EDITAL: "por disciplina | lista" (a faixa que levava à janela das Leis do edital saiu) */
-  const edVista = leiBibEdDaPasta();
-  const naDisc = !!edVista && leiBibVistaLer() === "disc";
+  const mkBt = (id, cls, rot, ligado, fn) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.id = id;
+    b.className = cls + (ligado ? " mat-ligado" : "");
+    b.setAttribute("aria-pressed", String(!!ligado));
+    b.textContent = rot;
+    b.onclick = fn;
+    return b;
+  };
+  /* (19.230.0) AS ABAS da pasta de um edital: "Estudar" e "Pendências" */
+  const nPend = M && M.pendencias ? M.pendencias.total : 0;
+  if ($("leiBibAbas")) {
+    const cxA = $("leiBibAbas");
+    cxA.hidden = !edVista;
+    cxA.innerHTML = "";
+    cxA.setAttribute("aria-label", t("lei_bib_aba_aj"));
+    if (edVista) [["estudar", t("lei_bib_aba_estudar", { n: M && M.conjunto ? M.conjunto.length : 0 })],
+      ["pend", nPend ? t("lei_bib_aba_pend", { n: nPend }) : t("lei_bib_aba_pend_ok")]].forEach(([k, rot]) => {
+      const b = mkBt("btnLeiBibAba_" + k, "lb-aba" + (k === "pend" && nPend ? " lb-aba-alerta" : ""), rot, false, () => leiBibAbaTrocar(k));
+      b.setAttribute("role", "tab");
+      b.removeAttribute && b.removeAttribute("aria-pressed");
+      b.setAttribute("aria-selected", String(leiBibAba === k));
+      b.setAttribute("aria-controls", k === "pend" ? "ledPendCorpo" : (emLista ? "leiBibLista" : "ledCorpo"));
+      cxA.append(b);
+    });
+  }
+  /* A BARRA DE FILTROS (só na aba Estudar): leitura · cobrança (no edital) · ordem · agrupar (no edital) · limpar */
+  if ($("leiBibFiltros")) $("leiBibFiltros").hidden = pend;
+  const q = leiTxtChave(leiBibTexto);
+  let contaEst = { todas: 0, nao: 0, lendo: 0, ok: 0 }, contaCob = null;
+  if (M && typeof ledContar === "function") { const F = ledContar(M, q); contaEst = F.est; contaCob = F.cob; }
+  else if (!edVista) leiBibLista(true).forEach(({ l }) => { contaEst.todas++; contaEst[leiBibEstadoDe(l)]++; });
+  /* (19.140.0) A LEITURA: todas · não começadas · em leitura · lidas */
+  if ($("leiBibEstados")) {
+    const cxE = $("leiBibEstados");
+    cxE.innerHTML = "";
+    [["todas", t("lei_bib_e_todas", { n: contaEst.todas })], ["nao", t("lei_bib_e_nao", { n: contaEst.nao })], ["lendo", t("lei_bib_e_lendo", { n: contaEst.lendo })], ["ok", t("lei_bib_e_ok", { n: contaEst.ok })]].forEach(([k, rot]) => {
+      cxE.append(mkBt("btnLeiBibE_" + k, "btn-min pas-chip", rot, leiBibEstado === k, () => { leiBibEstado = k; leiBibFiltrosGuardar(); leiBibPintar({ reusar: true }); }));
+    });
+  }
+  /* (19.230.0) A COBRANÇA (pasta de edital): citadas no edital · prováveis pelo assunto · fora do edital */
+  if ($("leiBibCobLin")) $("leiBibCobLin").hidden = !edVista;
+  if ($("leiBibCob")) {
+    const cxC = $("leiBibCob");
+    cxC.innerHTML = "";
+    cxC.title = t("lei_bib_cob_aj");
+    if (edVista && contaCob) LEI_BIB_COBS.forEach((k) => {
+      if (k !== "todas" && !contaCob[k] && leiBibCob !== k) return;
+      cxC.append(mkBt("btnLeiBibCob_" + k, "btn-min pas-chip", t("lei_bib_cob_" + k, { n: contaCob[k] }), leiBibCob === k,
+        () => { leiBibCob = k; leiBibFiltrosGuardar(); leiBibPintar({ reusar: true }); }));
+    });
+  }
+  /* (19.230.0) A ORDEM */
+  if ($("leiBibOrdem")) {
+    const cxO = $("leiBibOrdem");
+    cxO.innerHTML = "";
+    (edVista ? LEI_BIB_ORDENS : ["padrao", "progresso"]).forEach((k) => {
+      const rot = k === "padrao" ? t(edVista ? "lei_bib_ordem_padrao_ed" : "lei_bib_ordem_nome") : t("lei_bib_ordem_" + k);
+      cxO.append(mkBt("btnLeiBibOrdem_" + k, "btn-min pas-chip", rot, leiBibOrdem === k, () => { leiBibOrdem = k; leiBibFiltrosGuardar(); leiBibPintar({ reusar: true }); }));
+    });
+  }
+  /* (19.204.0) AGRUPAR: "por disciplina | lista" (só na pasta de um edital) */
+  if ($("leiBibVistaRot")) $("leiBibVistaRot").hidden = !edVista;
   if ($("leiBibVista")) {
     const cxV = $("leiBibVista");
     cxV.hidden = !edVista;
     cxV.innerHTML = "";
     cxV.setAttribute("aria-label", t("lei_bib_vista_aj"));
     if (edVista) [["disc", t("lei_bib_vista_disc")], ["lista", t("lei_bib_vista_lista")]].forEach(([k, rot]) => {
-      const b = document.createElement("button");
-      b.type = "button";
-      b.id = "btnLeiBibVista_" + k;
-      b.className = "btn-min pas-chip" + (leiBibVista === k ? " mat-ligado" : "");
-      b.setAttribute("aria-pressed", String(leiBibVista === k));
-      b.textContent = rot;
-      b.onclick = () => leiBibVistaTrocar(k);
-      cxV.append(b);
+      cxV.append(mkBt("btnLeiBibVista_" + k, "btn-min pas-chip", rot, leiBibVista === k, () => leiBibVistaTrocar(k)));
     });
   }
-  let contaEd = null;
-  if (naDisc && typeof ledMontarNaBib === "function") {
-    if (o.carregando) {
-      if ($("ledCorpo")) { $("ledCorpo").innerHTML = ""; const p = document.createElement("p"); p.className = "nota"; p.textContent = t("led_carregando"); $("ledCorpo").append(p); }
-    } else {
-      const M = ledMontarNaBib(edVista, o);
-      if (M && typeof ledContarEstados === "function") contaEd = ledContarEstados(M);
-    }
+  if ($("btnLeiBibLimpar")) {
+    $("btnLeiBibLimpar").hidden = !leiBibFiltroAtivo();
+    $("btnLeiBibLimpar").textContent = t("lei_bib_limpar");
+    $("btnLeiBibLimpar").onclick = () => leiBibLimparFiltros();
   }
-  if ($("ledCorpo")) $("ledCorpo").hidden = !naDisc;
-  /* (19.140.0) A LEITURA, numa fileira própria: todas · não começadas · em leitura · lidas */
-  if ($("leiBibEstados")) {
-    const cxE = $("leiBibEstados");
-    cxE.innerHTML = "";
-    const conta = { nao: 0, lendo: 0, ok: 0 };
-    /* na vista por disciplina, contam as leis do edital pelo que ELE cobra delas (os artigos, não a lei inteira) */
-    if (contaEd) Object.assign(conta, contaEd);
-    else todas.forEach((l) => { conta[leiBibEstadoDe(l)]++; });
-    [["todas", t("lei_bib_e_todas", { n: contaEd ? contaEd.todas : todas.length })], ["nao", t("lei_bib_e_nao", { n: conta.nao })], ["lendo", t("lei_bib_e_lendo", { n: conta.lendo })], ["ok", t("lei_bib_e_ok", { n: conta.ok })]].forEach(([k, rot]) => {
-      const b = document.createElement("button");
-      b.type = "button";
-      b.id = "btnLeiBibE_" + k;
-      b.className = "btn-min pas-chip" + (leiBibEstado === k ? " mat-ligado" : "");
-      b.setAttribute("aria-pressed", String(leiBibEstado === k));
-      b.textContent = rot;
-      b.onclick = () => { leiBibEstado = k; leiBibPintar({ reusar: true }); };
-      cxE.append(b);
-    });
-  }
-  const lista = naDisc ? [] : leiBibLista();
+  /* O QUE APARECE: o topo do edital (resumo, faixa) na aba Estudar; o corpo (disciplinas ou pendências) ou a lista */
+  const mostraCorpo = !!edVista && (pend || !emLista || !!o.carregando);
+  if ($("ledCorpo")) $("ledCorpo").hidden = !mostraCorpo;
+  if ($("ledTopo")) $("ledTopo").hidden = !edVista || pend || !!o.carregando;
+  const lista = mostraCorpo ? [] : leiBibLista();
   const semVinculo = todas.filter((l) => !(l.topicos || []).length).length;
   $("leiBibResumo").textContent = t("lei_bib_resumo", { n: lista.length, v: semVinculo });
-  $("leiBibResumo").hidden = naDisc;
+  $("leiBibResumo").hidden = !!edVista;
 
   const dup = leiDuplicadasNaBiblioteca();
   /* (19.96.0) leis usadas em vínculos de um tópico e ainda não ligadas a ele */
   if ($("leiBibLigSug") && typeof citLigacoesSugeridas === "function") {
     let pares = [];
     try { pares = citLigacoesSugeridas(); } catch (e) { pares = []; }
-    $("leiBibLigSug").hidden = !pares.length;
+    $("leiBibLigSug").hidden = !pares.length || pend;
     if (pares.length) {
       $("leiBibLigSugTxt").textContent = t("lei_lig_sug_txt", { n: pares.length });
       $("btnLeiBibLigSug").onclick = async () => {
@@ -7326,16 +7451,16 @@ function leiBibPintar(opc) {
       };
     }
   }
-  $("leiBibDup").hidden = !dup.length;
+  $("leiBibDup").hidden = !dup.length || pend;
   if (dup.length) $("btnLeiBibDup").textContent = t("lei_bib_dup_aviso", { n: dup.length });
 
   const cx = $("leiBibLista");
   cx.innerHTML = "";
-  cx.hidden = naDisc;
-  if (!lista.length && !naDisc) {
+  cx.hidden = mostraCorpo;
+  if (!lista.length && !mostraCorpo) {
     const p = document.createElement("p");
     p.className = "nota";
-    p.textContent = t("lei_bib_vazio");
+    p.textContent = t(leiBibFiltroAtivo() ? "led_vazio_filtro" : "lei_bib_vazio");
     cx.append(p);
   }
   lista.forEach((it) => cx.append(leiBibCartao(it)));
@@ -7356,7 +7481,7 @@ function leiBibCartao({ l, usos }) {
 
   const tit = document.createElement("div");
   tit.className = "lei-bib-tit";
-  tit.textContent = l.nome;
+  tit.textContent = leiNomeVisivel(l.nome);
   /* (19.98.0) quanto já foi lido, num selo ao lado do nome */
   if (m.parei && m.pct) {
     const sl = document.createElement("span");

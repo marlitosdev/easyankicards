@@ -229,12 +229,15 @@ async function testes() {
     api.ledAbrir(e.id);
     ok(/Faltam na biblioteca · 1/.test(api.$("ledLac").textContent) && api.$("btnLedLacInc_lc_116") && /1 falta\(m\) na biblioteca/.test(api.$("btnLedPend").textContent),
       "G2 a faixa das lacunas, com '＋ incluir', e a faixa do que falta dizem o que falta: " + api.$("btnLedPend").textContent);
-    /* (19.204.0) a faixa do que falta: recolhida, abre num toque e lembra */
-    ok(api.$("ledPendCorpo").hidden === true && api.$("btnLedPend").getAttribute("aria-expanded") === "false", "G2a a faixa começa recolhida");
+    /* (19.230.0) a faixa do que falta leva à aba "Pendências" (não abre mais o detalhe no meio da lista) */
+    const aba = (k) => api.$("leiBibAbas").querySelectorAll("button").filter((b) => b.id === "btnLeiBibAba_" + k)[0];
+    ok(api.$("ledPendCorpo").hidden === true && api.$("ledEstudo").hidden === false && aba("estudar").getAttribute("aria-selected") === "true",
+      "G2a abre na aba Estudar, com as pendências fora da vista");
     api.$("btnLedPend").onclick();
-    ok(api.$("ledPendCorpo").hidden === false && api.loja.getItem("eac_lb_pend_aberta") === "1", "G2b tocar abre o detalhe e fica lembrado");
+    ok(api.$("ledPendCorpo").hidden === false && api.$("ledEstudo").hidden === true && aba("pend").getAttribute("aria-selected") === "true" && /Pendências · \d/.test(aba("pend").textContent)
+      && api.$("leiBibFiltros").hidden === true, "G2b tocar a faixa leva à aba Pendências (sem a barra de filtros): " + aba("pend").textContent);
     api.ledPintar();
-    ok(api.$("ledPendCorpo").hidden === false, "G2c repintada, continua aberta");
+    ok(api.$("ledPendCorpo").hidden === false, "G2c repintada, continua na aba");
     api.$("btnLedLacDisp_lc_116").onclick();
     ok(Object.keys(api.ledDispensadas(e.id)).join() === "lc:116" && /Faltam na biblioteca · 0/.test(api.$("ledLac").textContent) && api.$("btnLedLacDispVer"),
       "G3 dispensar tira da lista (lembrado por edital) e deixa o 'mostrar'");

@@ -787,6 +787,7 @@ function rodar(opc) {
     matRecentesLer, matLembrarRecente, matReabrirRecente, matPintarRecentes, matEstadoEstudo, matEstadoTexto, matTopicosSemMaterial, MAT_RECENTES_CHAVE,
     bkAguardarGravacoes,
     jurCacheForcarTeste, jurCacheAtual, jurIdbSuportado, bkLerJuris, plBytesJuris,
+    ledConjunto, ledContar, ledCobDe, ledPendContar, ledContagemPasta, leiBibAbaTrocar, leiBibLimparFiltros, leiBibFiltrosCarregar, leiNomeVisivel, leiBibFiltrosAtuais: () => ({ aba: leiBibAba, ordem: leiBibOrdem, cob: leiBibCob, estado: leiBibEstado }),
     decAbrir, decPintar, decCopiar, decBaixar, decApagar, decRiscoDoTexto, decTituloDaRegra, decDoPeriodo, decPeriodoAtual, decDefinirPeriodo, decLocal, decFuso, decPintarPeriodo, decDataCurta,
     decLimites: (max, chars) => { decMax = max; decMaxChars = chars; },
     leiEdAbrir, leiEdSalvar, leiEdApagar, leiEdTrocar, leiEdSujo,

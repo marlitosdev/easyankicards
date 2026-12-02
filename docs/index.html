@@ -2187,8 +2187,21 @@ dialog.lb-dlg[open] #ledCorpo{flex:1 1 auto;min-height:0;overflow:auto;padding-r
 .lb-tit .dom-ajuda{margin:0}
 .pas-fileira.lb-pastas{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;margin:var(--esp-1) 0;padding-bottom:var(--esp-1)}
 .lb-pastas>.pas-chip{flex:none;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.lb-filtros{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--esp-2);margin:0 0 var(--esp-2)}
-.lb-filtros>.pas-fileira{margin:0}
+/* (19.230.0) a barra de filtros: uma linha por filtro, com o rótulo à esquerda */
+.lb-filtros{display:flex;flex-direction:column;gap:var(--esp-1);margin:0 0 var(--esp-2);padding:var(--esp-2) var(--esp-3);border:1px solid var(--borda);border-radius:var(--r-m);background:var(--panel)}
+.lb-filtros[hidden],.lb-filtro-lin[hidden],.lb-rot[hidden],.lb-abas[hidden],.led-topo[hidden],.led-estudo[hidden],.led-pend-corpo[hidden]{display:none}
+.lb-filtro-lin{display:flex;flex-wrap:wrap;align-items:center;gap:var(--esp-1) var(--esp-2)}
+.lb-filtro-lin>.pas-fileira{margin:0}
+.lb-rot{flex:none;min-width:5.5em;font-size:var(--fs-2);color:var(--sutil)}
+.lb-rot-dir{margin-left:auto;min-width:0}
+.lb-limpar{font-size:var(--fs-2)}
+/* (19.230.0) as abas da pasta de um edital */
+.lb-abas{display:flex;flex-wrap:wrap;gap:var(--esp-1);border-bottom:1px solid var(--borda);margin:0 0 var(--esp-2)}
+.lb-aba{all:unset;box-sizing:border-box;cursor:pointer;padding:var(--esp-2) var(--esp-4);font-size:var(--fs-3);font-weight:var(--peso-m);color:var(--sutil);border-bottom:2px solid transparent;margin-bottom:-1px}
+.lb-aba[aria-selected="true"]{color:var(--texto);border-bottom-color:var(--ok)}
+.lb-aba-alerta{color:var(--atencao)}
+.lb-aba-alerta[aria-selected="true"]{color:var(--atencao);border-bottom-color:var(--atencao)}
+.lb-aba:focus-visible{border-radius:var(--r-p);box-shadow:var(--anel)}
 .lb-vista{display:inline-flex;gap:var(--esp-1)}
 .lb-vista[hidden]{display:none}
 .led-info{margin:0 0 var(--esp-2)}
@@ -2202,10 +2215,18 @@ dialog.lb-dlg[open] #ledCorpo{flex:1 1 auto;min-height:0;overflow:auto;padding-r
 .led-pend-lin{display:flex;flex-wrap:wrap;align-items:center;gap:var(--esp-2) var(--esp-3);padding:var(--esp-2) var(--esp-3)}
 .led-pend-alt{all:unset;box-sizing:border-box;flex:1 1 240px;cursor:pointer;font-size:var(--fs-3);font-weight:var(--peso-m);color:var(--atencao)}
 .led-pend-ok .led-pend-alt{color:var(--sutil)}
-.led-pend-alt::after{content:" ▾"}
-.led-pend-alt[aria-expanded="true"]::after{content:" ▴"}
+.led-pend-ver{font-weight:var(--peso-n);color:var(--sutil)}
 .led-pend-alt:focus-visible{border-radius:var(--r-p);box-shadow:var(--anel)}
-.led-pend-corpo{padding:0 var(--esp-3) var(--esp-2)}
+.led-pend-corpo{padding:0 0 var(--esp-2)}
+.led-pend-intro{margin:0 0 var(--esp-3)}
+.led-resumo-lig{font-size:var(--fs-2);font-weight:var(--peso-n);color:var(--sutil)}
+.led-cit-faltam{color:var(--atencao)}
+.led-lac>summary{cursor:pointer}
+/* (19.230.0) navegar pelas disciplinas: recolher/abrir todas e um atalho por disciplina; o cabeçalho aberto fica no alto */
+.led-nav{display:flex;flex-wrap:wrap;align-items:center;gap:var(--esp-1);margin:0 0 var(--esp-3)}
+.led-nav-todas{font-weight:var(--peso-m)}
+.led-nav-ir{max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.led-disc[open]>.led-disc-cab{position:sticky;top:0;z-index:1;background:var(--panel);border-radius:var(--r-m) var(--r-m) 0 0}
 .led-pend-corpo>.led-lig,.led-pend-corpo>.led-ia,.led-pend-corpo>.led-lac{background:var(--campo)}
 .led-foco-cab{display:flex;align-items:center;justify-content:space-between;gap:var(--esp-2)}
 .led-disc-prog{display:inline-flex;align-items:center;gap:var(--esp-2);margin-left:auto;font-size:var(--fs-2);color:var(--sutil)}
@@ -2269,7 +2290,6 @@ dialog.lb-dlg[open] #ledCorpo{flex:1 1 auto;min-height:0;overflow:auto;padding-r
 .led-lac .led-lac-fora-expl{font-size:var(--fs-2)}
 .led-lei-fora{opacity:.8}
 .led-lac-fora-tit{margin-top:var(--esp-3);padding-top:var(--esp-2);border-top:1px solid var(--borda);font-size:var(--fs-2);font-weight:var(--peso-f);color:var(--sutil)}
-.led-so-edital{margin-left:auto}
 .led-tag-prio{color:var(--ok);border-color:var(--ok)}
 @media (max-width:600px){.led-lac-lin{flex-wrap:wrap}.led-lac-lin .led-lei-acoes{padding-left:0}}
 .led-anel{--p:0;flex:none;position:relative;width:40px;height:40px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;
@@ -9095,7 +9115,7 @@ dialog.ui-modal.mat-ficha-dlg[open]{display:flex;flex-direction:column;overflow-
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.229.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.230.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>
@@ -13125,10 +13145,16 @@ dialog.ui-modal.mat-ficha-dlg[open]{display:flex;flex-direction:column;overflow-
   </div>
   <!-- (v19.12.0) as pastas: de edital (automáticas) e livres; (19.98.0) e o filtro "sem tópico" no fim -->
   <div id="leiBibPastas" class="pas-fileira lb-pastas" role="group"></div>
-  <!-- (19.140.0) a leitura: todas · não começadas · em leitura · lidas; (19.204.0) e, na pasta de um edital, a vista -->
-  <div class="lb-filtros">
-    <div id="leiBibEstados" class="pas-fileira lb-estados" role="group"></div>
-    <div id="leiBibVista" class="lb-vista" role="group" hidden></div>
+  <!-- (19.230.0) na pasta de um edital, as abas: Estudar (as leis) e Pendências (o que falta incluir, ligar ou conferir) -->
+  <div id="leiBibAbas" class="lb-abas" role="tablist" hidden></div>
+  <!-- (19.140.0) a leitura; (19.230.0) uma barra de filtros só, com a contagem de cada opção: leitura · cobrança (no edital) ·
+       ordem · agrupar (no edital) · limpar. Os filtros ficam lembrados por pasta. -->
+  <div class="lb-filtros" id="leiBibFiltros">
+    <div class="lb-filtro-lin"><span class="lb-rot" data-i18n="lei_bib_rot_leitura"></span><div id="leiBibEstados" class="pas-fileira lb-estados" role="group"></div></div>
+    <div class="lb-filtro-lin" id="leiBibCobLin" hidden><span class="lb-rot" data-i18n="lei_bib_rot_cob"></span><div id="leiBibCob" class="pas-fileira" role="group"></div></div>
+    <div class="lb-filtro-lin"><span class="lb-rot" data-i18n="lei_bib_rot_ordem"></span><div id="leiBibOrdem" class="pas-fileira" role="group"></div>
+      <span class="lb-rot lb-rot-dir" id="leiBibVistaRot" data-i18n="lei_bib_rot_agrupar" hidden></span><div id="leiBibVista" class="lb-vista" role="group" hidden></div>
+      <button type="button" class="btn-link lb-limpar" id="btnLeiBibLimpar" hidden></button></div>
   </div>
   <p class="nota" id="leiBibResumo"></p>
   <div id="leiBibDup" hidden>
@@ -13139,6 +13165,8 @@ dialog.ui-modal.mat-ficha-dlg[open]{display:flex;flex-direction:column;overflow-
     <span id="leiBibLigSugTxt"></span>
     <button type="button" class="btn-min btn-min-ok" id="btnLeiBibLigSug" data-i18n="lei_lig_sug_bt"></button>
   </div>
+  <!-- (19.230.0) o topo da pasta de um edital (resumo, tópico em destaque, faixa do que falta), fora da rolagem -->
+  <div id="ledTopo" class="led-topo" hidden></div>
   <div id="leiBibLista" class="lei-dup-lista lb-lista"></div>
   <!-- (19.204.0) a pasta de um edital, por disciplina (era a janela "Leis do edital") -->
   <div id="ledCorpo" hidden></div>

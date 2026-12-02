@@ -409,7 +409,9 @@ function ledCitadasEl(M, V0) {
   det.append(ledInfo(t("led_cit_expl")));
   /* o "ligar todas" mora na faixa do que falta; aqui, a lei a lei */
   if (pend.length && typeof lvLigarVarios === "function") det.open = true;
-  L.forEach((x) => {
+  /* (19.230.0) as que FALTAM já estão no bloco "Faltam na biblioteca", com incluir/dispensar: aqui, uma linha que aponta para lá */
+  if (nF) det.append(ledEl("p", "nota led-cit-faltam", t("led_cit_faltam_acima", { n: nF })));
+  L.filter((x) => x.st !== "falta").forEach((x) => {
     const lin = ledEl("div", "led-cit-lin led-cit-" + x.st);
     lin.id = "ledCit_" + ledIdSeguro(x.chave);
     lin.append(ledEl("span", "led-cit-ic", x.st === "falta" ? "⚠" : x.st === "dispensada" ? "–" : "✓"));
@@ -1070,7 +1072,8 @@ let ledExtras = [];
 
 /* (19.221.0) o filtro "só as citadas no edital" (lembrado) */
 const LED_SO_EDITAL_CH = "eac_led_so_edital";
-function ledSoEdital() { try { return localStorage.getItem(LED_SO_EDITAL_CH) === "1"; } catch (e) { return false; } }
+/* (19.230.0) o antigo "só as cobradas pelo edital" virou o filtro de cobrança da biblioteca (leiBibCob) */
+function ledSoEdital() { return typeof leiBibCob !== "undefined" && (leiBibCob === "expresso" || leiBibCob === "assunto"); }
 function ledSoEditalGuardar(sim) { try { if (sim) localStorage.setItem(LED_SO_EDITAL_CH, "1"); else localStorage.removeItem(LED_SO_EDITAL_CH); } catch (e) {} return !!sim; }
 
 function ledDiscFechadas(edId) {
@@ -1184,6 +1187,104 @@ function ledContarEstados(M) {
   return c;
 }
 
+/* =====================================================================
+ * (19.230.0) UM SÓ CONJUNTO DE LEIS POR EDITAL
+ *
+ * O RELATO: na pasta do edital, "lista" mostrava 2 leis, "por disciplina" 11, e a fileira da leitura dizia "Todas · 24".
+ * A lista usava a regra da pasta (lei LIGADA a um tópico do edital), a vista por disciplina usava as leis que o edital
+ * cita, e a contagem, a biblioteca inteira. Agora as duas vistas, a fileira da leitura, a da cobrança e o chip da pasta
+ * contam o MESMO conjunto: as leis do edital (ledModelo) mais as da pasta que ele não cita.
+ *
+ * Cada lei do conjunto traz: os estados de leitura em que aparece (uma lei de duas disciplinas pode estar "em leitura"
+ * numa e "não começada" na outra), como o edital a cobra (expresso / assunto / fora) e o peso (o da disciplina mais
+ * pesada, depois o dos tópicos), para ordenar a lista.
+ * ===================================================================== */
+function ledCobDe(M, id) {
+  const c = M && M.cobranca && M.cobranca[id];
+  if (c && c.expresso.length) return "expresso";
+  if (c && c.assunto.length) return "assunto";
+  return "fora";
+}
+function ledConjunto(M) {
+  if (!M) return [];
+  const por = {};
+  const out = [];
+  (M.disciplinas || []).forEach((D) => D.lista.forEach((x) => {
+    const P = M.leis[x.id];
+    if (!P) return;
+    let c = por[x.id];
+    if (!c) {
+      c = por[x.id] = { id: x.id, l: P.lei, estados: new Set(), cob: ledCobDe(M, x.id), peso: 0,
+        pct: (P.leit && P.leit.pct) || 0, ligada: (P.topicos || []).some((T) => T.ligada) };
+      out.push(c);
+    }
+    c.estados.add(ledEstado(x.leit));
+    c.peso = Math.max(c.peso, (D.peso || 0) * 1000 + (x.peso || 0));
+  }));
+  ledExtrasDaPasta(M).forEach((l) => {
+    if (por[l.id]) return;
+    const est = typeof leiBibEstadoDe === "function" ? leiBibEstadoDe(l) : "nao";
+    let pct = 0;
+    try { pct = typeof leiBibMetaDe === "function" ? leiBibMetaDe(l).pct || 0 : 0; } catch (e) { pct = 0; }
+    out.push(por[l.id] = { id: l.id, l, estados: new Set([est]), cob: "fora", peso: -1, pct, ligada: true, extra: true });
+  });
+  return out;
+}
+/* as contagens das duas fileiras, cada uma com o filtro da OUTRA aplicado (e a busca): o número do chip é o que aparece
+ * ao tocá-lo */
+function ledContar(M, q) {
+  const C = (M && (M.conjunto || ledConjunto(M))) || [];
+  const estF = typeof leiBibEstado !== "undefined" ? leiBibEstado : "todas";
+  const cobF = typeof leiBibCob !== "undefined" ? leiBibCob : "todas";
+  const est = { todas: 0, nao: 0, lendo: 0, ok: 0 };
+  const cob = { todas: 0, expresso: 0, assunto: 0, fora: 0 };
+  C.filter((c) => !q || typeof leiBibCasaBusca !== "function" || leiBibCasaBusca(c.l, q)).forEach((c) => {
+    if (cobF === "todas" || c.cob === cobF) { est.todas++; c.estados.forEach((s) => { est[s]++; }); }
+    if (estF === "todas" || c.estados.has(estF)) { cob.todas++; cob[c.cob]++; }
+  });
+  return { est, cob, n: C.length };
+}
+/* o que falta, contado uma vez por pintura: a aba "Pendências" e a faixa usam o mesmo número */
+function ledPendContar(M, V) {
+  const nLac = (M.lacunas || []).filter((G) => !G.dispensada).length;
+  const nVinc = ((V && V.pend) || []).length;
+  const nArt = (M.artsFalta || []).reduce((a, x) => a + x.nums.length, 0);
+  const nNov = ledDif && ledDif.edId === M.edId && !ledDif.igual ? (ledDif.entraram || []).length : 0;
+  return { nLac, nVinc, nArt, nNov, total: nLac + nVinc + nArt };
+}
+/* O CHIP DA PASTA conta o mesmo conjunto. Montar o modelo de cada edital a cada pintura sairia caro: a contagem fica
+ * guardada com a ASSINATURA do que ela usa (o texto do edital, as leis e os vínculos delas, as discursivas, as lacunas
+ * dispensadas e a conferência da IA) e só é refeita quando algo disso muda. */
+let ledContagemMemo = {};
+function ledAssinatura(edId) {
+  const e = ledEdital(edId);
+  if (!e) return "";
+  let ds = 0;
+  try { ds = ledDiscursivas(edId).length; } catch (x) { ds = 0; }
+  let ia = "";
+  try { ia = JSON.stringify(ledIaGuardado(edId) || null); } catch (x) { ia = ""; }
+  return [String(e.texto || "").length, ds, JSON.stringify(ledDispensadas(edId)), ia.length,
+    leisLista().map((l) => l.id + ":" + (l.topicos || []).join("~") + ":" + String(l.texto || "").length).join("|")].join("#");
+}
+function ledContagemGuardar(M) {
+  try { ledContagemMemo[M.edId] = { sig: ledAssinatura(M.edId), n: (M.conjunto || ledConjunto(M)).length }; } catch (x) {}
+}
+function ledContagemPasta(p) {
+  if (!p || !p.edital) return null;
+  let ed = null;
+  try { ed = typeof pasEdAchar === "function" ? pasEdAchar(p.id) : null; } catch (x) { ed = null; }
+  if (!ed || !ledEdital(ed.id)) return null;
+  const sig = ledAssinatura(ed.id);
+  const m = ledContagemMemo[ed.id];
+  if (m && m.sig === sig) return m.n;
+  let M = null;
+  try { M = ledModelo(ed.id); } catch (x) { M = null; }
+  if (!M) return null;
+  const n = ledConjunto(M).length;
+  ledContagemMemo[ed.id] = { sig, n };
+  return n;
+}
+
 /* a biblioteca pinta o edital por aqui; ledPintar (de fora) repinta a biblioteca inteira, que conta e filtra junto */
 function ledMontarNaBib(edId, opc) {
   if (String(ledCtx.edId) !== String(edId)) ledContexto(edId);
@@ -1274,28 +1375,28 @@ function ledFocoEl(M) {
   return fc;
 }
 
-/* O QUE FALTA, numa faixa: "⚠ 2 faltam na biblioteca · 6 vínculo(s) faltando" + "🔗 ligar todas"; tocar abre o detalhe
- * (as citadas no edital, as lacunas, as que já estão dentro de outra lei, os artigos fora do texto, o material e a IA) */
-function ledPendEl(M) {
-  const V = ledVinculosFaltando(M);
-  const nLac = (M.lacunas || []).filter((G) => !G.dispensada).length;
-  const nArt = (M.artsFalta || []).reduce((a, x) => a + x.nums.length, 0);
-  const nNov = ledDif && ledDif.edId === M.edId && !ledDif.igual ? (ledDif.entraram || []).length : 0;
+/* O QUE FALTA, numa faixa: "⚠ 2 faltam na biblioteca · 6 vínculo(s) faltando" + "🔗 ligar todas".
+ * (19.230.0) A faixa não abre mais o detalhe no meio da lista (ele empurrava as disciplinas várias telas para baixo e
+ * ficava lembrado aberto): tocar leva à aba "Pendências". Sem nada pendente, a faixa não aparece. */
+function ledPendEl(M, V0) {
+  const V = V0 || ledVinculosFaltando(M);
+  const P = M.pendencias || ledPendContar(M, V);
   const partes = [];
-  if (nLac) partes.push(t("led_resumo_lac", { n: nLac }));
-  if (V.pend.length) partes.push(t("led_pend_vinc", { n: V.pend.length }));
-  if (nArt) partes.push(t("led_pend_art", { n: nArt }));
+  if (P.nLac) partes.push(t("led_resumo_lac", { n: P.nLac }));
+  if (P.nVinc) partes.push(t("led_pend_vinc", { n: P.nVinc }));
+  if (P.nArt) partes.push(t("led_pend_art", { n: P.nArt }));
   const aviso = partes.length > 0;
-  if (nNov) partes.push(t("led_pend_novas", { n: nNov }));
+  if (P.nNov) partes.push(t("led_pend_novas", { n: P.nNov }));
+  if (!partes.length) return null;
   const box = ledEl("section", "led-pend" + (aviso ? "" : " led-pend-ok"));
   box.id = "ledPend";
   const lin = ledEl("div", "led-pend-lin");
-  const aberta = ledPendAberta();
-  const alt = ledEl("button", "led-pend-alt", (aviso ? "⚠ " : "✓ ") + (partes.length ? partes.join(" · ") : t("led_pend_nada")));
+  const alt = ledEl("button", "led-pend-alt", (aviso ? "⚠ " : "✓ ") + partes.join(" · "));
   alt.type = "button"; alt.id = "btnLedPend";
   alt.title = t("led_pend_aj");
-  alt.setAttribute("aria-expanded", String(aberta));
   alt.setAttribute("aria-controls", "ledPendCorpo");
+  alt.append(ledEl("span", "led-pend-ver", " " + t("led_pend_ver")));
+  alt.onclick = () => { if (typeof leiBibAbaTrocar === "function") leiBibAbaTrocar("pend"); };
   lin.append(alt);
   if (V.pend.length && typeof lvLigarVarios === "function") {
     const bt = ledEl("button", "btn-min btn-min-ok", t("led_pend_ligar", { n: V.pend.length }));
@@ -1305,17 +1406,20 @@ function ledPendEl(M) {
     lin.append(bt);
   }
   box.append(lin);
+  return box;
+}
+
+/* (19.230.0) A ABA "PENDÊNCIAS": cada bloco com título e contagem, um embaixo do outro, na ordem do que mais pede ação —
+ * o que falta incluir, os vínculos a ligar, as citadas sem ligação, e o que é só para conferir (já dentro de outra lei,
+ * artigos fora do texto, as citadas só no seu material, a IA) */
+function ledPendCorpoEl(M, V) {
   const cp = ledEl("div", "led-pend-corpo");
   cp.id = "ledPendCorpo";
-  cp.hidden = !aberta;
-  alt.onclick = () => { const abrir = !!cp.hidden; cp.hidden = !abrir; alt.setAttribute("aria-expanded", String(abrir)); ledPendGuardar(abrir); };
+  cp.append(ledEl("p", "nota led-pend-intro", t("led_pend_intro")));
   const difEl = ledDif && ledDif.edId === M.edId ? ledDifEl(ledDif) : null;
   if (difEl) cp.append(difEl);
-  const citEl = ledCitadasEl(M, V);
-  if (citEl) cp.append(citEl);
-  ledPintarLacunas(M, cp);
-  box.append(cp);
-  return box;
+  ledPintarLacunas(M, cp, ledCitadasEl(M, V));
+  return cp;
 }
 
 /* UMA DISCIPLINA: o cabeçalho (nome, peso, leis, artigos cobrados lidos e a barra) e as leis dela, dobrável */
@@ -1347,7 +1451,7 @@ function ledLeiEl(M, D, k, x) {
   card.id = "ledLei_" + k + "_" + x.id;
   card.append(ledAnel(L2.pct, est, t("led_anel_aj", { p: L2.pct })));
   const tx = ledEl("div", "led-lei-txt");
-  const nm = ledEl("div", "led-lei-nome", P.lei.nome);
+  const nm = ledEl("div", "led-lei-nome", typeof leiNomeVisivel === "function" ? leiNomeVisivel(P.lei.nome) : P.lei.nome);
   /* "citada, sem tópico ligado" só quando um tópico do edital a cita (a lei só das discursivas não é "citada") */
   if (P.topicos.length && !P.topicos.some((T) => T.ligada)) nm.append(ledEl("span", "led-tag", t("led_nao_ligada")));
   /* (19.221.0) COMO O EDITAL COBRA ESTA LEI: expresso (certo), provável pelo assunto (com o trecho do edital, para
@@ -1419,78 +1523,134 @@ function ledLeiEl(M, D, k, x) {
 }
 
 /* a pintura: o resumo, o destaque do tópico, a faixa do que falta e as disciplinas (com o filtro de leitura e a busca
- * da biblioteca) */
+ * da biblioteca).
+ * (19.230.0) Duas partes: o TOPO (#ledTopo — o resumo, o tópico em destaque e a faixa do que falta) e o CORPO, que rola,
+ * com o ESTUDO (#ledEstudo: a navegação e as disciplinas) e as PENDÊNCIAS (#ledPendCorpo), uma de cada vez conforme a aba
+ * da biblioteca. As duas partes são montadas sempre (trocar de aba é instantâneo). Na vista "lista" o estudo não monta
+ * as disciplinas: a lista é a #leiBibLista, com o mesmo conjunto (ledConjunto). Os filtros de leitura e de cobrança, a
+ * ordem e a busca são os da biblioteca. */
 function ledMontar(opc) {
   const o = opc || {};
   const M = o.reusar && ledUltimo && String(ledUltimo.edId) === String(ledCtx.edId) ? ledUltimo : ledModelo(ledCtx.edId);
   ledUltimo = M;
   const corpo = $("ledCorpo");
   if (!M || !corpo) return M;
+  const topo = $("ledTopo") || corpo;
   const rolagem = corpo.scrollTop || 0;
   corpo.innerHTML = "";
+  if (topo !== corpo) topo.innerHTML = "";
   const estado = typeof leiBibEstado !== "undefined" ? leiBibEstado : "todas";
+  const cobF = typeof leiBibCob !== "undefined" ? leiBibCob : "todas";
+  const ordem = typeof leiBibOrdem !== "undefined" ? leiBibOrdem : "padrao";
+  const aba = typeof leiBibAba !== "undefined" ? leiBibAba : "estudar";
+  const emLista = typeof leiBibVistaLer === "function" && leiBibVistaLer() === "lista";
   const q = typeof leiBibTexto !== "undefined" && typeof leiTxtChave === "function" ? leiTxtChave(leiBibTexto) : "";
   const casa = (l) => !q || typeof leiBibCasaBusca !== "function" || leiBibCasaBusca(l, q);
+  const cobOk = (id) => cobF === "todas" || ledCobDe(M, id) === cobF;
+  M.conjunto = ledConjunto(M);
+  ledExtras = M.conjunto.filter((c) => c.extra).map((c) => c.l);
 
-  /* o resumo do edital: quanto do que ele cobra já foi lido */
-  const rs = ledEl("div", "led-resumo");
-  rs.id = "ledResumo";
-  rs.append(ledEl("span", "led-resumo-txt", t("led_resumo", { n: M.n, l: M.lidos, t: M.total, p: M.pct })));
-  rs.append(ledBarra(M.pct));
-  rs.append(ledInfo(t("led_como")));
-  /* (19.221.0) o filtro: só as leis que o edital cita (some o que está aqui por vínculo seu ou por discursiva) */
-  const soEd = ledSoEdital();
-  const nFora = Object.keys(M.leis).filter((id) => M.nominais && !M.nominais.has(id)).length
-    + (M.lacunas || []).filter((G) => !G.dispensada && !G.noEdital).length;
-  const bf = ledEl("button", "btn-min led-so-edital" + (soEd ? " btn-min-ok" : ""), t(soEd ? "led_so_edital_on" : "led_so_edital_off", { n: nFora }));
-  bf.type = "button"; bf.id = "btnLedSoEdital";
-  bf.setAttribute("aria-pressed", soEd ? "true" : "false");
-  bf.title = t("led_so_edital_tip");
-  bf.onclick = () => { ledSoEditalGuardar(!ledSoEdital()); ledPintar(); };
-  rs.append(bf);
-  corpo.append(rs);
   /* (19.164.0) O QUE MUDOU desde a última vez (calculado só ao abrir, não a cada repintura) */
   if (ledCtx.recem) { ledCtx.recem = false; try { ledDif = ledDiferenca(M); if (ledDif) ledDif.edId = M.edId; } catch (e) { ledDif = null; } }
-  if (ledCtx.topico) corpo.append(ledFocoEl(M));
-  corpo.append(ledPendEl(M));
+  const V = ledVinculosFaltando(M);
+  M.pendencias = ledPendContar(M, V);
 
-  const fechadas = ledDiscFechadas(M.edId);
-  let mostrou = 0;
+  /* o resumo do edital: quanto do que ele cobra já foi lido, e quantas leis estão ligadas a tópicos */
+  const rs = ledEl("div", "led-resumo");
+  rs.id = "ledResumo";
+  const nLig = M.conjunto.filter((c) => c.ligada).length;
+  rs.append(ledEl("span", "led-resumo-txt", t("led_resumo", { n: M.conjunto.length, l: M.lidos, t: M.total, p: M.pct })));
+  rs.append(ledBarra(M.pct));
+  rs.append(ledEl("span", "led-resumo-lig", t("led_resumo_lig", { l: nLig, s: M.conjunto.length - nLig })));
+  rs.append(ledInfo(t("led_como")));
+  topo.append(rs);
+  if (ledCtx.topico) topo.append(ledFocoEl(M));
+  const pendEl = ledPendEl(M, V);
+  if (pendEl) topo.append(pendEl);
+
+  /* O ESTUDO */
+  const est = ledEl("div", "led-estudo");
+  est.id = "ledEstudo";
+  est.hidden = aba === "pend";
+  corpo.append(est);
   let alvo = ledRolar === "ledFoco" && ledCtx.topico ? "ledFoco" : "";
-  M.disciplinas.forEach((D, k) => {
-    const itens = D.lista.filter((x) => (estado === "todas" || ledEstado(x.leit) === estado) && casa(M.leis[x.id].lei)
-      && (!soEd || !M.nominais || M.nominais.has(x.id)));
-    if (!itens.length) return;
-    mostrou++;
-    const nd = ledNormDisc(D.nome);
-    corpo.append(ledDiscEl(M, D, k, itens, !fechadas[nd]));
-    if (ledRolar === "disc:" + nd) alvo = "ledDisc_" + k;
-  });
-  /* as leis da pasta que o edital não cita: no fim, com o cartão da lista */
-  ledExtras = ledExtrasDaPasta(M);
-  /* (19.221.0) as da pasta não são citadas pelo edital: com o filtro ligado, saem */
-  const ex = soEd ? [] : ledExtras.filter((l) => (estado === "todas" || (typeof leiBibEstadoDe === "function" ? leiBibEstadoDe(l) : "nao") === estado) && casa(l));
-  if (ex.length && typeof leiBibCartao === "function" && typeof leiUsosDaLei === "function") {
-    mostrou++;
-    const sec = ledEl("details", "led-disc led-disc-outras");
-    sec.id = "ledDiscOutras";
-    sec.open = !fechadas["#outras"];
-    if (sec.addEventListener) sec.addEventListener("toggle", () => ledDiscGuardar(M.edId, "#outras", sec.open));
-    const sm = ledEl("summary", "led-disc-cab");
-    sm.append(ledEl("span", "led-disc-nome", t("led_outras_pasta")));
-    sm.append(ledEl("span", "led-disc-meta", t("led_outras_pasta_n", { n: ex.length })));
-    sec.append(sm);
-    let idx = null;
-    try { idx = typeof matIndiceConcursos === "function" ? matIndiceConcursos() : null; } catch (e) { idx = null; }
-    ex.forEach((l) => sec.append(leiBibCartao({ l, usos: leiUsosDaLei(l, idx) })));
-    corpo.append(sec);
+  if (!emLista) {
+    const fechadas = ledDiscFechadas(M.edId);
+    const nomeDe = (x) => String((M.leis[x.id] && M.leis[x.id].lei.nome) || "");
+    const ordena = (arr) => {
+      if (ordem === "progresso") return arr.slice().sort((a, b) => ((a.leit && a.leit.pct) || 0) - ((b.leit && b.leit.pct) || 0) || b.peso - a.peso || nomeDe(a).localeCompare(nomeDe(b)));
+      if (ordem === "nome") return arr.slice().sort((a, b) => nomeDe(a).localeCompare(nomeDe(b)));
+      return arr;
+    };
+    const grupos = [];
+    M.disciplinas.forEach((D, k) => {
+      const itens = ordena(D.lista.filter((x) => (estado === "todas" || ledEstado(x.leit) === estado) && casa(M.leis[x.id].lei) && cobOk(x.id)));
+      if (itens.length) grupos.push({ D, k, itens });
+    });
+    /* as leis da pasta que o edital não cita ("fora"): no fim, com o cartão da lista */
+    const ex = ledExtras.filter((l) => (cobF === "todas" || cobF === "fora")
+      && (estado === "todas" || (typeof leiBibEstadoDe === "function" ? leiBibEstadoDe(l) : "nao") === estado) && casa(l));
+    /* (19.230.0) a navegação: recolher/abrir todas e um atalho por disciplina */
+    const nav = ledNavEl(M, grupos, fechadas);
+    if (nav) est.append(nav);
+    grupos.forEach(({ D, k, itens }) => {
+      const nd = ledNormDisc(D.nome);
+      est.append(ledDiscEl(M, D, k, itens, !fechadas[nd]));
+      if (ledRolar === "disc:" + nd) alvo = "ledDisc_" + k;
+    });
+    if (ex.length && typeof leiBibCartao === "function" && typeof leiUsosDaLei === "function") {
+      const sec = ledEl("details", "led-disc led-disc-outras");
+      sec.id = "ledDiscOutras";
+      sec.open = !fechadas["#outras"];
+      if (sec.addEventListener) sec.addEventListener("toggle", () => ledDiscGuardar(M.edId, "#outras", sec.open));
+      const sm = ledEl("summary", "led-disc-cab");
+      sm.append(ledEl("span", "led-disc-nome", t("led_outras_pasta")));
+      sm.append(ledEl("span", "led-disc-meta", t("led_outras_pasta_n", { n: ex.length })));
+      sec.append(sm);
+      let idx = null;
+      try { idx = typeof matIndiceConcursos === "function" ? matIndiceConcursos() : null; } catch (e) { idx = null; }
+      ex.forEach((l) => sec.append(leiBibCartao({ l, usos: leiUsosDaLei(l, idx) })));
+      est.append(sec);
+    }
+    if (!M.disciplinas.length && !ledExtras.length) est.append(ledEl("p", "nota", t("led_vazio")));
+    else if (!grupos.length && !ex.length) est.append(ledEl("p", "nota", t("led_vazio_filtro")));
   }
-  if (!M.disciplinas.length && !ledExtras.length) corpo.append(ledEl("p", "nota", t("led_vazio")));
-  else if (!mostrou) corpo.append(ledEl("p", "nota", t("led_vazio_filtro")));
+
+  /* AS PENDÊNCIAS */
+  const pc = ledPendCorpoEl(M, V);
+  pc.hidden = aba !== "pend";
+  corpo.append(pc);
+
   ledRolar = "";
   if (alvo) ledRolarPara(alvo);
   else if (rolagem) corpo.scrollTop = rolagem;
   return M;
+}
+
+/* (19.230.0) NAVEGAR POR MUITAS DISCIPLINAS: "recolher todas" / "abrir todas" e um atalho por disciplina, que abre o
+ * grupo e rola até ele (o cabeçalho do grupo aberto fica preso no alto enquanto se rola, pelo CSS) */
+function ledNavEl(M, grupos, fechadas) {
+  if (!grupos || grupos.length < 2) return null;
+  const nav = ledEl("div", "led-nav");
+  nav.id = "ledNav";
+  const algumaAberta = grupos.some(({ D }) => !fechadas[ledNormDisc(D.nome)]);
+  const bt = ledEl("button", "btn-min led-nav-todas", t(algumaAberta ? "led_nav_recolher" : "led_nav_abrir"));
+  bt.type = "button"; bt.id = "btnLedNavTodas";
+  bt.onclick = () => { grupos.forEach(({ D }) => ledDiscGuardar(M.edId, D.nome, !algumaAberta)); ledPintar({ reusar: true }); };
+  nav.append(bt);
+  grupos.forEach(({ D, k, itens }) => {
+    const b = ledEl("button", "btn-min led-nav-ir", D.nome + " · " + itens.length);
+    b.type = "button"; b.id = "btnLedIr_" + k;
+    b.title = t("led_nav_ir_aj", { d: D.nome });
+    b.onclick = () => {
+      ledDiscGuardar(M.edId, D.nome, true);
+      const s = $("ledDisc_" + k);
+      if (s) s.open = true;
+      ledRolarPara("ledDisc_" + k);
+    };
+    nav.append(b);
+  });
+  return nav;
 }
 
 /* rolar até o tópico ou a disciplina pedida, com o foco do teclado nela */
@@ -1775,16 +1935,17 @@ async function ledLigarCitada(x) {
 function ledIdSeguro(k) { return String(k).replace(/[^A-Za-z0-9]/g, "_"); }
 
 /* ---------------- a tela das lacunas e da IA ---------------- */
-function ledPintarLacunas(M, corpo) {
+function ledPintarLacunas(M, corpo, citEl) {
   const ativas = M.lacunas.filter((G) => !G.dispensada);
   const disp = M.lacunas.filter((G) => G.dispensada);
   if (ativas.length || disp.length) {
-    const sec = ledEl("section", "led-lac");
+    const sec = ledEl("details", "led-lac");
     sec.id = "ledLac";
+    sec.open = true;
     /* (19.221.0) o que o edital cita, primeiro; o que só aparece nas discursivas (ou só a IA apontou), à parte e dito */
     const doEdital = ativas.filter((G) => G.noEdital);
     const fora = ativas.filter((G) => !G.noEdital);
-    sec.append(ledEl("div", "led-lac-tit", t("led_lac_tit", { n: ativas.length })
+    sec.append(ledEl("summary", "led-lac-tit", t("led_lac_tit", { n: ativas.length })
       + (fora.length ? " " + t("led_lac_tit_partes", { e: doEdital.length, f: fora.length }) : "")));
     sec.append(ledInfo(t("led_lac_expl"), ledEl("p", "nota led-lac-crit", t("led_lac_criterio"))));
     const linha = (G, dispensada) => {
@@ -1842,11 +2003,7 @@ function ledPintarLacunas(M, corpo) {
       return lin;
     };
     doEdital.forEach((G) => sec.append(linha(G, false)));
-    if (fora.length && ledSoEdital()) {
-      const esc = ledEl("p", "nota led-lac-fora-esc", t("led_lac_fora_escondidas", { n: fora.length }));
-      esc.id = "ledLacForaEsc";
-      sec.append(esc);
-    } else if (fora.length) {
+    if (fora.length) {
       const sub = ledEl("div", "led-lac-fora-tit", t("led_lac_fora_tit", { n: fora.length }));
       sub.id = "ledLacFora";
       sec.append(sub, ledEl("p", "nota led-lac-fora-expl", t("led_lac_fora_expl")));
@@ -1862,15 +2019,7 @@ function ledPintarLacunas(M, corpo) {
     }
     corpo.append(sec);
   }
-
-  /* (19.164.0) já dentro de leis que você tem (a norma alterou uma lei da biblioteca) */
-  const cobEl = ledCobertasEl(M);
-  if (cobEl) corpo.append(cobEl);
-  /* (19.166.0) o artigo citado que não está na lei, e as leis citadas só no seu material */
-  const afEl = ledArtsFaltaEl(M);
-  if (afEl) corpo.append(afEl);
-  const ouEl = ledOutrasEl(M);
-  if (ouEl) corpo.append(ouEl);
+  if (citEl) corpo.append(citEl);
 
   /* citadas e sem ligação */
   if (M.semLigacao.length) {
@@ -1895,6 +2044,15 @@ function ledPintarLacunas(M, corpo) {
     });
     corpo.append(det);
   }
+
+  /* (19.164.0) já dentro de leis que você tem (a norma alterou uma lei da biblioteca) */
+  const cobEl = ledCobertasEl(M);
+  if (cobEl) corpo.append(cobEl);
+  /* (19.166.0) o artigo citado que não está na lei, e as leis citadas só no seu material */
+  const afEl = ledArtsFaltaEl(M);
+  if (afEl) corpo.append(afEl);
+  const ouEl = ledOutrasEl(M);
+  if (ouEl) corpo.append(ouEl);
 
   /* a IA */
   const ia = ledEl("details", "led-ia");

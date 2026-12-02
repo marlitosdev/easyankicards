@@ -193,7 +193,9 @@ function pasFileira(o) {
   cx.innerHTML = "";
   const idx = o.idx || pasIndice();
   const todas = pasTodas(idx);
-  const conta = (id) => (o.itens || []).filter((it) => pasContem(id, it, idx)).length;
+  /* (19.230.0) o.contar(p): quem chama pode contar a pasta de outro jeito (a biblioteca de leis conta a pasta de um edital
+   * pelas Leis do edital); null = a regra de sempre */
+  const conta = (p) => { const v = o.contar ? o.contar(p) : null; return v != null ? v : (o.itens || []).filter((it) => pasContem(p.id, it, idx)).length; };
   const bt = (txt, tit, ativo, fn, cls) => {
     const b = document.createElement("button");
     b.type = "button";
@@ -215,7 +217,7 @@ function pasFileira(o) {
   /* pasta de edital sem nada deste tipo não ocupa lugar; a livre aparece sempre (é onde se põe) */
   const encerradas = [];
   todas.forEach((p) => {
-    const k = conta(p.id);
+    const k = conta(p);
     /* (19.204.0) a escolhida aparece mesmo vazia (as Leis do edital abrem nela pelo ⚖ de um tópico ainda sem lei) */
     if (p.edital && !k && o.sel !== p.id) return;
     if (p.edital && p.encerrado) { encerradas.push([p, k]); return; }

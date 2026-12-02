@@ -131,7 +131,7 @@ async function testes() {
     ok(!M6.nominais.has(lef.id), "F6a a LEF, só de discursiva, não é exigida pelo edital");
     const G6 = M6.lacunas.find((x) => x.chave === "lc:105");
     ok(G6 && G6.noEdital === false, "F6b a LC 105 que falta, só citada numa discursiva, é 'fora do edital'");
-    api.loja.removeItem("eac_led_so_edital");
+    api.loja.removeItem("eac_lb_filtros");
     api.ledAbrir(e.id);
     const cartao = (id) => api.$("ledCorpo").querySelectorAll("div").filter((x) => /^ledLei_/.test(x.id || "") && x.id.slice(-id.length) === id)[0];
     const naTela = (id) => api.$("ledCorpo").querySelectorAll("[id=" + id + "]")[0] || null;
@@ -143,13 +143,15 @@ async function testes() {
       "F6d a LEF leva 'não exigida no edital', diz que veio da discursiva, e não 'citada, sem tópico ligado'");
     ok(!!api.$("ledLacFora") && /Fora do edital · 1/.test(api.$("ledLacFora").textContent) && /\(0 do edital · 1 fora dele\)/.test(api.$("ledLac").textContent),
       "F6e nas que faltam, a LC 105 vai para 'Fora do edital', e o título diz a divisão: " + api.$("ledLac").textContent.slice(0, 120));
-    const bf = api.$("btnLedSoEdital");
-    ok(bf && bf.getAttribute("aria-pressed") === "false" && /\(2 fora\)/.test(bf.textContent), "F6f o filtro diz quantas estão fora: " + (bf && bf.textContent));
-    bf.onclick();
-    ok(api.loja.getItem("eac_led_so_edital") === "1" && !cartao(lef.id) && !!cartao(ctn.id) && !naTela("ledLacFora") && !!naTela("ledLacForaEsc"),
-      "F6g ligado, a LEF e a LC 105 somem (com o aviso de quantas), o CTN fica");
-    api.$("btnLedSoEdital").onclick();
-    ok(api.loja.getItem("eac_led_so_edital") === null && !!cartao(lef.id), "F6h desligado, tudo volta");
+    /* (19.230.0) o "só as cobradas pelo edital" virou a fileira da COBRANÇA, com a contagem de cada tipo */
+    const cob = (k) => api.$("leiBibCob").querySelectorAll("button").filter((b) => b.id === "btnLeiBibCob_" + k)[0];
+    ok(cob("expresso") && /citadas no edital · 2/.test(cob("expresso").textContent) && /fora do edital · 1/.test(cob("fora").textContent) && cob("todas").getAttribute("aria-pressed") === "true",
+      "F6f a cobrança conta cada tipo: " + api.$("leiBibCob").textContent);
+    cob("expresso").onclick();
+    ok(api.leiBibFiltrosAtuais().cob === "expresso" && !cartao(lef.id) && !!cartao(ctn.id) && !!naTela("ledLacFora") && /"cob":"expresso"/.test(api.loja.getItem("eac_lb_filtros")),
+      "F6g 'citadas no edital' esconde a LEF e fica lembrado na pasta; nas Pendências a LC 105 continua à vista (lá não há filtro)");
+    cob("todas").onclick();
+    ok(api.leiBibFiltrosAtuais().cob === "todas" && !!cartao(lef.id), "F6h 'todas' traz tudo de volta");
     api.$("dlgLeiBib").close && api.$("dlgLeiBib").close();
 
     /* pelo assunto: "Licitações" sem citar a Lei 14.133 */
@@ -182,9 +184,10 @@ async function testes() {
       "F6q o cartão diz '📎 provável pelo assunto' e mostra o trecho do edital");
     const cSol = cartao(lSol.id);
     ok(cSol && tags(cSol).some((x) => /led-tag-fora/.test(x.className) && x.title === api.t("led_tag_nao_citada_lig")), "F6r a lei só ligada diz 'não exigida', por vínculo seu");
-    api.$("btnLedSoEdital").onclick();
-    ok(!!cartao(l14.id) && !cartao(lSol.id), "F6s o filtro mantém a provável pelo assunto e esconde a só ligada");
-    api.loja.removeItem("eac_led_so_edital");
+    api.$("leiBibCob").querySelectorAll("button").filter((b) => b.id === "btnLeiBibCob_assunto")[0].onclick();
+    ok(!!cartao(l14.id) && !cartao(lSol.id), "F6s 'prováveis pelo assunto' mostra a 14.133 e esconde a só ligada");
+    api.leiBibLimparFiltros();
+    api.loja.removeItem("eac_lb_filtros");
     api.$("dlgLeiBib").close && api.$("dlgLeiBib").close();
   }
 
