@@ -94,13 +94,100 @@ function fugaDoTopico(chave) {
 }
 /* as disciplinas dos editais em andamento (normalizadas); vazio = sem edital, vale tudo */
 function fugaDiscsDosEditais() {
-  const s = new Set();
-  try {
-    if (typeof lvEditaisAtivos === "function" && typeof lvTopicosDoEdital === "function") {
-      lvEditaisAtivos().forEach((e) => lvTopicosDoEdital(e).forEach((tp) => s.add(fugaNorm(tp.disciplina))));
+  return fugaEscopo().discs;
+}
+/* =====================================================================
+ * (19.237.0) O ESCOPO DA FUGA: OS VÍNCULOS E A PROVA MAIS PRÓXIMA
+ * O corte era só pelo NOME da disciplina. Quando a prova do ISS Caruaru passou, "Noções de Direito Administrativo" e
+ * "Sistema Tributário Brasileiro" (nomes só dele) saíram da fuga — 260 de 300 itens —, embora os tópicos estejam
+ * ligados, por vínculo, a tópicos da SEFAZ-AL. E todos os editais em andamento valiam igual: a prova daqui a 18 dias
+ * não passava na frente da que nem tem data. Agora:
+ *  · o item entra se a disciplina é de um edital em andamento OU se o tópico dele está ligado (vínculo, não arquivado)
+ *    a um tópico de um edital em andamento;
+ *  · o FOCO é o edital em andamento com a prova mais próxima (só os que têm data): a rodada alterna — o 1º, o 3º e o
+ *    5º item vêm dele quando houver, o 2º e o 4º dos outros. Preferência, não corte: sem item de um lado, o outro
+ *    completa.
+ * ===================================================================== */
+function fugaVkChave(d, tp) {
+  return typeof vkChave === "function" ? vkChave(d, tp) : fugaNorm(d) + "›" + fugaNorm(tp);
+}
+function fugaVkDisc(d) { return fugaVkChave(d, "").split("›")[0]; }
+let fugaEscUlt = null;
+function fugaEscopo(hoje) {
+  const esc = { discs: new Set(), discsVk: new Set(), tops: new Set(), ids: new Set(), editais: [], foco: null };
+  let ativos = [];
+  try { ativos = typeof lvEditaisAtivos === "function" ? lvEditaisAtivos() : []; } catch (e) { ativos = []; }
+  ativos.forEach((e) => {
+    let tps = [];
+    try { tps = typeof lvTopicosDoEdital === "function" ? lvTopicosDoEdital(e) : []; } catch (x) { tps = []; }
+    let s = null;
+    try { s = typeof edSituacao === "function" ? edSituacao(e, hoje) : null; } catch (x) { s = null; }
+    const ed = { id: String(e.id), nome: String(e.nome || "").trim(), dias: s && s.grupo !== "sem_data" && s.dias != null && s.dias >= 0 ? s.dias : null,
+      discs: new Set(), discsVk: new Set(), tops: new Set() };
+    tps.forEach((tp) => {
+      ed.discs.add(fugaNorm(tp.disciplina));
+      ed.discsVk.add(fugaVkDisc(tp.disciplina));
+      ed.tops.add(fugaVkChave(tp.disciplina, tp.nome));
+    });
+    ed.discs.forEach((d) => esc.discs.add(d));
+    ed.discsVk.forEach((d) => esc.discsVk.add(d));
+    ed.tops.forEach((k) => esc.tops.add(k));
+    esc.ids.add(ed.id);
+    esc.editais.push(ed);
+  });
+  esc.foco = esc.editais.filter((e) => e.dias != null && e.tops.size).sort((a, b) => a.dias - b.dias)[0] || null;
+  return esc;
+}
+/* os tópicos ligados ao do item (memória por tópico, dentro do escopo) */
+function fugaLigadosDoItem(x, esc) {
+  if (!x || !x.disciplina || !x.topico || typeof vkLigadosDe !== "function") return [];
+  const k = fugaVkChave(x.disciplina, x.topico);
+  esc.memoLig = esc.memoLig || new Map();
+  if (!esc.memoLig.has(k)) {
+    let lig = [];
+    try { lig = vkLigadosDe(x.disciplina, x.topico) || []; } catch (e) { lig = []; }
+    esc.memoLig.set(k, lig);
+  }
+  return esc.memoLig.get(k);
+}
+/* onde o item cai no escopo: { dentro, foco, via (entrou só pelo vínculo), ed (o nome do edital por onde entrou) } */
+function fugaClasse(x, esc) {
+  if (!esc || !esc.discs || !esc.discs.size) return { dentro: true, foco: false, via: false, ed: "" };
+  esc.cls = esc.cls || new WeakMap();
+  if (x && typeof x === "object" && esc.cls.has(x)) return esc.cls.get(x);
+  const d = fugaNorm(x && x.disciplina);
+  let r;
+  if (!d) r = { dentro: true, foco: false, via: false, ed: "" };
+  else {
+    const foco = esc.foco;
+    const direto = esc.discs.has(d);
+    const focoDireto = !!(foco && foco.discs.has(d));
+    let lig = [];
+    if (esc.tops && (!direto || (foco && !focoDireto))) lig = fugaLigadosDoItem(x, esc);
+    const pega = (l, ed) => {
+      const ch = String((l && l.chave) || "");
+      return ed ? (ed.tops.has(ch) || String(l.editalB || "") === ed.id || ed.discsVk.has(ch.split("›")[0]))
+        : (esc.tops.has(ch) || esc.ids.has(String(l.editalB || "")) || esc.discsVk.has(ch.split("›")[0]));
+    };
+    const viaDentro = !direto && lig.some((l) => pega(l));
+    const viaFoco = !!foco && !focoDireto && lig.some((l) => pega(l, foco));
+    const dentro = direto || viaDentro;
+    let ed = "";
+    if (dentro && esc.editais) {
+      const de = (e) => e.discs.has(d) || lig.some((l) => pega(l, e));
+      const achou = (focoDireto || viaFoco) ? foco : esc.editais.find(de);
+      ed = achou ? achou.nome : "";
     }
-  } catch (e) {}
-  return s;
+    r = { dentro, foco: dentro && (focoDireto || viaFoco), via: !direto && viaDentro, ed };
+  }
+  if (x && typeof x === "object") esc.cls.set(x, r);
+  return r;
+}
+/* o escopo de um sorteio: o pedido (opc.discs, dos testes antigos) > o das fontes > só as disciplinas das fontes */
+function fugaEscopoDe(F, o) {
+  if (o && o.amplo) return null;
+  if (o && o.discs) return { discs: o.discs };
+  return (F && F.escopo) || { discs: (F && F.discs) || new Set() };
 }
 
 /* ---------------- preferências e memória ---------------- */
@@ -466,11 +553,12 @@ function fugaDicas() {
 }
 /* todas as fontes de uma vez (a fuga lê uma vez ao abrir; "outros 5" reaproveita) */
 function fugaFontesTodas(rnd) {
-  const discs = fugaDiscsDosEditais();
+  const escopo = fugaEscopo();
   const pega = (fn) => { try { return fn() || []; } catch (e) { return []; } };
   return {
     cartoes: pega(fugaCartoes), questoes: pega(fugaQuestoes), artigos: pega(fugaArtigos), marcas: pega(fugaMarcas),
-    julgados: pega(fugaJulgados), mapa: pega(fugaMapa), prazos: pega(() => fugaPrazos(rnd)), dicas: pega(fugaDicas), discs,
+    julgados: pega(fugaJulgados), mapa: pega(fugaMapa), prazos: pega(() => fugaPrazos(rnd)), dicas: pega(fugaDicas),
+    discs: escopo.discs, escopo,
   };
 }
 
@@ -484,7 +572,8 @@ function fugaSortear(opc) {
   /* (19.194.0) "ampliar": sem o corte da disciplina de agora e dos editais (o que a pessoa pede quando o escopo secou) */
   const atual = o.amplo ? "" : fugaNorm(o.disc !== undefined ? o.disc : fugaDiscAtual());
   const F = o.fontes || fugaFontesTodas(rnd);
-  const discs = o.amplo ? new Set() : (o.discs || F.discs || new Set());
+  const esc = fugaEscopoDe(F, o);
+  fugaEscUlt = esc;
   const ativas = o.ativas || fugaPref().fontes;
   const excluir = new Set(o.excluir || []);
   const vistos = o.vistos || [];
@@ -492,9 +581,12 @@ function fugaSortear(opc) {
   const serve = (x) => {
     const d = fugaNorm(x.disciplina);
     if (atual && d && d === atual) return false;                     /* nada da disciplina de agora */
-    if (discs.size && d && !discs.has(d)) return false;              /* só os editais em andamento (quando há) */
+    if (!fugaClasse(x, esc).dentro) return false;                    /* só os editais em andamento, pelo nome ou pelo vínculo */
     return !excluir.has(fugaChave(x));
   };
+  /* (19.237.0) a prova mais próxima: o 1º, o 3º e o 5º item vêm dela quando há */
+  const temFoco = !!(esc && esc.foco);
+  const ehFoco = (x) => fugaClasse(x, esc).foco;
   /* (19.222.0) o histórico com data e o descanso (dias) */
   const hist = o.hist || fugaHistLer();
   const espaco = o.espaco != null ? o.espaco : fugaPref().espaco;
@@ -533,8 +625,14 @@ function fugaSortear(opc) {
       pos++;
       const pool = pools[tp][qual];
       if (!tipoAtivo(tp === "marca" ? "marca" : tp) || !pool.length) { seco++; continue; }
-      /* disciplina ainda não usada na rodada; sem ela, qualquer uma */
-      let k = pool.findIndex((x) => { const d = fugaNorm(x.disciplina || x.lei || ""); return !d || !usadas[d]; });
+      /* disciplina ainda não usada na rodada; sem ela, qualquer uma. Com foco, o lado da vez (foco ou não) vem antes da
+       * variedade de disciplina */
+      const livre = (x) => { const d = fugaNorm(x.disciplina || x.lei || ""); return !d || !usadas[d]; };
+      const quer = temFoco ? out.length % 2 === 0 : null;
+      const lado = (x) => quer === null || ehFoco(x) === quer;
+      let k = pool.findIndex((x) => livre(x) && lado(x));
+      if (k < 0 && quer !== null) k = pool.findIndex(lado);
+      if (k < 0) k = pool.findIndex(livre);
       if (k < 0) k = 0;
       const x = pool.splice(k, 1)[0];
       out.push(x);
@@ -604,7 +702,7 @@ function fugaPorQueVazio() {
   if (!F) { try { F = fugaFontesTodas(S.rnd || Math.random); } catch (e) { F = {}; } }
   const ativas = fugaPref().fontes;
   const atual = S.amplo ? "" : fugaNorm(S.disc);
-  const discs = S.amplo ? new Set() : (F.discs || new Set());
+  const esc = fugaEscopoDe(F, { amplo: S.amplo });
   const vistos = new Set(S.vistos || []);
   const d = { tudo: 0, desligadas: [], nDesligadas: 0, atual: 0, edital: 0, discsFora: [], vistos: 0, sobra: 0 };
   Object.keys(FUGA_FONTE_LISTAS).forEach((k) => {
@@ -615,7 +713,7 @@ function fugaPorQueVazio() {
     itens.forEach((x) => {
       const dn = fugaNorm(x.disciplina);
       if (atual && dn && dn === atual) d.atual++;
-      else if (discs.size && dn && !discs.has(dn)) { d.edital++; if (d.discsFora.indexOf(x.disciplina) < 0) d.discsFora.push(x.disciplina); }
+      else if (!fugaClasse(x, esc).dentro) { d.edital++; if (d.discsFora.indexOf(x.disciplina) < 0) d.discsFora.push(x.disciplina); }
       else if (vistos.has(fugaChave(x))) d.vistos++;
       else d.sobra++;
     });
@@ -933,8 +1031,10 @@ function fugaFonteEl(x) {
   const linha = fugaEl("div", "fuga-fonte-onde");
   linha.id = "fugaFonteOnde";
   let partes = 0;
-  const ed = fugaEditalNome(x.disciplina, x.topico);
-  if (ed) { const e = fugaEl("span", "fuga-fonte-ed", "📋 " + ed); e.title = t("fuga_fonte_ed_tip"); linha.append(e); partes++; }
+  /* (19.237.0) o item que entrou pelo vínculo mostra o edital por onde entrou */
+  let ed = fugaEditalNome(x.disciplina, x.topico), via = false;
+  if (!ed && fugaEscUlt) { const c = fugaClasse(x, fugaEscUlt); if (c.via && c.ed) { ed = c.ed; via = true; } }
+  if (ed) { const e = fugaEl("span", "fuga-fonte-ed", "📋 " + ed + (via ? " 🔗" : "")); e.title = t(via ? "fuga_fonte_ed_via_tip" : "fuga_fonte_ed_tip"); linha.append(e); partes++; }
   const dt = [x.disciplina, x.topico].filter(Boolean).join(" › ");
   if (dt) { linha.append(fugaEl("span", "fuga-fonte-top", dt)); partes++; }
   const w = x.onde || {};
