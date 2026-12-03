@@ -35,6 +35,7 @@ const CE_LIM = {
   coberturaOk: 95,     // ...E perdendo palavras (cobertura < 95%) = encolheu de verdade
   tentativas: 2,       // voltou sem melhorar tantas vezes = difícil: sai da fila
   lacunas: 3,          // mais que isto numa frase só = lacunas demais
+  frenteLei: 350,      // (19.242.0) frente de letra de lei acima disto = longa: um ponto por cartão
 };
 
 /* Os requisitos. "essencial" decide o nível; o peso só ordena (piores primeiro). */
@@ -45,9 +46,12 @@ const CE_REQ = [
   { id: "sem_artigo", essencial: false, peso: 10 },
   { id: "cloze_sem_dica", essencial: false, peso: 5 },
   { id: "lacunas_demais", essencial: false, peso: 5 },
+  /* (19.242.0) só no cartão de letra de lei: a frente com o dispositivo inteiro (700, 1.000 caracteres) é leitura, não
+   * lembrança — desejável, não essencial; entra no "Dividir cartões longos" */
+  { id: "frente_longa", essencial: false, peso: 10 },
 ];
 /* a ordem em que as faltas são listadas (a mesma de sempre, para os textos e os testes) */
-const CE_ORDEM = ["verso_curto", "sem_artigo", "sem_mais", "cloze_sem_dica", "lacunas_demais", "fonte_no_texto"];
+const CE_ORDEM = ["verso_curto", "sem_artigo", "sem_mais", "cloze_sem_dica", "lacunas_demais", "frente_longa", "fonte_no_texto"];
 
 /* Base legal = qualquer forma de citar de onde vem: artigo, § ou inciso, súmula, lei/LC/EC/MP nº,
  * emenda constitucional, decreto, CF, CTN. (Antes só valia "art." e "§": a Súmula 160/STJ e a EC nº 03/1993
@@ -65,6 +69,10 @@ function ceEhCloze(c) { return !!c && (c.kind === "cloze" || /\{\{c\d+::/.test(S
  * 281 cartões da LC 214 (lotes da lei) ficavam todos "Fraco" só por isso — e "deixar de fora os Fracos", na exportação,
  * tirava a lei inteira do pacote. Reconhece-se pela etiqueta do artigo ("214-art12", de leiEtiquetaDe) ou pela frente
  * que começa com "Art. N". */
+/* a frente sem a marcação das lacunas ({{c1::x::dica}} → x) e sem HTML: o texto que a pessoa lê */
+function ceFrenteNua(c) {
+  return String((c && c.front) || "").replace(/\{\{c\d+::([^}]*?)(?:::[^}]*)?\}\}/g, "$1").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
+}
 function ceEhLetraDeLei(c) {
   if (!ceEhCloze(c)) return false;
   const tags = Array.isArray(c.tags) ? c.tags : String(c.tags || "").split(/\s+/);
@@ -97,6 +105,7 @@ function ceChecar(id, c) {
       return { aplica: cloze && util.length > 0, ok: util.some((x) => x.dica) };
     }
     case "lacunas_demais": return { aplica: cloze && lac.length > 0, ok: lac.length <= CE_LIM.lacunas };
+    case "frente_longa": return { aplica: ceEhLetraDeLei(c), ok: ceFrenteNua(c).length <= CE_LIM.frenteLei };
     default: return { aplica: false, ok: true };
   }
 }
@@ -152,7 +161,8 @@ function ceFiltrarBusca(lista) {
 const CE_RISCO_RE = /\b(art\.?|artigo|s[úu]mula|lei|inciso)\b|§|\d{2,}|\d+\s*%|R\$|\b(19|20)\d{2}\b/i;
 const CE_ALVO = {
   fatos: (c) => CE_RISCO_RE.test(String(c.front || "") + " " + String(c.back || "") + " " + String(c.more || "")),
-  dividir: (c) => cartaoLongo(c),
+  /* (19.242.0) e o cartão de letra de lei com a frente longa (o "longo" geral olha frente + verso, e o verso da lei é curto) */
+  dividir: (c) => (ceEhLetraDeLei(c) ? ceFrenteNua(c).length > CE_LIM.frenteLei : cartaoLongo(c)),
   forma: (c) => (String(c.front || "") + " " + String(c.back || "")).replace(/\{\{c\d+::|\}\}/g, "").trim().length < 25
     || (c.kind !== "cloze" && c.kind !== "mc" && !String(c.back || "").trim())
     || (c.kind === "basic" && !/\?\s*$/.test(String(c.front || "").trim())),
@@ -282,12 +292,19 @@ function ceMontarPrompt(itens) {
   const fontes = ceFontes(itens);
   /* (19.240.0) o que você apontou nos cartões (o motivo e a observação): a IA conserta isso primeiro */
   const marcas = typeof cavBlocoPrompt === "function" ? cavBlocoPrompt(itens) : "";
+  /* (19.242.0) DIVIDIR LETRA DE LEI NÃO É DIVIDIR RESUMO. O pedido geral do "Dividir" devolve "pergunta :: resposta"
+   * reescrita (150 a 500 caracteres): na LC 214 trocaria a lacuna no texto literal por paráfrase. Lote só de cartões de
+   * lei usa o pedido próprio (literal, um inciso por cartão, lacuna curta com dica, "+ Saiba mais"); lote misturado leva,
+   * no fim, as regras de lei para as âncoras que são de lei. */
+  const ancorasLei = ceObjetivo === "dividir" ? itens.map((n, i) => (ceEhLetraDeLei(n.card) ? i + 1 : 0)).filter(Boolean) : [];
+  const soLei = !ceCurto && ancorasLei.length > 0 && ancorasLei.length === itens.length;
+  const chave = soLei ? "ce_prompt_dividir_lei" : (ceObjetivo === "completar" || CE_OBJETIVOS.indexOf(ceObjetivo) < 0 ? "ce_prompt" : "ce_prompt_" + ceObjetivo);
+  const blocoLei = ancorasLei.length && !soLei ? "\n\n" + t("ce_dividir_lei_bloco", { a: ancorasLei.map((x) => "@@ " + x).join(", ") }) : "";
   return {
     blocos,
     texto: (ceCurto
       ? t("ce_prompt_curto", { n: itens.length, trechos, objetivo: t("ce_curto_" + (CE_OBJETIVOS.indexOf(ceObjetivo) < 0 ? "completar" : ceObjetivo)) })
-      : t(ceObjetivo === "completar" || CE_OBJETIVOS.indexOf(ceObjetivo) < 0 ? "ce_prompt" : "ce_prompt_" + ceObjetivo,
-        { n: itens.length, trechos, fontes: fontes || t("ce_sem_fonte") })) + (marcas ? "\n\n" + marcas : ""),
+      : t(chave, { n: itens.length, trechos, fontes: fontes || t("ce_sem_fonte") })) + blocoLei + (marcas ? "\n\n" + marcas : ""),
   };
 }
 
@@ -598,10 +615,12 @@ function ceCalcular() {
   } else {
     let base;
     if (ceObjetivo !== "completar") {
-      const alvo = todas.filter((n) => ceServeAoObjetivo(ceObjetivo, n.card));
+      /* (19.242.0) no "Dividir", também os que VOCÊ marcou como "longo demais" no estudo */
+      const pediuDividir = (n) => ceObjetivo === "dividir" && typeof cavDe === "function" && ((cavDe(n) || {}).m || []).indexOf("longo") >= 0;
+      const alvo = todas.filter((n) => ceServeAoObjetivo(ceObjetivo, n.card) || pediuDividir(n));
       ceStats.fila = alvo.filter((n) => !n.revisado).length;
       ceStats.escondidos = alvo.length - ceStats.fila;
-      base = alvo.filter((n) => !n.revisado).sort(cePiores);
+      base = alvo.filter((n) => !n.revisado || pediuDividir(n)).sort((a, b) => ((pediuDividir(b) ? 1 : 0) - (pediuDividir(a) ? 1 : 0)) || cePiores(a, b));
     } else {
       /* (19.240.0) os que VOCÊ marcou no estudo e os que você erra muito (sanguessuga) entram e vêm primeiro, mesmo
        * que a regra os ache bons e mesmo já trabalhados: a marca é sua, e só sai quando o cartão for melhorado */
@@ -1106,7 +1125,8 @@ if (typeof document !== "undefined" && $("btnCartElevar")) {
  *    melhorado o cartão, a marca sai.
  * ===================================================================== */
 const CAV_CH = "eac_cartao_avaliacao";
-const CAV_MOTIVOS = ["errado", "confuso", "incompleto", "lacuna", "inutil"];
+/* (19.242.0) "longo" — longo demais: vai para o "Dividir cartões longos" */
+const CAV_MOTIVOS = ["errado", "confuso", "incompleto", "lacuna", "longo", "inutil"];
 function cavLer() {
   try { const o = JSON.parse(localStorage.getItem(CAV_CH) || "{}"); return o && typeof o === "object" && !Array.isArray(o) ? o : {}; } catch (e) { return {}; }
 }

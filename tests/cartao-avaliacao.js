@@ -85,6 +85,35 @@ async function testes() {
   a.ceAplicarLote([{ nota: fila[0], depois: "Qual é a base de cálculo do IBS? :: " + RICO + " (corrigido) :: tag_a\n+ Saiba mais — conferido." }]);
   ok(!a.cavDe(fila[0]) && a.cavTotal() === 0, "A6b melhorado, a marca sai");
 
+  /* A8 (19.242.0): O CARTÃO DE LEI LONGO e o "Dividir" próprio para letra de lei */
+  {
+    const TL = "Lei Complementar nº 214/2025";
+    const chL = a.matChave(D, TL);
+    a.matGravar(chL, "resumo", { disciplina: D, topico: TL, concurso: "SEFAZ" });
+    const longo = "Art. 12, § 1º O valor da operação compreende o valor integral cobrado pelo fornecedor a qualquer título, inclusive os valores correspondentes a: I - acréscimos decorrentes de ajuste do valor da operação; II - juros, multas, acréscimos e encargos; III - descontos concedidos {{c1::sob condição::sob condição ou sem condição?}}; IV - valor do transporte cobrado como parte do valor da operação, no transporte efetuado pelo próprio fornecedor ou no transporte por sua conta e ordem; V - tributos e preços públicos.";
+    const curto = "Art. 13. O valor da operação {{c1::será arbitrado::será ou poderá ser?}} pela administração tributária.";
+    a.matGravarCartoes(chL, [longo + " :: O que integra o valor da operação :: 214-art12", "+ Saiba mais — a regra geral.", "", curto + " :: Arbitramento :: 214-art13", "+ Saiba mais — quando não há documentos."].join("\n"), { disciplina: D, topico: TL });
+    const doL = a.cqLerBiblioteca().filter((x) => x.chave === chL);
+    const nL = doL.find((x) => /Art\. 12/.test(x.card.front)), nC = doL.find((x) => /Art\. 13/.test(x.card.front));
+    const avL = a.ceAvaliar(nL.card);
+    ok(avL.falhas.indexOf("frente_longa") >= 0 && avL.nivel === "medio" && a.ceAvaliar(nC.card).falhas.indexOf("frente_longa") < 0,
+      "A8 o cartão de lei com a frente longa aponta 'frente longa' (desejável: fica Quase lá); o curto não: " + JSON.stringify({ f: avL.falhas, n: avL.nivel }));
+    ok(a.ceServeAoObjetivo("dividir", nL.card) && !a.ceServeAoObjetivo("dividir", nC.card), "A8a o longo entra no 'Dividir cartões longos'; o curto não");
+    a.ceAbrir({ objetivo: "dividir" });
+    const filaD = a.ceNotasAtual();
+    ok(filaD.some((x) => x.chave === chL && /Art\. 12/.test(x.card.front)) && !filaD.some((x) => /Art\. 13/.test(x.card.front)), "A8b o 'Dividir' acha o cartão de lei longo sozinho: " + filaD.length);
+    const pr = a.ceMontarPrompt([filaD.find((x) => /Art\. 12/.test(x.card.front))]).texto;
+    ok(/LETRA DE LEI/.test(pr) && /LITERAL/.test(pr) && /Não transforme em pergunta e resposta/.test(pr) && !/pergunta clara \(até 200 caracteres\)/.test(pr),
+      "A8c o pedido para dividir letra de lei mantém o texto literal e a lacuna (não vira pergunta e resposta)");
+    const misto = a.ceMontarPrompt([filaD.find((x) => /Art\. 12/.test(x.card.front)), { card: a.parseText("Pergunta longa de resumo? :: " + "x".repeat(900) + " :: tag_a").cards[0], chave: ch, disciplina: D, topico: T }]).texto;
+    ok(/CARTÕES DE LETRA DE LEI \(@@ 1\)/.test(misto) && /pergunta clara/.test(misto), "A8d lote misturado: o pedido geral, com as regras de lei para a âncora que é de lei");
+    /* o motivo "longo demais" leva o cartão curto ao Dividir */
+    a.cavMarcar(nC, ["longo"], "");
+    a.ceAbrir({ objetivo: "dividir" });
+    ok(a.ceNotasAtual().some((x) => /Art\. 13/.test(x.card.front)) && /Art\. 13/.test(a.ceNotasAtual()[0].card.front), "A8e marcado 'longo demais' no estudo, o cartão entra no Dividir e vem primeiro");
+    a.cavTirar(nC);
+  }
+
   /* A7 */
   a.cavMarcar(todas[1], ["inutil"], "");
   const bk = a.montarBackup();
