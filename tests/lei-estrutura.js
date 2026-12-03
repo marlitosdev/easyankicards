@@ -433,6 +433,16 @@ async function testes() {
     /* sem fecho no fim, nada muda: um artigo com nome em maiúsculas no meio continua inteiro */
     const sem = api.leiEstruturaLei(["Art. 1º O órgão é a SECRETARIA DA FAZENDA.", "Art. 2º Texto final do artigo."].join(NL));
     ok(sem.artigos.length === 2 && /Texto final do artigo/.test(sem.artigos[1].texto), "G18i lei sem bloco de assinatura continua igual");
+    /* (19.238.1) a LC 214 do Planalto: o fecho seguido de 9 nomes (um de 7 partes) e da nota do DOU */
+    const pl = ["Art. 543. Ficam revogados os artigos.", "Art. 544. Esta Lei Complementar entra em vigor na data de sua publicação, produzindo efeitos:",
+      "I - a partir de 1º de janeiro de 2026, em relação aos demais dispositivos.",
+      "Brasília, 16 de janeiro de 2025; 204o da Independência e 137o da República.", "FULANO DE TAL DA SILVA", "Beltrano Pereira Souza", "Ciclano Alves",
+      "Joana Maria Pereira", "Paulo Roberto Gomes Filho", "Ana Beatriz Joana da Costa Ramos de Lima", "Pedro Henrique Araújo Neto", "Lúcia Helena Prado Lima", "João dos Santos e Souza",
+      "Este texto não substitui o publicado no DOU de 16.1.2025 - Edição extra"].join(NL);
+    const ep = api.leiEstruturaLei(pl);
+    const a544 = ep.artigos.find((a) => a.num === "544");
+    ok(a544 && !/Brasília|FULANO|Beltrano|Ramos de Lima|DOU/.test(a544.texto) && !(api.leiDiagnosticarLei(pl).itens || []).some((x) => x.tipo === "titulo_no_artigo"),
+      "G18j o fecho do Planalto com nove nomes (um de 7 partes) fica fora do último artigo: " + (a544 && a544.texto.slice(-80)));
     ok(rots.indexOf("SUBTÍTULO II — DO IPTU") >= 0 && rots.indexOf("CAPÍTULO V — DA BASE DE CÁLCULO") >= 0 && rots.length === 3, "G18g palavra grudada no número é divisão ('CAPÍTULOV'), e 'Livro de…' continua texto: " + rots.join(" | "));
   }
 

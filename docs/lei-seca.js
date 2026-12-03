@@ -91,10 +91,14 @@ const LEI_RE_ASSIN = [
   new RegExp("^" + LEI_CARGO_ASSIN + "\\b[^.;:]{0,70}$", "i"),                      /* "Prefeito", "Procurador Geral do Município" */
   new RegExp("^[A-ZÀ-ÚÇ'´ .-]{3,70}\\s+" + LEI_CARGO_ASSIN + "\\b[^.;:]{0,70}$"),  /* "ANDREA RIBEIRO LIMA Secretária da Fazenda" */
   /^[A-ZÀ-ÚÇ'´ .-]{2,70}$/,                                                          /* "RODRIGO PINHEIRO", "DOS" */
-  /^[A-Z][a-zà-ú]+(?:\s+(?:d[aeo]s?|[A-ZÀ-Ú][a-zà-ú]+)){1,5}$/,                      /* "Rodrigo Pinheiro" */
+  /* "Rodrigo Pinheiro"; (19.238.1) até 9 partes e o "e" entre sobrenomes: um dos nomes que assinam a LC 214 tem 7
+   * partes ("Ana Beatriz Joana da Costa Ramos de Lima", no teste) — e, com o limite de 6, a leitura do bloco parava nela e o fecho inteiro
+   * ("Brasília…", o presidente, os ministros) ficava dentro do art. 544 */
+  /^[A-Z][a-zà-ú]+(?:\s+(?:d[aeo]s?|e|[A-ZÀ-Ú][a-zà-ú]+)){1,8}$/,
   /Assinado de forma|^digital(?:\s+por)?\b|^por\s+[A-ZÀ-Ú]{2}|Dados:\s*\d{4}[./-]\d{2}[./-]\d{2}|^\d{1,2}:\d{2}:\d{2}\s*[-+]\d{2}'?\d{2}'?$/i,
   /^[A-ZÀ-ÚÇ ]+:\s*\d{3,}/,                                                          /* "NOME:00000000000 Dados: …" (o selo) */
   /^[\d\s]{1,15}$/, /^[A-ZÀ-Ú0-9]{2,24}$/,                                           /* pedaços do selo ("440", "47R24O40DRIGO") */
+  /^[*_\-–—=.\s]{1,20}$/,                                                            /* (19.238.1) o "*" solto no fim da página do Planalto (LC 227) */
   /^(?:Pal[áa]cio|Gabinete)\b.{0,160}$/i,
   /^(?:Registre-se|Publique-se|Cumpra-se)/i,
   /autoria|Poder Executivo|n[ãa]o substitui o (?:original|publicado)|Leis\.org|^https?:/i,
@@ -470,8 +474,14 @@ function leiLerLei(texto, opc) {
       /* Depois de uma NOTA de alteração o nome pode ser mais longo (o Planalto escreve "Seção V /
        * (Redação dada pela EC 92/2016) / Do Tribunal Superior do Trabalho, dos Tribunais Regionais do
        * Trabalho e dos Juízes do Trabalho"): a linha de nome aceita mais caracteres nesse caso */
+      /* (19.238.1) O NOME LONGO: "DAS COMPETÊNCIAS DO CGIBS E DAS DIRETRIZES PARA A COORDENAÇÃO DA FISCALIZAÇÃO E DA
+       * COBRANÇA DO IBS" (LC 227), "Do Regime Tributário para Incentivo à Modernização e à Ampliação da Estrutura
+       * Portuária (Reporto)" (LC 214) passam de 90 caracteres: ficavam fora da leitura e a divisão "sem nome" (24 na LC
+       * 214). Começa como nome ("Do", "Das", "Disposições") e não termina como frase: é o nome, até 400 (o Título I do Livro III
+       * da LC 214 tem 285). */
+      const nomeLongo = cru.length <= 400 && /^(?:D[OA]S?|DISPOSI[ÇC][ÕO]ES)\s/i.test(cru) && !/[.;:]\s*$/.test(cru);
       const limite = divisao && divisao.nota ? 160 : 90;
-      if (!leiCasarArtigo(linha) && cru.length <= limite && divisao && aguardaNome) {
+      if (!leiCasarArtigo(linha) && (cru.length <= limite || nomeLongo) && divisao && aguardaNome) {
         const n = leiNomeDaDivisao(cru);
         aplicarNome(divisao, n, i + 1, linha);
         /* a linha trouxe SÓ a nota (o nome vem na seguinte): continua esperando o nome */
@@ -3929,6 +3939,10 @@ function leiConferirArvore(texto, arts) {
   /* o corpo já vem sem o "Art. N"; sai só o sufixo de letra que sobrar ("-A.") — não a primeira letra do texto ("Um.") */
   const vazios = A.filter((a) => !a.revogacao && !/[A-Za-zÀ-ú]{2}/.test(String(a.corpo || "").replace(/^\s*[-–—]\s*[A-Z](?![A-Za-zÀ-ú])[.\s:–—-]*/, "")));
   if (vazios.length) out.push({ gravidade: "aviso", tipo: "artigo_vazio", n: vazios.length, lista: vazios.slice(0, 8).map((a) => a.numCru || a.num), linha: vazios[0].linha });
+  /* (19.238.1) o que está ENTRE ASPAS é de outra lei: os §§ citados com "......" no lugar dos que não mudam (o § 1º e
+   * depois o § 5º), o TÍTULO I da LC 214 citado no meio da LC 227 — não são saltos nem divisões fora de ordem desta lei */
+  let citadas = new Set();
+  try { citadas = leiLerCitacoes(String(texto || "").split("\n")).citadas; } catch (e) { citadas = new Set(); }
   /* dentro de cada artigo: § e incisos e alíneas em sequência */
   const probs = [];
   A.forEach((a) => {
@@ -3937,6 +3951,7 @@ function leiConferirArvore(texto, arts) {
     const nota = (tipo, rot, de, para, k) => probs.push({ tipo, art: a.numCru || a.num, rot, de, para, linha: a.linha + k });
     L.forEach((x, k) => {
       if (/^\s*\(/.test(x)) return;                                  /* nota de redação */
+      if (citadas.has(a.linha + k)) return;
       let m = x.match(LEI_RE_PARAGRAFO_DISP);
       if (m && k > 0) {
         if (!m[2]) { const v = Number(m[1]); if (v === par) nota("repetido", "§", par, v, k); else if (v > par + 1 && par > 0) nota("salto", "§", par, v, k); if (v > par) par = v; }
@@ -3974,7 +3989,7 @@ function leiConferirArvore(texto, arts) {
   const ultimo = {};
   const divs = [];
   String(texto || "").split("\n").forEach((x, i) => {
-    if (leiCasarArtigo(x)) return;
+    if (leiCasarArtigo(x) || citadas.has(i + 1)) return;
     const m = x.match(LEI_RE_DIVISAO);
     if (!m) return;
     const tipo = leiTipoDivisao(m[1]).replace(/-/g, "");
@@ -4027,8 +4042,21 @@ function leiComoVaiFicar(texto, anexos, artsProntos) {
   /* GRAVE só no exagero (o Art. 523 da LC 15/2009 com o Anexo VI inteiro dentro: 160 mil); entre um e outro é AVISO —
    * o Art. 518 da mesma lei tem 16 mil de verdade (a tabela de multas é dele) */
   const limiteGrave = Math.max(40000, mediana * 30);
+  /* (19.238.1) O TAMANHO QUE CONTA É O DO TEXTO PRÓPRIO. O art. 174 da LC 227 "passa a vigorar com as seguintes
+   * alterações" e cita dezenas de artigos e dois anexos da LC 214: 169 mil caracteres, quase todos entre aspas — e a
+   * revisão dizia "GRAVE: quase sempre é tabela ou anexo que não foi separado". O que está citado é da outra lei e é do
+   * artigo mesmo; só o que sobra fora das aspas pode ser a tabela esquecida. */
+  const proprio = (a) => {
+    const L = String(a.texto || "").split("\n");
+    let rs = [];
+    try { rs = leiRegioesCitadas(L); } catch (e) { rs = []; }
+    if (!rs.length) return L.join("\n").length;
+    const fora = {};
+    rs.forEach((r) => { for (let k = r.ini; k <= r.fim; k++) fora[k] = true; });
+    return L.filter((x, k) => !fora[k]).join("\n").length;
+  };
   arts.forEach((a) => {
-    const n = String(a.texto || "").length;
+    const n = proprio(a);
     if (n > limiteGrave) conferir.push({ gravidade: "grave", tipo: "gigante", num: a.num, n });
     else if (n > limite) conferir.push({ gravidade: "aviso", tipo: "longo", num: a.num, n });
   });
@@ -4142,9 +4170,14 @@ function leiDiagnosticarLei(texto, opc) {
     return ach;
   };
 
+  /* (19.238.1) o que está ENTRE ASPAS é de outra lei: o "TÍTULO ÚNICO" que a LC 227 acrescenta à Lei 1.079, os
+   * capítulos da LC 214 citados no art. 174 — não são títulos esquecidos dentro do artigo desta lei */
+  let citadas = new Set();
+  try { citadas = leiLerCitacoes(String(texto || "").split("\n")).citadas; } catch (e) { citadas = new Set(); }
   arts.forEach((a, i) => {
     a.texto.split("\n").forEach((s, k) => {
       if (k === 0 || !s.trim() || !LEI_RE_TITULO_SOLTO.test(s) || leiLerRotulo(s.trim())) return;
+      if (citadas.has(a.linha + k)) return;
       itens.push({ tipo: "titulo_no_artigo", gravidade: "aviso", num: a.num, numCru: a.numCru,
         indice: a.indice, linha: a.linha + k, linhaFim: a.linha + k, texto: s.trim().slice(0, 70) });
     });
@@ -4451,7 +4484,10 @@ function leiPareceAlteradora(texto) {
  * seguinte Capítulo II-B" no Código Penal e a citação abre com “CAPÍTULO II-B. Sem reconhecê-la, os Arts. 337-E a 337-P
  * viravam artigos da própria lei (a numeração "voltava" do 337-P para o 179) e as penas iguais deles, cabeçalho de página.
  * Só com a ASPA na frente: "CAPÍTULO II" sem aspas é divisão da própria lei. */
-const LEI_RE_ABRE_CITACAO = /^\s*[“"«]\s*(?:Art(?:\.|igo)?\s*\d|(?:CAP[ÍI]TULO|T[ÍI]TULO|SUB-?T[ÍI]TULO|LIVRO|PARTE|SUBSE[ÇC][ÃA]O|SE[ÇC][ÃA]O)\s+[IVXLCDM\d]+\b)/i;
+/* (19.238.1) a LC 227/2026: “PARTE QUINTA / TÍTULO ÚNICO / CAPÍTULO ÚNICO (a Lei 1.079 ganha uma Parte inteira) e “ANEXO
+ * VII / “ANEXO XX (os anexos da LC 214 em nova redação). O número por extenso e o ANEXO não abriam a citação: os Arts.
+ * 79-A e 79-B da Lei 1.079 viravam artigos da LC 227, e duas tabelas citadas eram oferecidas como anexos dela. */
+const LEI_RE_ABRE_CITACAO = /^\s*[“"«]\s*(?:Art(?:\.|igo)?\s*\d|(?:CAP[ÍI]TULO|T[ÍI]TULO|SUB-?T[ÍI]TULO|LIVRO|PARTE|SUBSE[ÇC][ÃA]O|SE[ÇC][ÃA]O|ANEXO)\s+(?:[IVXLCDM\d]+|[ÚU]NIC[OA]|PRIMEIR[OA]|SEGUND[OA]|TERCEIR[OA]|QUART[OA]|QUINT[OA]|SEXT[OA]|S[ÉE]TIM[OA]|OITAV[OA]|NON[OA]|D[ÉE]CIM[OA])(?![A-Za-zÀ-ú]))/i;
 /* fecha com aspas, a marca (NR)/(AC)/(VETADO) e — no Planalto — notas editoriais depois dela: "” (NR)   (Vide Lei nº 227)" */
 const LEI_RE_NOTA_DEPOIS = "(?:\\s*\\((?:Vide|Vig[êe]ncia|Regulamento|Produ[çc][ãa]o|Reda[çc][ãa]o|Inclu[ií]d|Revogad)[^)]*\\))*";
 const LEI_RE_FECHA_CITACAO = new RegExp("[”\"»]\\s*(?:\\((?:NR|AC|VETADO)\\))?" + LEI_RE_NOTA_DEPOIS + "\\s*\\.?\\s*$");
@@ -4489,6 +4525,22 @@ function leiRegioesCitadas(linhas) {
   for (let i = 0; i < linhas.length; i++) {
     const s = linhas[i];
     if (ini < 0) {
+      /* (19.238.1) A ASPA DE ABRIR QUE FALTOU. No Planalto, o “Art. 493-A” da LC 214 citado no art. 174 da LC 227 veio
+       * sem a aspa de abrir — só com a de fechar ("…qualquer das partes.”"). Fecho órfão logo depois de uma citação, com
+       * um "Art." sem aspa colado nela e nenhum outro "Art." até o fecho: é o mesmo bloco de alteração, a citação
+       * começa no "Art.". Sem isto, o 493-A virava um artigo da própria lei (entre o 174 e o 175). */
+      if (regioes.length && leiLinhaFechaCitacao(s) && !LEI_RE_ABRE_CITACAO.test(s)) {
+        const ant = regioes[regioes.length - 1];
+        let k = ant.fim + 1;
+        while (k < i && !String(linhas[k] || "").trim()) k++;
+        const ehArt = (x) => /^\s*Art(?:\.|igo)?\s*\d/i.test(String(x || ""));
+        let outro = false;
+        for (let j = k + 1; j < i && !outro; j++) outro = ehArt(linhas[j]) || LEI_RE_INTRO_ALTERACAO.test(linhas[j]) || LEI_RE_VIGENCIA_PROPRIA.test(linhas[j]);
+        if (k <= i && ehArt(linhas[k]) && !outro && !LEI_RE_INTRO_ALTERACAO.test(linhas[k]) && !LEI_RE_VIGENCIA_PROPRIA.test(linhas[k])) {
+          regioes.push({ ini: k, fim: i, marca: leiMarcaDoFecho(s), semAbre: true });
+          continue;
+        }
+      }
       if (!LEI_RE_ABRE_CITACAO.test(s)) continue;
       if (leiLinhaCitacaoInteira(s)) regioes.push({ ini: i, fim: i, marca: leiMarcaDoFecho(s) });
       else ini = i;
