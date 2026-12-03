@@ -207,6 +207,16 @@ function resumirBackup(dados) {
   const progTodos = lista.reduce((a, x) => a + Object.keys(x.progresso || {}).length, 0);
   return {
     cartoes: conta(c.eac_texto, /^[^\n#].*::/gm),
+    /* (19.239.1) OS CARTÕES SALVOS NOS TÓPICOS. "cartoes" conta só a BANCADA (o rascunho): o acervo de verdade — os
+     * cartões gravados em cada tópico do material — não era contado, e uma perda ali não pausava o backup automático */
+    cartoesTopicos: (() => {
+      let o = {};
+      try { o = JSON.parse(m.eac_resumos || "{}") || {}; } catch (x) { o = {}; }
+      return Object.keys(o).reduce((soma, k) => {
+        const v = (o[k] || {}).cartoes;
+        return soma + conta(Array.isArray(v) ? v.join("\n") : String(v || ""), /^[^\n#].*::/gm);
+      }, 0);
+    })(),
     bandeja: jsonN(c.eac_recortes),
     editais: lista.length,
     disciplinas: conta(textoTodos, /^\s*@/gm),
@@ -268,7 +278,7 @@ function bkComRegistro(bk) {
  * de perguntar "substituir?" — sem isto o usuário decide no escuro. */
 /* o nome de cada linha da conferência (também usado pelo backup automático para dizer o que encolheu) */
 const BK_ROTULOS = {
-  cartoes: "cartões", bandeja: "cartões na bandeja",
+  cartoes: "cartões na bancada", cartoesTopicos: "cartões salvos nos tópicos", bandeja: "cartões na bandeja",
   editais: "editais cadastrados",
   disciplinas: "disciplinas", topicos: "tópicos do edital",
   progresso: "tópicos marcados", diario: "registros de estudo",

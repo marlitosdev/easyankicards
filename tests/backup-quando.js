@@ -411,7 +411,7 @@ async function testes() {
     const linha = (rot) => linhas.filter((r) => (r.children[0] || {}).textContent === rot)[0];
     const cel = (r) => r.children[3];
     const texto = (c) => String(c.textContent || "");
-    const perde = linha("cartões"), ganha = linha("questões"), igual = linha("julgados");
+    const perde = linha("cartões na bancada"), ganha = linha("questões"), igual = linha("julgados");
     ok(perde && ganha && igual, "D-pre a tabela nao trouxe as tres linhas do cenario: "
        + linhas.map((r) => r.children[0].textContent).join(", "));
 

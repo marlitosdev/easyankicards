@@ -128,7 +128,13 @@ function bkaEncolheu(antes, novo) {
   const out = [];
   Object.keys(BK_ROTULOS).forEach((k) => {
     const de = Number(A[k]) || 0, para = Number(N[k]) || 0;
-    if (de > 0 && para < de && (para === 0 || de - para >= Math.max(5, Math.ceil(de * 0.2)))) out.push({ chave: k, rotulo: BK_ROTULOS[k], de, para });
+    if (!(de > 0 && para < de && (para === 0 || de - para >= Math.max(5, Math.ceil(de * 0.2))))) return;
+    /* (19.239.1) A BANCADA É RASCUNHO. Nos lotes de uma lei ela se esvazia a cada lote salvo (24 → 0), e o automático
+     * pausava no meio da sessão (02/12, 23:27) — com os 24 cartões salvos no tópico. A bancada esvaziar só conta quando
+     * os cartões salvos nos tópicos também caíram (ou quando a cópia de antes não sabia quantos eram, é rascunho: não
+     * pausa). A perda no acervo de verdade é vigiada pela linha "cartões salvos nos tópicos", com a regra de sempre. */
+    if (k === "cartoes" && N.cartoesTopicos != null && (A.cartoesTopicos == null || Number(N.cartoesTopicos) >= Number(A.cartoesTopicos))) return;
+    out.push({ chave: k, rotulo: BK_ROTULOS[k], de, para });
   });
   return out;
 }
