@@ -29,7 +29,7 @@
  *     automática de que todo $("id") existe no index.html.
  */
 
-const VERSAO = "19.239.1";
+const VERSAO = "19.239.2";
 const $ = (id) => document.getElementById(id);
 let ultimoResult = null;
 let previewTimer = null;
@@ -1055,6 +1055,19 @@ function setTituloGeral(v) {
   }
 }
 function tituloCartao() { return tituloGeral(); }   // usado na exportação
+/* (19.239.2) O TÍTULO QUE O CARTÃO SEM TÍTULO PRÓPRIO HERDA NA TELA.
+ * O título geral é um valor só, guardado (eac_titulo), do tempo em que a bancada fazia um baralho por vez: ele ficou
+ * "Legislação Tributária Caruaru-CTM" e passou a aparecer no topo dos cartões da LC 214 — na bancada, na prévia da
+ * Biblioteca e no estudo. Agora o cartão herda o nome do TÓPICO dele: quem chama diz qual (opc.tituloPadrao); a bancada
+ * apontada para um tópico usa o tópico (ou o ramo) do alvo; só a bancada sem tópico usa o título geral. A exportação
+ * continua com o título do painel de exportar, que aparece no campo e no exemplo antes de gerar o pacote. */
+function tituloHerdado(opc) {
+  if (opc && opc.tituloPadrao !== undefined) return { t: String(opc.tituloPadrao || "").trim(), de: "topico" };
+  try {
+    if (typeof bancAlvo !== "undefined" && bancAlvo && bancAlvo.topico) return { t: String((bancAlvo.ramo && bancAlvo.ramo.nome) || bancAlvo.topico).trim(), de: "topico" };
+  } catch (e) {}
+  return { t: tituloGeral(), de: "geral" };
+}
 
 /* ------------------- lacunas cloze por seleção ---------------------- */
 
@@ -2104,7 +2117,8 @@ function renderCartaoEstilizado(div, c, mostrarResposta, opc) {
   wrap.style.cssText = "background:" + p.fundo + ";padding:10px;border-radius:10px;color:" + p.texto + ";max-width:100%;overflow-wrap:anywhere;box-sizing:border-box";
   const sombra = "box-shadow:1px 2px 4px rgba(0,0,0,.3);";
   const proprio = (c.titulo || "").trim();
-  const geral = tituloGeral();
+  const herda = tituloHerdado(opc);
+  const geral = herda.t;
   const deckNome = proprio || geral;
 
   /* no estudo, cabeçalho só se ele EXISTE: um retângulo azul escrito
@@ -2125,7 +2139,7 @@ function renderCartaoEstilizado(div, c, mostrarResposta, opc) {
   if (!oEst) {
     const badge = document.createElement("div");
     if (proprio) { badge.className = "card-badge-titulo card-badge-own"; badge.textContent = "● " + t("card_own_title"); }
-    else if (geral) { badge.className = "card-badge-titulo card-badge-gen"; badge.textContent = "● " + t("card_using_general", { t: geral }); }
+    else if (geral) { badge.className = "card-badge-titulo card-badge-gen"; badge.textContent = "● " + t(herda.de === "topico" ? "card_using_topic" : "card_using_general", { t: geral }); }
     else { badge.className = "card-badge-titulo card-badge-none"; badge.textContent = "● " + t("card_using_general_none"); }
     wrap.append(badge);
   }

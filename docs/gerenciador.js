@@ -1373,7 +1373,7 @@ function gerPintarPrevia() {
   $("gerEditorCx").hidden = !(n && gerEditando);
   $("gerPreAcoes").hidden = !n;
   if (!n) { cx.append(gerEl("p", "nota", t("ger_previa_vazia"))); return; }
-  try { renderCartaoEstilizado(cx, n.card, true, { estudo: false }); } catch (e) { cx.append(gerEl("pre", "", cardToLine(n.card))); }
+  try { renderCartaoEstilizado(cx, n.card, true, { estudo: false, tituloPadrao: n.topico || "" }); } catch (e) { cx.append(gerEl("pre", "", cardToLine(n.card))); }
   /* as citações de lei do cartão viram links, como no resumo (v18.27.0) */
   if (typeof citLigarEm === "function" && typeof estcCitBase === "function") {
     const base = estcCitBase(n);

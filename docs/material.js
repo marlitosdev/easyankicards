@@ -6020,7 +6020,7 @@ function mcEstPintar() {
   /* CONFERIR mostra o cartão como AUTOR (título, selo, etiquetas);
    * ESTUDAR mostra como ALUNO. É a mesma função, com o que é de autoria
    * desligado. */
-  try { renderCartaoEstilizado(div, c, mcEstMostra, { estudo: !mcEstDeOnde }); }
+  try { renderCartaoEstilizado(div, c, mcEstMostra, { estudo: !mcEstDeOnde, tituloPadrao: (matAtual && matAtual.topico) || "" }); }
   catch (e) {
     div.textContent = String(c.front || "") + (mcEstMostra ? "\n" + String(c.back || "") : "");
   }
