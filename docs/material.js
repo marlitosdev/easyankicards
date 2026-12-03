@@ -4207,8 +4207,10 @@ function matAbrirFicha(x, opc) {
   }
   /* (19.112.0) sem ramo pedido (o Material de estudo, a agenda sem "ramo da vez"), a ficha volta no último escolhido
    * NESTE tópico — quem pede um ramo (o chip do Domínio, o "▶ Estudar" com a vez) continua mandando */
-  let pedido = matFichaOpc.ramo;
-  if (pedido === undefined || pedido === null) { const lem = matFichaRamoLembrado(x.chave); if (lem !== null) pedido = lem; }
+  /* (19.243.0) SEM RAMO PEDIDO, A FICHA ABRE NO TÓPICO INTEIRO. Voltar no último ramo escolhido (19.112.0) fazia a ficha
+   * da LC 214 abrir em «LIVRO I» com "nenhum cartão ainda neste ramo" — e os 281 do tópico pareciam não existir. Quem pede
+   * um ramo (o chip do Domínio, o "▶ Estudar" com a vez) continua mandando. */
+  const pedido = matFichaOpc.ramo;
   matFichaEscopo = pedido && matFichaOpc.ramos.some((r) => r.id === pedido) ? pedido : "";
   const esc = $("matFichaEscopo");
   if (esc) { esc.scrollTop = 0; esc.scrollLeft = 0; }
@@ -4428,6 +4430,15 @@ function matPintarFicha() {
     if (info) { const sp = document.createElement("span"); sp.className = "nota"; sp.textContent = info; cab.append(sp); }
     /* no tópico inteiro, o caminho para o ramo dito com todas as letras */
     if (!ramo) { const dc = document.createElement("span"); dc.className = "mat-ficha-dica-ramo"; dc.textContent = t("mat_ficha_dica_ramo"); cab.append(dc); }
+    /* (19.243.0) NUM RAMO, O FILTRO DITO E A VOLTA À MÃO: "só este ramo" e "↩ ver o tópico inteiro" — sem isto, o ramo
+     * escolhido parecia o tópico, e o que é do tópico ("281 cartões") parecia não existir */
+    if (ramo) {
+      const so = document.createElement("span"); so.className = "mat-ficha-so-ramo"; so.textContent = t("mat_ficha_so_ramo");
+      const volta = document.createElement("button"); volta.type = "button"; volta.className = "btn-min"; volta.id = "btnMatFichaTopico";
+      volta.textContent = t("mat_ficha_ver_topico"); volta.title = t("mat_ficha_ver_topico_tip");
+      volta.onclick = () => matFichaEscolher("");
+      cab.append(so, volta);
+    }
     const feitoR = o.aposRegistro ? ramos.find((r) => r.id === o.aposRegistro) : null;
     if (feitoR && ramo) {
       const av = document.createElement("div");
@@ -4528,7 +4539,12 @@ function matPintarFicha() {
       nR ? t("mat_ficha_cartoes_ramo", { n: nR, t: inf.nCart }) : (inf.nCart ? t("mat_ficha_falta_ramo", { t: inf.nCart }) : t("mat_ficha_falta")),
       nR ? [botao(t("mat_ficha_estudar"), "btn-min mat-slot slot-cartoes", () => estcEstudarTopico(x.disciplina, x.topico), t("mat_ver_cartoes_ajuda", { n: nR, tp: x.topico })),
         botao(t("mat_ficha_criar_cartoes"), "btn-min", () => bancAlvoDefinir(x.disciplina, x.topico, { ramo: { id: ramo.id, nome: ramo.nome } }), t("ed_crt_novo", { n: x.topico }))].concat(extrasCartoes())
-        : [botao(t("mat_ficha_criar_cartoes"), "btn-min", () => bancAlvoDefinir(x.disciplina, x.topico, { ramo: { id: ramo.id, nome: ramo.nome } }), t("ed_crt_novo", { n: x.topico }))].concat(extrasCartoes()));
+        : (inf.nCart ? [(() => {
+          /* (19.243.0) o ramo sem cartão, o tópico com: o caminho até os do tópico, no mesmo lugar (não fecha a ficha) */
+          const b = document.createElement("button"); b.type = "button"; b.className = "btn-min btn-min-ok"; b.id = "btnMatFichaVerCartoesTopico";
+          b.textContent = t("mat_ficha_ver_cartoes_topico", { n: inf.nCart }); b.onclick = () => matFichaEscolher("");
+          return b;
+        })()] : []).concat([botao(t("mat_ficha_criar_cartoes"), "btn-min", () => bancAlvoDefinir(x.disciplina, x.topico, { ramo: { id: ramo.id, nome: ramo.nome } }), t("ed_crt_novo", { n: x.topico }))]).concat(extrasCartoes()));
   } else {
     item("cartoes", t("mat_aba_cartoes"), inf.nCart > 0,
       inf.nCart ? t("mat_n_cartoes", { n: inf.nCart }) : t("mat_ficha_falta"),

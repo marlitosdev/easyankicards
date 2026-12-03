@@ -3809,8 +3809,10 @@ async function testes() {
        "T1c2 registrar pela ficha abre o registro JA com o ramo escolhido (Contratos, que nao e' o da vez): " + a.$("regTitulo").textContent);
     a.$("dlgRegistro").close();
     esc && a.edAbrirFicha("Licitações", "Lei 14.133", { ramos: it().ramos, item: it(), editalId: ed.id });
-    ok(a.matFichaEscopoAtual() === "contratos" && a.matFichaRamoLembrado(chave) === "contratos",
-       "T1c3 (19.112.0) aberta sem ramo pedido, a ficha volta no ultimo escolhido neste topico (Contratos): " + a.matFichaEscopoAtual());
+    /* (19.243.0) a regra mudou: sem ramo pedido, a ficha abre no TÓPICO INTEIRO (o último ramo continua anotado, mas não
+     * manda mais na abertura — abrir em «LIVRO I» com "nenhum cartão neste ramo" escondia os 281 do tópico) */
+    ok(a.matFichaEscopoAtual() === "" && a.matFichaRamoLembrado(chave) === "contratos",
+       "T1c3 (19.243.0) aberta sem ramo pedido, a ficha abre no topico inteiro (o ultimo ramo so' fica anotado): " + a.matFichaEscopoAtual());
     a.matFichaEscolher("");
     ok(rod().some((b) => b.textContent === "Registrar estudo") && a.matFichaRamoLembrado(chave) === "", "T1c3b no topico inteiro, 'Registrar estudo' (sem ramo) — e o topico inteiro tambem fica lembrado");
 
@@ -4682,6 +4684,30 @@ async function testes() {
     a.matAbrirFicha({ disciplina: D, topico: T, chave }, { ramos: rs });
     ok(a.$("btnMatFichaDistribuir") && /Distribuir/.test(a.$("btnMatFichaDistribuir").textContent), "B14 a ficha mostra 'Distribuir N cartões pelos ramos'");
     ok(/📂 Pasta na Biblioteca/.test(a.$("matFichaLista").textContent), "B14a ao lado de 'Criar cartões', o atalho para a pasta do tópico na Biblioteca de cartões");
+    /* (19.243.0) a ficha abre no TÓPICO INTEIRO (não no último ramo); no ramo, "só este ramo" e a volta ao tópico */
+    {
+      /* o ramo "contratos" sem cartão (os do tópico continuam) */
+      a.matGravarCartoes(chave, String(a.matResumosAtual()[chave].cartoes).replace(/\s*ram_contratos\b/g, ""), { disciplina: D, topico: T });
+      a.matAbrirFicha({ disciplina: D, topico: T, chave }, { ramos: rs });
+      const mat = a.ramMaterialDoTopico(chave, rs);
+      const vazio = rs.find((r) => !((mat[r.id] || {}).cartoes));
+      a.matFichaEscolher(vazio.id);
+      const txt = a.$("matFichaLista").textContent;
+      ok(/só este ramo/.test(txt) && a.$("btnMatFichaTopico") && /ver o tópico inteiro/.test(a.$("btnMatFichaTopico").textContent),
+        "B16 num ramo, a ficha diz 'só este ramo' e oferece voltar ao tópico inteiro");
+      ok(a.$("btnMatFichaVerCartoesTopico") && /ver os \d+ do tópico inteiro/.test(a.$("btnMatFichaVerCartoesTopico").textContent),
+        "B16a o ramo sem cartão (com o tópico tendo) oferece ver os do tópico: " + (a.$("btnMatFichaVerCartoesTopico") && a.$("btnMatFichaVerCartoesTopico").textContent));
+      a.$("btnMatFichaVerCartoesTopico").onclick();
+      ok(a.matFichaEscopoAtual() === "" && a.$("dlgMatFicha").open === true, "B16b o botão leva ao tópico inteiro, sem fechar a ficha");
+      a.matFichaEscolher(vazio.id);
+      a.$("dlgMatFicha").close();
+      a.matAbrirFicha({ disciplina: D, topico: T, chave }, { ramos: rs });
+      ok(a.matFichaEscopoAtual() === "", "B16c reabrir sem pedir ramo abre no tópico inteiro (não no último ramo escolhido)");
+      a.$("dlgMatFicha").close();
+      a.matAbrirFicha({ disciplina: D, topico: T, chave }, { ramos: rs, ramo: vazio.id });
+      ok(a.matFichaEscopoAtual() === vazio.id, "B16d quem pede um ramo (o Domínio, o Estudar com a vez) continua mandando");
+      a.$("dlgMatFicha").close();
+    }
     ["banc_alvo_rodape", "banc_alvo_varios", "banc_alvo_varios_tip", "banc_alvo_p1_ok", "banc_alvo_p2_n", "banc_alvo_p3_ok", "banc_alvo_feito", "banc_alvo_feito_mudou",
       "banc_alvo_limpar", "banc_alvo_tip_limpar", "banc_alvo_conf_ramos", "ram_dist_geral", "ram_dist_conf", "ram_dist_ok", "ram_dist_nada", "ram_dist_feito", "ram_dist_bt",
       "ram_dist_bt_tip", "ram_dist_desfazer"].forEach((k) =>
