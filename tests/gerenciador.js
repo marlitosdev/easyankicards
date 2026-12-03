@@ -967,8 +967,11 @@ async function testes() {
     {
       const { a, edA } = ME();
       a.gerAbrir();
-      const discs = linhas(a, "ger-disc").map((e) => e.textContent.replace(/^\s*[▾▸]\s*/, "").trim());
-      ok(discs.join("|") === "Sistema Tributário Brasileiro (5)|Direito Financeiro (2)|Direito Financeiro (2)|Português (1)|Livre (1)", "G19i disciplinas na ordem do edital, com o total: " + discs.join("|"));
+      /* (19.241.0) a disciplina mostra quanto vale ("76% da prova"); a ordem padrão é o peso (aqui coincide com a do edital) */
+      const discsCru = linhas(a, "ger-disc").map((e) => e.textContent.replace(/^\s*[▾▸]\s*/, "").trim());
+      const discs = discsCru.map((x) => x.replace(/[\d,]+% da prova$/, "").trim());
+      ok(discs.join("|") === "Sistema Tributário Brasileiro (5)|Direito Financeiro (2)|Direito Financeiro (2)|Português (1)|Livre (1)", "G19i disciplinas pelo peso (aqui, a ordem do edital), com o total: " + discs.join("|"));
+      ok(/76% da prova$/.test(discsCru[0]) && /24% da prova$/.test(discsCru[1]), "G19i2 cada disciplina do edital mostra quanto vale na prova: " + discsCru.slice(0, 2).join(" | "));
       abrirDisc(a, "Sistema Tributário Brasileiro");
       const tops = linhas(a, "ger-top").map((e) => e.textContent.replace(/^\s*[▾▸]\s*/, "").trim());
       ok(tops.indexOf("ISS (3)") >= 0 && tops.indexOf("IPTU (2)") >= 0 && tops.indexOf("ISS (3)") < tops.indexOf("IPTU (2)"), "G19j topicos na ordem do edital: " + tops.join("|"));

@@ -6965,6 +6965,7 @@ dialog.cl-modal.cl-cheia[open]{width:100vw;max-width:100vw;height:100vh;height:1
 .cl-guia-aviso{font-size:var(--fs-2);font-weight:var(--peso-m);color:var(--atencao)}
 .cl-guia-prox{display:flex;flex-direction:column;align-items:flex-start;gap:var(--esp-2);padding:var(--esp-3);border:2px solid var(--ok);border-radius:var(--r-m);background:var(--campo)}
 .cl-guia-prox-txt{font-size:var(--fs-3);font-weight:var(--peso-m)}
+.ger-disc-peso{margin-left:var(--esp-2);font-size:var(--fs-1);font-weight:var(--peso-m);color:var(--sutil);border:1px solid var(--borda);border-radius:var(--r-pilula);padding:0 var(--esp-2)}
 .cl-guia-prox-tit{font-size:var(--fs-4);font-weight:var(--peso-f);color:var(--ok)}
 .banc-passo[hidden]{display:none}
 .cl-guia-limpou{display:flex;flex-direction:column;align-items:flex-start;gap:var(--esp-2);padding:var(--esp-2) var(--esp-3);border:1px solid var(--ok);border-radius:var(--r-m);font-size:var(--fs-3);font-weight:var(--peso-m)}
@@ -9193,7 +9194,7 @@ dialog.ui-modal.mat-ficha-dlg[open]{display:flex;flex-direction:column;overflow-
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.240.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.241.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>
@@ -14046,6 +14047,13 @@ dialog.ui-modal.mat-ficha-dlg[open]{display:flex;flex-direction:column;overflow-
           <option value="nome" data-i18n="ger_ordem_nome"></option>
           <option value="cartoes" data-i18n="ger_ordem_cartoes"></option>
           <option value="cadastro" data-i18n="ger_ordem_cadastro"></option>
+        </select>
+        <!-- (19.241.0) a ordem das DISCIPLINAS (padrão: o peso na prova, como no resto do app) -->
+        <select id="gerOrdenarDisc" class="ger-agrupar">
+          <option value="peso" data-i18n="ger_odisc_peso"></option>
+          <option value="edital" data-i18n="ger_odisc_edital"></option>
+          <option value="nome" data-i18n="ger_odisc_nome"></option>
+          <option value="cartoes" data-i18n="ger_odisc_cartoes"></option>
         </select>
         <label class="ger-ocultar"><input type="checkbox" id="gerOcultarVazias"> <span data-i18n="ger_ocultar_vazias"></span></label>
         </div>

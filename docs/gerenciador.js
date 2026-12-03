@@ -23,6 +23,12 @@ const GER_CHAVE_VAZIAS = "eac_ger_ocultar_vazias";
 const GER_CHAVE_ORDEM = "eac_ger_ordem";
 const GER_ORDENS = ["prova", "nome", "cartoes", "cadastro"];
 let gerOrdem = "prova";
+/* (19.241.0) A ORDEM DAS DISCIPLINAS, à parte da dos editais. Padrão: o PESO na prova (a fatia do plano, a mesma conta da
+ * Cobertura, do Domínio e das horas — montarPlano().fatiaFina), como no resto do app; ou a ordem do edital, o nome, o
+ * número de cartões. Fica lembrada. */
+const GER_CHAVE_ORDEM_DISC = "eac_ger_ordem_disc";
+const GER_ORDENS_DISC = ["peso", "edital", "nome", "cartoes"];
+let gerOrdemDisc = "peso";
 let gerOcultarVazias = false;
 
 /* A explicação de CADA controle das duas janelas (o gerenciador e a de nova pasta): id → chave do texto.
@@ -30,7 +36,7 @@ let gerOcultarVazias = false;
 const GER_DICAS = {
   btnGerModoGerenciar: "ger_tip_modo_gerenciar", btnGerModoExportar: "ger_tip_modo_exportar", btnGerDesfazerExport: "ger_tip_desfazer_export",
   btnGerX: "ger_tip_x", btnGerAbaPastas: "ger_tip_aba_pastas", btnGerAbaCartoes: "ger_tip_aba_cartoes", btnGerAbaPrevia: "ger_tip_aba_previa",
-  btnGerEstudar: "est_tip_estudar", btnGerCobertura: "cov_tip_abrir", btnGerAjuda: "ger_tip_ajuda", btnGerFerrMais: "ger_tip_ferr_mais", btnGerDominio: "dom_tip_abrir", gerOrdenar: "ger_tip_ordenar", btnGerAmpliar: "ger_tip_ampliar", gerAgrupar: "ger_tip_agrupar", btnGerNovaPasta: "ger_tip_nova_pasta", btnGerPrevMover: "ger_tip_prev_mover", btnGerArvOpc: "ger_tip_arv_opc", gerFiltro: "ger_tip_filtro",
+  btnGerEstudar: "est_tip_estudar", btnGerCobertura: "cov_tip_abrir", btnGerAjuda: "ger_tip_ajuda", btnGerFerrMais: "ger_tip_ferr_mais", btnGerDominio: "dom_tip_abrir", gerOrdenar: "ger_tip_ordenar", gerOrdenarDisc: "ger_tip_ordenar_disc", btnGerAmpliar: "ger_tip_ampliar", gerAgrupar: "ger_tip_agrupar", btnGerNovaPasta: "ger_tip_nova_pasta", btnGerPrevMover: "ger_tip_prev_mover", btnGerArvOpc: "ger_tip_arv_opc", gerFiltro: "ger_tip_filtro",
   btnGerMarcar: "ger_tip_marcar", btnGerLimpar: "ger_tip_limpar", btnGerMarcarTodos: "ger_tip_marcar_todos", btnGerMarcarFracos: "ger_tip_marcar_fracos", btnGerMarcarAvaliados: "cav_tip_marcar_ger", btnGerMarcarLacunas: "ger_tip_marcar_lacunas",
   btnGerMais: "ger_tip_mais", btnGerEditar: "ger_tip_editar", btnGerPreApagar: "ger_tip_lixeira",
   btnGerEditSalvar: "ger_tip_edit_salvar", btnGerEditCancelar: "ger_tip_edit_cancelar",
@@ -841,6 +847,46 @@ function gerChaveProva(sit) {
   return [1, 0];
 }
 /* Ordena {raizes} (editais) e, nas ordens "nome" e "cartoes", também disciplinas e tópicos de dentro. */
+/* (19.241.0) as disciplinas de um edital (ou da lista por disciplina), na ordem escolhida; as sem peso vão para o fim */
+function gerOrdenarDiscs(discs, ord) {
+  const o = GER_ORDENS_DISC.indexOf(ord) >= 0 ? ord : gerOrdemDisc;
+  const nome = (x) => String(x.nome || x.disciplina || "");
+  const nomeCmp = (a, b) => nome(a).localeCompare(nome(b), "pt");
+  const ordem = (x) => (x.ordem == null ? 1e6 : x.ordem);
+  const peso = (x) => (x.peso == null ? -1 : x.peso);
+  if (o === "nome") discs.sort(nomeCmp);
+  else if (o === "cartoes") discs.sort((a, b) => (b.total - a.total) || nomeCmp(a, b));
+  else if (o === "edital") discs.sort((a, b) => (ordem(a) - ordem(b)) || nomeCmp(a, b));
+  else discs.sort((a, b) => (peso(b) - peso(a)) || (ordem(a) - ordem(b)) || nomeCmp(a, b));
+  return discs;
+}
+function gerOrdemDiscPadrao() {
+  let v = "";
+  try { v = localStorage.getItem(GER_CHAVE_ORDEM_DISC) || ""; } catch (e) {}
+  return GER_ORDENS_DISC.indexOf(v) >= 0 ? v : "peso";
+}
+function gerTrocarOrdemDisc(v) {
+  gerOrdemDisc = GER_ORDENS_DISC.indexOf(v) >= 0 ? v : "peso";
+  try { localStorage.setItem(GER_CHAVE_ORDEM_DISC, gerOrdemDisc); } catch (e) {}
+  if ($("gerOrdenarDisc")) $("gerOrdenarDisc").value = gerOrdemDisc;
+  gerPintarArvore(); gerPintarDestinos();
+}
+/* o peso de cada disciplina pelo nome, para a lista "por disciplina" (sem edital na árvore): a MAIOR fatia entre os
+ * editais em andamento em que ela aparece */
+function gerPesosPorDisciplina() {
+  const out = {};
+  const lista = (typeof editais !== "undefined" && Array.isArray(editais)) ? editais : [];
+  lista.forEach((ed) => {
+    try {
+      if (typeof edSituacao === "function" && edSituacao(ed).grupo === "encerrado") return;
+      const lido = lerEdital(ed.texto || "");
+      const pl = typeof montarPlano === "function" ? montarPlano(lido, {}) : null;
+      const f = (pl && pl.fatiaFina) || {};
+      Object.keys(f).forEach((nome) => { const k = cqNormal(nome); if (out[k] == null || f[nome] > out[k]) out[k] = Number(f[nome]); });
+    } catch (e) {}
+  });
+  return out;
+}
 function gerOrdenarEditais(doEdital, ord) {
   const nomeCmp = (a, b) => String(a.nome || a.topico || "").localeCompare(String(b.nome || b.topico || ""), "pt");
   if (ord === "nome") doEdital.sort(nomeCmp);
@@ -852,7 +898,8 @@ function gerOrdenarEditais(doEdital, ord) {
   });
   if (ord === "nome" || ord === "cartoes") {
     const cmp = ord === "nome" ? nomeCmp : (a, b) => (b.total - a.total) || nomeCmp(a, b);
-    doEdital.forEach((r) => { r.filhos.sort(cmp); r.filhos.forEach((d) => d.filhos.sort(cmp)); });
+    /* (19.241.0) as DISCIPLINAS têm a ordem delas (gerOrdenarDiscs); aqui, só os tópicos */
+    doEdital.forEach((r) => { r.filhos.forEach((d) => d.filhos.sort(cmp)); });
   }
 }
 
@@ -899,10 +946,17 @@ function gerModeloEditais(notas, vazias) {
   /* 1. os editais, na ordem da lista, com o plano completo */
   eds.forEach((e) => {
     const root = raiz(e.id, e.ed.nome || "—", "edital", e.ed.nome || "");
-    let plano = [];
-    try { plano = lerEdital(e.ed.texto || "").disciplinas; } catch (err) { plano = []; }
-    plano.forEach((d) => {
+    let plano = [], fatia = {};
+    try {
+      const lido = lerEdital(e.ed.texto || "");
+      plano = lido.disciplinas;
+      /* (19.241.0) quanto cada disciplina vale na prova (a fatia do plano) */
+      try { const pl = typeof montarPlano === "function" ? montarPlano(lido, {}) : null; fatia = (pl && pl.fatiaFina) || {}; } catch (x) { fatia = {}; }
+    } catch (err) { plano = []; }
+    plano.forEach((d, iDisc) => {
       const disc = noDisc(root, d.nome);
+      if (disc.ordem == null) disc.ordem = iDisc;
+      if (fatia[d.nome] != null && !d.inativa) disc.peso = Number(fatia[d.nome]);
       d.topicos.forEach((tp) => {
         const chave = matChaveViva(d.nome, tp.nome);
         const no = noTop(root, disc, chave, tp.nome, { virtual: !cont.get(chave) });
@@ -949,6 +1003,7 @@ function gerModeloEditais(notas, vazias) {
     r.cad = i; r.sit = gerSituacaoEdital(eds[i].ed);
   });
   gerOrdenarEditais(doEdital, gerOrdem);
+  doEdital.concat(semEdital).forEach((r) => gerOrdenarDiscs(r.filhos));
   const roots = (banca.filhos.length ? [banca] : []).concat(doEdital, semEdital);
   roots.forEach((r) => { delete r._discs; r.filhos.forEach((d) => { delete d._tops; }); });
   return { roots, virtuais };
@@ -1071,6 +1126,8 @@ function gerPintarNo(cx, no, edital) {
     cab.append(ckExp);
   }
   cab.append(gerEl("span", "", " " + no.nome + " (" + no.total + ")"));
+  /* (19.241.0) quanto a disciplina vale na prova (a mesma fatia da Cobertura e do Domínio) */
+  if (no.tipo === "disc" && no.peso != null) { const pz = gerEl("span", "ger-disc-peso", t("ger_disc_vale", { p: pctProva(no.peso) })); pz.title = t("ger_disc_vale_tip"); cab.append(pz); }
   if (no.tipo === "edital" && no.sit) {
     const s = no.sit;
     let rot, cls;
@@ -1121,9 +1178,12 @@ function gerPintarArvore() {
   gerVirtuais = new Map();
   const arv = gerArvore(gerNotas, gerPastasVazias(gerNotas));
   if (gerOrdem === "cartoes") {
-    arv.sort((a, b) => (b.total - a.total) || String(a.disciplina).localeCompare(String(b.disciplina), "pt"));
     arv.forEach((d) => d.topicos.sort((a, b) => (b.total - a.total) || String(a.topico).localeCompare(String(b.topico), "pt")));
   }
+  /* (19.241.0) as disciplinas: pela ordem escolhida (padrão, o peso na prova) */
+  const pesos = gerPesosPorDisciplina();
+  arv.forEach((d, i) => { d.nome = d.disciplina; d.peso = pesos[cqNormal(d.disciplina)]; d.ordem = i; });
+  gerOrdenarDiscs(arv);
   arv.forEach((d) => {
     const aberto = !gerFechados.has(d.disciplina);
     const ativa = gerPasta && !gerPasta.chave && !gerPasta.chaves && gerPasta.disciplina === d.disciplina;
@@ -1143,6 +1203,7 @@ function gerPintarArvore() {
       cab.append(ckExp);
     }
     cab.append(gerEl("span", "", " " + d.disciplina + " (" + d.total + ")"));
+    if (d.peso != null) { const pz = gerEl("span", "ger-disc-peso", t("ger_disc_vale", { p: pctProva(d.peso) })); pz.title = t("ger_disc_vale_tip"); cab.append(pz); }
     cab.title = t("ger_tip_disciplina");
     seta.title = t("ger_tip_seta");
     cab.onclick = () => { gerPasta = { disciplina: d.disciplina }; if (!aberto) gerFechados.delete(d.disciplina); gerRefiltrar(); gerPintar(); };
@@ -2675,6 +2736,8 @@ function gerAbrir() {
   $("gerOcultarVazias").checked = gerOcultarVazias;
   gerOrdem = gerOrdemPadrao();
   $("gerOrdenar").value = gerOrdem;
+  gerOrdemDisc = gerOrdemDiscPadrao();
+  if ($("gerOrdenarDisc")) $("gerOrdenarDisc").value = gerOrdemDisc;
   $("gerBusca").value = ""; $("gerFiltro").value = "todos"; gerAviso("", false);
   gerFecharDestinos();
   gerVistaPasta = "null";
@@ -2819,6 +2882,7 @@ if (typeof document !== "undefined" && $("btnGerCartoes")) {
   $("btnGerClFechar").onclick = () => $("dlgGerClassificar").close();
   $("gerAgrupar").onchange = () => gerTrocarAgrupar($("gerAgrupar").value);
   $("gerOrdenar").onchange = () => gerTrocarOrdem($("gerOrdenar").value);
+  if ($("gerOrdenarDisc")) $("gerOrdenarDisc").onchange = () => gerTrocarOrdemDisc($("gerOrdenarDisc").value);
   $("gerOcultarVazias").onchange = () => {
     gerOcultarVazias = !!$("gerOcultarVazias").checked;
     try { localStorage.setItem(GER_CHAVE_VAZIAS, gerOcultarVazias ? "1" : "0"); } catch (e) {}
