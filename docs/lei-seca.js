@@ -6173,7 +6173,9 @@ if (typeof leisIdbMigrar === "function") {
   Promise.resolve(leisIdbMigrar()).then(() => { try { leisMigrarNumOrdinal(); } catch (e) {}
     try { if (typeof citRepintarAposLeis === "function") citRepintarAposLeis(); } catch (e) {}
     /* (19.159.0) o leitor das discursivas também */
-    try { if (typeof dsRepintarAposLeis === "function") dsRepintarAposLeis(); } catch (e) {} });
+    try { if (typeof dsRepintarAposLeis === "function") dsRepintarAposLeis(); } catch (e) {}
+    /* (19.239.0) o trilho do lote de uma lei: sem as leis, ele não sabia de que lote eram os cartões da bancada */
+    try { if (typeof bancAlvo !== "undefined" && bancAlvo && bancAlvo.lei && typeof bancAlvoPintar === "function") bancAlvoPintar(); } catch (e) {} });
 }
 
 function leisHojeISO() {

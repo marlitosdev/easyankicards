@@ -49,6 +49,9 @@ function bancAlvoContarBancada() {
 function bancAlvoRodape() {
   const b = $("btnSalvarMaterial");
   if (!b) return;
+  /* (19.239.0) com uma lei em lotes, o rodapé mostra a MESMA próxima ação do trilho (cartoes-lei.js) */
+  if (bancAlvo && bancAlvo.lei && typeof clGuiaRodape === "function" && clGuiaRodape()) return;
+  if (typeof clGuiaRodapeDesfazer === "function") clGuiaRodapeDesfazer();
   if (bancAlvo) {
     b.textContent = t("banc_alvo_rodape", { t: bancAlvo.ramo && bancAlvo.ramo.nome ? bancAlvo.ramo.nome : bancAlvo.topico });
     b.title = t("banc_alvo_tip_salvar");
@@ -66,7 +69,7 @@ function bancAlvoPintar() {
   bancAlvoRodape();
   if (!box) return;
   box.hidden = !bancAlvo;
-  if (!bancAlvo) return;
+  if (!bancAlvo) { if (typeof clPintarNoAlvo === "function") clPintarNoAlvo(); return; }
   const n = matContarCartoes(bancAlvo.chave);
   $("bancAlvoNome").textContent = bancAlvo.disciplina + " › " + bancAlvo.topico + (bancAlvo.ramo && bancAlvo.ramo.nome ? " › " + bancAlvo.ramo.nome : "");
   $("bancAlvoSub").textContent = t("banc_alvo_sub", { n });
@@ -96,9 +99,90 @@ function bancAlvoPintar() {
   $("btnBancAlvoDesfazer").hidden = !(rec && rec.recibo && rec.recibo.length);
   if ($("btnBancAlvoVoltar")) $("btnBancAlvoVoltar").hidden = bancAlvo.volta !== "biblioteca";
   if (typeof clPintarNoAlvo === "function") clPintarNoAlvo();
+  try { bancHerdadosPintar(); } catch (e) {}
+}
+
+/* =====================================================================
+ * (19.239.0) OS CARTÕES DE ANTES, NA HORA DE COMEÇAR
+ * Começar a criar para um tópico (ou os lotes de uma lei) com a bancada cheia misturava cartões de outro assunto com
+ * os novos, e o "salvar neste tópico" levava todos. Agora, ao começar, o app olha o que já está na bancada:
+ *  · JÁ SALVO (a bancada é a mesma do último "salvar"): diz onde está e oferece tirar da bancada;
+ *  · NÃO SALVO: pergunta o que fazer — salvar aqui, salvar nos tópicos deles (classificar), tirar da bancada (fica nas
+ *    Versões) ou manter. A sugestão vem primeiro, pelo que os cartões dizem: com as etiquetas deste tópico ou desta lei,
+ *    "salvar aqui"; sem elas, "salvar nos tópicos deles".
+ * Nos lotes de uma lei a pergunta vem ANTES de começar (o trilho não pode nascer com cartões de outro lote); nos outros
+ * começos ela fica na caixa do tópico, sem travar nada.
+ * ===================================================================== */
+function bancHerdados() {
+  const ed = $("editor");
+  const txt = ed ? String(ed.value || "") : "";
+  if (!txt.trim() || bancVigiaEhExemplo(txt)) return null;
+  const n = bancAlvoContarBancada();
+  if (!n) return null;
+  const sv = bancAlvo && bancAlvo.salvo;
+  const salvo = !!(sv && sv.impressao === bancAlvoImpressao(txt));
+  return { n, salvo, onde: salvo ? sv.onde : "", impressao: bancAlvoImpressao(txt) };
+}
+/* os cartões da bancada são DESTE tópico (ou desta lei)? pelas etiquetas: mais da metade das linhas com uma delas */
+function bancHerdadosSaoDaqui(disciplina, topico, etqsExtra) {
+  const txt = String(($("editor") || {}).value || "");
+  const linhas = txt.split("\n").filter((x) => /::/.test(x) && !/^\s*#/.test(x));
+  if (!linhas.length) return false;
+  let tags = [];
+  try { tags = matEtiquetasTopico(disciplina, topico, "", "resumo") || []; } catch (e) { tags = []; }
+  tags = tags.concat(etqsExtra || []).map((x) => String(x || "").trim()).filter((x) => x.length > 3);
+  if (!tags.length) return false;
+  const esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const res = tags.map((x) => new RegExp("(^|[\\s:;,])" + esc(x) + "(?=$|[\\s:;,])"));
+  return linhas.filter((ln) => res.some((re) => re.test(ln))).length * 2 > linhas.length;
+}
+/* tira os cartões da bancada sem salvar (com versão guardada) */
+function bancHerdadosTirar(motivo) {
+  const ed = $("editor");
+  if (!ed || !ed.value.trim()) return false;
+  try { guardarVersao("antes de tirar da bancada: " + motivo); } catch (e) {}
+  const antes = ed.value;
+  ed.value = "";
+  try { textoAnterior = ""; } catch (e) {}
+  try { localStorage.removeItem("eac_texto"); } catch (e) {}
+  bancVigiaLimpou(motivo, antes);
+  try { preview(); } catch (e) {}
+  return true;
+}
+/* os começos comuns: a faixa na caixa do tópico */
+function bancHerdadosPintar() {
+  const box = $("bancAlvoHerdados");
+  if (!box) return;
+  box.innerHTML = "";
+  const h0 = bancAlvo && bancAlvo.herdados;
+  const h = h0 ? bancHerdados() : null;
+  const vale = !!(h && h.impressao === h0.impressao);
+  box.hidden = !vale;
+  if (!vale) { if (bancAlvo && bancAlvo.herdados && !h) { delete bancAlvo.herdados; } return; }
+  const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+  const alvo = bancAlvo.topico;
+  const bt = (rot, cls, id, fn) => { const b = el("button", cls, rot); b.type = "button"; b.id = id; b.onclick = fn; return b; };
+  const acoes = el("div", "banc-herd-acoes");
+  if (h0.salvo) {
+    box.append(el("div", "", t("bh_tit_sim", { n: h0.n, o: h0.onde })));
+    acoes.append(bt(t("bh_tirar"), "btn-min btn-min-ok", "btnHerdTirar", () => { bancHerdadosTirar("cartões de antes (já salvos)"); delete bancAlvo.herdados; bancAlvoGuardar(); bancAlvoPintar(); }),
+      bt(t("bh_manter"), "btn-quieto", "btnHerdManter", () => { delete bancAlvo.herdados; bancAlvoGuardar(); bancAlvoPintar(); }));
+  } else {
+    box.append(el("div", "", t("bh_tit_nao", { n: h0.n, t: alvo })));
+    const aqui = bt(t("bh_salvar_aqui", { t: alvo }), h0.daqui ? "btn-min btn-min-ok" : "btn-min", "btnHerdSalvarAqui", async () => { await bancAlvoSalvar(); if (bancAlvo && bancAlvo.salvo && bancAlvo.salvo.impressao === h0.impressao) { delete bancAlvo.herdados; bancAlvoGuardar(); bancAlvoPintar(); } });
+    const outros = bt(t("bh_classificar"), h0.daqui ? "btn-min" : "btn-min btn-min-ok", "btnHerdClassificar", () => { if (typeof cmAbrir === "function") cmAbrir(); });
+    acoes.append.apply(acoes, h0.daqui ? [aqui, outros] : [outros, aqui]);
+    acoes.append(bt(t("bh_tirar"), "btn-min btn-min-perigo", "btnHerdTirar", async () => {
+      if (!(await uiConfirm(t("bh_tirar_conf", { n: h0.n })))) return;
+      bancHerdadosTirar("cartões de antes (não salvos), ao começar " + alvo); delete bancAlvo.herdados; bancAlvoGuardar(); bancAlvoPintar();
+    }), bt(t("bh_manter"), "btn-quieto", "btnHerdManter", () => { delete bancAlvo.herdados; bancAlvoGuardar(); bancAlvoPintar(); }));
+  }
+  box.append(acoes);
 }
 
 function bancAlvoDefinir(disciplina, topico, opc) {
+  /* (19.239.0) o que já está na bancada, ANTES de trocar o alvo (o "salvo" é do alvo de antes) */
+  const herdados = bancHerdados();
   const chave = matChaveViva(disciplina, topico);
   const r = matResumos[chave] || {};
   /* (v18.37.0) veio da Biblioteca (ou de algo aberto por cima dela)? a bancada sabe voltar para lá */
@@ -107,6 +191,10 @@ function bancAlvoDefinir(disciplina, topico, opc) {
   const ramo = opc && opc.ramo && opc.ramo.id ? { id: String(opc.ramo.id), nome: String(opc.ramo.nome || "") } : null;
   bancAlvo = { disciplina, topico, chave, concurso: r.concurso || (typeof concursoAtual === "function" ? concursoAtual().nome : ""),
     volta: daBiblioteca ? "biblioteca" : "", ramo };
+  if (herdados && !(opc && opc.semHerdados)) {
+    bancAlvo.herdados = Object.assign({}, herdados, { daqui: !herdados.salvo && bancHerdadosSaoDaqui(disciplina, topico) });
+    try { matReg("cartoes", "bancada com cartões de antes ao começar um tópico", disciplina + " › " + topico + " · " + herdados.n + " cartões · " + (herdados.salvo ? "já salvos em " + herdados.onde : "não salvos")); } catch (e) {}
+  }
   try { localStorage.setItem(BANC_ALVO_CHAVE, JSON.stringify(bancAlvo)); } catch (e) {}
   try { bancVigiaGravou(($("editor") || {}).value); } catch (e) {}
   ["dlgGerEstudo", "dlgCobertura", "dlgGerCartoes", "dlgMatCartoes"].forEach((id) => { const d = $(id); if (d && d.open) d.close(); });
@@ -168,8 +256,13 @@ function bancAlvoPrompt() {
     if (p && p.catch) p.catch(() => { $("bancAlvoPromptVer").open = true; });
   } catch (e) { copiou = false; }
   if (!copiou) $("bancAlvoPromptVer").open = true;
-  else toast("mc_prompt_copiado");
+  else if (!bancAlvo.lei) toast("mc_prompt_copiado");
   bancAlvo.promptEm = Date.now();
+  /* (19.239.0) DE QUAL LOTE é o pedido copiado: o trilho diz "pedido do lote 3 copiado às 22:53" */
+  if (bancAlvo.lei) {
+    bancAlvo.lei.copiado = { k: bancAlvo.lei.k, em: bancAlvo.promptEm };
+    if (copiou) { try { toastMsg(t("clg_t_copiado", { k: bancAlvo.lei.k + 1 }), 3200); } catch (e) {} }
+  }
   bancAlvoGuardar();
   bancAlvoPintar();
   try { matReg("cartoes", copiou ? "prompt do tópico copiado (bancada)" : "prompt do tópico gerado (sem copiar)", bancAlvo.topico + " · " + txt.length + " caracteres"); } catch (e) {}
@@ -179,6 +272,12 @@ async function bancAlvoSalvar() {
   if (!bancAlvo) return;
   const r = await validar();
   if (!r || !r.cards.length) return;
+  /* (19.239.0) com uma lei em lotes: os cartões são de OUTRO lote? pergunta antes de gravar */
+  const L0 = bancAlvo.lei;
+  if (L0 && typeof clConferirResposta === "function") {
+    const c = clConferirResposta(($("editor") || {}).value, L0);
+    if (clEhDeOutroLote(c) && !(await uiConfirm(t("clg_e_salvar_outro", { j: c.maisDe + 1, a: c.outros[c.maisDe].join(", "), k: L0.k + 1 })))) return;
+  }
   const destino = { disciplina: bancAlvo.disciplina, topico: bancAlvo.topico };
   /* (19.142.0) O RAMO DE CADA CARTÃO: o da etiqueta, o do alvo, ou o sugerido pelo título e pelas palavras. Sem isso o
    * tópico ganhava os cartões e cada ramo continuava "nenhum ainda neste ramo" — na ficha e na agenda. */
@@ -186,7 +285,7 @@ async function bancAlvoSalvar() {
   const dist = ramos.length && typeof ramDistribuicao === "function" ? ramDistribuicao(r.cards, ramos, bancAlvo.ramo ? bancAlvo.ramo.id : "") : null;
   const distTxt = dist ? ramDistribuicaoTexto(dist.resumo, t("ram_dist_geral")) : "";
   const onde = bancAlvo.disciplina + " › " + bancAlvo.topico;
-  if (!(await uiConfirm(t("banc_alvo_conf", { n: r.cards.length, t: onde }) + (distTxt ? "\n\n" + t("banc_alvo_conf_ramos") + "\n" + distTxt : "")))) return;
+  if (!(await uiConfirm((L0 ? t("clg_conf_salvar", { n: r.cards.length, k: L0.k + 1, t: onde }) : t("banc_alvo_conf", { n: r.cards.length, t: onde })) + (distTxt ? "\n\n" + t("banc_alvo_conf_ramos") + "\n" + distTxt : "")))) return;
   const cards = dist ? dist.itens.map((x) => (x.id && !x.ja ? ramCartaoComRamo(x.card, x.id) : x.card)) : r.cards;
   const rec = cmAplicar(cards.map((c) => ({ card: c, destino })), bancAlvo.concurso || "", matGravarCartoes);
   cmReciboGuardar(rec);
@@ -194,8 +293,21 @@ async function bancAlvoSalvar() {
   if (typeof matRenderLista === "function") { try { matRenderLista(); } catch (e) {} }
   bancAlvo.salvo = { em: Date.now(), novos: rec.novos, repetidos: rec.repetidos, onde: bancAlvo.ramo && bancAlvo.ramo.nome ? bancAlvo.ramo.nome : bancAlvo.topico,
     impressao: bancAlvoImpressao(($("editor") || {}).value), dist: distTxt ? distTxt.split("\n").map((l) => l.replace(/^•\s*/, "")).join(" · ") : "" };
+  /* (19.239.0) o lote fica marcado como salvo (a ficha ganha ✓) e o trilho mostra o próximo, sem janela no meio */
+  if (L0) {
+    bancAlvo.salvo.lote = L0.k;
+    L0.feitos = L0.feitos || {};
+    L0.feitos[L0.k] = { em: bancAlvo.salvo.em, novos: rec.novos, repetidos: rec.repetidos };
+    try { matReg("cartoes", "lote da lei salvo", L0.nome + " · lote " + (L0.k + 1) + " de " + L0.lotes.length + " · " + rec.novos + " novos"); } catch (e) {}
+  }
   bancAlvoGuardar();
   bancAlvoPintar();
+  if (L0) {
+    try { toastMsg(t("clg_t_salvo", { k: L0.k + 1 }), 2600); } catch (e) {}
+    try { const g = $("clGuiaProx") || $("bancAlvoBox"); if (g && g.scrollIntoView) g.scrollIntoView({ block: "center" }); } catch (e) {}
+    if (!rec.novos) await uiAlert(t("banc_alvo_nada_novo", { r: rec.repetidos }));
+    return;
+  }
   if (!rec.novos) { await uiAlert(t("banc_alvo_nada_novo", { r: rec.repetidos })); return; }
   /* (19.142.0) SEM BIBLIOTECA PARA VOLTAR NEM LOTE DE LEI, a confirmação fica na própria caixa ("✓ 20 salvos…", com
    * "Estudar agora" e "Limpar a bancada"): a janela de escolha só aparece quando há um caminho a mais a oferecer */
@@ -328,7 +440,16 @@ if (typeof document !== "undefined" && $("bancAlvoBox")) {
   $("btnBancAlvoSalvar").onclick = bancAlvoSalvar;
   $("btnBancAlvoSair").onclick = bancAlvoSair;
   if ($("btnBancAlvoVoltar")) $("btnBancAlvoVoltar").onclick = bancAlvoVoltar;
-  $("btnBancAlvoDesfazer").onclick = async () => { await cmDesfazerUltimo(); if (bancAlvo) { delete bancAlvo.salvo; bancAlvoGuardar(); } bancAlvoPintar(); };
+  $("btnBancAlvoDesfazer").onclick = async () => {
+    await cmDesfazerUltimo();
+    if (bancAlvo) {
+      /* (19.239.0) desfazer a gravação de um lote tira o ✓ dele */
+      const sv = bancAlvo.salvo;
+      if (sv && bancAlvo.lei && sv.lote != null && bancAlvo.lei.feitos) delete bancAlvo.lei.feitos[sv.lote];
+      delete bancAlvo.salvo; bancAlvoGuardar();
+    }
+    bancAlvoPintar();
+  };
   if ($("btnBancAlvoLimpar")) $("btnBancAlvoLimpar").onclick = bancAlvoLimpar;
   if ($("btnBancAlvoEstudar")) $("btnBancAlvoEstudar").onclick = () => { if (bancAlvo) estcEstudarTopico(bancAlvo.disciplina, bancAlvo.topico); };
   /* os passos acompanham a bancada: colou, apagou, mudou — o "② N cartões" e o "✓ salvos" se atualizam sozinhos */

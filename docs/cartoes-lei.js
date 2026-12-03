@@ -401,8 +401,56 @@ function clPintarArtigos(cx) {
 function clComecar(l, tp) {
   const lotes = clLotes(clEst.arts || [], clEst.sel || new Set());
   if (!lotes.length || !tp) return false;
+  /* (19.239.0) CARTÕES DE ANTES na bancada: o que fazer com eles vem ANTES de começar (banca-alvo.js, bancHerdados) */
+  const h = typeof bancHerdados === "function" ? bancHerdados() : null;
+  if (h) return clComecarComHerdados(l, tp, lotes, h);
+  return clComecarJa(l, tp, lotes);
+}
+async function clComecarComHerdados(l, tp, lotes, h) {
+  if (h.salvo) {
+    clFechar();
+    bancHerdadosTirar("cartões de antes (já salvos em " + h.onde + "), ao começar os lotes de " + (l.nome || ""));
+    try { toastMsg(t("bh_lote_salvos", { n: h.n, o: h.onde }), 4500); } catch (e) {}
+    return clComecarJa(l, tp, lotes);
+  }
+  /* a sugestão: com as etiquetas deste tópico ou DESTA lei ("9999-art…"), são daqui */
+  let etqLei = "";
+  try { const a0 = clComChave(leiArtigosEfetivos(l))[0]; etqLei = a0 ? String(leiEtiquetaDe(l, a0)).replace(/(art)[^\s]*$/i, "$1") : ""; } catch (e) { etqLei = ""; }
+  const txt = String(($("editor") || {}).value || "");
+  const daLei = !!etqLei && txt.split("\n").filter((x) => /::/.test(x) && x.indexOf(etqLei) >= 0).length * 2 > h.n;
+  const daqui = daLei || bancHerdadosSaoDaqui(tp.disciplina, tp.topico);
+  const onde = tp.disciplina + " › " + tp.topico;
+  const salvar = { valor: "salvar", rot: t("bh_lote_salvar", { t: tp.topico }) };
+  const outros = { valor: "classificar", rot: t("bh_lote_classificar") };
+  (daqui ? salvar : outros).classe = "btn-verde";
+  const ir = await uiEscolha(t("bh_lote_tit", { n: h.n, l: l.nome || "" }) + "\n\n" + t(daqui ? "bh_lote_sug_aqui" : "bh_lote_sug_outros", { t: onde }) + "\n\n" + t("bh_lote_esc"),
+    (daqui ? [salvar, outros] : [outros, salvar]).concat([{ valor: "tirar", rot: t("bh_lote_tirar") }]));
+  try { leiReg("cartoes", "cartões de uma lei: bancada com cartões de antes", (l.nome || "") + " · " + h.n + " cartões · escolha: " + (ir || "—") + (daqui ? " (pareciam deste tópico)" : "")); } catch (e) {}
+  if (ir === "salvar") {
+    clFechar();
+    bancAlvoDefinir(tp.disciplina, tp.topico, { semHerdados: true });
+    await bancAlvoSalvar();
+    if (!(bancAlvo && bancAlvo.salvo && bancAlvo.salvo.impressao === h.impressao)) return false;
+    bancHerdadosTirar("cartões de antes salvos em " + onde + ", ao começar os lotes");
+    return clComecarJa(l, tp, lotes);
+  }
+  if (ir === "classificar") {
+    clFechar();
+    if (typeof cmAbrir === "function") cmAbrir();
+    try { toastMsg(t("bh_lote_depois"), 6000); } catch (e) {}
+    return false;
+  }
+  if (ir === "tirar") {
+    bancHerdadosTirar("cartões de antes (não salvos), ao começar os lotes de " + (l.nome || ""));
+    return clComecarJa(l, tp, lotes);
+  }
+  return false;
+}
+function clComecarJa(l, tp, lotes) {
   clFechar();
-  bancAlvoDefinir(tp.disciplina, tp.topico);
+  /* (19.239.0) a bancada com o texto de exemplo começa vazia: o lote 1 não pode nascer com "3 cartões" que não são dele */
+  try { const ed0 = $("editor"); if (ed0 && typeof bancVigiaEhExemplo === "function" && bancVigiaEhExemplo(ed0.value)) { ed0.value = ""; if (typeof autoSalvar === "function") autoSalvar(); if (typeof preview === "function") preview(); } } catch (e) {}
+  bancAlvoDefinir(tp.disciplina, tp.topico, { semHerdados: true });
   bancAlvo.lei = { id: l.id, nome: l.nome || "", lotes, k: 0, tp: { disciplina: tp.disciplina, topico: tp.topico, ramos: tp.ramos } };
   try { localStorage.setItem(BANC_ALVO_CHAVE, JSON.stringify(bancAlvo)); } catch (e) {}
   try { leiReg("cartoes", "cartões de uma lei: lotes montados", (l.nome || "") + " · " + lotes.length + " lote(s) · " + lotes.reduce((a, x) => a + x.length, 0) + " artigo(s)"); } catch (e) {}
@@ -417,31 +465,380 @@ function clPromptDoAlvo(a) {
   const tp = Object.assign({ disciplina: a.disciplina, topico: a.topico, ramos: [] }, a.lei.tp || {});
   return clPrompt(l, tp, a.lei.lotes[a.lei.k] || []);
 }
-/* a faixa da lei dentro do tópico-alvo: o lote atual e como andar */
+/* =====================================================================
+ * (19.239.0) O LOTE GUIADO — copiar → colar → salvar → próximo, num trilho só
+ *
+ * A bancada com uma lei em lotes era difícil de operar: dois passo-a-passos ao mesmo tempo (1-2-3 na caixa laranja e
+ * ①②③④ na página), o "① De onde vêm os cartões?" entre a caixa e a caixa de colar (a origem já estava escolhida), o
+ * passo 2 só como texto, dois "salvar" (caixa e rodapé), o "próximo lote" numa janela que aparecia depois de salvar ou
+ * num botão pequeno, e nada dizendo quais lotes já foram salvos nem de que lote era o pedido copiado. Repetido 16 vezes
+ * numa lei grande, isso vira erro: colar o PEDIDO no lugar da resposta, colar a resposta de outro lote, pular um lote
+ * sem salvar. Agora, com uma lei na bancada:
+ *  · UM TRILHO na caixa do tópico: ① copiar o pedido do lote → ② colar a resposta da IA → ③ conferir e salvar → ▶ o
+ *    próximo lote. Cada passo diz se foi feito (e quando, e de qual lote); o da vez tem a marca "você está aqui" e é o
+ *    ÚNICO botão principal. O mesmo botão aparece no rodapé fixo: a próxima ação está sempre no mesmo lugar;
+ *  · OS LOTES COMO FICHAS (1…16): ✓ o salvo, destacado o atual; tocar numa leva a ela;
+ *  · PROTEÇÕES: o pedido colado na caixa da resposta é recusado; a resposta de outro lote (pelas etiquetas dos artigos,
+ *    que o pedido manda pôr em cada cartão) pede confirmação ao colar e ao salvar; trocar de lote com cartões não
+ *    salvos pede confirmação; "colar" com cartões não salvos na bancada pergunta se substitui ou junta;
+ *  · o "① De onde vêm os cartões?" some enquanto há lei na bancada (a origem é o lote), e a caixa de colar e a prévia
+ *    dizem de que lote são.
+ * O pedido continua o mesmo (a lei, o tópico, o texto inteiro de cada artigo e as regras): o passo ① diz isso, para
+ * ninguém achar que precisa explicar a lei à IA.
+ * ===================================================================== */
+function clRotulosDoLote(l, nums) {
+  const arts = clComChave(leiArtigosEfetivos(l || {}));
+  return (nums || []).map((n) => { const a = arts.find((x) => x.chave === String(n)); return a ? a.rotulo : "Art. " + n; });
+}
+/* a etiqueta de cada artigo de cada lote: { etiqueta: índice do lote } (a mesma que o pedido manda pôr no cartão) */
+function clEtiquetasDosLotes(L) {
+  const l = leiDe(L.id);
+  const mapa = {}, rot = {};
+  if (!l) return { mapa, rot };
+  const arts = clComChave(leiArtigosEfetivos(l));
+  (L.lotes || []).forEach((lote, k) => lote.forEach((n) => {
+    const a = arts.find((x) => x.chave === String(n));
+    if (!a) return;
+    let e = "";
+    try { e = leiEtiquetaDe(l, a); } catch (x) { e = ""; }
+    if (e) { mapa[e] = k; rot[e] = a.rotulo; }
+  }));
+  return { mapa, rot };
+}
+/* O QUE FOI COLADO (ou está na bancada), diante do lote atual:
+ *   ehPedido   é o PEDIDO (o texto que vai para a IA), não a resposta;
+ *   n          quantos cartões (linhas com "::");
+ *   doLote     os artigos DESTE lote que têm cartão; faltam: os que não têm;
+ *   outros     { índice do lote: [rótulos] } dos cartões de OUTRO lote; maisDe: o lote que mais aparece
+ *   semEtq     quantos cartões sem a etiqueta de nenhum artigo dos lotes (não dá para dizer de onde são) */
+function clConferirResposta(txt, L) {
+  const s = String(txt || "");
+  const r = { ehPedido: false, n: 0, doLote: [], faltam: [], outros: {}, maisDe: -1, semEtq: 0 };
+  const marcaPedido = String(t("cl_prompt")).split("\n")[0].slice(0, 40);
+  r.ehPedido = (marcaPedido && s.indexOf(marcaPedido) >= 0) || (/^###\s.+ — etiqueta:/m.test(s) && /\{\{c1::termo\}\}/.test(s));
+  const linhas = s.split("\n").filter((x) => /::/.test(x) && !/^\s*#/.test(x));
+  r.n = linhas.length;
+  if (!L || r.ehPedido) return r;
+  const { mapa, rot } = clEtiquetasDosLotes(L);
+  const etqs = Object.keys(mapa).sort((a, b) => b.length - a.length);
+  const esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const res = etqs.map((e) => ({ e, re: new RegExp("(^|[\\s:;,])" + esc(e) + "(?=$|[\\s:;,])") }));
+  const vistos = {};
+  linhas.forEach((ln) => {
+    const achou = res.filter((x) => x.re.test(ln));
+    if (!achou.length) { r.semEtq++; return; }
+    achou.forEach((x) => { vistos[x.e] = true; });
+  });
+  const k = L.k;
+  const doLote = Object.keys(vistos).filter((e) => mapa[e] === k);
+  r.doLote = doLote.map((e) => rot[e]);
+  Object.keys(vistos).filter((e) => mapa[e] !== k).forEach((e) => { (r.outros[mapa[e]] = r.outros[mapa[e]] || []).push(rot[e]); });
+  const meus = Object.keys(mapa).filter((e) => mapa[e] === k);
+  r.faltam = r.n ? meus.filter((e) => !vistos[e]).map((e) => rot[e]) : [];
+  let mx = 0;
+  Object.keys(r.outros).forEach((j) => { if (r.outros[j].length > mx) { mx = r.outros[j].length; r.maisDe = Number(j); } });
+  return r;
+}
+/* a resposta é de OUTRO lote: nenhum cartão deste, algum de outro */
+function clEhDeOutroLote(c) { return !!c && !c.ehPedido && c.n > 0 && !c.doLote.length && c.maisDe >= 0; }
+
+/* onde o lote está: o passo da vez e o que já foi feito */
+function clGuiaEstado() {
+  const L = bancAlvo && bancAlvo.lei;
+  if (!L) return null;
+  const ed = $("editor");
+  const txt = ed ? String(ed.value || "") : "";
+  /* o texto de EXEMPLO da bancada vazia ("# Exemplo… Paris") não são cartões do lote */
+  const exemplo = typeof bancVigiaEhExemplo === "function" && bancVigiaEhExemplo(txt);
+  const nB = exemplo ? 0 : (typeof bancAlvoContarBancada === "function" ? bancAlvoContarBancada() : 0);
+  const salvo = bancAlvo.salvo || null;
+  const igual = !!(salvo && salvo.lote === L.k && txt.trim() && salvo.impressao === bancAlvoImpressao(txt));
+  const feito = (L.feitos || {})[L.k] || null;
+  const copiado = !!(L.copiado && L.copiado.k === L.k);
+  let passo;
+  if (feito && (!nB || igual)) passo = "fim";
+  else if (nB > 0) passo = 3;
+  else if (copiado) passo = 2;
+  else passo = 1;
+  return { L, k: L.k, n: L.lotes.length, nB, igual, feito, copiado, passo, conf: nB ? clConferirResposta(txt, L) : null,
+    salvos: Object.keys(L.feitos || {}).length };
+}
+/* a ação principal da vez (a mesma no trilho e no rodapé) */
+function clGuiaAcao(st) {
+  if (!st) return null;
+  if (st.passo === 1) return { rot: t("clg_p1_bt", { k: st.k + 1 }), fn: clGuiaCopiar, cor: "btn-azul" };
+  if (st.passo === 2) return { rot: t("clg_p2_bt"), fn: clGuiaColar, cor: "btn-azul" };
+  if (st.passo === 3) return { rot: t("clg_p3_bt", { n: st.nB, k: st.k + 1 }), fn: () => bancAlvoSalvar(), cor: "btn-verde" };
+  if (st.k < st.n - 1) return { rot: t("clg_fim_prox", { k: st.k + 2 }), fn: () => clIrLoteComCuidado(st.k + 1), cor: "btn-azul" };
+  return { rot: t("cm_estudar_agora"), fn: () => { if (bancAlvo) estcEstudarTopico(bancAlvo.disciplina, bancAlvo.topico); }, cor: "btn-verde" };
+}
+function clHora(ms) { return new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); }
+
+/* a faixa da lei dentro do tópico-alvo: o trilho do lote */
 function clPintarNoAlvo() {
   const box = $("bancAlvoLei");
   if (!box) return;
   box.innerHTML = "";
   const L = bancAlvo && bancAlvo.lei;
   box.hidden = !L;
+  clGuiaBancada(!!L);
   if (!L) return;
+  /* as leis ainda chegando do IndexedDB (ao abrir o app): sem a lei, o trilho não sabe de que lote são os cartões da
+   * bancada — pinta agora e tenta de novo daqui a pouco (algumas vezes, no máximo) */
+  if (!leiDe(L.id)) {
+    clPintarNoAlvo.tentativas = (clPintarNoAlvo.tentativas || 0) + 1;
+    if (clPintarNoAlvo.tentativas <= 20 && typeof setTimeout === "function") setTimeout(() => { try { if (bancAlvo && bancAlvo.lei) bancAlvoPintar(); } catch (e) {} }, 300);
+  } else clPintarNoAlvo.tentativas = 0;
   const l = leiDe(L.id) || {};
-  const arts = clComChave(leiArtigosEfetivos(l));
-  const rot = (L.lotes[L.k] || []).map((n) => { const a = arts.find((x) => x.chave === String(n)); return a ? a.rotulo : n; });
-  box.append(clEl("div", "cl-alvo-tit", t("cl_alvo", { l: L.nome, k: L.k + 1, n: L.lotes.length })), clEl("div", "cl-alvo-arts", rot.join(", ")));
-  const nav = clEl("div", "cl-alvo-nav");
-  const ant = clEl("button", "btn-min", "◀ " + t("cl_lote_ant")); ant.type = "button"; ant.id = "btnClLoteAnt"; ant.disabled = L.k === 0;
-  ant.onclick = () => clIrLote(L.k - 1);
-  const prox = clEl("button", "btn-min", t("cl_lote_prox") + " ▶"); prox.type = "button"; prox.id = "btnClLoteProx"; prox.disabled = L.k >= L.lotes.length - 1;
-  prox.onclick = () => clIrLote(L.k + 1);
-  nav.append(ant, prox);
-  box.append(nav);
+  const st = clGuiaEstado();
+  const rot = clRotulosDoLote(l, L.lotes[L.k]);
+  const el = clEl;
+  const guia = el("div", "cl-guia");
+  guia.id = "clGuia";
+  /* o cabeçalho: a lei, o lote, o progresso */
+  const cab = el("div", "cl-guia-cab");
+  cab.append(el("div", "cl-guia-lei", t("cl_alvo", { l: L.nome, k: L.k + 1, n: L.lotes.length })),
+    el("div", "cl-guia-prog", t("clg_prog", { s: st.salvos, n: st.n })));
+  guia.append(cab);
+  /* as fichas dos lotes */
+  const fichas = el("div", "cl-guia-lotes");
+  fichas.setAttribute("role", "group");
+  fichas.setAttribute("aria-label", t("clg_lotes_rot"));
+  L.lotes.forEach((lote, j) => {
+    const fe = (L.feitos || {})[j];
+    const b = el("button", "cl-guia-ficha" + (fe ? " feito" : "") + (j === L.k ? " atual" : ""), (fe ? "✓ " : "") + (j + 1));
+    b.type = "button"; b.id = "btnClFicha_" + j;
+    b.title = t(fe ? "clg_ficha_feito" : "clg_ficha", { k: j + 1, a: clRotulosDoLote(l, lote).join(", "), h: fe ? clHora(fe.em) : "" });
+    if (j === L.k) b.setAttribute("aria-current", "step");
+    b.onclick = () => { if (j !== L.k) clIrLoteComCuidado(j); };
+    fichas.append(b);
+  });
+  guia.append(fichas, el("div", "cl-guia-arts", t("clg_arts", { k: L.k + 1, a: rot.join(", ") })));
+  /* o que aconteceu com os cartões do lote de antes (a troca esvaziou a bancada) */
+  const lp = L.limpou;
+  if (lp && lp.para === L.k && !st.nB) {
+    const av = el("div", "cl-guia-limpou" + (lp.salvos ? "" : " cl-guia-limpou-nao"));
+    av.id = "clGuiaLimpou";
+    av.setAttribute("role", lp.salvos ? "status" : "alert");
+    av.append(el("div", "", lp.salvos
+      ? t("clg_limpou_ok", { n: lp.n, k: lp.de + 1, t: lp.onde, j: L.k + 1 })
+      : t("clg_limpou_nao", { n: lp.n, k: lp.de + 1 })));
+    if (!lp.salvos && lp.txt) {
+      const b = el("button", "btn-min btn-min-ok", t("clg_limpou_voltar", { k: lp.de + 1, n: lp.n }));
+      b.type = "button"; b.id = "btnClVoltarLote";
+      b.onclick = clVoltarComCartoes;
+      av.append(b);
+    }
+    guia.append(av);
+  }
+  /* os três passos */
+  const acao = clGuiaAcao(st);
+  const ol = el("ol", "cl-guia-passos");
+  const passo = (num, tit, aj, bt, ok, aviso) => {
+    const fase = st.passo === "fim" ? "feito" : num < st.passo ? "feito" : num === st.passo ? "atual" : "espera";
+    const li = el("li", "cl-guia-passo " + fase);
+    li.id = "clPasso" + num;
+    if (fase === "atual") li.setAttribute("aria-current", "step");
+    li.append(el("span", "cl-guia-n", fase === "feito" ? "✓" : String(num)));
+    const corpo = el("div", "cl-guia-corpo");
+    const tt = el("div", "cl-guia-tit", tit);
+    if (fase === "atual") tt.append(el("span", "cl-guia-aqui", t("clg_aqui")));
+    corpo.append(tt);
+    if (fase === "atual" && aj) corpo.append(el("div", "cl-guia-ajuda", aj));
+    const linha = el("div", "cl-guia-acao");
+    if (bt) {
+      const b = el("button", fase === "atual" ? "btn " + bt.cor : "btn-min", bt.rot);
+      b.type = "button"; b.id = bt.id;
+      b.onclick = bt.fn;
+      linha.append(b);
+    }
+    if (ok) linha.append(el("span", "cl-guia-ok", ok));
+    corpo.append(linha);
+    if (aviso) corpo.append(el("div", "cl-guia-aviso", aviso));
+    li.append(corpo);
+    ol.append(li);
+  };
+  const cop = L.copiado;
+  passo(1, t("clg_p1_tit", { k: L.k + 1 }), t("clg_p1_aj", { n: rot.length }),
+    { id: "btnClCopiar", rot: t("clg_p1_bt", { k: L.k + 1 }), fn: clGuiaCopiar, cor: "btn-azul" },
+    st.copiado ? t("clg_p1_ok", { k: L.k + 1, h: clHora(cop.em) }) : "",
+    cop && cop.k !== L.k && !st.nB ? t("clg_p1_outro", { j: cop.k + 1, k: L.k + 1 }) : "");
+  let ok2 = "", av2 = "";
+  if (st.nB) {
+    const c = st.conf;
+    ok2 = t("clg_p2_ok", { n: st.nB }) + (c && c.doLote.length ? " · " + t("clg_p2_arts", { a: c.doLote.join(", ") }) : "");
+    const avs = [];
+    if (c && clEhDeOutroLote(c)) avs.push(t("clg_p2_outro", { j: c.maisDe + 1, a: c.outros[c.maisDe].join(", "), k: L.k + 1 }));
+    else if (c && Object.keys(c.outros).length) avs.push(t("clg_p2_misto", { a: [].concat(...Object.keys(c.outros).map((j) => c.outros[j])).join(", ") }));
+    if (c && c.faltam.length && c.doLote.length) avs.push(t("clg_p2_faltam", { a: c.faltam.join(", ") }));
+    av2 = avs.join(" ");
+  }
+  passo(2, t("clg_p2_tit"), t("clg_p2_aj"), { id: "btnClColar", rot: t("clg_p2_bt"), fn: clGuiaColar, cor: "btn-azul" }, ok2, av2);
+  const fe = st.feito;
+  passo(3, t("clg_p3_tit", { k: L.k + 1 }), t("clg_p3_aj", { t: bancAlvo.disciplina + " › " + bancAlvo.topico }),
+    { id: "btnClSalvar", rot: st.nB ? t("clg_p3_bt", { n: st.nB, k: L.k + 1 }) : t("clg_p3_bt0", { k: L.k + 1 }), fn: () => bancAlvoSalvar(), cor: "btn-verde" },
+    fe ? t("clg_p3_ok", { k: L.k + 1, h: clHora(fe.em), n: fe.novos }) : "");
+  const b3 = ol.querySelector ? ol.querySelector("#btnClSalvar") : null;
+  if (b3 && !st.nB) b3.disabled = true;
+  guia.append(ol);
+  /* o lote salvo: o próximo passo, grande, no mesmo lugar */
+  if (st.passo === "fim") {
+    const fim = el("div", "cl-guia-prox");
+    fim.id = "clGuiaProx";
+    fim.setAttribute("role", "status");
+    fim.append(el("div", "cl-guia-prox-txt", st.k < st.n - 1
+      ? t("clg_fim_ok", { k: L.k + 1, n: fe.novos, t: bancAlvo.topico })
+      : t("clg_fim_tudo", { n: st.n, l: L.nome })));
+    const b = el("button", "btn " + acao.cor + " btn-g", acao.rot);
+    b.type = "button"; b.id = "btnClProximo";
+    b.onclick = acao.fn;
+    fim.append(b);
+    guia.append(fim);
+  }
+  box.append(guia);
+}
+/* a bancada com uma lei: o "de onde vêm" some, a caixa de colar e a prévia dizem o lote, o rodapé mostra a próxima ação */
+function clGuiaBancada(lei) {
+  const L = lei && bancAlvo && bancAlvo.lei;
+  const p1 = $("bancPasso1");
+  if (p1) p1.hidden = !!L;
+  const k = L ? L.k + 1 : 0;
+  const troca = (padrao, lote, txt) => { const a = $(padrao), b = $(lote); if (a) a.hidden = !!L; if (b) { b.hidden = !L; b.textContent = L ? txt : ""; } };
+  troca("editorLabel", "editorLabelLote", t("clg_editor_label", { k }));
+  troca("previewLabel", "previewLabelLote", t("clg_prev_label", { k }));
+  ["bancAlvoPassos", "bancAlvoFeito"].forEach((id) => { const e = $(id); if (e && L) e.hidden = true; });
+  if ($("bancAlvoPassos") && !L) $("bancAlvoPassos").hidden = false;
+  const pv = $("bancAlvoPromptVer");
+  const sm = pv && pv.querySelector ? pv.querySelector("summary") : null;
+  if (sm) sm.textContent = L ? t("clg_prompt_ver", { k }) : t("banc_alvo_prompt_ver");
+}
+/* o rodapé com uma lei: a mesma ação principal do trilho (banca-alvo.js chama) */
+function clGuiaRodape() {
+  const st = clGuiaEstado();
+  const b = $("btnSalvarMaterial");
+  if (!st || !b) return false;
+  const a = clGuiaAcao(st);
+  b.textContent = a.rot;
+  b.title = "";
+  b.className = "btn " + a.cor;
+  b.disabled = false;
+  b.onclick = a.fn;
+  const n = $("rodPassoN"), tt = $("rodPassoTit");
+  if (n) n.textContent = "▶";
+  if (tt) tt.textContent = t("clg_rod_tit");
+  const v = $("btnSalvarMaterialVarios");
+  if (v) v.hidden = true;
+  return true;
+}
+function clGuiaRodapeDesfazer() {
+  const b = $("btnSalvarMaterial");
+  if (b) b.className = "btn btn-verde";
+  const n = $("rodPassoN"), tt = $("rodPassoTit");
+  if (n) n.textContent = "4";
+  if (tt) tt.textContent = t("banc_p4_tit");
+}
+
+/* ① copiar o pedido do lote */
+function clGuiaCopiar() {
+  const L = bancAlvo && bancAlvo.lei;
+  if (!L) return false;
+  bancAlvoPrompt();
+  return true;
+}
+/* ② colar a resposta da IA: lê a área de transferência, confere e põe na bancada */
+async function clGuiaColar() {
+  const L = bancAlvo && bancAlvo.lei;
+  if (!L) return false;
+  let txt = "";
+  try { txt = await navigator.clipboard.readText(); }
+  catch (e) { await uiAlert(t("clg_e_nega")); try { $("editor").focus(); } catch (x) {} return false; }
+  return clGuiaReceber(txt);
+}
+/* o texto que chegou (do botão ou de um teste): confere e põe na bancada; devolve true se entrou */
+async function clGuiaReceber(txt) {
+  const L = bancAlvo && bancAlvo.lei;
+  if (!L) return false;
+  if (!String(txt || "").trim()) { await uiAlert(t("clg_e_vazio")); return false; }
+  const c = clConferirResposta(txt, L);
+  if (c.ehPedido) {
+    try { matReg("cartoes", "lote da lei: o pedido foi colado no lugar da resposta (recusado)", L.nome + " · lote " + (L.k + 1)); } catch (e) {}
+    await uiAlert(t("clg_e_pedido"));
+    return false;
+  }
+  if (!c.n && !(await uiConfirm(t("clg_e_sem")))) return false;
+  if (clEhDeOutroLote(c) && !(await uiConfirm(t("clg_e_outro", { j: c.maisDe + 1, a: c.outros[c.maisDe].join(", "), k: L.k + 1, b: clRotulosDoLote(leiDe(L.id), L.lotes[L.k]).join(", ") })))) return false;
+  const ed = $("editor");
+  if (!ed) return false;
+  const st = clGuiaEstado();
+  let novo = String(txt).replace(/^\s+/, "");
+  if (st && st.nB && !st.igual) {
+    const ir = await uiEscolha(t("clg_e_bancada", { n: st.nB }), [
+      { valor: "trocar", rot: t("clg_e_trocar_bt"), classe: "btn-verde" }, { valor: "juntar", rot: t("clg_e_juntar_bt") }, { valor: "nao", rot: t("cancel_btn") }]);
+    if (ir === "juntar") novo = ed.value.replace(/\s+$/, "") + "\n\n" + novo;
+    else if (ir !== "trocar") return false;
+  }
+  try { if (typeof marcarDesfazer === "function") marcarDesfazer("undo_paste", ed.value); } catch (e) {}
+  if (ed.value.trim()) { try { if (typeof guardarVersao === "function") guardarVersao("antes de colar a resposta do lote " + (L.k + 1)); } catch (e) {} }
+  ed.value = novo;
+  try { if (typeof autoSalvar === "function") autoSalvar(); } catch (e) {}
+  try { if (typeof preview === "function") preview(); } catch (e) {}
+  try { if (typeof genPendente !== "undefined" && genPendente) { genPendente = false; if (typeof pintarAvisoGeracaoPendente === "function") pintarAvisoGeracaoPendente(); } } catch (e) {}
+  try { matReg("cartoes", "lote da lei: resposta colada", L.nome + " · lote " + (L.k + 1) + " · " + c.n + " cartões · " + c.doLote.length + " artigo(s) do lote" + (c.faltam.length ? " · faltam " + c.faltam.join(", ") : "")); } catch (e) {}
+  try { toastMsg(t("clg_t_colado", { k: L.k + 1, n: c.n }), 2600); } catch (e) {}
+  bancAlvoPintar();
+  return true;
+}
+/* COLAR À MÃO na caixa (Ctrl+V): o pedido é recusado; a resposta de outro lote pede confirmação */
+function clGuardaColagem(ev) {
+  const L = bancAlvo && bancAlvo.lei;
+  if (!L || !ev) return;
+  let txt = "";
+  try { txt = (ev.clipboardData || (typeof window !== "undefined" && window.clipboardData)).getData("text"); } catch (e) { txt = ""; }
+  if (!txt) return;
+  const c = clConferirResposta(txt, L);
+  const ed = ev.target || $("editor");
+  if (c.ehPedido) {
+    ev.preventDefault(); if (ev.stopImmediatePropagation) ev.stopImmediatePropagation();
+    try { matReg("cartoes", "lote da lei: o pedido foi colado no lugar da resposta (recusado)", L.nome + " · lote " + (L.k + 1)); } catch (e) {}
+    uiAlert(t("clg_e_pedido"));
+    return;
+  }
+  if (clEhDeOutroLote(c)) {
+    ev.preventDefault(); if (ev.stopImmediatePropagation) ev.stopImmediatePropagation();
+    const ini = ed.selectionStart, fim = ed.selectionEnd;
+    uiConfirm(t("clg_e_outro", { j: c.maisDe + 1, a: c.outros[c.maisDe].join(", "), k: L.k + 1, b: clRotulosDoLote(leiDe(L.id), L.lotes[L.k]).join(", ") })).then((sim) => {
+      if (!sim) return;
+      const v = String(ed.value || "");
+      try { if (typeof marcarDesfazer === "function") marcarDesfazer("undo_paste", v); } catch (e) {}
+      ed.value = v.slice(0, ini || 0) + txt + v.slice(fim == null ? v.length : fim);
+      try { if (typeof autoSalvar === "function") autoSalvar(); } catch (e) {}
+      try { if (typeof preview === "function") preview(); } catch (e) {}
+      bancAlvoPintar();
+    });
+  }
+}
+/* trocar de lote com cartões que ainda não foram salvos: pergunta antes */
+async function clIrLoteComCuidado(k) {
+  const st = clGuiaEstado();
+  if (st && st.nB && !st.igual && !(await uiConfirm(t("clg_e_sair_lote", { n: st.nB, k: st.k + 1, j: k + 1 })))) return false;
+  return clIrLote(k);
 }
 /* trocar de lote limpa a bancada (com versão guardada: dá para recuperar) e copia o pedido do novo lote */
 function clIrLote(k) {
   const L = bancAlvo && bancAlvo.lei;
   if (!L || k < 0 || k >= L.lotes.length) return false;
   const ed = $("editor");
+  /* (19.239.0) TROCAR DE LOTE NUNCA ESVAZIA A BANCADA EM SILÊNCIO. Antes os cartões sumiam sem dizer se tinham sido
+   * salvos. Agora o trilho do lote novo diz o que houve com eles: salvos (onde), ou NÃO salvos — e então guardados aqui,
+   * com "voltar ao lote N com eles". */
+  delete L.limpou;
+  if (ed && ed.value.trim()) {
+    const st = clGuiaEstado();
+    const n = st ? st.nB : 0;
+    const salvos = !!(st && st.igual);
+    L.limpou = { de: L.k, para: k, n, salvos, em: Date.now(), onde: bancAlvo.disciplina + " › " + bancAlvo.topico };
+    if (!salvos && ed.value.length <= 200000) L.limpou.txt = ed.value;
+  }
   if (ed && ed.value.trim()) {
     try { if (typeof guardarVersao === "function") guardarVersao("antes do próximo lote da lei"); } catch (e) {}
     const antes = ed.value;
@@ -456,11 +853,38 @@ function clIrLote(k) {
   try { localStorage.setItem(BANC_ALVO_CHAVE, JSON.stringify(bancAlvo)); } catch (e) {}
   bancAlvoPintar();
   bancAlvoPrompt();
+  if (L.limpou) {
+    const x = L.limpou;
+    try { matReg("cartoes", "lote da lei: bancada esvaziada ao trocar de lote", L.nome + " · lote " + (x.de + 1) + " → " + (k + 1) + " · " + x.n + " cartões · " + (x.salvos ? "estavam salvos" : "NÃO estavam salvos (guardados para voltar)")); } catch (e) {}
+  }
+  try { const g = $("bancAlvoBox"); if (g && g.scrollIntoView) g.scrollIntoView({ block: "start" }); } catch (e) {}
+  return true;
+}
+/* voltar ao lote de antes, com os cartões não salvos que a troca tirou da bancada */
+function clVoltarComCartoes() {
+  const L = bancAlvo && bancAlvo.lei;
+  const x = L && L.limpou;
+  if (!x || !x.txt) return false;
+  const ed = $("editor");
+  if (!ed) return false;
+  if (ed.value.trim()) { try { if (typeof guardarVersao === "function") guardarVersao("antes de voltar ao lote " + (x.de + 1)); } catch (e) {} }
+  L.k = x.de;
+  ed.value = x.txt;
+  delete L.limpou;
+  try { if (typeof autoSalvar === "function") autoSalvar(); } catch (e) {}
+  try { if (typeof preview === "function") preview(); } catch (e) {}
+  try { localStorage.setItem(BANC_ALVO_CHAVE, JSON.stringify(bancAlvo)); } catch (e) {}
+  try { matReg("cartoes", "lote da lei: voltou ao lote com os cartões não salvos", L.nome + " · lote " + (x.de + 1) + " · " + x.n + " cartões"); } catch (e) {}
+  bancAlvoPintar();
   return true;
 }
 
 if (typeof document !== "undefined" && $("btnLeiCartoes")) {
   $("btnLeiCartoes").onclick = () => clAbrir();
+  /* (19.239.0) a guarda da colagem à mão, antes de qualquer outro tratamento da caixa */
+  if ($("editor") && $("editor").addEventListener) $("editor").addEventListener("paste", clGuardaColagem, true);
+  /* banca-alvo.js carrega ANTES deste arquivo e pinta a caixa sem o trilho (e o rodapé sem a próxima ação): repinta aqui */
+  try { if (typeof bancAlvo !== "undefined" && bancAlvo && bancAlvo.lei && typeof bancAlvoPintar === "function") bancAlvoPintar(); } catch (e) {}
   if ($("btnClX")) $("btnClX").onclick = clFechar;
   if ($("btnClCheia")) $("btnClCheia").onclick = () => clCheiaTrocar(undefined, true);
   const dlg = $("dlgLeiCartoes");
