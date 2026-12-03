@@ -9141,7 +9141,7 @@ dialog.ui-modal.mat-ficha-dlg[open]{display:flex;flex-direction:column;overflow-
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.237.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.238.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>
@@ -12072,6 +12072,8 @@ dialog.ui-modal.mat-ficha-dlg[open]{display:flex;flex-direction:column;overflow-
   <span class="lei-barra-fim">
     <!-- (19.184.0) a consulta ao lado: julgados, resumo, outra lei ou questões, à direita da lei (lei-consulta.js) -->
     <button class="btn-min" id="btnLeiConsulta" data-i18n="lcons_btn" data-i18n-title="lcons_btn_tip" aria-pressed="false" hidden></button>
+    <!-- (19.238.0) o localizador na própria barra: antes só dentro do "Aa", sem sinal de ligado/desligado -->
+    <button class="btn-min" id="btnLeiLocBarra" aria-pressed="true"></button>
     <button class="btn-min lei-aa" id="btnLeiExibir" data-i18n="lei_gav_exibir" data-i18n-title="lei_gav_exibir_tip"></button>
     <button class="btn-min btn-min-ok" id="btnLeiSalvar" data-i18n="lei_salvar" hidden
       title="Grava a lei na biblioteca. O resumo e os cartões do tópico não são tocados."></button>
@@ -13352,6 +13354,7 @@ dialog.ui-modal.mat-ficha-dlg[open]{display:flex;flex-direction:column;overflow-
     <button class="btn-min" id="btnLeiLogDecisoes" data-i18n="dec_botao" data-i18n-title="dec_botao_aj"></button>
     <button class="btn-min" id="btnLeiLogCopiar" data-i18n="lei_log_copiar"
       title="Copia o registro inteiro para você colar num relato de problema."></button>
+    <button class="btn-min" id="btnLeiRel24Log" data-i18n="lei_rel_24h" data-i18n-title="lei_rel_24h_tip"></button>
     <button class="btn-min" id="btnLeiLogIdent" data-i18n="lei_ident_btn" data-i18n-title="lei_ident_tip"></button>
     <button class="btn-min" id="btnLeiLogIdentDesfazer" data-i18n="lei_ident_desfazer" data-i18n-title="lei_ident_desfazer_tip" hidden></button>
     <button class="btn-min" id="btnLeiLogVinc" data-i18n="lei_log_vinc" data-i18n-title="lei_log_vinc_tip"></button>
@@ -13560,6 +13563,7 @@ dialog.ui-modal.mat-ficha-dlg[open]{display:flex;flex-direction:column;overflow-
   <div class="lei-dup-topo">
     <span class="nota" id="leiMapaResumo"></span>
     <button class="btn-min" id="btnLeiRelMapa" data-i18n="lei_rel_btn_curto" title="Copia o que está nesta tela — os números, o que o app apontou (com as linhas do texto ao redor de cada ponto) e a árvore de divisões — e as últimas linhas do registro. Cole numa conversa para relatar um problema. Nada é enviado sozinho."></button>
+    <button class="btn-min" id="btnLeiRel24Mapa" data-i18n="lei_rel_24h" data-i18n-title="lei_rel_24h_tip"></button>
   </div>
   <div id="leiMapaConferir"></div>
   <!-- O QUE O APP AJUSTOU AO LER: recolhido, com "manter o original" (leiMapaAbrir, lei-ui.js) -->

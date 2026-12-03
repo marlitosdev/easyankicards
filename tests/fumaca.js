@@ -844,7 +844,7 @@ function rodar(opc) {
     leiBibApagar, leiBibDesligar, leiDesligarTopico, leiConsequenciaDesligar,
     leiTopicoAbrir, leiTopicoPintar, leiTopicosDisponiveis, leiTopCtxAtual: () => leiTopCtx,
     leiEstruturaArtigo, leiLerRotulo, leiRomanoValor, leiValorRomano, leiRotuloDaUnidade, leiContextoDeLinhas, leiLerFaixaRevogada,
-    leiDupContextoEl, leiRelatorioFluxo, leiRelatorioCopiar, leiSeguro,
+    leiDupContextoEl, leiRelatorioFluxo, leiRelatorioCopiar, leiRelatorioPonto, leiRelatorioPontoCopiar, leiRelatorio24h, leiRelatorio24hCopiar, leiLogCarregar, leiMapaItemEl, leiSeguro,
     leiAcharUnidades, leiConsumirEndereco,
     citVinculosLer, citVinculosGravar, citChave, citLerArtigos, citVinculoSalvar, citVinculoRemover, citVinculosAplicar, citComVinculo, leiDeduzirRotulos, riaLeisDoTopico,
     leiIrUnidade, leiLinhasDesenhadas, leiBlocoDoArtigo, qsVincAbrir, qsVincPintar, qsVincEscolher, qsVincSalvar, qsVincBotao, qsVincSelecao,

@@ -298,7 +298,9 @@ async function testes() {
     ok(itens.length === 4 && !!titulo && /título solto/.test(titulo.textContent), "G11 quatro pontos a conferir, um deles o titulo solto: " + itens.length + " " + (titulo && titulo.textContent.slice(0, 80)));
     ok(/isolado/.test(itens[0].textContent), "G11-0 o GRAVE (art. 40 isolado) vem primeiro, a vista: " + itens[0].textContent.slice(0, 60));
     ok(itens.every((it) => achar(it, (c) => c.tag === "summary" || c.tagName === "SUMMARY").length === 1), "G11a cada item tem 'ver no texto' (o trecho com os vizinhos)");
-    ok(achar(titulo, (c) => c.tag === "button" || c.tagName === "BUTTON").length === 1, "G11b e o botao 'ir ao artigo'");
+    /* (19.238.0) dois botões: "ir ao artigo" e o "📋 relatório" só deste ponto */
+    const bts11 = achar(titulo, (c) => c.tag === "button" || c.tagName === "BUTTON");
+    ok(bts11.length === 2 && bts11.filter((b) => /ir ao artigo/.test(b.textContent)).length === 1 && bts11.filter((b) => /relatório/.test(b.textContent)).length === 1, "G11b e o botao 'ir ao artigo' (e o relatório do ponto)");
     ok(!/undefined/.test(txt), "G11c nenhum texto 'undefined' na tela");
     /* a árvore: o ramo onde parei (art. 4º) já vem aberto */
     const arv = Array.from(api.$("leiMapaArvore").children);
@@ -350,7 +352,7 @@ async function testes() {
     ok(achar(cf, (c) => /lei-mapa-item-compacto/.test(c.className || "")).length === 4, "G18d todo ponto e' UMA linha (nao tres blocos)");
     const tit18 = itens(cf).filter((x) => /SISTEMA DOS TRIBUTOS INDEVIDOS/.test(x.textContent))[0];
     ok(!!tit18 && /parece o título de uma divisão/.test(tit18.title || "") && !/parece o título/.test(tit18.textContent), "G18d1 a explicacao longa fica na dica; a linha e' curta");
-    ok(achar(it0, (c) => (c.tag === "button" || c.tagName === "BUTTON")).length === 1 && achar(it0, (c) => (c.tag === "summary" || c.tagName === "SUMMARY")).length === 1, "G18e a linha compacta guarda o 'ir ao artigo' e o 'ver no texto'");
+    ok(achar(it0, (c) => (c.tag === "button" || c.tagName === "BUTTON") && /ir ao artigo/.test(c.textContent)).length === 1 && achar(it0, (c) => (c.tag === "summary" || c.tagName === "SUMMARY")).length === 1, "G18e a linha compacta guarda o 'ir ao artigo' e o 'ver no texto'");
     ok(!/✏/.test(api.t("lei_mapa_ajuda")) && /“editar”/.test(api.t("lei_mapa_ajuda")), "G18f a explicacao nomeia o botao pelo nome (nao por um glifo minusculo): " + api.t("lei_mapa_ajuda"));
     /* a árvore da conferência tem a mesma tipografia e o mesmo teto de recuo do mapa */
     const dArv = Array.from(api.$("leiMapaArvore").children);

@@ -712,12 +712,23 @@ function leiGlosasPintarBotao() {
 }
 
 function leiLocPintarBotao() {
-  const b = $("btnLeiLoc");
-  if (!b) return;
   const sim = leiLocLigado();
-  b.textContent = t(sim ? "lei_loc_on" : "lei_loc_off");
-  b.setAttribute("aria-pressed", sim ? "true" : "false");
-  b.className = "btn-min" + (sim ? " btn-min-ok" : "");
+  const b = $("btnLeiLoc");
+  if (b) {
+    b.textContent = t(sim ? "lei_loc_on" : "lei_loc_off");
+    b.setAttribute("aria-pressed", sim ? "true" : "false");
+    b.className = "btn-min" + (sim ? " btn-min-ok" : "");
+  }
+  /* (19.238.0) O LOCALIZADOR NA BARRA DA LEITURA. Ficava só dentro do "Aa" (exibição) — difícil de achar — e, com ele
+   * ligado num artigo curto, a faixa não aparece: não havia como saber se estava ligado. Agora o "📍" fica ao lado do
+   * "Aa": verde e com ✓ quando ligado, apagado quando desligado; um toque troca. */
+  const bb = $("btnLeiLocBarra");
+  if (bb) {
+    bb.textContent = t(sim ? "lei_loc_barra_on" : "lei_loc_barra_off");
+    bb.title = t(sim ? "lei_loc_barra_on_tip" : "lei_loc_barra_off_tip");
+    bb.setAttribute("aria-pressed", sim ? "true" : "false");
+    bb.className = "btn-min" + (sim ? " btn-min-ok" : "");
+  }
 }
 
 /* uma linha do artigo entra na pilha se começa com rótulo (§, inciso, alínea, item): tira da pilha o que é do mesmo
@@ -3898,6 +3909,18 @@ function leiIrArtigo(num, indice) {
   const el = (indice !== undefined && indice !== null && $("leiArtI_" + indice))
     || $("leiArt_" + alvo.replace(/[^A-Z0-9-]/gi, ""));
   if (!el) return false;
+  /* (19.238.0) O FILTRO DE LEITURA ESCONDIA O ALVO. Com "★ importantes" (ou "só os que caem", "só onde erro") ligado,
+   * os outros artigos ficam com display:none — e "ir ao art. 544, onde você parou" não fazia nada, sem dizer por quê.
+   * O salto pedido vale mais que o filtro: volta para a lei inteira e avisa. */
+  try {
+    if (typeof leiVerFiltro !== "undefined" && leiVerFiltro && el.classList) {
+      const cls = leiVerFiltro === "caem" ? "lei-art-q" : leiVerFiltro === "imp" ? "lei-art-imp" : "lei-art-erro";
+      if (!el.classList.contains(cls)) {
+        leiVerDefinir("");
+        try { toastMsg(t("lei_ver_saiu_para", { a: String(num) }), 3500); } catch (e) {}
+      }
+    }
+  } catch (e) {}
   /* "center" E NÃO "start" ERA O DEFEITO, para artigo mais alto que a
    * tela. O CASO REAL: uma Emenda Constitucional cujo Art. 1º cita, por
    * inteiro, a nova redação de dezenas de artigos da Constituição — um
@@ -4853,6 +4876,14 @@ function leiMapaItemEl(l, it) {
     b.onclick = () => leiMapaIr(it.num, it.indice);
     acoes.append(b);
   }
+  /* (19.238.0) o relatório SÓ DESTE PONTO: o da tela leva a lei inteira (todos os pontos, os ajustes, a árvore, o registro) */
+  const rel = document.createElement("button");
+  rel.type = "button";
+  rel.className = "btn-min";
+  rel.textContent = t("lei_mapa_rel");
+  rel.title = t("lei_mapa_rel_tip");
+  rel.onclick = () => leiRelatorioPontoCopiar(l, it);
+  acoes.append(rel);
   el.append(acoes);
   el.append(leiDupContextoEl(l.texto, { linha: it.linha, linhaFim: it.linhaFim }));
   return el;
@@ -6485,6 +6516,96 @@ function leiRelatorioFluxo(tela, opc) {
   p.push("— Registro (últimas 60 linhas)");
   leiLog.slice(-60).forEach((x) => p.push("  " + leiQuandoLocal(x.q) + " [" + x.t + "] " + x.o + (x.d ? " — " + x.d : "")));
   return p.join("\n");
+}
+
+/* =====================================================================
+ * (19.238.0) O RELATÓRIO DE UM PONTO SÓ
+ * O "📋 relatório" do mapa leva a lei inteira: os 25 pontos a conferir com o trecho de cada um, 75 ajustes, a árvore de
+ * 140 linhas e o registro. Para relatar UM erro (o "LUIZ INÁCIO LULA DA SILVA" dentro do art. 544) isso é ruído. Aqui vai
+ * só o ponto: a lei, o que o app viu, o trecho com 8 linhas de cada lado, os ajustes do leitor por perto e as correções
+ * à mão do mesmo artigo.
+ * ===================================================================== */
+function leiRelatorioPonto(l, it) {
+  const p = [];
+  const cortar = (s, n) => String(s == null ? "" : s).replace(/\s+/g, " ").trim().slice(0, n || 200);
+  p.push("EasyAnkiCards " + (typeof VERSAO !== "undefined" ? VERSAO : "?")
+    + " — relatório de um ponto da lei — " + leiQuandoLocal(new Date()) + " (" + leiFusoTxt() + ")");
+  if (!l || !it) return p.concat(["(nada a relatar)"]).join("\n");
+  let nArts = 0;
+  try { nArts = leiArtigos(l.texto).length; } catch (e) { nArts = 0; }
+  p.push("Lei: " + l.nome + " (" + l.id + ") · " + nArts + " artigos · consultada em " + (l.consultadaEm || "?")
+    + " · versão: " + (l.versao || "—"));
+  p.push("Ponto: [" + it.tipo + "/" + (it.gravidade || "leve") + "] linha " + it.linha + (it.numCru ? " · art. " + it.numCru : "")
+    + " — " + cortar(leiMapaFrase(it), 300));
+  const linhas = String(l.texto || "").split("\n");
+  const fim = it.linhaFim || it.linha;
+  const de = Math.max(1, it.linha - 8), ate = Math.min(linhas.length, fim + 8);
+  p.push("Trecho (linhas " + de + " a " + ate + "; > = linha do ponto):");
+  for (let k = de; k <= ate; k++) {
+    p.push("  " + (k >= it.linha && k <= fim ? ">" : " ") + String(k).padStart(6) + "| " + cortar(linhas[k - 1], 200));
+  }
+  if (ate === linhas.length) p.push("  (fim do texto guardado)");
+  try {
+    const dg = leiMapaCtx && leiMapaCtx.id === l.id ? leiMapaCtx.dg : leiDiagnosticarLei(l.texto, leiOpcDaLei(l));
+    const perto = (dg.ajustes || []).filter((a) => Math.abs((a.linha || 0) - it.linha) <= 30);
+    if (perto.length) {
+      p.push("Ajustes do leitor a até 30 linhas: " + perto.length);
+      perto.slice(0, 12).forEach((a) => p.push("  · [" + a.tipo + (a.recusado ? "/original mantido" : "") + "] linha " + a.linha + " — " + cortar(a.antes, 150)));
+    }
+    const outros = (dg.itens || []).filter((x) => x !== it && x.tipo === it.tipo).length;
+    if (outros) p.push("Outros pontos do mesmo tipo nesta lei: " + outros + " (não vão neste relatório)");
+  } catch (e) {}
+  try {
+    if (typeof leiCorrMapaTexto === "function") {
+      const cs = leiCorrMapaTexto(l).filter((x) => it.numCru && new RegExp("\\b(?:art\\.?|Art\\.?)\\s*" + String(it.numCru).replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b").test(x));
+      if (cs.length) { p.push("Correções à mão neste artigo:"); cs.forEach((x) => p.push("  " + x)); }
+    }
+  } catch (e) {}
+  return p.join("\n");
+}
+/* (19.238.0) O RELATÓRIO DAS ÚLTIMAS 24 HORAS: só o registro da lei desse período (no horário local), inteiro — sem a
+ * tela, a árvore nem o corte das 60 últimas linhas (que, num dia cheio, perdia a manhã). */
+function leiRelatorio24h(agora) {
+  const fim = agora instanceof Date ? agora : new Date(agora || Date.now());
+  const ini = new Date(fim.getTime() - 24 * 3600 * 1000);
+  const p = [];
+  p.push("EasyAnkiCards " + (typeof VERSAO !== "undefined" ? VERSAO : "?")
+    + " — relatório das últimas 24 horas — " + leiQuandoLocal(fim) + " (" + leiFusoTxt() + ")");
+  p.push("Período: " + leiQuandoLocal(ini) + " a " + leiQuandoLocal(fim) + " (horário local)");
+  const l = leiIdAtual ? leiDe(leiIdAtual) : null;
+  p.push("Lei aberta: " + (l ? l.nome + " (" + l.id + ")" : "nenhuma"));
+  const linhas = (leiLog || []).filter((x) => { const q = Date.parse(x && x.q); return q && q >= ini.getTime() && q <= fim.getTime() + 60000; });
+  const erros = linhas.filter((x) => /erro|falh/i.test(String(x.t) + " " + String(x.o)));
+  p.push("— Registro: " + linhas.length + " linha(s)" + (erros.length ? " · " + erros.length + " com erro/falha" : ""));
+  if (!linhas.length) p.push("  (nada registrado nas últimas 24 horas)");
+  linhas.forEach((x) => p.push("  " + leiQuandoLocal(x.q) + " [" + x.t + "] " + x.o + (x.d ? " — " + x.d : "")
+    + (x.lei && (!l || x.lei !== l.nome) ? " · lei: " + x.lei : "")));
+  if (leiLog.length >= LEI_LOG_MAX && linhas.length === leiLog.length) p.push("  (o registro guarda as últimas " + LEI_LOG_MAX + " linhas: o começo do período pode ter saído)");
+  return p.join("\n");
+}
+function leiRelatorio24hCopiar() {
+  const txt = leiRelatorio24h();
+  try { leiReg("relatorio", "relatório das últimas 24 horas pedido", ""); } catch (e) {}
+  leiCopiarOuMostrar(txt);
+  return txt;
+}
+function leiRelatorioPontoCopiar(l, it) {
+  const txt = leiRelatorioPonto(l, it);
+  try { leiReg("relatorio", "relatório de um ponto pedido", (l && l.nome || "") + " · " + (it && it.tipo) + " · linha " + (it && it.linha)); } catch (e) {}
+  leiCopiarOuMostrar(txt);
+  return txt;
+}
+/* copia; sem área de transferência, abre no visor do registro */
+function leiCopiarOuMostrar(txt) {
+  const ok = () => { try { toast("lei_rel_copiado"); } catch (e) {} };
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(ok, () => leiRelatorioMostrar(txt));
+      return true;
+    }
+  } catch (e) {}
+  leiRelatorioMostrar(txt);
+  return false;
 }
 
 function leiRelatorioCopiar(tela) {
@@ -11922,6 +12043,7 @@ function leiIniciar() {
   /* o botão flutuante do marcador acompanha a rolagem da leitura */
   if ($("leiLeitura")) $("leiLeitura").onscroll = () => { leiFlutAgendar(); leiLocAgendar(); if (typeof leiConsAgendar === "function") leiConsAgendar(); };
   liga("btnLeiLoc", "localizador (exibição)", () => leiLocDefinir(!leiLocLigado()));
+  liga("btnLeiLocBarra", "localizador (barra da leitura)", () => leiLocDefinir(!leiLocLigado()));
   leiLocPintarBotao();
   /* (19.218.0) as glosas ao lado das referências: o mesmo ajuste da nota ao lado das citações no resumo */
   liga("btnLeiGlosas", "glosas das referências (exibição)", () => leiGlosasDefinir());
@@ -12104,6 +12226,8 @@ function leiIniciar() {
   if ($("qsVincPerm")) $("qsVincPerm").onchange = () => { try { qsVincPintarEsc(); } catch (e) {} };
   liga("btnLeiRelDup", "relatório: artigos repetidos", () => leiRelatorioCopiar("artigos repetidos"));
   liga("btnLeiRelMapa", "relatório: mapa e conferência", () => leiRelatorioCopiar("mapa e conferência"));
+  liga("btnLeiRel24Mapa", "relatório: últimas 24 horas", () => leiRelatorio24hCopiar());
+  liga("btnLeiRel24Log", "relatório: últimas 24 horas", () => leiRelatorio24hCopiar());
   liga("btnLeiRelPre", "relatório: revisar a colagem", () => leiRelatorioCopiar("revisar a colagem"));
   liga("btnLeiRelCob", "relatório: conferir a versão nova", () => leiRelatorioCopiar("conferir a versão nova"));
   liga("btnLeiRelUpd", "relatório: atualizar a lei", () => leiRelatorioCopiar("atualizar a lei"));
