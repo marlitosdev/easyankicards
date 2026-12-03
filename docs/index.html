@@ -6965,12 +6965,29 @@ dialog.cl-modal.cl-cheia[open]{width:100vw;max-width:100vw;height:100vh;height:1
 .cl-guia-aviso{font-size:var(--fs-2);font-weight:var(--peso-m);color:var(--atencao)}
 .cl-guia-prox{display:flex;flex-direction:column;align-items:flex-start;gap:var(--esp-2);padding:var(--esp-3);border:2px solid var(--ok);border-radius:var(--r-m);background:var(--campo)}
 .cl-guia-prox-txt{font-size:var(--fs-3);font-weight:var(--peso-m)}
+.cl-guia-prox-tit{font-size:var(--fs-4);font-weight:var(--peso-f);color:var(--ok)}
 .banc-passo[hidden]{display:none}
 .cl-guia-limpou{display:flex;flex-direction:column;align-items:flex-start;gap:var(--esp-2);padding:var(--esp-2) var(--esp-3);border:1px solid var(--ok);border-radius:var(--r-m);font-size:var(--fs-3);font-weight:var(--peso-m)}
 .cl-guia-limpou-nao{border:2px solid var(--atencao)}
 .banc-herd{display:flex;flex-direction:column;gap:var(--esp-2);margin:var(--esp-2) 0;padding:var(--esp-2) var(--esp-3);border:2px solid var(--atencao);border-radius:var(--r-m);background:var(--campo);font-size:var(--fs-3);font-weight:var(--peso-m)}
 .banc-herd[hidden]{display:none}
 .banc-herd-acoes{display:flex;flex-wrap:wrap;gap:var(--esp-2)}
+/* (19.240.0) A SUA AVALIAÇÃO DO CARTÃO: no estudo (depois de virar) e na Biblioteca (cartao-elevar.js, cav*) */
+.est-cav{display:flex;flex-direction:column;gap:var(--esp-1);padding:var(--esp-1) var(--esp-2);border:1px dashed var(--borda);border-radius:var(--r-m)}
+.est-cav[hidden]{display:none}
+.est-cav.est-cav-on{border:2px solid var(--atencao);background:color-mix(in srgb, var(--atencao) 8%, transparent)}
+.est-cav-linha,.est-cav-chips{display:flex;flex-wrap:wrap;align-items:center;gap:var(--esp-1) var(--esp-2)}
+.est-cav-perg{font-size:var(--fs-2);color:var(--sutil)}
+.est-cav-status{font-size:var(--fs-3);font-weight:var(--peso-f);color:var(--atencao)}
+.est-cav-chip{min-height:var(--h-p);padding:0 var(--esp-2);border-radius:var(--r-pilula);border:1px solid var(--borda);background:var(--campo);color:var(--texto);font:inherit;font-size:var(--fs-2);cursor:pointer;transition:border-color var(--mov)}
+.est-cav-chip:hover{border-color:var(--atencao)}
+.est-cav-chip:focus-visible{outline:none;box-shadow:var(--anel)}
+.est-cav-chip.on{border:2px solid var(--atencao);color:var(--atencao);font-weight:var(--peso-m)}
+.est-cav-obs{width:100%;box-sizing:border-box;font-size:var(--fs-2)}
+.est-cav-selo{font-size:var(--fs-2);font-weight:var(--peso-m);color:var(--atencao);margin:var(--esp-1) 0}
+.ger-cav{font-size:var(--fs-1);font-weight:var(--peso-m);color:var(--atencao);border:1px solid var(--atencao);border-radius:var(--r-pilula);padding:0 var(--esp-2)}
+.ger-cav-prev{display:flex;flex-wrap:wrap;align-items:center;gap:var(--esp-2);margin-top:var(--esp-2)}
+.ger-cav-obs{font-size:var(--fs-2);color:var(--sutil)}
 .ds-modos{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 2px}
 .ds-modo{font-size:calc(12.5px * var(--ds-esc,1));font-weight:700;padding:5px 11px;border-radius:999px;border:1px solid var(--borda);background:var(--campo);color:var(--sutil);cursor:pointer}
 .ds-modo.sel{color:var(--texto);border-color:var(--info);box-shadow:0 0 0 1px var(--info)}
@@ -9176,7 +9193,7 @@ dialog.ui-modal.mat-ficha-dlg[open]{display:flex;flex-direction:column;overflow-
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.239.2</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.240.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>
@@ -14005,6 +14022,7 @@ dialog.ui-modal.mat-ficha-dlg[open]{display:flex;flex-direction:column;overflow-
     <select id="gerFiltro">
       <option value="todos" data-i18n="ger_f_todos"></option>
       <option value="abaixo" data-i18n="ger_f_abaixo"></option>
+      <option value="avaliados" data-i18n="cav_f_ger"></option>
       <option value="repetidos" data-i18n="ger_f_repetidos"></option>
       <option value="sem_artigo" data-i18n="ger_f_sem_artigo"></option>
       <option value="basico" data-i18n="ger_f_basico"></option>
@@ -14044,6 +14062,7 @@ dialog.ui-modal.mat-ficha-dlg[open]{display:flex;flex-direction:column;overflow-
         <button type="button" class="btn-min btn-min-ok" id="btnGerEstudar" hidden></button>
         <button type="button" class="btn-min" id="btnGerMarcarTodos" hidden></button>
         <button type="button" class="btn-min ger-sec" id="btnGerMarcarFracos" hidden></button>
+        <button type="button" class="btn-min ger-sec" id="btnGerMarcarAvaliados" hidden></button>
         <button type="button" class="btn-min ger-sec" id="btnGerMarcarLacunas" hidden></button>
         <button type="button" class="btn-min ger-ferr-mais" id="btnGerFerrMais" aria-expanded="false">⋯</button>
         <button type="button" class="btn-min ger-sec" id="btnGerMarcar" data-i18n="ger_marcar"></button>
@@ -14195,6 +14214,9 @@ dialog.ui-modal.mat-ficha-dlg[open]{display:flex;flex-direction:column;overflow-
   <div class="mat-bolha" id="estBolha" role="toolbar" hidden></div>
   <div class="est-base">
     <button type="button" class="est-virar" id="btnEstVirar"></button>
+    <!-- (19.240.0) A SUA AVALIAÇÃO DO CARTÃO (não da sua memória): logo depois de virar, à vista, com o estado atual e o
+         desfazer — "👎 cartão com problema" marca num toque; o motivo e a observação são opcionais (cartao-elevar.js, cav*) -->
+    <div class="est-cav" id="estCav" role="group" hidden></div>
     <!-- as quatro notas do agendador (aparecem depois de mostrar a resposta): o intervalo de cada uma em cima -->
     <div class="est-notas" id="estNotas" hidden>
       <button type="button" class="est-nota est-nota-1" id="btnEstNota1"></button>

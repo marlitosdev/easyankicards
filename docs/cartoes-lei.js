@@ -518,6 +518,28 @@ function clConferirResposta(txt, L) {
   r.ehPedido = (marcaPedido && s.indexOf(marcaPedido) >= 0) || (/^###\s.+ — etiqueta:/m.test(s) && /\{\{c1::termo\}\}/.test(s));
   const linhas = s.split("\n").filter((x) => /::/.test(x) && !/^\s*#/.test(x));
   r.n = linhas.length;
+  /* (19.239.3) o cartão sem a linha "+ Saiba mais" logo abaixo (a regra 11 do pedido): a IA às vezes a esquece */
+  const todas = s.split("\n");
+  r.semMais = 0;
+  todas.forEach((x, i) => {
+    if (!/::/.test(x) || /^\s*[#+]/.test(x)) return;
+    let k = i + 1;
+    while (k < todas.length && !todas[k].trim()) k++;
+    if (!(k < todas.length && /^\s*\+\s*\S/.test(todas[k]))) r.semMais++;
+  });
+  /* (19.240.0) as regras 12–14 do pedido: frente curta, lacuna curta, no máximo 2 lacunas em frente longa */
+  r.frenteLonga = 0; r.lacunaLonga = 0; r.lacunasDemais = 0;
+  linhas.forEach((x) => {
+    /* o "::" de dentro das lacunas ({{c1::…::dica}}) não separa campo */
+    const protegido = String(x).replace(/\{\{[^}]*\}\}/g, (m) => m.replace(/::/g, "\u0001"));
+    const frente = String(protegido.split("::")[0] || "").replace(/\u0001/g, "::");
+    const nua = frente.replace(/\{\{c\d+::([^}]*?)(?:::[^}]*)?\}\}/g, "$1").trim();
+    const lacs = (frente.match(/\{\{c\d+::[^}]*\}\}/g) || []).map((y) => y.slice(2, -2).replace(/^c\d+::/, "").split("::")[0]);
+    if (nua.length > 350) r.frenteLonga++;
+    if (nua.length > 200 && lacs.length > 2) r.lacunasDemais++;
+    /* o número também por extenso ("1,3% (um inteiro e três décimos por cento)") não conta o extenso */
+    r.lacunaLonga += lacs.filter((y) => y.replace(/\([^)]*\)/g, " ").trim().split(/\s+/).filter(Boolean).length > 5).length;
+  });
   if (!L || r.ehPedido) return r;
   const { mapa, rot } = clEtiquetasDosLotes(L);
   const etqs = Object.keys(mapa).sort((a, b) => b.length - a.length);
@@ -569,7 +591,9 @@ function clGuiaAcao(st) {
   if (st.passo === 1) return { rot: t("clg_p1_bt", { k: st.k + 1 }), fn: clGuiaCopiar, cor: "btn-azul" };
   if (st.passo === 2) return { rot: t("clg_p2_bt"), fn: clGuiaColar, cor: "btn-azul" };
   if (st.passo === 3) return { rot: t("clg_p3_bt", { n: st.nB, k: st.k + 1 }), fn: () => bancAlvoSalvar(), cor: "btn-verde" };
-  if (st.k < st.n - 1) return { rot: t("clg_fim_prox", { k: st.k + 2 }), fn: () => clIrLoteComCuidado(st.k + 1), cor: "btn-azul" };
+  /* (19.240.0) o próximo é o primeiro lote AINDA NÃO SALVO (depois deste; senão, desde o começo) — não o vizinho já feito */
+  const prox = clProximoPendente(st.L);
+  if (prox >= 0) return { rot: t("clg_fim_prox", { k: prox + 1 }), fn: () => clIrLoteComCuidado(prox), cor: "btn-azul" };
   return { rot: t("cm_estudar_agora"), fn: () => { if (bancAlvo) estcEstudarTopico(bancAlvo.disciplina, bancAlvo.topico); }, cor: "btn-verde" };
 }
 function clHora(ms) { return new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); }
@@ -671,6 +695,14 @@ function clPintarNoAlvo() {
     if (c && clEhDeOutroLote(c)) avs.push(t("clg_p2_outro", { j: c.maisDe + 1, a: c.outros[c.maisDe].join(", "), k: L.k + 1 }));
     else if (c && Object.keys(c.outros).length) avs.push(t("clg_p2_misto", { a: [].concat(...Object.keys(c.outros).map((j) => c.outros[j])).join(", ") }));
     if (c && c.faltam.length && c.doLote.length) avs.push(t("clg_p2_faltam", { a: c.faltam.join(", ") }));
+    if (c && c.semMais) avs.push(t("clg_p2_sem_mais", { n: c.semMais, t: c.n }));
+    if (c && (c.frenteLonga || c.lacunaLonga || c.lacunasDemais)) {
+      const p = [];
+      if (c.frenteLonga) p.push(t("clg_p2_frente_longa", { n: c.frenteLonga }));
+      if (c.lacunaLonga) p.push(t("clg_p2_lacuna_longa", { n: c.lacunaLonga }));
+      if (c.lacunasDemais) p.push(t("clg_p2_lacunas_demais", { n: c.lacunasDemais }));
+      avs.push(t("clg_p2_tamanho", { x: p.join("; ") }));
+    }
     av2 = avs.join(" ");
   }
   passo(2, t("clg_p2_tit"), t("clg_p2_aj"), { id: "btnClColar", rot: t("clg_p2_bt"), fn: clGuiaColar, cor: "btn-azul" }, ok2, av2);
@@ -686,22 +718,85 @@ function clPintarNoAlvo() {
     const fim = el("div", "cl-guia-prox");
     fim.id = "clGuiaProx";
     fim.setAttribute("role", "status");
-    fim.append(el("div", "cl-guia-prox-txt", st.k < st.n - 1
-      ? t("clg_fim_ok", { k: L.k + 1, n: fe.novos, t: bancAlvo.topico })
-      : t("clg_fim_tudo", { n: st.n, l: L.nome })));
-    const b = el("button", "btn " + acao.cor + " btn-g", acao.rot);
-    b.type = "button"; b.id = "btnClProximo";
-    b.onclick = acao.fn;
-    fim.append(b);
+    const prox = clProximoPendente(L);
+    if (prox >= 0) {
+      fim.append(el("div", "cl-guia-prox-txt", t("clg_fim_ok", { k: L.k + 1, n: fe.novos, t: bancAlvo.topico })));
+      const b = el("button", "btn " + acao.cor + " btn-g", acao.rot);
+      b.type = "button"; b.id = "btnClProximo";
+      b.onclick = acao.fn;
+      fim.append(b);
+    } else {
+      /* (19.240.0) O FIM DA LEI DIZ O QUE ACONTECEU E O QUE FAZER. Antes era "✓ Todos os 16 lotes… estão salvos" e
+       * "estudar agora": ninguém sabia se precisava exportar, se tinha de "sair deste tópico" ou se ia perder o que
+       * criou. Agora: onde estão os cartões (e quantos), que não precisa exportar nem salvar de novo, e as três saídas. */
+      const criados = Object.keys(L.feitos || {}).reduce((s, j) => s + ((L.feitos[j] || {}).novos || 0), 0);
+      let total = 0;
+      try { total = matContarCartoes(bancAlvo.chave); } catch (e) { total = 0; }
+      fim.append(el("div", "cl-guia-prox-tit", t("clg_fim_tudo_tit", { n: st.n })),
+        el("div", "cl-guia-prox-txt", t("clg_fim_tudo_txt", { c: criados, t: bancAlvo.disciplina + " › " + bancAlvo.topico, total })),
+        el("div", "cl-guia-prox-txt", t("clg_fim_o_que")));
+      const bts = el("div", "cl-guia-acao");
+      const mk = (rot, cls, id, fn, tip) => { const b = el("button", cls, rot); b.type = "button"; b.id = id; if (tip) b.title = tip; b.onclick = fn; return b; };
+      bts.append(mk(t("clg_fim_estudar"), "btn btn-verde btn-g", "btnClFimEstudar", () => { if (bancAlvo) estcEstudarTopico(bancAlvo.disciplina, bancAlvo.topico); }, t("clg_fim_estudar_tip")),
+        mk(t("clg_fim_bib"), "btn-min", "btnClFimBib", () => { if (typeof bancAlvoVoltar === "function" && typeof gerAbrirNoTopico === "function" && bancAlvo) gerAbrirNoTopico(bancAlvo.disciplina, bancAlvo.topico); }, t("clg_fim_bib_tip")),
+        mk(t("clg_fim_encerrar"), "btn-min", "btnClFimEncerrar", () => clEncerrarLei(), t("clg_fim_encerrar_tip")));
+      fim.append(bts, el("div", "cl-guia-ajuda", t("clg_fim_anki")));
+    }
     guia.append(fim);
   }
   box.append(guia);
+}
+/* "Sair deste tópico" NO MEIO DOS LOTES: o progresso da lei (quais lotes foram salvos) não volta — pergunta antes */
+async function clSairComCuidado() {
+  const L = bancAlvo && bancAlvo.lei;
+  if (!L) return true;
+  const st = clGuiaEstado();
+  const salvos = Object.keys(L.feitos || {}).length;
+  const resto = L.lotes.length - salvos;
+  if (resto <= 0 && !(st && st.nB && !st.igual)) return true;
+  return uiConfirm(t("clg_sair_conf", { s: salvos, n: L.lotes.length, r: resto, l: L.nome || "" })
+    + (st && st.nB && !st.igual ? "\n\n" + t("clg_sair_conf_bancada", { n: st.nB }) : ""));
+}
+/* o primeiro lote ainda não salvo depois do atual (ou, sem nenhum depois, desde o começo); -1 = todos salvos */
+function clProximoPendente(L) {
+  if (!L || !L.lotes) return -1;
+  const feito = (j) => !!(L.feitos && L.feitos[j]);
+  for (let j = L.k + 1; j < L.lotes.length; j++) if (!feito(j)) return j;
+  for (let j = 0; j < L.lotes.length; j++) if (j !== L.k && !feito(j)) return j;
+  return feito(L.k) ? -1 : L.k;
+}
+/* ENCERRAR A CRIAÇÃO: todos os lotes salvos — a bancada esvazia (o que está nela já está no tópico; fica nas Versões)
+ * e sai dos lotes. Cartões não salvos na bancada: pergunta antes. */
+async function clEncerrarLei() {
+  const L = bancAlvo && bancAlvo.lei;
+  if (!L) return false;
+  const st = clGuiaEstado();
+  if (st && st.nB && !st.igual && !(await uiConfirm(t("clg_fim_encerrar_conf", { n: st.nB })))) return false;
+  const onde = bancAlvo.disciplina + " › " + bancAlvo.topico;
+  const criados = Object.keys(L.feitos || {}).reduce((s, j) => s + ((L.feitos[j] || {}).novos || 0), 0);
+  const ed = $("editor");
+  if (ed && ed.value.trim()) {
+    try { if (typeof guardarVersao === "function") guardarVersao("ao encerrar os lotes de " + (L.nome || "")); } catch (e) {}
+    const antes = ed.value;
+    ed.value = "";
+    try { textoAnterior = ""; } catch (e) {}
+    try { localStorage.removeItem("eac_texto"); } catch (e) {}
+    try { if (typeof bancVigiaLimpou === "function") bancVigiaLimpou("criação dos lotes de " + (L.nome || "") + " encerrada", antes); } catch (e) {}
+    try { if (typeof preview === "function") preview(); } catch (e) {}
+  }
+  try { leiReg("cartoes", "cartões de uma lei: criação encerrada", (L.nome || "") + " · " + criados + " cartões em " + onde); } catch (e) {}
+  bancAlvoSair();
+  try { toastMsg(t("clg_t_encerrado", { c: criados, t: onde }), 5000); } catch (e) {}
+  return true;
 }
 /* a bancada com uma lei: o "de onde vêm" some, a caixa de colar e a prévia dizem o lote, o rodapé mostra a próxima ação */
 function clGuiaBancada(lei) {
   const L = lei && bancAlvo && bancAlvo.lei;
   const p1 = $("bancPasso1");
   if (p1) p1.hidden = !!L;
+  /* (19.240.0) com tudo salvo, "encerrar a criação" (no trilho) faz o papel do "Sair deste tópico" */
+  const sair = $("btnBancAlvoSair");
+  if (sair) sair.hidden = !!(L && clProximoPendente(L) < 0 && (L.feitos || {})[L.k]);
   const k = L ? L.k + 1 : 0;
   const troca = (padrao, lote, txt) => { const a = $(padrao), b = $(lote); if (a) a.hidden = !!L; if (b) { b.hidden = !L; b.textContent = L ? txt : ""; } };
   troca("editorLabel", "editorLabelLote", t("clg_editor_label", { k }));

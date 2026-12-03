@@ -438,7 +438,11 @@ function bancVigiaAviso(r) {
 if (typeof document !== "undefined" && $("bancAlvoBox")) {
   $("btnBancAlvoPrompt").onclick = bancAlvoPrompt;
   $("btnBancAlvoSalvar").onclick = bancAlvoSalvar;
-  $("btnBancAlvoSair").onclick = bancAlvoSair;
+  /* (19.240.0) no meio dos lotes de uma lei, sair perde o progresso dos lotes: pergunta antes (cartoes-lei.js) */
+  $("btnBancAlvoSair").onclick = async () => {
+    if (bancAlvo && bancAlvo.lei && typeof clSairComCuidado === "function" && !(await clSairComCuidado())) return;
+    bancAlvoSair();
+  };
   if ($("btnBancAlvoVoltar")) $("btnBancAlvoVoltar").onclick = bancAlvoVoltar;
   $("btnBancAlvoDesfazer").onclick = async () => {
     await cmDesfazerUltimo();

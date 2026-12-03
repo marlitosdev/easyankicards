@@ -84,6 +84,22 @@ async function testes() {
   ok(r3b === true && st.nB === L().lotes[0].length - 1 && st.passo === 3 && /Sem cartão: Art\./.test(txt("clPasso2")) && /você está aqui/.test(txt("clPasso3")),
     "G3b a resposta do lote certo entra; o passo 2 diz o que falta; o 3 é o da vez: " + txt("clPasso2"));
   ok(/salvar os \d+ cartões do lote 1/.test(txt("btnSalvarMaterial")), "G3c o rodapé passa a salvar o lote: " + txt("btnSalvarMaterial"));
+  /* (19.239.3) a regra 11 do pedido: "+ Saiba mais" colado abaixo de cada cartão */
+  ok(/sem a linha “\+ Saiba mais”/.test(txt("clPasso2")), "G3d a resposta sem '+ Saiba mais' é apontada no passo 2: " + txt("clPasso2"));
+  const comMais = resp(0).split("\n\n").map((c) => c + "\n+ Saiba mais — o prazo conta do fato gerador.").join("\n\n");
+  const cm = a.clConferirResposta(comMais, L());
+  ok(cm.semMais === 0 && cm.n === L().lotes[0].length && cm.doLote.length === L().lotes[0].length, "G3e com o '+ Saiba mais' de cada cartão, nada a apontar e os cartões contados certo: " + JSON.stringify({ s: cm.semMais, n: cm.n }));
+  ok(/Saiba mais/.test(a.clPromptDoAlvo(a.bancAlvoAtual())) && /11\. Logo abaixo de cada cartão/.test(a.clPromptDoAlvo(a.bancAlvoAtual())), "G3f o pedido do lote pede o '+ Saiba mais' (regra 11)");
+  /* (19.240.0) as regras de tamanho (12–14) no pedido e na conferência */
+  const pz = a.clPromptDoAlvo(a.bancAlvoAtual());
+  ok(/12\. UM PONTO POR CARTÃO/.test(pz) && /13\. Cada lacuna esconde de 1 a 5 palavras/.test(pz) && /14\. Frente com mais de 200 caracteres/.test(pz), "G3g o pedido traz as regras de tamanho (frente, lacuna, lacunas em frente longa)");
+  const longo = "Art. 1º " + "O contribuinte recolherá o imposto conforme o regulamento aprovado pelo comitê gestor. ".repeat(5);
+  const ruins = [longo + "{{c1::trinta dias}} e {{c2::sessenta dias}} e {{c3::noventa dias}}. :: :: " + etq(1),
+    "Art. 2º O imposto incide sobre {{c1::operações onerosas com bens materiais imateriais e serviços em geral}}. :: :: " + etq(2),
+    "Art. 3º A alíquota é de {{c1::1,3% (um inteiro e três décimos por cento)::1,3% ou 2,6%?}}. :: :: " + etq(3)].join("\n");
+  const cz = a.clConferirResposta(ruins, L());
+  ok(cz.frenteLonga === 1 && cz.lacunasDemais === 1 && cz.lacunaLonga === 1,
+    "G3h a conferência conta a frente longa, as 3 lacunas em frente longa e a lacuna longa (o percentual por extenso não conta): " + JSON.stringify({ f: cz.frenteLonga, d: cz.lacunasDemais, l: cz.lacunaLonga }));
 
   /* G4 */
   const antes = a.matContarCartoes(ch);
@@ -112,6 +128,23 @@ async function testes() {
   a.$("btnClVoltarLote").onclick();
   ok(a.clGuiaEstado().k === 1 && a.clGuiaEstado().nB === nLote2 && a.clGuiaEstado().passo === 3, "G6b voltar traz o lote 2 com os cartões, pronto para salvar");
 
+  /* G8 (19.240.0): O FIM DA LEI — salvo onde, sem exportar, e as três saídas */
+  await conduzir(a, a.bancAlvoSalvar(), true);
+  ok(a.clGuiaEstado().passo === "fim" && /ir ao lote 3/.test(txt("btnClProximo")) && /não precisa exportar/.test(txt("clGuiaProx")),
+    "G8 lote 2 salvo: o próximo é o 3 (o primeiro ainda não salvo) e o aviso diz que não precisa exportar: " + txt("clGuiaProx").slice(0, 160));
+  await conduzir(a, a.clIrLoteComCuidado(2), true);
+  await conduzir(a, a.clGuiaReceber(resp(2)), true);
+  await conduzir(a, a.bancAlvoSalvar(), true);
+  const fimTxt = txt("clGuiaProx");
+  ok(/os 3 lotes estão salvos/.test(fimTxt) && /guardados no tópico/.test(fimTxt) && /Não precisa exportar/.test(fimTxt) && /Nada se perde/.test(fimTxt),
+    "G8a todos salvos: o fim diz onde estão os cartões e que não precisa exportar: " + fimTxt.slice(0, 220));
+  ok(a.$("btnClFimEstudar") && a.$("btnClFimBib") && a.$("btnClFimEncerrar") && a.$("btnBancAlvoSair").hidden === true,
+    "G8b as três saídas (estudar, Biblioteca, encerrar) e o 'Sair deste tópico' some (o encerrar faz o papel dele)");
+  const noTopico = a.matContarCartoes(ch);
+  await conduzir(a, a.clEncerrarLei ? a.clEncerrarLei() : Promise.resolve(a.$("btnClFimEncerrar").onclick()), true);
+  ok(!a.bancAlvoAtual() && a.$("editor").value === "" && a.matContarCartoes(ch) === noTopico && a.$("btnBancAlvoSair").hidden === false,
+    "G8c encerrar: sai dos lotes, esvazia a bancada e os cartões continuam no tópico: " + noTopico + " → " + a.matContarCartoes(ch));
+
   /* G7 */
   a.bancAlvoSair();
   ok(a.$("bancPasso1").hidden === false && a.$("editorLabel").hidden === false && a.$("editorLabelLote").hidden === true && txt("rodPassoN") === "4" && /Guarde/.test(txt("rodPassoTit")),
@@ -134,7 +167,11 @@ async function testes() {
   await conduzir(a, comecar(), "salvar");
   ok(a.matContarCartoes(ch) === antesH + 1 && a.bancAlvoAtual() && a.bancAlvoAtual().lei && a.$("editor").value === "",
     "H2 'salvar e começar': os cartões de antes vão para o tópico e os lotes começam limpos: " + antesH + " → " + a.matContarCartoes(ch));
-  a.bancAlvoSair();
+  /* (19.240.0) "Sair deste tópico" no meio dos lotes pergunta antes (o progresso dos lotes não volta) */
+  await conduzir(a, a.$("btnBancAlvoSair").onclick(), false);
+  ok(a.bancAlvoAtual() && a.bancAlvoAtual().lei, "H2a 'Sair deste tópico' no meio dos lotes pergunta; 'cancelar' continua nos lotes");
+  await conduzir(a, a.$("btnBancAlvoSair").onclick(), true);
+  ok(!a.bancAlvoAtual(), "H2b confirmado, sai");
   /* os outros começos: a faixa na caixa do tópico, sem travar */
   a.$("editor").value = "Qual é a capital da França? :: Paris :: geografia";
   a.bancAlvoDefinir("Reforma Tributária", "LC 9.999/2025");

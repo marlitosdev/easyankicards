@@ -26,7 +26,7 @@ const BK_CHAVES = {
    * restaurar backup" que acabara de ser guardada. A mesma lógica de "eac_backup_hist": histórico local não viaja.
    * Backup antigo que traz "eac_hist" é restaurado normalmente — a chave só não é lida. */
   /* (19.74.0) as pastas do gerenciador e o registro do "elevar ao padrão" também são trabalho seu */
-  cartoes: ["eac_texto", "eac_recortes", "eac_revisados", "eac_ger_pastas", "eac_ce_revisados"],
+  cartoes: ["eac_texto", "eac_recortes", "eac_revisados", "eac_ger_pastas", "eac_ce_revisados", "eac_cartao_avaliacao"],
   /* "eac_editais" é a lista nova; os dois "eac_edital_*" continuam no backup
    * porque um arquivo gerado antes da v8.68 os traz, e restaurá-lo tem de
    * reconstituir o edital único — que a migração então converte na lista. */

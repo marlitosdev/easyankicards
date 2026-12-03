@@ -60,6 +60,18 @@ const CE_ART_RE = new RegExp([
 ].join("|"), "i");
 
 function ceEhCloze(c) { return !!c && (c.kind === "cloze" || /\{\{c\d+::/.test(String(c.front || ""))); }
+/* (19.239.3) O CARTÃO DE LETRA DE LEI: lacuna na própria redação do artigo — a frente JÁ É a letra da lei. O "saiba
+ * mais" existe para guardar a literalidade que fundamenta um cartão tirado de resumo; aqui ele repetiria a frente. Os
+ * 281 cartões da LC 214 (lotes da lei) ficavam todos "Fraco" só por isso — e "deixar de fora os Fracos", na exportação,
+ * tirava a lei inteira do pacote. Reconhece-se pela etiqueta do artigo ("214-art12", de leiEtiquetaDe) ou pela frente
+ * que começa com "Art. N". */
+function ceEhLetraDeLei(c) {
+  if (!ceEhCloze(c)) return false;
+  const tags = Array.isArray(c.tags) ? c.tags : String(c.tags || "").split(/\s+/);
+  if (tags.some((x) => /^[a-z0-9]+-art\d[a-z0-9-]*$/i.test(String(x || "").trim()))) return true;
+  const frente = String(c.front || "").replace(/\{\{c\d+::([^}]*?)(?:::[^}]*)?\}\}/g, "$1").replace(/<[^>]+>/g, "");
+  return /^\s*Art(?:igo)?\.?\s*\d/i.test(frente);
+}
 
 /* Lacunas do cartão: [{ resposta, dica }] */
 function ceLacunas(f) {
@@ -93,11 +105,15 @@ function ceChecar(id, c) {
  *   { nivel: "fraco"|"medio"|"bom", nota, falhas: [ids], essenciais: [ids],
  *     requisitos: [{ id, essencial, aplica, ok }], cumpridos, total } */
 function ceAvaliar(c) {
-  const requisitos = CE_REQ.map((r) => { const x = ceChecar(r.id, c); return { id: r.id, essencial: r.essencial, aplica: x.aplica, ok: x.ok }; });
+  /* (19.239.3) no cartão de letra de lei o "saiba mais" é DESEJÁVEL, não essencial: sem ele o cartão fica "Quase lá"
+   * (a falta continua à vista e ele entra no "Melhorar cartões"), mas não vira "Fraco" — que tirava a lei inteira da
+   * exportação "sem os fracos". O pedido dos lotes da lei passou a pedir o "saiba mais" com o que a frente não diz. */
+  const lei = ceEhLetraDeLei(c);
+  const requisitos = CE_REQ.map((r) => { const x = ceChecar(r.id, c); return { id: r.id, essencial: r.essencial && !(lei && r.id === "sem_mais"), aplica: x.aplica, ok: x.ok }; });
   const aplicaveis = requisitos.filter((r) => r.aplica);
   const falhasSet = new Set(aplicaveis.filter((r) => !r.ok).map((r) => r.id));
   const falhas = CE_ORDEM.filter((id) => falhasSet.has(id));
-  const essenciais = falhas.filter((id) => CE_REQ.find((r) => r.id === id).essencial);
+  const essenciais = falhas.filter((id) => requisitos.find((r) => r.id === id).essencial);
   const nota = Math.max(0, 100 - falhas.reduce((s, id) => s + CE_REQ.find((r) => r.id === id).peso, 0));
   return {
     nivel: essenciais.length ? "fraco" : (falhas.length ? "medio" : "bom"),
@@ -264,12 +280,14 @@ function ceMontarPrompt(itens) {
   const blocos = itens.map((n, i) => ({ id: i + 1, texto: cardToLine(n.card), cartoesOriginais: 1 }));
   const trechos = blocos.map((b) => "@@ " + b.id + "\n" + b.texto).join("\n\n");
   const fontes = ceFontes(itens);
+  /* (19.240.0) o que você apontou nos cartões (o motivo e a observação): a IA conserta isso primeiro */
+  const marcas = typeof cavBlocoPrompt === "function" ? cavBlocoPrompt(itens) : "";
   return {
     blocos,
-    texto: ceCurto
+    texto: (ceCurto
       ? t("ce_prompt_curto", { n: itens.length, trechos, objetivo: t("ce_curto_" + (CE_OBJETIVOS.indexOf(ceObjetivo) < 0 ? "completar" : ceObjetivo)) })
       : t(ceObjetivo === "completar" || CE_OBJETIVOS.indexOf(ceObjetivo) < 0 ? "ce_prompt" : "ce_prompt_" + ceObjetivo,
-        { n: itens.length, trechos, fontes: fontes || t("ce_sem_fonte") }),
+        { n: itens.length, trechos, fontes: fontes || t("ce_sem_fonte") })) + (marcas ? "\n\n" + marcas : ""),
   };
 }
 
@@ -359,6 +377,8 @@ function ceAplicarLote(aceitos) {
     if (novo === null) { naoAchou++; return; }
     cqGravar(ch, novo, { disciplina: it.nota.disciplina, topico: it.nota.topico });
     tocados.add(ch); trocados++;
+    /* (19.240.0) melhorado, o cartão deixa de estar marcado por você */
+    try { if (typeof cavTirar === "function") cavTirar(it.nota); } catch (e) {}
     /* o que voltou de uma rodada aceita sai da fila, sobre o que sobrar de falta desejável */
     try { ceMarcarRevisados(it.novosCards || parseText(it.depois, []).cards); } catch (e) {}
   });
@@ -583,7 +603,12 @@ function ceCalcular() {
       ceStats.escondidos = alvo.length - ceStats.fila;
       base = alvo.filter((n) => !n.revisado).sort(cePiores);
     } else {
-      base = todas.filter((n) => (n.nivel === "fraco" || (ceIncluirMedios && n.nivel === "medio")) && !n.revisado).sort(cePiores);
+      /* (19.240.0) os que VOCÊ marcou no estudo e os que você erra muito (sanguessuga) entram e vêm primeiro, mesmo
+       * que a regra os ache bons e mesmo já trabalhados: a marca é sua, e só sai quando o cartão for melhorado */
+      const regs = cavRegsAgenda();
+      const marcado = (n) => (cavDe(n) || cavSanguessuga(n, regs) ? 1 : 0);
+      base = todas.filter((n) => marcado(n) || ((n.nivel === "fraco" || (ceIncluirMedios && n.nivel === "medio")) && !n.revisado))
+        .sort((a, b) => (marcado(b) - marcado(a)) || cePiores(a, b));
     }
     if (ceEscopo === "bancada") base = base.filter((n) => cqEhBancada(n.chave));
     ceStats.foraFila = 0; ceStats.foraTopicos = 0; ceStats.origemMedios = 0;
@@ -607,8 +632,14 @@ function ceAgrupar(lista) {
   const pior = {};
   L.forEach((n) => { if (pior[n.chave] === undefined || n.nota < pior[n.chave]) pior[n.chave] = n.nota; });
   const naOrigem = (n) => (ceOrigem && ceOrigem.chaves.indexOf(n.chave) >= 0 ? 0 : 1);
-  return L.sort((a, b) => naOrigem(a) - naOrigem(b) || pior[a.chave] - pior[b.chave]
-    || String(a.chave).localeCompare(String(b.chave)) || a.nota - b.nota);
+  /* (19.240.0) o que VOCÊ marcou (e a sanguessuga) vem antes: o tópico que tem um, e dentro dele o cartão marcado */
+  const regs = typeof cavRegsAgenda === "function" ? cavRegsAgenda() : {};
+  const marc = new Map(L.map((n) => [n, typeof cavDe === "function" && (cavDe(n) || cavSanguessuga(n, regs)) ? 1 : 0]));
+  const topMarc = {};
+  L.forEach((n) => { if (marc.get(n)) topMarc[n.chave] = 1; });
+  const tm = (n) => topMarc[n.chave] || 0;
+  return L.sort((a, b) => naOrigem(a) - naOrigem(b) || tm(b) - tm(a) || pior[a.chave] - pior[b.chave]
+    || String(a.chave).localeCompare(String(b.chave)) || marc.get(b) - marc.get(a) || a.nota - b.nota);
 }
 /* o nome do tópico de um cartão (a Bancada tem nome próprio) */
 function ceNomeTopico(n) {
@@ -1059,4 +1090,91 @@ if (typeof document !== "undefined" && $("btnCartElevar")) {
     ceStatus(t("ce_msg_rev_limpo"), "ok");
   };
   if ($("ceColar")) $("ceColar").onpaste = () => setTimeout(() => { if (cePedido && $("ceColar").value.trim()) ceConferirColagem(); }, 60);
+}
+
+/* =====================================================================
+ * (19.240.0) A SUA AVALIAÇÃO DO CARTÃO — além da regra automática
+ *
+ * A regra (ceAvaliar) mede a FORMA: resposta completa, "saiba mais", dica na lacuna. Ela não sabe se o cartão está
+ * ERRADO, se é CONFUSO ou se a lacuna escondeu a palavra errada — isso só quem estuda percebe, na hora de responder.
+ * Como no Anki (as bandeiras) e na prática de revisão espaçada: a nota de MEMÓRIA (1–4) mede você; esta marca mede o
+ * CARTÃO. Marca-se num toque, sem parar o estudo; o motivo e a observação são opcionais; conserta-se depois, em lote.
+ *  · a marca: { m: [motivos], obs, em, top, f } por cartão (o tópico + a frente normalizada);
+ *  · o cartão que você ERRA muito (a "sanguessuga" da agenda: ESTC_LEECH_LIMIAR erros) também é sinal de cartão mal
+ *    feito: entra na mesma fila, mesmo sem marca;
+ *  · no "Melhorar cartões" os marcados vêm primeiro, mesmo que a regra os ache bons, e o motivo vai no pedido à IA;
+ *    melhorado o cartão, a marca sai.
+ * ===================================================================== */
+const CAV_CH = "eac_cartao_avaliacao";
+const CAV_MOTIVOS = ["errado", "confuso", "incompleto", "lacuna", "inutil"];
+function cavLer() {
+  try { const o = JSON.parse(localStorage.getItem(CAV_CH) || "{}"); return o && typeof o === "object" && !Array.isArray(o) ? o : {}; } catch (e) { return {}; }
+}
+function cavGravar(o) { try { localStorage.setItem(CAV_CH, JSON.stringify(o || {})); } catch (e) {} }
+function cavChave(n) {
+  const c = (n && n.card) || {};
+  const norm = typeof cqNormal === "function" ? cqNormal(String(c.front || "")) : String(c.front || "").toLowerCase().replace(/\s+/g, " ").trim();
+  return String((n && n.chave) || "") + "|" + norm.slice(0, 240);
+}
+function cavDe(n) { if (!n || !n.card) return null; return cavLer()[cavChave(n)] || null; }
+function cavTotal() { return Object.keys(cavLer()).length; }
+/* marca (ou troca a marca de) um cartão; devolve como ele estava antes (para o desfazer) */
+function cavMarcar(n, motivos, obs) {
+  if (!n || !n.card) return null;
+  const o = cavLer(), k = cavChave(n);
+  const antes = o[k] ? JSON.parse(JSON.stringify(o[k])) : null;
+  const m = (motivos || []).filter((x) => CAV_MOTIVOS.indexOf(x) >= 0);
+  o[k] = { m: [...new Set(m)], obs: String(obs == null ? ((antes && antes.obs) || "") : obs).slice(0, 300), em: new Date().toISOString(),
+    top: [n.disciplina, n.topico].filter(Boolean).join(" › "), f: String(n.card.front || "").replace(/\s+/g, " ").slice(0, 90) };
+  cavGravar(o);
+  try { matReg("cartoes", "cartão marcado para melhorar", o[k].top + " · " + (o[k].m.join(", ") || "sem motivo") + " · " + o[k].f.slice(0, 50)); } catch (e) {}
+  return antes;
+}
+/* volta a marca ao que era (null = sem marca) */
+function cavRestaurar(n, antes) {
+  if (!n || !n.card) return false;
+  const o = cavLer(), k = cavChave(n);
+  if (antes) o[k] = antes; else delete o[k];
+  cavGravar(o);
+  return true;
+}
+function cavTirar(n) {
+  const o = cavLer(), k = cavChave(n);
+  if (!o[k]) return null;
+  const antes = o[k];
+  delete o[k];
+  cavGravar(o);
+  try { matReg("cartoes", "marca de 'melhorar' tirada do cartão", (antes.top || "") + " · " + String(antes.f || "").slice(0, 50)); } catch (e) {}
+  return antes;
+}
+function cavMotivosTxt(a) { return a && a.m && a.m.length ? a.m.map((x) => t("cav_m_" + x)).join(", ") : t("cav_sem_motivo"); }
+/* o cartão que você erra muito (a sanguessuga da agenda) */
+function cavRegsAgenda() {
+  try {
+    if (typeof ESTC_CH_REGS !== "undefined" && typeof estcLerJSON === "function") return estcLerJSON(ESTC_CH_REGS, {}) || {};
+    if (typeof estcRegs !== "undefined" && estcRegs) return estcRegs;
+  } catch (e) {}
+  return {};
+}
+function cavSanguessuga(n, regs) {
+  if (!n || !n.card || typeof estcIdsDoCard !== "function") return false;
+  const lim = typeof ESTC_LEECH_LIMIAR !== "undefined" ? ESTC_LEECH_LIMIAR : 8;
+  const R = regs || cavRegsAgenda();
+  let ids = [];
+  try { ids = estcIdsDoCard(n.card) || []; } catch (e) { ids = []; }
+  return ids.some((id) => ((R[id] || {}).l || 0) >= lim);
+}
+/* o que vai no pedido à IA sobre os cartões marcados (vazio se nenhum) */
+function cavBlocoPrompt(itens) {
+  const regs = cavRegsAgenda();
+  const linhas = [];
+  (itens || []).forEach((n, i) => {
+    const a = cavDe(n), s = cavSanguessuga(n, regs);
+    if (!a && !s) return;
+    const partes = [];
+    if (a) partes.push(t("cav_prompt_marca", { m: cavMotivosTxt(a) }) + (a.obs ? " — “" + a.obs + "”" : ""));
+    if (s) partes.push(t("cav_prompt_sang"));
+    linhas.push(t("cav_prompt_item", { n: i + 1, x: partes.join("; ") }));
+  });
+  return linhas.length ? t("cav_prompt_tit") + "\n" + linhas.join("\n") : "";
 }

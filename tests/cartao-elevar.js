@@ -47,6 +47,24 @@ async function testes() {
   const RICO = "Serviços constantes da lista anexa à LC 116/2003, conforme o art. 1º; o imposto é municipal e incide sobre a prestação de serviços de qualquer natureza, ainda que não seja atividade preponderante do prestador";
   const { api } = rodar();
 
+  /* ---- E0 (19.239.3): no cartão de LETRA DE LEI o "saiba mais" é DESEJÁVEL, não essencial ---- */
+  {
+    const lei = { kind: "cloze", front: "Art. 12. A base de cálculo do IBS e da CBS {{c1::é}} o valor da operação.", back: "Base de cálculo (regra geral)", more: "", tags: ["214-art12", "concurso_SEFAZ"] };
+    const av = api.ceAvaliar(lei);
+    ok(av.nivel === "medio" && av.falhas.indexOf("sem_mais") >= 0 && av.essenciais.indexOf("sem_mais") < 0,
+      "E0 a lacuna na letra da lei (214-art12) sem 'saiba mais' fica 'Quase lá' — a falta aparece, mas não é essencial: " + JSON.stringify({ n: av.nivel, f: av.falhas, e: av.essenciais }));
+    ok(av.requisitos.find((r) => r.id === "sem_mais").essencial === false, "E0-req no checklist o 'saiba mais' aparece como desejável (○), não como falta essencial (✗)");
+    const semEtq = Object.assign({}, lei, { tags: [] });
+    ok(api.ceNivel(semEtq) === "medio", "E0a a frente que começa com 'Art. N' também é letra de lei");
+    const comDica = Object.assign({}, lei, { front: "Art. 12. A base de cálculo {{c1::é::é ou pode ser?}} o valor da operação." });
+    ok(api.ceNivel(comDica) === "medio" && api.ceNivel(Object.assign({}, comDica, { more: "Saiba mais — a regra geral; as exceções vêm nos §§." })) === "bom",
+      "E0b com dica na lacuna e com 'saiba mais', o cartão de lei fica Completo");
+    const resumo = { kind: "cloze", front: "O prazo do recurso é de {{c1::30 dias}}.", back: "", more: "", tags: ["direito_tributario"] };
+    ok(api.ceDefeitos(resumo).indexOf("sem_mais") >= 0 && api.ceNivel(resumo) === "fraco", "E0c a lacuna de resumo continua exigindo 'saiba mais'");
+    const basicoLei = { kind: "basic", front: "Art. 12 trata de quê?", back: "Base de cálculo", more: "", tags: ["214-art12"] };
+    ok(api.ceDefeitos(basicoLei).indexOf("sem_mais") >= 0, "E0d o cartão BÁSICO (pergunta e resposta) continua exigindo 'saiba mais'");
+  }
+
   /* ---- E1: a nota ---- */
   {
     const fraco = B("Qual o fato gerador do ISS?", "Serviço");

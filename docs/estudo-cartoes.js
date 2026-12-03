@@ -151,6 +151,8 @@ function estcPintar() {
   const onde = [u.nota.disciplina, u.nota.topico].filter(Boolean).join(" › ");
   $("estOnde").textContent = onde + (u.de > 1 ? " · " + t("est_lacuna", { n: u.cn, t: u.de }) : "");
   cx.append(gerEl("div", "est-cab", (c.titulo || "").trim() || u.nota.topico || u.nota.disciplina || ""));
+  /* (19.240.0) o cartão que você já marcou para melhorar diz isso desde a frente: ninguém marca duas vezes sem saber */
+  try { const av = typeof cavDe === "function" ? cavDe(u.nota) : null; if (av) cx.append(gerEl("div", "est-cav-selo", t("cav_selo", { m: cavMotivosTxt(av) }))); } catch (e) {}
   const reg = estcRegs[u.id];
   if (reg && (reg.l || 0) >= ESTC_LEECH_LIMIAR) cx.append(gerEl("div", "est-leech", t("est_leech", { n: reg.l })));
   /* (19.181.0) o cartão toca num galho do mapa do resumo marcado como errado/duvidoso ou que a avaliação mandou corrigir */
@@ -232,6 +234,7 @@ function estcPintar() {
 /* a parte de baixo: no modo AGENDADO, "mostrar resposta" e depois os quatro botões com o intervalo de cada um e os
  * contadores (novos · aprendendo · revisão); em SEQUÊNCIA, o botão grande e o anterior/próximo. */
 function estcPintarBase(u) {
+  try { estcCavPintar(u); } catch (e) {}
   const ag = estcModo === "agendado";
   $("estNav").hidden = ag; $("estContagem").hidden = !ag;
   $("estNotas").hidden = !(ag && estcRev && u);
@@ -603,6 +606,94 @@ function estcRelatarAbrir() {
   try { reg("ESTUDO", "relatório do cartão aberto", [u.nota.disciplina, u.nota.topico].filter(Boolean).join(" › ")); } catch (e) {}
 }
 
+/* =====================================================================
+ * (19.240.0) "👎 CARTÃO COM PROBLEMA" — a sua avaliação do CARTÃO, logo depois de virar
+ *
+ * A nota 1–4 é da sua MEMÓRIA; esta é do CARTÃO (errado, confuso, incompleto, lacuna mal escolhida, inútil). Fica
+ * sempre à vista depois de virar, acima das notas: sem marca, um botão que marca num toque (tecla M); com marca, o
+ * ESTADO em destaque ("👎 marcado para melhorar: confuso"), os motivos para ligar/desligar, a observação e o
+ * "↶ desfazer" (volta exatamente ao que era antes do último toque). O cartão vai para o "Melhorar cartões".
+ * ===================================================================== */
+let estcCavUlt = null;     /* { nota, antes } — o último toque neste cartão, para o desfazer */
+function estcCavAplicar(u, motivos, obs) {
+  const antes = cavMarcar(u.nota, motivos, obs);
+  estcCavUlt = { nota: u.nota, antes };
+  estcCavPintar(u);
+  return true;
+}
+function estcCavTirar(u) {
+  const antes = cavTirar(u.nota);
+  estcCavUlt = { nota: u.nota, antes };
+  estcPintar();
+  try { toastMsg(t("cav_t_tirada"), 2400); } catch (e) {}
+}
+function estcCavDesfazer(u) {
+  if (!estcCavUlt || estcCavUlt.nota !== u.nota) return false;
+  cavRestaurar(u.nota, estcCavUlt.antes);
+  estcCavUlt = null;
+  try { matReg("cartoes", "marca de 'melhorar' desfeita no estudo", [u.nota.disciplina, u.nota.topico].filter(Boolean).join(" › ")); } catch (e) {}
+  estcPintar();
+  return true;
+}
+/* a tecla M: marca (sem motivo) ou, já marcado, nada muda — o desfazer fica no botão */
+function estcCavTecla() {
+  const u = estcUn[estcI];
+  if (!u || !estcRev || typeof cavDe !== "function") return false;
+  if (cavDe(u.nota)) return false;
+  estcCavAplicar(u, [], "");
+  estcPintar();
+  try { toastMsg(t("cav_t_marcado"), 2400); } catch (e) {}
+  return true;
+}
+function estcCavPintar(u) {
+  const box = $("estCav");
+  if (!box) return;
+  box.innerHTML = "";
+  box.hidden = !(u && estcRev && typeof cavDe === "function");
+  if (box.hidden) return;
+  box.setAttribute("aria-label", t("cav_grupo"));
+  const a = cavDe(u.nota);
+  const podeDesfazer = !!(estcCavUlt && estcCavUlt.nota === u.nota);
+  const bt = (rot, cls, id, fn, tip) => { const b = gerEl("button", cls, rot); b.type = "button"; b.id = id; if (tip) b.title = tip; b.onclick = fn; return b; };
+  box.className = "est-cav" + (a ? " est-cav-on" : "");
+  if (!a) {
+    const linha = gerEl("div", "est-cav-linha");
+    linha.append(gerEl("span", "est-cav-perg", t("cav_pergunta")),
+      bt(t("cav_bt"), "btn-min", "btnEstCav", () => { estcCavAplicar(u, [], ""); estcPintar(); }, t("cav_bt_tip")));
+    if (podeDesfazer) linha.append(bt(t("cav_desfazer"), "btn-quieto", "btnEstCavDesfazer", () => estcCavDesfazer(u), t("cav_desfazer_tip")));
+    box.append(linha);
+    return;
+  }
+  /* MARCADO: o estado em destaque, os motivos, a observação, desfazer / tirar */
+  const topo = gerEl("div", "est-cav-linha");
+  topo.append(gerEl("span", "est-cav-status", t("cav_status", { m: cavMotivosTxt(a) })));
+  if (podeDesfazer) topo.append(bt(t("cav_desfazer"), "btn-min", "btnEstCavDesfazer", () => estcCavDesfazer(u), t("cav_desfazer_tip")));
+  else topo.append(bt(t("cav_tirar"), "btn-min", "btnEstCavTirar", () => estcCavTirar(u), t("cav_tirar_tip")));
+  box.append(topo);
+  const chips = gerEl("div", "est-cav-chips");
+  chips.append(gerEl("span", "est-cav-perg", t("cav_motivo_q")));
+  CAV_MOTIVOS.forEach((m) => {
+    const on = (a.m || []).indexOf(m) >= 0;
+    const b = bt(t("cav_m_" + m), "est-cav-chip" + (on ? " on" : ""), "btnEstCavM_" + m, () => {
+      const atual = (cavDe(u.nota) || {}).m || [];
+      const novo = atual.indexOf(m) >= 0 ? atual.filter((x) => x !== m) : atual.concat([m]);
+      estcCavAplicar(u, novo, null);
+      estcPintar();
+    }, t("cav_m_" + m + "_tip"));
+    b.setAttribute("aria-pressed", on ? "true" : "false");
+    chips.append(b);
+  });
+  box.append(chips);
+  const obs = document.createElement("input");
+  obs.type = "text"; obs.id = "estCavObs"; obs.className = "est-cav-obs"; obs.maxLength = 300;
+  obs.placeholder = t("cav_obs_ph"); obs.value = a.obs || "";
+  obs.setAttribute("aria-label", t("cav_obs_ph"));
+  const gravarObs = () => { const cur = cavDe(u.nota); if (cur && (cur.obs || "") !== obs.value.trim()) { estcCavAplicar(u, cur.m || [], obs.value.trim()); try { toastMsg(t("cav_t_obs"), 1800); } catch (e) {} } };
+  obs.onchange = gravarObs;
+  obs.onkeydown = (ev) => { if (ev && ev.key === "Enter") { if (ev.preventDefault) ev.preventDefault(); gravarObs(); } if (ev && ev.stopPropagation) ev.stopPropagation(); };
+  box.append(obs);
+}
+
 async function estcMudarNovos() {
   const v = await uiTexto(t("est_novos_tit"), String(AGD.novosDia));
   if (v === null || v === undefined) return;
@@ -834,6 +925,10 @@ if (typeof document !== "undefined" && $("dlgGerEstudo")) {
   dlg.onkeydown = (ev) => {
     if (!ev) return;
     const alvo = ev.target && ev.target.tagName;
+    /* (19.240.0) digitando (a observação do cartão): as teclas são texto, não nota nem "virar" */
+    if (alvo === "INPUT" || alvo === "TEXTAREA") return;
+    /* M: "cartão com problema" (depois de virar) */
+    if (estcRev && (ev.key === "m" || ev.key === "M") && !ev.ctrlKey && !ev.metaKey && !ev.altKey) { if (estcCavTecla() && ev.preventDefault) ev.preventDefault(); return; }
     /* agendado: 1-4 dão a nota (depois de mostrar a resposta) e espaço/Enter dão "Bom", como no Anki */
     if (estcModo === "agendado" && estcRev && /^[1-4]$/.test(ev.key || "")) { if (ev.preventDefault) ev.preventDefault(); estcNota(+ev.key); return; }
     if (estcModo === "agendado" && estcRev && (ev.key === " " || ev.key === "Enter") && alvo !== "BUTTON") { if (ev.preventDefault) ev.preventDefault(); estcNota(3); return; }

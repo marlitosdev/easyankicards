@@ -31,7 +31,7 @@ const GER_DICAS = {
   btnGerModoGerenciar: "ger_tip_modo_gerenciar", btnGerModoExportar: "ger_tip_modo_exportar", btnGerDesfazerExport: "ger_tip_desfazer_export",
   btnGerX: "ger_tip_x", btnGerAbaPastas: "ger_tip_aba_pastas", btnGerAbaCartoes: "ger_tip_aba_cartoes", btnGerAbaPrevia: "ger_tip_aba_previa",
   btnGerEstudar: "est_tip_estudar", btnGerCobertura: "cov_tip_abrir", btnGerAjuda: "ger_tip_ajuda", btnGerFerrMais: "ger_tip_ferr_mais", btnGerDominio: "dom_tip_abrir", gerOrdenar: "ger_tip_ordenar", btnGerAmpliar: "ger_tip_ampliar", gerAgrupar: "ger_tip_agrupar", btnGerNovaPasta: "ger_tip_nova_pasta", btnGerPrevMover: "ger_tip_prev_mover", btnGerArvOpc: "ger_tip_arv_opc", gerFiltro: "ger_tip_filtro",
-  btnGerMarcar: "ger_tip_marcar", btnGerLimpar: "ger_tip_limpar", btnGerMarcarTodos: "ger_tip_marcar_todos", btnGerMarcarFracos: "ger_tip_marcar_fracos", btnGerMarcarLacunas: "ger_tip_marcar_lacunas",
+  btnGerMarcar: "ger_tip_marcar", btnGerLimpar: "ger_tip_limpar", btnGerMarcarTodos: "ger_tip_marcar_todos", btnGerMarcarFracos: "ger_tip_marcar_fracos", btnGerMarcarAvaliados: "cav_tip_marcar_ger", btnGerMarcarLacunas: "ger_tip_marcar_lacunas",
   btnGerMais: "ger_tip_mais", btnGerEditar: "ger_tip_editar", btnGerPreApagar: "ger_tip_lixeira",
   btnGerEditSalvar: "ger_tip_edit_salvar", btnGerEditCancelar: "ger_tip_edit_cancelar",
   btnGerMsgDesfazer: "ger_tip_msg_desfazer", btnGerMover: "ger_tip_mover", btnGerApagar: "ger_tip_apagar",
@@ -95,6 +95,7 @@ function gerFiltrar(notas, o) {
     if (p && !p.chave && !p.chaves && p.disciplina && (n.disciplina || "—") !== p.disciplina) return;
     const c = n.card;
     if (filtro === "abaixo" && !ceAbaixo(c)) return;
+    if (filtro === "avaliados" && !(typeof cavDe === "function" && cavDe(n))) return;
     if (filtro === "repetidos" && !rep.has(i)) return;
     if (filtro === "sem_artigo" && ceDefeitos(c).indexOf("sem_artigo") < 0) return;
     if (filtro === "basico" && c.kind !== "basic") return;
@@ -1246,13 +1247,14 @@ function gerPintarLista() {
    * barra inteira (marcar/limpar/marcar todos/fracos/lacunas/classificar/ramos) é só do modo
    * "gerenciar"; "exportar esta pasta" (atalho pro Montar pacote separado) também não faz sentido
    * já estando em modo exportação. */
-  ["btnGerMarcar", "btnGerLimpar", "btnGerMarcarTodos", "btnGerMarcarFracos", "btnGerMarcarLacunas",
+  ["btnGerMarcar", "btnGerLimpar", "btnGerMarcarTodos", "btnGerMarcarFracos", "btnGerMarcarAvaliados", "btnGerMarcarLacunas",
    "btnGerFerrMais", "btnGerClassificar", "btnGerExportar", "btnGerRamos"].forEach((id) => { $(id).hidden = true; });
   if (!exportando) {
     $("btnGerMarcarTodos").textContent = t("ger_marcar_todos", { n: gerVis.length });
     const nFracos = gerVisFracos().length, nLacunas = gerVisLacunas().length;
     $("btnGerMarcarFracos").textContent = t("ger_marcar_fracos", { n: nFracos });
     $("btnGerMarcarFracos").hidden = nFracos === 0;
+    if ($("btnGerMarcarAvaliados")) { const nAv = gerVisAvaliados().length; $("btnGerMarcarAvaliados").textContent = t("cav_marcar_ger", { n: nAv }); $("btnGerMarcarAvaliados").hidden = nAv === 0; }
     $("btnGerMarcarLacunas").textContent = t("ger_marcar_lacunas", { n: nLacunas });
     $("btnGerMarcarLacunas").hidden = nLacunas === 0;
     $("btnGerExportar").hidden = !gerPasta;
@@ -1286,6 +1288,8 @@ function gerPintarLista() {
     const onde = gerEl("div", "cq-onde");
     const tp = n.card.kind === "cloze" ? "cloze" : (n.card.kind === "mc" ? "mc" : "basic");
     onde.append(gerEl("span", "ger-tipo ger-tipo-" + tp, t("ger_tipo_" + tp)), ceSelo(ceNivel(n.card)));
+    /* (19.240.0) a SUA avaliação do cartão (feita no estudo), à parte do nível automático */
+    try { const av = typeof cavDe === "function" ? cavDe(n) : null; if (av) { const s = gerEl("span", "ger-cav", t("cav_selo_curto", { m: cavMotivosTxt(av) })); s.title = av.obs ? av.obs : t("cav_selo_tip"); onde.append(s); } } catch (e) {}
     /* (19.181.0) o aviso do mapa: este cartão toca num galho marcado como errado/duvidoso ou a corrigir */
     try {
       const pr = typeof mmCartaoProblemas === "function" ? mmCartaoProblemas(n) : [];
@@ -1391,6 +1395,19 @@ function gerPintarPrevia() {
   nivel.append(ceSelo(ceNivel(n.card)));
   if (def.length) nivel.append(document.createTextNode(" " + t("ce_falta", { x: def.map((d) => t("ce_def_" + d)).join(" · ") })));
   cx.append(nivel);
+  /* (19.240.0) a SUA avaliação: o motivo, a observação e "tirar a marca" */
+  try {
+    const av = typeof cavDe === "function" ? cavDe(n) : null;
+    if (av) {
+      const box = gerEl("div", "ger-cav-prev");
+      box.append(gerEl("span", "ger-cav", t("cav_selo_curto", { m: cavMotivosTxt(av) })));
+      if (av.obs) box.append(gerEl("span", "ger-cav-obs", "“" + av.obs + "”"));
+      const b = gerEl("button", "btn-min", t("cav_tirar")); b.type = "button"; b.id = "btnGerCavTirar"; b.title = t("cav_tirar_tip");
+      b.onclick = () => { cavTirar(n); try { gerPintar(); } catch (e) {} };
+      box.append(b);
+      cx.append(box);
+    }
+  } catch (e) {}
 }
 
 /* Duas barras: com NADA marcado, um rodapé fino (total e desfazer); com cartões marcados, a barra
@@ -2427,6 +2444,8 @@ function gerVisComCriterio(teste) {
   return gerVis.reduce((acc, idx, pos) => { if (teste(gerNotas[idx].card)) acc.push(pos); return acc; }, []);
 }
 function gerVisFracos() { return typeof ceAbaixo === "function" ? gerVisComCriterio(ceAbaixo) : []; }
+/* (19.240.0) os que VOCÊ marcou no estudo como cartão com problema */
+function gerVisAvaliados() { return typeof cavDe !== "function" ? [] : gerVis.reduce((acc, idx, pos) => { if (cavDe(gerNotas[idx])) acc.push(pos); return acc; }, []); }
 function gerVisLacunas() { return gerVisComCriterio((c) => c && c.kind === "cloze"); }
 
 function gerMarcarTodos() {
@@ -2787,6 +2806,7 @@ if (typeof document !== "undefined" && $("btnGerCartoes")) {
   $("btnGerLimpar").onclick = () => { gerSel = new Set(); gerPintarLista(); gerPintarAcoes(); flashBotao($("btnGerLimpar")); };
   $("btnGerMarcarTodos").onclick = () => { gerMarcarTodos(); flashBotao($("btnGerMarcarTodos")); };
   $("btnGerMarcarFracos").onclick = () => { gerMarcarPor(gerVisFracos()); flashBotao($("btnGerMarcarFracos")); };
+  if ($("btnGerMarcarAvaliados")) $("btnGerMarcarAvaliados").onclick = () => { gerMarcarPor(gerVisAvaliados()); flashBotao($("btnGerMarcarAvaliados")); };
   $("btnGerMarcarLacunas").onclick = () => { gerMarcarPor(gerVisLacunas()); flashBotao($("btnGerMarcarLacunas")); };
   $("btnGerNovaPasta").onclick = gerAbrirNovaPasta;
   $("gerNpEdital").onchange = gerPreencherDiscsNp;
