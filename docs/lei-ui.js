@@ -8580,8 +8580,26 @@ function leiPreRecusadasNum(c, res, arts, q, rec) {
   const i = (arts || []).findIndex((a) => a.linha === q.linha);
   const lns = [q.linha];
   if (i > 0) lns.push(arts[i - 1].linha);
-  const alvos = lns.map((n) => String(T[(n || 1) - 1] || "").trim().slice(0, 50)).filter((s) => s.length >= 4);
-  return (rec || leiPreRecusadas(c)).filter((x) => alvos.indexOf(x.txt.slice(0, 50)) >= 0);
+  /* linhas iguais ("art. 26; e" em vários incisos): a k-ésima do texto limpo é a k-ésima recusada com aquele texto */
+  const lista = rec || leiPreRecusadas(c);
+  const out = [];
+  lns.forEach((n) => {
+    const alvo = String(T[(n || 1) - 1] || "").trim().slice(0, 50);
+    if (alvo.length < 4) return;
+    let k = 0;
+    for (let j = 0; j < n - 1; j++) if (String(T[j] || "").trim().slice(0, 50) === alvo) k++;
+    const iguais = lista.filter((x) => x.txt.slice(0, 50) === alvo).sort((a, b) => a.linha - b.linha);
+    const x = iguais[Math.min(k, iguais.length - 1)];
+    if (x && out.indexOf(x) < 0) out.push(x);
+  });
+  return out;
+}
+/* as recusadas que começam com o nome de uma divisão repetida ("LIVRO I" ↔ "Livro I: 10 (dez) UPF;", não "Livro II") */
+function leiPreRecusadasDivisao(c, p, rec) {
+  const nomes = ((p && p.itens) || []).map((r) => String(r.div || "").trim()).filter(Boolean);
+  if (!nomes.length) return [];
+  const res = nomes.map((n) => new RegExp("^" + n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+") + "(?![IVXLCDM0-9])", "i"));
+  return (rec || leiPreRecusadas(c)).filter((x) => res.some((re) => re.test(x.txt)));
 }
 function leiPreJuntar(c, ms, onde) {
   ms.forEach((m) => { c.decisoes[m.id] = true; });
@@ -8630,6 +8648,7 @@ function leiPreNumCausaEl(c, q, res, arts, rec) {
   const box = leiPreEl("div", "lei-pre-causa");
   const juntas = res ? leiPreRecusadasNum(c, res, arts, q, rec) : [];
   juntas.slice(0, 2).forEach((x) => box.append(leiPreJuntaEl(c, x)));
+  box.temJunta = juntas.length > 0;
   const causas = leiPreCausasNum(c, q);
   if (!causas.length) return box;
   causas.slice(0, 3).forEach((x) => {
@@ -9082,6 +9101,9 @@ function leiPreComoPintar(c, res, arts) {
       if ((p.tipo === "gigante" || p.tipo === "longo") && p.num) { try { li.append(leiPreAnexoAcoesEl(c, res, arts, p)); } catch (e) {} }
       /* (19.235.0) o ponto com linha: "ver no texto", ali mesmo (o texto como vai ficar) */
       if (p.linha && /^(?:artigo_vazio|dispositivos|divisao_ordem|moldura_site)$/.test(p.tipo)) { try { li.append(leiDupContextoEl(res.texto, { linha: p.linha, linhaFim: p.linha })); } catch (e) {} }
+      /* (19.247.0) a divisão repetida que nasceu de uma junção recusada ("Livro I: 10 (dez) UPF;" — o fim de "…do Título II
+       * do Livro I: 10 (dez) UPF;"): a junção desenhada, com "↩ juntar à linha de cima" */
+      if (p.tipo === "divisao_repetida") { try { leiPreRecusadasDivisao(c, p).slice(0, 3).forEach((x) => li.append(leiPreJuntaEl(c, x))); } catch (e) {} }
       ul.append(li);
     });
     box.append(ul);
@@ -9353,8 +9375,10 @@ function leiPrePintar() {
         li.append(leiPreEl("div", "lei-pre-numq-tit", (p.gravidade === "grave" ? "✖ " : "⚠ ") + p.texto));
         li.append(leiPreSeqEl(arts, q));
         /* (19.157.0) a causa provável, com a correção na mão; e o trecho do texto ali mesmo (sem caixa com rolagem) */
-        li.append(leiPreNumCausaEl(c, q, res, arts, rec));
-        li.append(leiPreCtxInline(res.texto, q.linha, q.linhaFim || q.linha));
+        const causa = leiPreNumCausaEl(c, q, res, arts, rec);
+        li.append(causa);
+        /* (19.247.0) com a junção desenhada, o mesmo trecho de novo só repetia: fica de fora */
+        if (!causa.temJunta) li.append(leiPreCtxInline(res.texto, q.linha, q.linhaFim || q.linha));
         ul.append(li);
       });
       if (ord.length > 12) {

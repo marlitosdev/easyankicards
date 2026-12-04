@@ -256,21 +256,19 @@ function lpiUsar(id, forcar, apesar) {
   return true;
 }
 /* as conferidas de uma vez — menos apagar linha com cara de lei, que vai uma a uma; e menos o GRUPO que piora a lei */
-function lpiUsarTodas() {
-  const c = leiPreCtx;
-  const st = lpiEstado(c);
-  if (!c || !st.res) return 0;
-  st.piora = {};
+/* (19.247.0) A TRIAGEM, sem mudar nada: das escolhas conferidas, quais entram e quais pioram a lei (o porquê de cada
+ * uma). Roda ao LER a resposta — o placar e o "usar todas" já nascem sem as que piorariam — e de novo no "usar todas". */
+function lpiTriar(c, st) {
+  const piora = {};
   const cand = st.res.sugs.filter((r) => {
     if (r.erro || r.valor === undefined || !r.m || !r.evidOk) return false;
     if ((r.m.riscoLei || []).length && r.valor === true) return false;
-    if (c.decisoes[r.id] === r.valor) { st.aplicadas[r.id] = r.valor; return false; }
-    return true;
+    return c.decisoes[r.id] !== r.valor;
   });
   const com = (lista) => { const d = Object.assign({}, c.decisoes); lista.forEach((r) => { d[r.id] = r.valor; }); return d; };
-  const antes = lpiNota(c, c.decisoes);
+  const antes = cand.length ? lpiNota(c, c.decisoes) : null;
   let usar = cand;
-  const tudo = lpiNota(c, com(cand));
+  const tudo = cand.length ? lpiNota(c, com(cand)) : null;
   if (lpiPiora(antes, tudo)) {
     /* quem piora: grupo a grupo, sobre o estado de agora */
     const grupos = [...new Set(cand.map((r) => r.m.grupo))];
@@ -278,16 +276,26 @@ function lpiUsarTodas() {
     grupos.forEach((g) => {
       const doG = cand.filter((r) => r.m.grupo === g);
       const nota = lpiNota(c, com(doG));
-      if (lpiPiora(antes, nota)) { ruins[g] = true; doG.forEach((r) => { st.piora[r.id] = lpiPioraTxt(antes, nota); }); }
+      if (lpiPiora(antes, nota)) { ruins[g] = true; doG.forEach((r) => { piora[r.id] = lpiPioraTxt(antes, nota); }); }
     });
     usar = cand.filter((r) => !ruins[r.m.grupo]);
     /* ainda pior juntando os que sobraram (um grupo só piora com outro): nada entra sozinho */
     if (usar.length && lpiPiora(antes, lpiNota(c, com(usar)))) {
       const n2 = lpiNota(c, com(usar));
-      usar.forEach((r) => { st.piora[r.id] = lpiPioraTxt(antes, n2); });
+      usar.forEach((r) => { piora[r.id] = lpiPioraTxt(antes, n2); });
       usar = [];
     }
   }
+  return { cand, usar, piora, antes, tudo };
+}
+function lpiUsarTodas() {
+  const c = leiPreCtx;
+  const st = lpiEstado(c);
+  if (!c || !st.res) return 0;
+  st.res.sugs.forEach((r) => { if (!r.erro && r.valor !== undefined && r.m && r.evidOk && c.decisoes[r.id] === r.valor) st.aplicadas[r.id] = r.valor; });
+  const tr = lpiTriar(c, st);
+  st.piora = tr.piora;
+  const cand = tr.cand, usar = tr.usar, antes = tr.antes, tudo = tr.tudo;
   /* o desfazer: as escolhas como estavam antes deste "usar todas" */
   if (usar.length) st.desfazer = { dec: Object.assign({}, c.decisoes), apl: Object.assign({}, st.aplicadas) };
   usar.forEach((r) => { c.decisoes[r.id] = r.valor; st.aplicadas[r.id] = r.valor; });
@@ -317,6 +325,8 @@ function lpiLerResposta() {
   st.res = lpiLer(st.resp, c);
   st.aberto = true;
   st.colar = false;
+  /* (19.247.0) a triagem já na leitura: o que pioraria a lei nasce de fora do placar e do "usar todas" */
+  try { st.piora = st.res.erro ? {} : lpiTriar(c, st).piora; } catch (e) { st.piora = {}; }
   st.previa = null;
   try {
     const ok = st.res.sugs.filter((r) => r.evidOk && !r.erro).length;

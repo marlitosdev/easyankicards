@@ -216,6 +216,59 @@ async function testes() {
     ok(!ia7().querySelectorAll("textarea").some((x) => x.id === "lpiResp") && ia7().querySelectorAll("button").some((x) => x.id === "btnLpiOutra"), "I7i lida a resposta, a caixa some e fica 'colar outra resposta'");
     api.$("btnLpiOutra").onclick();
     ok(ia7().querySelectorAll("textarea").some((x) => x.id === "lpiResp"), "I7j 'colar outra resposta' traz a caixa de volta");
+    /* (19.247.0) a escolha que piora já nasce separada ao LER: o placar e o "usar todas" não a oferecem */
+    c7.decisoes[sq.id] = true;
+    st7.resp = ["[SUGESTAO " + sq.id + "]", "ACAO: NAO_APLICAR", "EVIDENCIA: " + sq.linhas[0] + " «Art. 3 desta Lei»", "[FIM]"].join(NL);
+    api.lpiLerResposta();
+    ok(st7.piora && st7.piora[sq.id] && !ia7().querySelectorAll("button").some((x) => x.id === "btnLpiUsarTodas")
+      && ia7().querySelectorAll("button").some((x) => x.id === "btnLpiApesar_" + sq.id.replace(/[^A-Za-z0-9]/g, "_")),
+      "I7k a recusa que pioraria já aparece separada ao ler a resposta, sem 'usar todas'");
+    api.leiPreCancelar();
+  }
+
+  /* I8 (19.247.0): linhas iguais e a divisão repetida que nasceu de uma junção recusada */
+  {
+    const T = ["LIVRO I", "DO IMPOSTO", "TÍTULO I", "DAS NORMAS GERAIS"];
+    for (let i = 1; i <= 12; i++) {
+      if (i === 8) T.push("Art. 8º As multas são:", "I - deixar de fazer inscrição no cadastro de que trata o Capítulo I do Título II do", "Livro I: 10 (dez) UPF;", "II - deixar de emitir documento: 5 (cinco) UPF.");
+      else T.push("Art. " + i + (i < 10 ? "º" : ".") + " Texto do artigo " + i + " sobre o imposto.");
+      if (i === 10) T.push("LIVRO II", "DAS OBRIGAÇÕES", "TÍTULO I", "DOS DEVERES");
+    }
+    const t8 = T.join(NL);
+    api.leiRevisarColagemAbrir({ modo: "criar", texto: t8, pre: api.leiPreAnalisar(t8).pre, aoConfirmar: () => {} });
+    const c8 = api.leiPreCtxAtual();
+    const rd = c8.pre.mudancas.filter((m) => m.grupo === "remissao" && m.motivo === "divisao")[0];
+    ok(rd, "I8-pre a junção 'Livro I: 10 (dez) UPF;' é sugerida");
+    if (rd) {
+      c8.decisoes[rd.id] = false;
+      api.leiPrePintar();
+      const como = api.$("leiPreComo");
+      const j = como.querySelectorAll("div").filter((x) => x.id === "leiPreJunta_" + rd.id)[0];
+      ok(/Divisão repetida: LIVRO I/.test(como.textContent) && j && /Livro I: 10 \(dez\) UPF/.test(j.textContent),
+        "I8 a divisão repetida mostra a junção recusada que a criou: " + como.textContent.slice(0, 160));
+      ok(api.leiPreRecusadasDivisao(c8, { itens: [{ div: "LIVRO II" }] }).length === 0, "I8a 'LIVRO II' não casa com 'Livro I:'");
+      j.querySelectorAll("button").filter((b) => b.id === "btnLeiPreJuntar_" + rd.id)[0].onclick();
+      ok(c8.decisoes[rd.id] === true && !/Divisão repetida/.test(api.$("leiPreComo").textContent), "I8b '↩ juntar' junta e a divisão repetida some");
+    }
+    api.leiPreCancelar();
+    /* linhas iguais: a k-ésima linha do texto limpo é a k-ésima recusada com o mesmo texto */
+    const U = [];
+    for (let i = 1; i <= 30; i++) {
+      if (i === 10 || i === 20) U.push("Art. " + i + ". Aplica-se o disposto no", "art. 26; e");
+      else U.push("Art. " + i + (i < 10 ? "º" : ".") + " Texto do artigo " + i + " sobre o imposto.");
+    }
+    const u8 = U.join(NL);
+    api.leiRevisarColagemAbrir({ modo: "criar", texto: u8, pre: api.leiPreAnalisar(u8).pre, aoConfirmar: () => {} });
+    const cu = api.leiPreCtxAtual();
+    const rs = cu.pre.mudancas.filter((m) => m.grupo === "remissao").sort((a, b) => a.linhas[0] - b.linhas[0]);
+    rs.forEach((m) => { cu.decisoes[m.id] = false; });
+    const res = api.leiAplicarPreprocesso(cu.texto, cu.pre.mudancas, cu.decisoes);
+    const artsU = api.leiLerLei(res.texto, { recusados: {} }).artigos;
+    const linhasU = String(res.texto).split(NL);
+    const falsos = artsU.filter((a) => String(a.numCru) === "26" && /^art\. 26; e/.test(String(linhasU[a.linha - 1] || "").trim()));
+    const achados = falsos.map((a) => (api.leiPreRecusadasNum(cu, res, artsU, { linha: a.linha }, null)[0] || {}).linha);
+    ok(rs.length === 2 && falsos.length === 2 && achados[0] === rs[0].linhas[0] && achados[1] === rs[1].linhas[0],
+      "I8c 'art. 26; e' duas vezes: cada artigo falso aponta a SUA linha: " + JSON.stringify({ r: rs.map((m) => m.linhas[0]), a: achados }));
     api.leiPreCancelar();
   }
 

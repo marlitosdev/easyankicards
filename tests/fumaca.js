@@ -831,7 +831,7 @@ function rodar(opc) {
     leiNumeracao, leiNormalizaComparacao, leiForaDaSequencia, leiPareceAlteradora,
     leiConfereIdentidade, leiCoberturaDaAtualizacao, leiAlertasDaMudanca, leiCompararVersoes, leiDiffLinhas,
     leiGrafiaDaLinha, leiPreAnalisar, leiNumeracaoLinhas, leiNumeracaoDaLei, leiUpdGuardas,
-    leiRevisarColagemAbrir, leiPrePintar, leiPreRecusadas, leiPreConfirmar, leiPreOriginal, leiPreCancelar,
+    leiRevisarColagemAbrir, leiPrePintar, leiPreRecusadas, leiPreRecusadasNum, leiPreRecusadasDivisao, leiPreConfirmar, leiPreOriginal, leiPreCancelar,
     leiPreSugestoes, leiPreCtxAtual: () => leiPreCtx,
     leiUpdGuardaAbrir, leiCobPintar, leiCobConfirmar, leiCobCancelar, leiCobCtxAtual: () => leiCobCtx,
     leiUpdModoAusentesAtual: () => leiUpdModoAusentes, leiPintarAnexos,
