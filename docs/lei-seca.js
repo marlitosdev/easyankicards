@@ -446,6 +446,39 @@ function leiLerLei(texto, opc) {
   const fechoAssinDepois = (i) => { for (let k = i + 1; k < linhas.length; k++) { if (String(linhas[k] || "").trim()) return fechoAssin[k]; } return true; };
   const RE_NOME_CONTINUA = /\s(?:DE|DA|DO|DAS|DOS|E|NA|NO|NAS|NOS|EM|AO|AOS|À|ÀS|PARA|COM|POR|SOBRE)$/;
   const conferirContinua = () => { continuaNome = !!(divisao && divisao.nome && RE_NOME_CONTINUA.test(String(divisao.nome).trim())); };
+  /* (19.245.0) O NOME PARTIDO PELO PDF EM QUALQUER PONTO: "TÍTULO III - DOS REGIMES … DE BAGAGEM E DE REMESSAS / INTERNACIONAIS, DAS
+   * ZONAS … DOS REGIMES DOS / BENS DE CAPITAL", "Seção I - Do Regime … Estrutura Portuária / (Reporto)", "Seção VIII - … por Famílias /
+   * de Baixa Renda" (Resolução CGIBS 6). A quebra não cai depois de preposição, então a regra acima não via; as linhas ficavam
+   * FORA da leitura e o nome cortado. Entre o cabeçalho e o 1º artigo (ou a próxima divisão) não há texto de lei: as linhas que
+   * estão ali, curtas e sem cara de frase ou de dispositivo, são o resto do nome. Até 3 linhas e 300 caracteres; o nome em
+   * MAIÚSCULAS só aceita continuação em maiúsculas (a nota entre parênteses não conta). */
+  const RE_DISPOSITIVO_INICIO = /^(?:§|Par[áa]grafo\s|Art\.?\s|[IVXLCDM]+\s*[-–—)]|[a-z]\)\s|\d+\s*[-–—.)]\s)/;
+  const nomeSegue = (i) => {
+    if (!divisao || !divisao.nome || aguardaNome || atual) return false;
+    const maiusc = !/[a-zà-ÿ]/.test(divisao.nome);
+    /* a linha que COMEÇA como um nome ("DA LICENÇA PARA LOCALIZAÇÃO…", "Das Subvenções Sociais") é outro cabeçalho, sem número —
+     * só continua o de cima se este acabou em vírgula ou "e" */
+    const abreNome = /^(?:D[AOao]S?|DISPOSI[ÇC][ÕO]ES|Disposi[çc][õo]es)\s/.test(String(linhas[i] || "").trim());   /* "do Trabalho…" minúsculo continua */
+    if (abreNome && !/(?:,|\s[Ee])$/.test(String(divisao.nome).trim())) return false;
+    /* o PDF só parte a linha que ENCHEU a largura: depois de uma linha curta ("DO PROCESSO CONTENCIOSO FISCAL" / "PROCEDIMENTO
+     * FISCAL", no CTM de Caruaru) o que vem é outro cabeçalho, sem número. Curta só continua se acabou em vírgula ou
+     * preposição, ou se a de baixo começa em minúscula ou "(" */
+    const curta = (divisao.ultLen || 0) < 45;
+    const primeira = String(linhas[i] || "").trim();
+    if (curta && !/[,]$/.test(String(divisao.nome).trim()) && !RE_NOME_CONTINUA.test(String(divisao.nome).trim().toUpperCase()) && !/^[a-zà-ÿ(]/.test(primeira)) return false;
+    let n = 0, tot = 0;
+    for (let k = i; k < linhas.length; k++) {
+      const bruta = linhas[k];
+      const y = String(bruta || "").trim();
+      if (!y) continue;
+      if (citadas.has(k + 1)) return false;
+      if (LEI_RE_DIVISAO.test(bruta) || LEI_RE_DIVISAO_LIVRE.test(bruta) || leiCasarArtigo(bruta) || leiLerFaixaRevogada(bruta)) return n > 0;
+      n++; tot += y.length;
+      if (n > 3 || y.length > 200 || tot > 300 || /[.;:]$/.test(y) || RE_DISPOSITIVO_INICIO.test(y)) return false;
+      if (maiusc && /[a-zà-ÿ]/.test(y.replace(LEI_RE_NOTA_DIVISAO, ""))) return false;
+    }
+    return false;
+  };
 
   linhas.forEach((linha, i) => {
     if (citadas.has(i + 1)) {
@@ -462,6 +495,7 @@ function leiLerLei(texto, opc) {
       continuaNome = false;
       if (divisao && !leiCasarArtigo(linha) && cru.length <= 90 && /^[A-ZÀ-Ú][A-ZÀ-Ú0-9 ,\-–—]*$/.test(cru)) {
         divisao.nome = (divisao.nome + " " + cru).replace(/\s+/g, " ").trim();
+        divisao.ultLen = cru.length;
         rotular(divisao);
         conferirContinua();
         return;
@@ -484,12 +518,22 @@ function leiLerLei(texto, opc) {
       if (!leiCasarArtigo(linha) && (cru.length <= limite || nomeLongo) && divisao && aguardaNome) {
         const n = leiNomeDaDivisao(cru);
         aplicarNome(divisao, n, i + 1, linha);
+        if (n.nome) divisao.ultLen = cru.length;
         /* a linha trouxe SÓ a nota (o nome vem na seguinte): continua esperando o nome */
         aguardaNome = !n.nome;
         conferirContinua();
         if (!n.nome) esperaNome = true;
         return;
       }
+    }
+    if (!d && String(linha).trim() && !citadas.has(i + 1) && nomeSegue(i)) {
+      const n = leiNomeDaDivisao(String(linha).trim());
+      /* o que sobra da nota do Planalto ("(Incluído pela LC 155) Produção de efeito") é texto de link, não nome */
+      if (/^(?:Produ[çc][ãa]o\s+de\s+efeitos?|Vig[êe]ncia|Regulamento|Regulamenta[çc][ãa]o|Mensagem\s+de\s+veto|Vide\b.*)$/i.test(n.nome)) { n.link = n.nome; n.nome = ""; }
+      aplicarNome(divisao, n, i + 1, linha);
+      if (n.nome) divisao.ultLen = String(linha).trim().length;
+      conferirContinua();
+      return;
     }
     if (d) {
       const tipo = d[1].toUpperCase()
@@ -505,6 +549,7 @@ function leiLerLei(texto, opc) {
       divisao = abrir(tipo, num, base, "", "", i + 1);
       if (n.nome !== nome) n.nome = nome;             /* "TÍTULO V - A": o nome ficou vazio */
       aplicarNome(divisao, n, i + 1, linha);
+      divisao.ultLen = String(linha).trim().length;
       aguardaNome = !nome;
       esperaNome = aguardaNome;
       conferirContinua();

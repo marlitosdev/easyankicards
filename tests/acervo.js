@@ -43,7 +43,8 @@ function rodarCaso(ctx, dir) {
   const dec = {};
   pre.mudancas.forEach((m) => { dec[m.id] = m.grupo === "anexo" ? "separar" : !m.mantido; });
   const res = api.leiAplicarPreprocesso(texto, pre.mudancas, dec);
-  const arts = (janela.leiLerLei || api.leiLerLei)(res.texto, { recusados: {} }).artigos;
+  const lido = (janela.leiLerLei || api.leiLerLei)(res.texto, { recusados: {} });
+  const arts = lido.artigos;
   const ms = Date.now() - t0;
   const anexosTxt = (res.anexos || []).map((a) => (a.titulo || "") + "\n" + (a.texto || "")).join("\n");
   const tudo = res.texto + "\n" + anexosTxt;
@@ -75,6 +76,13 @@ function rodarCaso(ctx, dir) {
     });
     Object.keys(caso.arvore).forEach((k) => esperaN("árvore " + k, caso.arvore[k], conta2[k] || 0));
   }
+  /* (19.245.0) "nomesDivisao": [{ texto }] — um nome de divisão que tem de sair inteiro; "foraMax": quantos trechos fora
+   * da leitura no máximo (o preâmbulo, a assinatura) */
+  (caso.nomesDivisao || []).forEach((e) => {
+    const achou = (lido.divisoes || []).some((d) => String(d.rotulo || "").indexOf(e.texto) >= 0);
+    confere(achou, "nome de divisão inteiro «" + e.texto.slice(0, 80) + "»" + (achou ? "" : " (não achado)"));
+  });
+  if (caso.foraMax != null) esperaN("trechos fora da leitura", { max: caso.foraMax }, (lido.ajustes || []).filter((a) => a.tipo === "fora").length);
   avaliar(caso.deveFicar, true, false);
   avaliar(caso.naoDeveFicar, false, false);
   const metas = caso.metas || {};

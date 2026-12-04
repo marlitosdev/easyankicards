@@ -125,9 +125,52 @@ async function testes() {
   const dec = api.decLer().filter((d) => d.regra === "colagem.cabecalho").slice(-1)[0];
   ok(dec && dec.via === "ia" && dec.decisao === "recusou", "I5 a decisão que veio da IA vai para o histórico com o caminho 'ia': " + JSON.stringify(dec && { v: dec.via, d: dec.decisao }));
 
+  /* I6 (19.245.0): A ESCOLHA DA IA QUE PIORA A LEI NÃO ENTRA SOZINHA (o relato da Resolução CGIBS 6: a IA recusou as 29
+   * junções "art. 521 a cada débito…" e a lei foi de 617 artigos e 0 pontos a 645 artigos e 40 problemas de numeração) */
+  {
+    const T = [];
+    for (let i = 1; i <= 30; i++) {
+      if (i === 10) T.push("Art. 10. O valor será reduzido nos percentuais estabelecidos pelo § 1º do", "art. 5 a cada débito do imposto devido.");
+      else if (i === 20) T.push("Art. 20. O prazo será o fixado no", "Art. 3 desta Lei, contado da data da ciência.");
+      else T.push("Art. " + i + (i < 10 ? "º" : ".") + " Texto do artigo " + i + " sobre o imposto.");
+    }
+    const t6 = T.join(NL);
+    api.leiRevisarColagemAbrir({ modo: "criar", texto: t6, pre: api.leiPreAnalisar(t6).pre, aoConfirmar: () => {} });
+    const c6 = api.leiPreCtxAtual();
+    const rems = c6.pre.mudancas.filter((m) => m.grupo === "remissao");
+    const mi = rems.filter((m) => m.motivo === "minuscula")[0], sq = rems.filter((m) => m.motivo === "sequencia")[0];
+    ok(mi && sq && c6.decisoes[mi.id] === true && c6.decisoes[sq.id] === true, "I6-pre as duas junções sugeridas e aceitas: " + JSON.stringify(rems.map((m) => m.motivo)));
+    const p6 = api.lpiPedido(c6);
+    ok(p6.indexOf("[SUGESTAO " + mi.id + "]") < 0 && p6.indexOf("[SUGESTAO " + sq.id + "]") >= 0, "I6 o 'art.' minúsculo (junção certa) não vai à IA; o outro vai");
+    ok(/O QUE CADA AÇÃO FAZ: APLICAR = a linha marcada é JUNTADA/.test(p6) && /SE APLICAR, FICA: «Art\. 20\. O prazo será o fixado no Art\. 3 desta Lei/.test(p6),
+      "I6a o pedido diz o que APLICAR e NAO_APLICAR fazem, e como a linha fica");
+    const antes = api.lpiNota(c6, c6.decisoes);
+    const resp6 = ["[SUGESTAO " + mi.id + "]", "ACAO: NAO_APLICAR", "EVIDENCIA: " + mi.linhas[0] + " «art. 5 a cada débito»",
+      "[SUGESTAO " + sq.id + "]", "ACAO: NAO_APLICAR", "MOTIVO: parece artigo", "EVIDENCIA: " + sq.linhas[0] + " «Art. 3 desta Lei»", "[FIM]"].join(NL);
+    const st6 = api.lpiEstado(c6);
+    st6.resp = resp6;
+    api.lpiLerResposta();
+    ok(st6.res.sugs[0].erro === "certa" && st6.res.sugs[1].valor === false && st6.res.sugs[1].evidOk, "I6b a recusa da junção certa é ignorada; a outra é lida, com prova");
+    const n6 = api.lpiUsarTodas();
+    ok(n6 === 0 && c6.decisoes[sq.id] === true && c6.decisoes[mi.id] === true && st6.piora && st6.piora[sq.id], "I6c 'usar todas': a recusa que piora a lei NÃO entra (as junções ficam): " + n6);
+    const depois = api.lpiNota(c6, Object.assign({}, c6.decisoes, { [sq.id]: false }));
+    ok(antes && depois && depois.num > antes.num && /problemas de numeração: 0 → [1-9]/.test(st6.piora[sq.id]), "I6d o porquê em números: " + st6.piora[sq.id]);
+    const box6 = api.$("leiPreIa").querySelectorAll("div").filter((x) => x.id === "lpiRes")[0];
+    ok(box6 && /ficaram de fora porque deixariam a lei com mais problemas/.test(box6.textContent) && /Não usada: pioraria a lei/.test(box6.textContent) && /usar mesmo assim \(conferi na fonte\)/.test(box6.textContent),
+      "I6e a tela diz que ficou de fora, por quê, e oferece 'usar mesmo assim'");
+    ok(api.lpiUsar(sq.id) === false && c6.decisoes[sq.id] === true, "I6f 'usar' um a um também não piora sem querer");
+    ok(api.lpiUsar(sq.id, true, true) === true && c6.decisoes[sq.id] === false, "I6g 'usar mesmo assim (conferi na fonte)' usa");
+    /* o desfazer: a IA que melhora entra, e "desfazer" volta tudo */
+    const resp7 = ["[SUGESTAO " + sq.id + "]", "ACAO: APLICAR", "EVIDENCIA: " + sq.linhas[0] + " «Art. 3 desta Lei»", "[FIM]"].join(NL);
+    st6.resp = resp7; api.lpiLerResposta();
+    ok(api.lpiUsarTodas() === 1 && c6.decisoes[sq.id] === true && api.$("btnLpiDesfazer"), "I6h a escolha que melhora entra, com '↶ desfazer as escolhas da IA'");
+    ok(api.lpiDesfazer() === true && c6.decisoes[sq.id] === false, "I6i desfazer volta as escolhas ao que eram");
+    api.leiPreCancelar();
+  }
+
   /* os textos, nas duas línguas */
   ["lpi_bt", "lpi_sm", "lpi_aj", "lpi_copiar", "lpi_ler", "lpi_pedido", "lpi_usar_todas", "lpi_usar", "lpi_usar_mesmo", "lpi_ev_ok", "lpi_ev_nao", "lpi_r_formato",
-    "lpi_acao_seguir", "lpi_acao_corrigir_a_mao", "lpi_acao_nao_aplicar", "lei_pre_risco_lei", "lei_como_risco_lei", "lei_como_risco_lei_marcada"].forEach((k) =>
+    "lpi_acao_seguir", "lpi_acao_corrigir_a_mao", "lpi_acao_nao_aplicar", "lpi_piora", "lpi_piora_resumo", "lpi_usar_apesar", "lpi_desfazer", "lpi_desfeito", "lpi_r_certa", "lpi_efeito_remissao", "lpi_usadas_piora", "lei_pre_risco_lei", "lei_como_risco_lei", "lei_como_risco_lei_marcada"].forEach((k) =>
     ["pt", "en"].forEach((l) => { api.setLanguage(l); ok(api.t(k) && api.t(k) !== k, "T falta " + k + " em " + l); }));
   api.setLanguage("pt");
 
