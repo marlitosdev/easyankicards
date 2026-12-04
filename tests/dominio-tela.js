@@ -24,7 +24,7 @@ async function testes() {
   const EDITAL = ["# ISS | prova: 2027-06-01 | horas: 20", "@ Licitações :: 5", "+ Lei 14.133 :: 5", "++ Modalidades :: 5", "++ Fase preparatória",
     "+ Convênios :: 2", "@ Direito Financeiro :: 4", "+ Receita Pública :: 4"].join("\n");
   const montar = (aba) => {
-    const r = rodar(); const a = r.api;
+    const r = rodar(); const a = r.api; a._jan = r.janela;
     a.matIniciar(); a.edIniciar();
     if (aba !== null) a.domAbaDefinir(aba || "prior", true);
     const ed = a.edCriar("ISS Caruaru Auditor", EDITAL);
@@ -155,9 +155,34 @@ async function testes() {
     a.domAbrir(ed.id);
     const corpo = a.$("domCorpo");
     const pDisc = pain(a, "disc"), pPrior = pain(a, "prior");
-    const ordem = Array.from(corpo.children).map((e) => (/dom-painel-(\w+)/.exec(e.className || "") || [])[1]).filter(Boolean);
+    /* (19.249.0) o mapa e a fila moram juntos na coluna da esquerda (#domColEsq), que é a única que rola ali */
+    const plano = [];
+    Array.from(corpo.children).forEach((e) => { if (cls(e, "dom-col-esq")) plano.push(...Array.from(e.children)); else plano.push(e); });
+    const ordem = plano.map((e) => (/dom-painel-(\w+)/.exec(e.className || "") || [])[1]).filter(Boolean);
+    const esq = achar(corpo, (e) => cls(e, "dom-col-esq"))[0];
     ok(cls(corpo, "dom-duas") && cls(a.$("dlgDominio"), "dom-largo") && pDisc.hidden === false && pPrior.hidden === false && pain(a, "det").hidden === false && pain(a, "evo").hidden === true && ordem.join() === "disc,prior,det,evo",
       "L1 tela larga: mapa e fila (esquerda) e o detalhe (direita) visíveis ao mesmo tempo, a evolução escondida: " + ordem.join());
+    ok(esq && pDisc.parentNode === esq && pPrior.parentNode === esq && pain(a, "det").parentNode === corpo,
+      "L1m mapa e fila dentro da mesma coluna da esquerda (uma rolagem só); o detalhe fora dela");
+    /* recolher o mapa: some a lista, a fila sobe; lembrado ao reabrir; a busca mostra o mapa de novo */
+    const bRec = () => achar(a.$("domCorpo"), (e) => e.id === "btnDomMapaRecolher")[0];
+    const listaVis = () => achar(pain(a, "disc"), (e) => cls(e, "dom-disc")).filter((e) => { for (let x = e; x && x !== a.$("domCorpo"); x = x.parentNode) if (x.hidden) return false; return true; }).length;
+    const antesN = listaVis();
+    ok(bRec() && bRec().getAttribute("aria-expanded") === "true" && antesN > 0, "L1r botão 'recolher o mapa' presente, mapa aberto (" + antesN + " itens visíveis)");
+    bRec().onclick();
+    ok(bRec().getAttribute("aria-expanded") === "false" && listaVis() === 0 && bRec().textContent.indexOf(a.t("dom_mapa_mostrar", { n: 1 }).split("(")[0].trim()) === 0
+      && a._jan.localStorage.getItem("eac_dom_mapa_recolhido") === "1",
+      "L1s recolher esconde o mapa e grava a escolha: " + bRec().textContent + " · visíveis " + listaVis());
+    a.domAbrir(ed.id);
+    ok(bRec().getAttribute("aria-expanded") === "false" && listaVis() === 0, "L1t reaberta a tela, o mapa continua recolhido");
+    bRec().onclick();
+    ok(bRec().getAttribute("aria-expanded") === "true" && listaVis() === antesN && a._jan.localStorage.getItem("eac_dom_mapa_recolhido") === "0", "L1u mostrar o mapa devolve a lista inteira");
+    bRec().onclick();
+    a.domLargoForcar(false); a.domAbaDefinir("disc", true); a.domAbrir(ed.id);
+    ok(bRec().hidden === true && listaVis() === antesN, "L1v no celular (abas) o mapa nunca recolhe e o botão some: a aba do mapa não fica vazia");
+    a.domLargoForcar(true); a.domAbrir(ed.id);
+    ok(bRec().hidden === false && listaVis() === 0, "L1w de volta à tela larga, o recolhido lembrado volta a valer");
+    a._jan.localStorage.setItem("eac_dom_mapa_recolhido", "0"); a.domAbaDefinir("prior", true); a.domAbrir(ed.id);
     const linL = achar(pPrior, (e) => cls(e, "dom-linha"));
     const nomeDet = () => (achar(achar(pain(a, "det"), (e) => cls(e, "dom-item"))[0], (e) => cls(e, "cov-item-nome"))[0] || {}).textContent;
     const nomeLin = (l) => achar(l, (e) => cls(e, "dom-linha-nome"))[0].textContent;

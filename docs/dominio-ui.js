@@ -21,6 +21,10 @@ const DOM_CH_ORDEM = "eac_dom_ordem";
 const DOM_ORDEM_COR = ["vermelho", "amarelo", "azul", "verde", "cinza", "pulado"];
 function domOrdemLer() { try { return localStorage.getItem(DOM_CH_ORDEM) === "cor" ? "cor" : "edital"; } catch (e) { return "edital"; } }
 function domOrdemDefinir(o) { try { localStorage.setItem(DOM_CH_ORDEM, o === "cor" ? "cor" : "edital"); } catch (e) {} domPintar(); }
+/* (19.249.0) o mapa recolhido na coluna da esquerda (a fila sobe) — lembrado */
+const DOM_CH_MAPA_REC = "eac_dom_mapa_recolhido";
+function domMapaRecolhidoLer() { try { return localStorage.getItem(DOM_CH_MAPA_REC) === "1"; } catch (e) { return false; } }
+function domMapaRecolhidoDefinir(v) { try { localStorage.setItem(DOM_CH_MAPA_REC, v ? "1" : "0"); } catch (e) {} }
 /* (19.193.0) IR A UM TÓPICO (o pedaço da barra, a linha do mapa, o selo da agenda, o próximo passo): ele vira o
  * escolhido e o DETALHE dele aparece (na tela estreita, no lugar da lista; o "← Voltar" leva de volta), piscando; a
  * disciplina fica aberta no mapa */
@@ -590,8 +594,14 @@ function domPintar() {
   fixo.append(man, barra);
   cx.append(fixo);
   const duas = domDuas();
-  const painel = (aba) => { const p = gerEl("div", "dom-painel dom-painel-" + aba); cx.append(p); return p; };
-  const pDisc = painel("disc"), pPrior = painel("prior"), pDet = painel("det"), pEvo = painel("evo");
+  const painel = (aba, pai) => { const p = gerEl("div", "dom-painel dom-painel-" + aba); (pai || cx).append(p); return p; };
+  const esq = gerEl("div", "dom-col-esq");
+  esq.id = "domColEsq";
+  cx.append(esq);
+  const pDisc = painel("disc", esq), pPrior = painel("prior", esq), pDet = painel("det"), pEvo = painel("evo");
+  /* (19.249.0) UMA ROLAGEM SÓ NA COLUNA DA ESQUERDA. O mapa (até 32% da altura, com rolagem própria) e "O que reforçar
+   * primeiro" (outra rolagem) ficavam um em cima do outro: em tela baixa a fila virava uma fresta, e a roda do mouse
+   * prendia ora numa, ora noutra. Agora os dois correm juntos numa coluna; o mapa recolhe (lembrado) e a fila sobe. */
   const c = domCtx = { m, ed, fase, fixo, pDisc, pPrior, pDet, pEvo, linhas: [], segs: {}, tls: {}, tiras: [],
     topPorChave: Object.create(null), discDoTop: Object.create(null), filaTudo: [], posFila: Object.create(null), nFila: 0, detEl: null,
     agenda: domAgendaDoEdital(ed.id) };
@@ -697,6 +707,15 @@ function domPintar() {
     linOrd.append(b);
   });
   /* (19.215.0) "como ler a barra" mora no ⓘ (domPintarLegenda): era a segunda faixa de chips antes do mapa */
+  /* (19.249.0) recolher o mapa (lembrado): a fila "O que reforçar primeiro" sobe para logo abaixo; com busca, o mapa volta */
+  const recolhido = duas && domMapaRecolhidoLer() && !domBusca; /* no celular o mapa tem a sua aba: recolher deixaria a aba vazia */
+  const bRec = gerEl("button", "btn-min dom-mapa-recolher", recolhido ? t("dom_mapa_mostrar", { n: ordem.length }) : t("dom_mapa_recolher"));
+  bRec.type = "button"; bRec.id = "btnDomMapaRecolher";
+  bRec.setAttribute("aria-expanded", recolhido ? "false" : "true");
+  bRec.title = t("dom_mapa_recolher_tip");
+  bRec.onclick = () => { domMapaRecolhidoDefinir(!recolhido); domPintar(); };
+  bRec.hidden = !duas || !!domBusca; /* buscando, o mapa sempre aparece: o botão não teria efeito */
+  linOrd.append(bRec);
   pDisc.append(linOrd);
   const listaD = gerEl("div", "cov-lista dom-mapa");
   const semEstudo = gerEl("details", "dom-sem-estudo");
@@ -808,6 +827,7 @@ function domPintar() {
     semEstudo.append(gerEl("summary", "", t("dom_sem_estudo", { n: nSem, p: pesoSem.toFixed(1).replace(".", ",") }) + (maiores ? " — " + maiores : "")), semLista);
     pDisc.append(semEstudo);
   }
+  if (recolhido) { listaD.hidden = true; semEstudo.hidden = true; linOrd.querySelectorAll(".dom-item-rot, .dom-ordem-b").forEach((b) => { b.hidden = true; }); }
   domPintarDetalhe();
   domMarcarSel();
   domVisibilidade();
@@ -1235,7 +1255,7 @@ function domTermoPintar(edId) {
 
 /* (19.103.0) fechar o Domínio para abrir outra coisa deixa a volta armada: ao fechar o que foi aberto, ele volta igual */
 function domFechar() {
-  const rolagens = ["dom-painel-disc", "dom-painel-prior", "dom-painel-det", "cov-corpo"].map((c) => {
+  const rolagens = ["dom-col-esq", "dom-painel-disc", "dom-painel-prior", "dom-painel-det", "cov-corpo"].map((c) => {
     let el = null;
     try { el = c === "cov-corpo" ? $("domCorpo") : document.querySelector("#domCorpo ." + c); } catch (e) { el = null; }
     return { c, y: el ? el.scrollTop : 0 };

@@ -8258,8 +8258,11 @@ dialog.dom-dlg.dom-largo[open]{width:min(1440px,97vw);max-width:97vw}
 /* (19.193.0) tela larga: à esquerda o mapa (em cima) e a fila (embaixo); à direita o detalhe do escolhido; cada um rola por si */
 #domCorpo.dom-duas{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);grid-template-rows:auto auto minmax(0,1fr);column-gap:var(--esp-4);row-gap:var(--esp-2);overflow:hidden}
 #domCorpo.dom-duas .dom-fixo{grid-column:1 / -1;grid-row:1;position:static}
-#domCorpo.dom-duas .dom-painel-disc{grid-column:1;grid-row:2;overflow-y:auto;min-height:0;max-height:32vh;padding-right:var(--esp-1)}
-#domCorpo.dom-duas .dom-painel-prior{grid-column:1;grid-row:3;overflow-y:auto;min-height:0;padding:var(--esp-2) var(--esp-1) 0 0;border-top:1px solid var(--borda)}
+/* (19.249.0) a coluna da esquerda rola inteira, uma barra só: o mapa e a fila não têm mais rolagem própria, uma em cima da outra */
+.dom-col-esq{min-width:0}
+#domCorpo.dom-duas .dom-col-esq{grid-column:1;grid-row:2 / 4;overflow-y:auto;min-height:0;padding-right:var(--esp-1)}
+#domCorpo.dom-duas .dom-painel-prior{margin-top:var(--esp-2);padding-top:var(--esp-2);border-top:1px solid var(--borda)}
+.dom-mapa-recolher{margin-left:auto}
 #domCorpo.dom-duas .dom-painel-det{grid-column:2;grid-row:2 / 4;overflow-y:auto;min-height:0;padding:0 var(--esp-1) 0 var(--esp-4);border-left:1px solid var(--borda)}
 #domCorpo.dom-duas .dom-painel-prior .cov-bloco{margin-top:0}
 .dom-auto{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:6px}
@@ -9246,7 +9249,7 @@ dialog.ui-modal.mat-ficha-dlg[open]{display:flex;flex-direction:column;overflow-
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.248.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.249.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>
