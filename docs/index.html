@@ -6986,6 +6986,10 @@ dialog.cl-modal.cl-cheia[open]{width:100vw;max-width:100vw;height:100vh;height:1
 .est-cav-chip.on{border:2px solid var(--atencao);color:var(--atencao);font-weight:var(--peso-m)}
 .est-cav-obs{width:100%;box-sizing:border-box;font-size:var(--fs-2)}
 .est-cav-selo{font-size:var(--fs-2);font-weight:var(--peso-m);color:var(--atencao);margin:var(--esp-1) 0}
+/* (19.244.0) o cartão marcado como errado, fora da agenda até ser corrigido */
+.est-cav-fora,.ger-cav-fora{font-size:var(--fs-2);font-weight:var(--peso-m);color:var(--atencao)}
+.est-cn-fora{color:var(--atencao);font-size:var(--fs-2)}
+.est-fim-fora{font-size:var(--fs-2);color:var(--atencao);max-width:36em}
 .ger-cav{font-size:var(--fs-1);font-weight:var(--peso-m);color:var(--atencao);border:1px solid var(--atencao);border-radius:var(--r-pilula);padding:0 var(--esp-2)}
 .ger-cav-prev{display:flex;flex-wrap:wrap;align-items:center;gap:var(--esp-2);margin-top:var(--esp-2)}
 .ger-cav-obs{font-size:var(--fs-2);color:var(--sutil)}
@@ -9195,7 +9199,7 @@ dialog.ui-modal.mat-ficha-dlg[open]{display:flex;flex-direction:column;overflow-
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.243.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.244.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>

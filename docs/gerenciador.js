@@ -1350,7 +1350,7 @@ function gerPintarLista() {
     const tp = n.card.kind === "cloze" ? "cloze" : (n.card.kind === "mc" ? "mc" : "basic");
     onde.append(gerEl("span", "ger-tipo ger-tipo-" + tp, t("ger_tipo_" + tp)), ceSelo(ceNivel(n.card)));
     /* (19.240.0) a SUA avaliação do cartão (feita no estudo), à parte do nível automático */
-    try { const av = typeof cavDe === "function" ? cavDe(n) : null; if (av) { const s = gerEl("span", "ger-cav", t("cav_selo_curto", { m: cavMotivosTxt(av) })); s.title = av.obs ? av.obs : t("cav_selo_tip"); onde.append(s); } } catch (e) {}
+    try { const av = typeof cavDe === "function" ? cavDe(n) : null; if (av) { const s = gerEl("span", "ger-cav", t("cav_selo_curto", { m: cavMotivosTxt(av) }) + (cavEhFora(av) ? " · " + t("cav_fora_curto") : "")); s.title = (av.obs ? av.obs + " — " : "") + (cavEhFora(av) ? t("cav_fora_tip") : t("cav_selo_tip")); onde.append(s); } } catch (e) {}
     /* (19.181.0) o aviso do mapa: este cartão toca num galho marcado como errado/duvidoso ou a corrigir */
     try {
       const pr = typeof mmCartaoProblemas === "function" ? mmCartaoProblemas(n) : [];
@@ -1462,6 +1462,8 @@ function gerPintarPrevia() {
     if (av) {
       const box = gerEl("div", "ger-cav-prev");
       box.append(gerEl("span", "ger-cav", t("cav_selo_curto", { m: cavMotivosTxt(av) })));
+      /* (19.244.0) marcado como errado: fora da agenda até ser corrigido */
+      if (cavEhFora(av)) { const f = gerEl("span", "ger-cav-fora", t("cav_fora")); f.id = "gerCavFora"; f.title = t("cav_fora_tip"); box.append(f); }
       if (av.obs) box.append(gerEl("span", "ger-cav-obs", "“" + av.obs + "”"));
       const b = gerEl("button", "btn-min", t("cav_tirar")); b.type = "button"; b.id = "btnGerCavTirar"; b.title = t("cav_tirar_tip");
       b.onclick = () => { cavTirar(n); try { gerPintar(); } catch (e) {} };

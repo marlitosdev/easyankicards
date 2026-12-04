@@ -303,8 +303,11 @@ function fugaCartoes() {
   let regs = {};
   try { regs = typeof ESTC_CH_REGS !== "undefined" && typeof estcLerJSON === "function" ? estcLerJSON(ESTC_CH_REGS, {}) : ((typeof estcRegs !== "undefined" && estcRegs) || {}); } catch (e) { regs = {}; }
   const out = [];
+  /* (19.244.0) o cartão marcado como errado está fora da agenda: também fica fora da fuga (revisar é decorar o erro) */
+  let fora = () => false;
+  try { if (typeof cavFiltroFora === "function") fora = cavFiltroFora(); } catch (e) {}
   notas.forEach((n) => {
-    if (!n || !n.card) return;
+    if (!n || !n.card || fora(n)) return;
     let ids = [];
     try { ids = typeof estcIdsDoCard === "function" ? estcIdsDoCard(n.card) : []; } catch (e) { ids = []; }
     let peso = 0, uid = "";

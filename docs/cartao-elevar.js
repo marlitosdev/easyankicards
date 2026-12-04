@@ -1168,6 +1168,18 @@ function cavTirar(n) {
   return antes;
 }
 function cavMotivosTxt(a) { return a && a.m && a.m.length ? a.m.map((x) => t("cav_m_" + x)).join(", ") : t("cav_sem_motivo"); }
+/* (19.244.0) O CARTÃO ERRADO SAI DA AGENDA até ser corrigido — como o "suspender" do Anki, mas sem um passo a mais:
+ * revisar um cartão errado é decorar o erro. A marca "errado" basta; ela é a própria suspensão, então volta sozinho
+ * quando o cartão é melhorado (a marca sai), quando você desliga o motivo "errado" ou desfaz. Na SEQUÊNCIA (passar
+ * pela lista, sem agenda) ele continua aparecendo, com o selo, para você poder conferir. */
+function cavEhFora(a) { return !!(a && Array.isArray(a.m) && a.m.indexOf("errado") >= 0); }
+function cavForaDaAgenda(n) { return cavEhFora(cavDe(n)); }
+/* um teste rápido para muitas notas (lê as marcas uma vez só) */
+function cavFiltroFora() {
+  const o = cavLer();
+  if (!Object.keys(o).some((k) => cavEhFora(o[k]))) return () => false;
+  return (n) => !!(n && n.card) && cavEhFora(o[cavChave(n)]);
+}
 /* o cartão que você erra muito (a sanguessuga da agenda) */
 function cavRegsAgenda() {
   try {

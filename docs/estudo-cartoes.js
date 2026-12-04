@@ -52,9 +52,19 @@ function estcModoLer() {
 }
 /* escolhe a próxima unidade pelo agendador (estcI = -1 quando não há mais nada por agora) */
 function estcProxima() {
-  estcFila = agdFila(estcUn, estcRegs, estcDia, Date.now());
+  estcFila = estcFilaAgora();
   estcI = estcFila.proxima ? estcUn.indexOf(estcFila.proxima) : -1;
   estcRev = false; estcEsc = -1; estcSaiba = false;
+}
+/* (19.244.0) a fila da agenda SEM os cartões marcados como errado (cavFiltroFora): `fora` conta as notas deixadas de fora */
+function estcFilaAgora() {
+  let fora = () => false;
+  try { if (typeof cavFiltroFora === "function") fora = cavFiltroFora(); } catch (e) {}
+  const visto = new Map();
+  const un = estcUn.filter((u) => { if (!visto.has(u.nota)) visto.set(u.nota, fora(u.nota)); return !visto.get(u.nota); });
+  const f = agdFila(un, estcRegs, estcDia, Date.now());
+  f.fora = Array.from(visto.values()).filter(Boolean).length;
+  return f;
 }
 /* o histórico de um cartão acompanha uma EDIÇÃO dele: o guid nasce do texto, então editar mudaria a identidade */
 function estcIdsDoCard(card) { return estcUnidades([{ nota: { card }, pos: 0 }]).map((u) => u.id); }
@@ -152,7 +162,7 @@ function estcPintar() {
   $("estOnde").textContent = onde + (u.de > 1 ? " · " + t("est_lacuna", { n: u.cn, t: u.de }) : "");
   cx.append(gerEl("div", "est-cab", (c.titulo || "").trim() || u.nota.topico || u.nota.disciplina || ""));
   /* (19.240.0) o cartão que você já marcou para melhorar diz isso desde a frente: ninguém marca duas vezes sem saber */
-  try { const av = typeof cavDe === "function" ? cavDe(u.nota) : null; if (av) cx.append(gerEl("div", "est-cav-selo", t("cav_selo", { m: cavMotivosTxt(av) }))); } catch (e) {}
+  try { const av = typeof cavDe === "function" ? cavDe(u.nota) : null; if (av) cx.append(gerEl("div", "est-cav-selo", t("cav_selo", { m: cavMotivosTxt(av) }) + (cavEhFora(av) ? " · " + t("cav_fora_curto") : ""))); } catch (e) {}
   const reg = estcRegs[u.id];
   if (reg && (reg.l || 0) >= ESTC_LEECH_LIMIAR) cx.append(gerEl("div", "est-leech", t("est_leech", { n: reg.l })));
   /* (19.181.0) o cartão toca num galho do mapa do resumo marcado como errado/duvidoso ou que a avaliação mandou corrigir */
@@ -247,6 +257,9 @@ function estcPintarBase(u) {
     [["novos", c.novos], ["aprender", c.aprender], ["revisar", c.revisar]].forEach(([k, n]) => {
       $("estContagem").append(gerEl("span", "est-cn est-cn-" + k + (cat === k ? " est-cn-atual" : ""), String(n)));
     });
+    /* (19.244.0) os marcados como errado, fora da agenda: à vista, para ninguém achar que sumiram */
+    const fora = (estcFila && estcFila.fora) || 0;
+    if (fora) { const s = gerEl("span", "est-cn est-cn-fora", "⏸ " + fora); s.id = "estCnFora"; s.title = t(fora === 1 ? "agd_fora_1" : "agd_fora_n", { n: fora }); $("estContagem").append(s); }
     if (u && estcRev) {
       const prev = agdPrevisao(reg, Date.now());
       const sug = u.nota.card.kind === "mc" && estcEsc >= 0 ? (estcEsc === u.nota.card.correct ? 3 : 1) : 0;
@@ -275,6 +288,8 @@ function estcPintarFim(cx) {
   box.append(gerEl("div", "est-fim-tit", t("agd_fim")));
   const q = estcFila && estcFila.quando;
   box.append(gerEl("div", "est-fim-sub", q ? t("agd_volta", { q: agdFormatar(Math.max(0, q - Date.now()), estcUnidadesTxt()) }) : t("agd_tudo")));
+  const fora = (estcFila && estcFila.fora) || 0;
+  if (fora) { const f = gerEl("div", "est-fim-fora", t(fora === 1 ? "agd_fora_1" : "agd_fora_n", { n: fora }) + " " + t("agd_fora_onde")); f.id = "estFimFora"; box.append(f); }
   const seq = gerEl("button", "btn-min", t("agd_ver_sequencia")); seq.type = "button";
   seq.onclick = () => estcTrocarModo("sequencia");
   const fe = gerEl("button", "btn-min", t("help_close")); fe.type = "button";
@@ -323,7 +338,7 @@ function estcDesfazerNota() {
   estcSalvarAgenda();
   const idx = estcUn.findIndex((x) => x.id === id);
   if (idx < 0) { estcProxima(); estcPintar(); return; }
-  estcFila = agdFila(estcUn, estcRegs, estcDia, Date.now());
+  estcFila = estcFilaAgora();
   estcI = idx; estcRev = true; estcEsc = esc >= 0 ? esc : -1; estcSaiba = false;
   estcPintar();
 }
@@ -615,15 +630,19 @@ function estcRelatarAbrir() {
  * "↶ desfazer" (volta exatamente ao que era antes do último toque). O cartão vai para o "Melhorar cartões".
  * ===================================================================== */
 let estcCavUlt = null;     /* { nota, antes } — o último toque neste cartão, para o desfazer */
+/* a marca mudou: os contadores (e o "⏸ fora da agenda") se refazem já; o cartão da tela continua o mesmo */
+function estcCavRecontar() { try { if (estcModo === "agendado" && estcI >= 0) estcFila = estcFilaAgora(); } catch (e) {} }
 function estcCavAplicar(u, motivos, obs) {
   const antes = cavMarcar(u.nota, motivos, obs);
   estcCavUlt = { nota: u.nota, antes };
+  estcCavRecontar();
   estcCavPintar(u);
   return true;
 }
 function estcCavTirar(u) {
   const antes = cavTirar(u.nota);
   estcCavUlt = { nota: u.nota, antes };
+  estcCavRecontar();
   estcPintar();
   try { toastMsg(t("cav_t_tirada"), 2400); } catch (e) {}
 }
@@ -631,6 +650,7 @@ function estcCavDesfazer(u) {
   if (!estcCavUlt || estcCavUlt.nota !== u.nota) return false;
   cavRestaurar(u.nota, estcCavUlt.antes);
   estcCavUlt = null;
+  estcCavRecontar();
   try { matReg("cartoes", "marca de 'melhorar' desfeita no estudo", [u.nota.disciplina, u.nota.topico].filter(Boolean).join(" › ")); } catch (e) {}
   estcPintar();
   return true;
@@ -670,6 +690,8 @@ function estcCavPintar(u) {
   if (podeDesfazer) topo.append(bt(t("cav_desfazer"), "btn-min", "btnEstCavDesfazer", () => estcCavDesfazer(u), t("cav_desfazer_tip")));
   else topo.append(bt(t("cav_tirar"), "btn-min", "btnEstCavTirar", () => estcCavTirar(u), t("cav_tirar_tip")));
   box.append(topo);
+  /* (19.244.0) "errado" tira o cartão da agenda: dito ali mesmo, com o caminho de volta */
+  if (cavEhFora(a)) { const f = gerEl("div", "est-cav-fora", t("cav_fora")); f.id = "estCavFora"; f.title = t("cav_fora_tip"); box.append(f); }
   const chips = gerEl("div", "est-cav-chips");
   chips.append(gerEl("span", "est-cav-perg", t("cav_motivo_q")));
   CAV_MOTIVOS.forEach((m) => {
@@ -679,6 +701,7 @@ function estcCavPintar(u) {
       const novo = atual.indexOf(m) >= 0 ? atual.filter((x) => x !== m) : atual.concat([m]);
       estcCavAplicar(u, novo, null);
       estcPintar();
+      if (m === "errado") { try { toastMsg(t(novo.indexOf("errado") >= 0 ? "cav_t_fora" : "cav_t_volta"), 3200); } catch (e) {} }
     }, t("cav_m_" + m + "_tip"));
     b.setAttribute("aria-pressed", on ? "true" : "false");
     chips.append(b);

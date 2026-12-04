@@ -654,7 +654,7 @@ async function main() {
                     ["o lote guiado da lei: copiar → colar → salvar → próximo, com as proteções e os cartões de antes", clgT],
                     ["o backup: a bancada é rascunho, os cartões salvos nos tópicos são vigiados", bbcT],
                     ["o cartão sem título próprio herda o tópico, não o título geral guardado", thdT],
-                    ["a sua avaliação do cartão no estudo: marcar, motivo, desfazer, Biblioteca e Melhorar cartões", cavT],
+                    ["a sua avaliação do cartão no estudo: marcar, motivo, desfazer, Biblioteca, Melhorar cartões e o errado fora da agenda", cavT],
                     ["a Biblioteca ordena as disciplinas pelo peso na prova (e mostra quanto cada uma vale)", godT],
                     [acvT.pulado ? "acervo de leis reais (PULADO: sem a pasta acervo-leis)" : "acervo de leis reais: " + acvT.casos + " lei(s) como vieram da fonte", acvT],
                     ["registro: gravação recusada e eventos do edital", registroT],

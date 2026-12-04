@@ -9,7 +9,9 @@
  *  A5. a Biblioteca: o filtro "marcados por você" e o selo;
  *  A6. o "Melhorar cartões": o cartão marcado entra (mesmo "bom" pela regra), vem primeiro, e o motivo vai no pedido;
  *      melhorado, a marca sai;
- *  A7. a marca vai no backup.
+ *  A7. a marca vai no backup;
+ *  A9. (19.244.0) marcado como "errado", o cartão sai da agenda e da fuga até ser corrigido (na sequência continua),
+ *      com o "⏸" à vista; desligar o motivo, desfazer ou melhorar o devolve.
  * ===================================================================== */
 const { rodar } = require("./fumaca.js");
 
@@ -17,7 +19,7 @@ async function testes() {
   const falhas = [];
   let n = 0;
   const ok = (c, m) => { n++; if (!c) falhas.push(m); };
-  const { api: a } = rodar();
+  const { api: a, janela: jan } = rodar();
   a.matIniciar(); a.edIniciar();
   const D = "Direito Tributário", T = "Base de cálculo";
   const ch = a.matChave(D, T);
@@ -112,6 +114,49 @@ async function testes() {
     a.ceAbrir({ objetivo: "dividir" });
     ok(a.ceNotasAtual().some((x) => /Art\. 13/.test(x.card.front)) && /Art\. 13/.test(a.ceNotasAtual()[0].card.front), "A8e marcado 'longo demais' no estudo, o cartão entra no Dividir e vem primeiro");
     a.cavTirar(nC);
+  }
+
+  /* A9 (19.244.0): O CARTÃO MARCADO COMO ERRADO SAI DA AGENDA (e da fuga) até ser corrigido; na sequência continua */
+  {
+    const J = jan;
+    const lista = () => a.cqLerBiblioteca().filter((x) => x.chave === ch);
+    const errado = lista()[0], outro = lista()[1];
+    const frenteDe = (n) => String(n.card.front);
+    a.estcModoForcar("agendado");
+    a.estcEstudarTopico(D, T);
+    ok(a.estcAtual().fila.conta.novos === 2 && !a.estcAtual().fila.fora && !a.$("estCnFora"), "A9-pre sem marca, os 2 cartões estão na agenda");
+    a.cavMarcar(errado, ["errado"], "");
+    ok(a.cavForaDaAgenda(errado) && !a.cavForaDaAgenda(outro) && a.cavFiltroFora()(errado) && !a.cavFiltroFora()(outro), "A9 'errado' põe o cartão fora da agenda; o outro não");
+    a.estcEstudarTopico(D, T);
+    let e = a.estcAtual();
+    ok(e.fila.fora === 1 && e.fila.conta.novos === 1 && frenteDe(e.un[e.i].nota) === frenteDe(outro), "A9a a agenda deixa o errado de fora e conta 1: " + JSON.stringify({ fora: e.fila.fora, c: e.fila.conta }));
+    ok(/⏸ 1/.test(txt("estContagem")), "A9b o '⏸ 1' fica à vista nos contadores: " + txt("estContagem"));
+    a.estcVirar(); a.estcNota(4);
+    e = a.estcAtual();
+    ok(e.i < 0 && /1 cartão marcado como errado/.test(txt("estCartao")) && /marcados por você/.test(txt("estCartao")), "A9c acabada a agenda, o fim diz que há 1 fora dela e como corrigir: " + txt("estCartao").slice(0, 160));
+    /* na sequência continua, com o selo dizendo que está fora */
+    a.estcModoForcar("sequencia");
+    a.estcEstudarTopico(D, T);
+    e = a.estcAtual();
+    ok(e.un.length === 2, "A9d na sequência o errado continua na lista");
+    const iE = e.un.findIndex((u) => frenteDe(u.nota) === frenteDe(errado));
+    a.estcIr(iE - e.i); a.estcVirar();
+    ok(/fora da agenda/.test(txt("estCartao")) && achar(a.$("estCav"), (x) => x.id === "estCavFora").length === 1, "A9e o selo e a faixa dizem 'fora da agenda até ser corrigido'");
+    /* desligar o 'errado' devolve à agenda (e o desfazer volta a tirar) */
+    bt("btnEstCavM_errado").onclick();
+    ok(!a.cavForaDaAgenda(errado) && achar(a.$("estCav"), (x) => x.id === "estCavFora").length === 0, "A9f desligado o 'errado', o cartão volta à agenda");
+    bt("btnEstCavDesfazer").onclick();
+    ok(a.cavForaDaAgenda(errado), "A9g o desfazer volta a tirá-lo da agenda");
+    /* a fuga rápida também deixa o errado de fora */
+    const regs = {};
+    [errado, outro].forEach((n) => a.estcIdsDoCard(n.card).forEach((id) => { regs[id] = { s: "review", l: 2, h: [1, 1], due: Date.now() + 864e5, ivl: 1 }; }));
+    J.localStorage.setItem("eac_cartao_estudo", JSON.stringify(regs));
+    const fg = a.fugaCartoes().filter((x) => x.nota && x.nota.chave === ch);
+    ok(fg.length === 1 && frenteDe(fg[0].nota) === frenteDe(outro), "A9h a fuga rápida deixa o errado de fora: " + fg.length);
+    /* melhorado, a marca sai e ele volta */
+    a.cavTirar(errado);
+    ok(a.fugaCartoes().filter((x) => x.nota && x.nota.chave === ch).length === 2, "A9i sem a marca, ele volta à fuga");
+    J.localStorage.removeItem("eac_cartao_estudo");
   }
 
   /* A7 */
