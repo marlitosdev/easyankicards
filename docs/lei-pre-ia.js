@@ -47,8 +47,15 @@ function lpiVizinhas(L, n, d, q) {
 /* (19.245.0) "art. 521 a cada débito…" com "art." MINÚSCULO no começo da linha nunca abre artigo: é citação no meio da
  * frase, a junção é certa. Não vai à IA (na CGIBS 6 ela recusou as 29 e a lei ganhou 28 artigos falsos). */
 function lpiCerta(m) { return m && m.grupo === "remissao" && m.motivo === "minuscula"; }
+/* (19.246.0) SÓ O QUE TEM DÚVIDA vai à IA (pedido curto = resposta melhor): fora a junção certa, a troca segura sem
+ * linha com cara de lei (página, tachado) e a junção em bloco das linhas partidas (uma escolha só, que o app confere) */
+function lpiVaiIa(m) {
+  if (!m || LPI_GRUPOS.indexOf(m.grupo) < 0 || lpiCerta(m) || m.grupo === "quebra") return false;
+  const seg = typeof leiPreGravidade === "function" ? leiPreGravidade(m.grupo) === "segura" : (m.grupo === "pagina" || m.grupo === "tachado");
+  return !seg || (m.riscoLei || []).length > 0;
+}
 function lpiSugestoes(c) {
-  const ms = ((c && c.pre && c.pre.mudancas) || []).filter((m) => LPI_GRUPOS.indexOf(m.grupo) >= 0 && !lpiCerta(m));
+  const ms = ((c && c.pre && c.pre.mudancas) || []).filter(lpiVaiIa);
   return ms.slice().sort((a, b) => ((b.riscoLei || []).length ? 1 : 0) - ((a.riscoLei || []).length ? 1 : 0)
     || LPI_GRUPOS.indexOf(a.grupo) - LPI_GRUPOS.indexOf(b.grupo) || a.linhas[0] - b.linhas[0]).slice(0, LPI_MAX_SUGESTOES);
 }
@@ -116,7 +123,7 @@ function lpiPedido(c0) {
   if (!c || !c.pre) return "";
   const L = String(c.texto || "").split("\n");
   const sugs = lpiSugestoes(c);
-  const total = ((c.pre && c.pre.mudancas) || []).filter((m) => LPI_GRUPOS.indexOf(m.grupo) >= 0 && !lpiCerta(m)).length;
+  const total = ((c.pre && c.pre.mudancas) || []).filter(lpiVaiIa).length;
   const P = lpiPontos(c);
   const atual = (m) => {
     const d = (c.decisoes || {})[m.id];
@@ -181,6 +188,7 @@ function lpiLer(resp, c0) {
       const r = { id: mk.chave, m: mud || null, acao, valor: undefined, motivo: campo("MOTIVO").slice(0, 400), evid, evidOk, erro: "" };
       if (!mud) r.erro = "id";
       else if (lpiCerta(mud) && /^NAO_APLICAR/.test(acao)) r.erro = "certa";   /* a junção certa não se recusa pela IA */
+      else if (!lpiVaiIa(mud) && !lpiCerta(mud)) r.erro = "nao_pedida";        /* (19.246.0) o que não foi perguntado não muda */
       else if (/^INCERT/.test(acao)) r.acao = "INCERTO";
       else if (!(acao in LPI_ACOES) || (mud.grupo === "anexo") !== (typeof LPI_ACOES[acao] === "string")) r.erro = "acao";
       else r.valor = LPI_ACOES[acao];
@@ -308,6 +316,8 @@ function lpiLerResposta() {
   if (!c) return null;
   st.res = lpiLer(st.resp, c);
   st.aberto = true;
+  st.colar = false;
+  st.previa = null;
   try {
     const ok = st.res.sugs.filter((r) => r.evidOk && !r.erro).length;
     leiReg("gravar", "revisão da colagem: resposta da IA lida", st.res.erro ? "formato não reconhecido"
@@ -318,9 +328,14 @@ function lpiLerResposta() {
 }
 function lpiCopiar() {
   const txt = lpiPedido(leiPreCtx);
+  const st = lpiEstado(leiPreCtx);
+  const primeira = !st.copiado;
+  st.copiado = true;
   try { navigator.clipboard.writeText(txt); } catch (e) {}
   try { toast("lpi_copiado"); } catch (e) {}
   try { leiReg("gravar", "revisão da colagem: pedido à IA copiado", txt.length + " caracteres"); } catch (e) {}
+  /* o passo 2 passa a ser o destacado */
+  if (primeira && typeof leiPrePintar === "function") leiPrePintar();
   return txt;
 }
 function lpiAbrir() {
@@ -332,7 +347,31 @@ function lpiAbrir() {
   return true;
 }
 
-/* O PAINEL: o pedido (copiar ou mandar ao Gemini), a caixa da resposta e, lida, o que a IA disse de cada item */
+/* =====================================================================
+ * (19.246.0) O PAINEL DA IA EM ELEMENTOS, NÃO EM PARÁGRAFOS
+ *
+ * O RELATO: "a janela poderia ser maior e a interface melhor, o excesso de texto dificulta". O painel era um parágrafo
+ * de explicação, a caixa da resposta sempre aberta e, lida a resposta, uma lista corrida com cada item, a prova e a
+ * ação em texto. Agora:
+ *  · OS 3 PASSOS desenhados (1 pedir → 2 colar → 3 usar), o de agora destacado;
+ *  · O PLACAR: pontos para conferir, problemas de numeração e artigos — agora → se usar as escolhas da IA, cada número
+ *    verde (melhora), vermelho (piora) ou neutro;
+ *  · OS SELOS: quantas a IA quer mudar, quantas já estão em uso, quantas concordam com a escolha atual, quantas
+ *    piorariam a lei, quantas ela não soube e quantas o app recusou — cada uma com a sua cor;
+ *  · cada item numa linha (selo, onde, o que a IA quer, o botão); o motivo e a prova a um toque ("✓ prova");
+ *  · o que já está como a IA sugere e as respostas recusadas ficam em blocos recolhidos; a caixa da resposta some
+ *    depois de lida ("colar outra resposta" a traz de volta).
+ * ===================================================================== */
+const LPI_SELOS = { muda: "↔", piora: "⚠", incerto: "?", usada: "✓", concorda: "=", erro: "✗" };
+const LPI_ORDEM = ["muda", "piora", "incerto", "usada", "concorda", "erro"];
+function lpiClasse(c, st, x) {
+  if (x.erro) return "erro";
+  if (x.acao === "INCERTO" || x.valor === undefined || !x.m) return "incerto";
+  if (st.aplicadas[x.id] !== undefined && c.decisoes[x.id] === st.aplicadas[x.id]) return "usada";
+  if (c.decisoes[x.id] === x.valor) return "concorda";
+  if ((st.piora || {})[x.id]) return "piora";
+  return "muda";
+}
 function lpiEl(c) {
   const st = lpiEstado(c);
   const el = (tag, cls, txt) => { const x = document.createElement(tag); if (cls) x.className = cls; if (txt != null) x.textContent = txt; return x; };
@@ -341,28 +380,74 @@ function lpiEl(c) {
   det.open = !!st.aberto;
   det.ontoggle = () => { st.aberto = det.open; };
   det.append(el("summary", "lei-pre-ia-sm", t("lpi_sm")));
-  det.append(el("p", "nota", t("lpi_aj")));
+  /* os 3 passos */
+  const passo = st.res ? 3 : (st.copiado || st.resp ? 2 : 1);
+  const ps = el("ol", "lei-pre-ia-passos");
+  ps.id = "lpiPassos";
+  ["lpi_passo_1", "lpi_passo_2", "lpi_passo_3"].forEach((k, i) => {
+    const n = i + 1;
+    const li = el("li", "lei-pre-ia-passo" + (n < passo ? " feito" : n === passo ? " atual" : ""));
+    li.append(el("span", "lei-pre-ia-passo-n", n < passo ? "✓" : String(n)), el("span", "", t(k)));
+    ps.append(li);
+  });
+  det.append(ps, el("p", "nota lei-pre-ia-aj", t("lpi_aj")));
   const ac = el("div", "lei-pre-ia-acoes");
-  const cp = el("button", "btn-min", t("lpi_copiar"));
+  const cp = el("button", "btn-min" + (passo === 1 ? " btn-min-ok" : ""), t("lpi_copiar"));
   cp.type = "button"; cp.id = "btnLpiCopiar";
   cp.onclick = () => lpiCopiar();
   ac.append(cp);
   if (typeof jurIaBotao === "function") {
-    try { ac.append(jurIaBotao({ id: "lpiGm", pedido: () => lpiPedido(leiPreCtx), destino: "lpiResp", busca: true, rotulo: "revisão da colagem", modulo: "LEI", depois: () => lpiLerResposta() })); } catch (e) {}
+    try { ac.append(jurIaBotao({ id: "lpiGm", pedido: () => { st.copiado = true; return lpiPedido(leiPreCtx); }, destino: "lpiResp", busca: true, rotulo: "revisão da colagem", modulo: "LEI", depois: () => lpiLerResposta() })); } catch (e) {}
+  }
+  const caixa = !st.res || st.colar;
+  if (!caixa) {
+    const outra = el("button", "btn-min", t("lpi_outra"));
+    outra.type = "button"; outra.id = "btnLpiOutra";
+    outra.onclick = () => { st.colar = true; if (typeof leiPrePintar === "function") leiPrePintar(); };
+    ac.append(outra);
   }
   det.append(ac);
-  const ta = el("textarea", "lei-pre-ia-resp");
-  ta.id = "lpiResp";
-  ta.rows = 4;
-  ta.placeholder = t("lpi_ph");
-  ta.value = st.resp || "";
-  ta.oninput = () => { st.resp = ta.value; };
-  const ler = el("button", "btn-min btn-min-ok", t("lpi_ler"));
-  ler.type = "button"; ler.id = "btnLpiLer";
-  ler.onclick = () => lpiLerResposta();
-  det.append(ta, ler);
+  if (caixa) {
+    const ta = el("textarea", "lei-pre-ia-resp");
+    ta.id = "lpiResp";
+    ta.rows = 4;
+    ta.placeholder = t("lpi_ph");
+    ta.value = st.resp || "";
+    ta.oninput = () => { st.resp = ta.value; };
+    const ler = el("button", "btn-min btn-min-ok", t("lpi_ler"));
+    ler.type = "button"; ler.id = "btnLpiLer";
+    ler.onclick = () => lpiLerResposta();
+    det.append(ta, ler);
+  }
   if (st.res) det.append(lpiResEl(c, st));
   return det;
+}
+/* O PLACAR: agora → se usar as escolhas conferidas (guardado enquanto as escolhas não mudam: são duas leituras da lei) */
+function lpiPlacarEl(c, st, conferidas, el) {
+  const box = el("div", "lei-pre-ia-placar");
+  box.id = "lpiPlacar";
+  const chave = JSON.stringify(c.decisoes) + "|" + conferidas.map((x) => x.id + "=" + x.valor).join(",");
+  if (!st.previa || st.previa.chave !== chave) {
+    const a = lpiNota(c, c.decisoes);
+    let b = null;
+    if (conferidas.length) { const d = Object.assign({}, c.decisoes); conferidas.forEach((x) => { d[x.id] = x.valor; }); b = lpiNota(c, d); }
+    st.previa = { chave, a, b };
+  }
+  const a = st.previa.a, b = st.previa.b;
+  if (!a) return box;
+  box.append(el("span", "lei-pre-ia-placar-rot", t(b ? "lpi_placar_se" : "lpi_placar_agora", { n: conferidas.length })));
+  /* menor = melhor (true), ou só diferente (null: o número de artigos) */
+  const num = (rot, va, vb, menorMelhor) => {
+    const mudou = vb != null && vb !== va;
+    const cls = !mudou ? "igual" : menorMelhor === null ? "neutro" : (vb < va ? "melhor" : "pior");
+    const p = el("span", "lei-pre-ia-num " + cls);
+    p.append(el("b", "", String(va) + (mudou ? " → " + vb : "")), el("span", "", rot));
+    box.append(p);
+  };
+  num(t("lpi_placar_pontos"), a.n, b && b.n, true);
+  num(t("lpi_placar_num"), a.num, b && b.num, true);
+  num(t("lpi_placar_arts"), a.arts, b && b.arts, null);
+  return box;
 }
 function lpiResEl(c, st) {
   const el = (tag, cls, txt) => { const x = document.createElement(tag); if (cls) x.className = cls; if (txt != null) x.textContent = txt; return x; };
@@ -373,64 +458,95 @@ function lpiResEl(c, st) {
   const piora = st.piora || {};
   const conferidas = r.sugs.filter((x) => !x.erro && x.valor !== undefined && x.evidOk && !((x.m.riscoLei || []).length && x.valor === true)
     && c.decisoes[x.id] !== x.valor && !piora[x.id]);
+  const grupos = {};
+  r.sugs.forEach((x) => { const k = lpiClasse(c, st, x); (grupos[k] = grupos[k] || []).push(x); });
+  /* os selos */
+  const selos = el("div", "lei-pre-ia-selos");
+  selos.id = "lpiSelos";
+  LPI_ORDEM.forEach((k) => { const n = (grupos[k] || []).length; if (n) selos.append(el("span", "lei-pre-ia-selo " + k, LPI_SELOS[k] + " " + n + " " + t("lpi_selo_" + k))); });
+  if (r.pontos.length) selos.append(el("span", "lei-pre-ia-selo ponto", "◎ " + r.pontos.length + " " + t("lpi_selo_pontos")));
+  box.append(selos);
+  /* o placar e as ações */
+  box.append(lpiPlacarEl(c, st, conferidas, el));
+  const acoes = el("div", "lei-pre-ia-acoes");
   if (conferidas.length) {
     const bt = el("button", "btn-min btn-min-ok", t("lpi_usar_todas", { n: conferidas.length }));
     bt.type = "button"; bt.id = "btnLpiUsarTodas";
     bt.onclick = () => lpiUsarTodas();
-    box.append(bt);
+    acoes.append(bt);
   }
   if (st.desfazer) {
     const bd = el("button", "btn-min", t("lpi_desfazer"));
     bd.type = "button"; bd.id = "btnLpiDesfazer"; bd.title = t("lpi_desfazer_tip");
     bd.onclick = () => lpiDesfazer();
-    box.append(bd);
+    acoes.append(bd);
   }
-  const nPiora = r.sugs.filter((x) => piora[x.id] && c.decisoes[x.id] !== x.valor).length;
+  if (conferidas.length || st.desfazer) box.append(acoes);
+  const nPiora = (grupos.piora || []).length;
   if (nPiora) { const av = el("p", "lei-pre-ia-alerta", t("lpi_piora_resumo", { n: nPiora })); av.id = "lpiPioraResumo"; box.append(av); }
-  const ev = (lst) => {
-    const d = el("div", "lei-pre-ia-ev");
-    lst.forEach((e) => d.append(el("div", e.ok ? "lei-pre-ia-ok" : "lei-pre-ia-alerta", (e.ok ? "✓ " : "✗ ") + t(e.ok ? "lpi_ev_ok" : "lpi_ev_nao", { n: e.n }) + " «" + e.t.slice(0, 160) + "»")));
-    if (!lst.length) d.append(el("div", "lei-pre-ia-alerta", "✗ " + t("lpi_ev_sem")));
+  const idDe = (id) => String(id).replace(/[^A-Za-z0-9]/g, "_");
+  /* a prova (e o motivo) a um toque */
+  const prova = (motivo, evid, ok) => {
+    const d = el("details", "lei-pre-ia-prova");
+    const curto = motivo ? " · " + (motivo.length > 90 ? motivo.slice(0, 89) + "…" : motivo) : "";
+    d.append(el("summary", ok ? "lei-pre-ia-ok" : "lei-pre-ia-alerta", (ok ? "✓ " : "✗ ") + t("lpi_prova") + curto));
+    if (motivo && motivo.length > 90) d.append(el("div", "", motivo));
+    const ev = el("div", "lei-pre-ia-ev");
+    evid.forEach((e) => ev.append(el("div", e.ok ? "lei-pre-ia-ok" : "lei-pre-ia-alerta", (e.ok ? "✓ " : "✗ ") + t(e.ok ? "lpi_ev_ok" : "lpi_ev_nao", { n: e.n }) + " «" + e.t.slice(0, 160) + "»")));
+    if (!evid.length) ev.append(el("div", "lei-pre-ia-alerta", "✗ " + t("lpi_ev_sem")));
+    d.append(ev);
     return d;
   };
+  const item = (x, k) => {
+    const it = el("div", "lei-pre-ia-item " + k);
+    it.id = "lpiSug_" + idDe(x.id);
+    const lin = el("div", "lei-pre-ia-lin");
+    it.append(lin);
+    lin.append(el("span", "lei-pre-ia-selo " + k, LPI_SELOS[k]));
+    const rot = x.m ? t("lei_pre_g_" + x.m.grupo) + " · " + t("lpi_linhas", { l: x.m.grupo === "anexo" ? x.m.linhas[0] + "–" + x.m.linhas[1] : x.m.linhas.slice(0, 3).join(", ") + (x.m.linhas.length > 3 ? "…" : "") }) : x.id;
+    lin.append(el("span", "lei-pre-ia-onde", rot), el("span", "lei-pre-ia-quer", "→ " + (x.erro ? t("lpi_r_" + x.erro) : t("lpi_acao_" + String(x.acao).toLowerCase()))));
+    if (k === "usada") lin.append(el("span", "lei-pre-ia-ok", "✓ " + t("lpi_usada")));
+    else if (k === "concorda") lin.append(el("span", "lei-pre-ia-ok", "✓ " + t("lpi_ja")));
+    else if (k === "piora") {
+      const b = el("button", "btn-min", t("lpi_usar_apesar"));
+      b.type = "button"; b.id = "btnLpiApesar_" + idDe(x.id);
+      b.onclick = () => lpiUsar(x.id, true, true);
+      lin.append(b);
+    } else if (k === "muda") {
+      const risco = (x.m.riscoLei || []).length && x.valor === true;
+      const b = el("button", "btn-min" + (x.evidOk && !risco ? " btn-min-ok" : ""), t(x.evidOk ? "lpi_usar" : "lpi_usar_mesmo"));
+      b.type = "button"; b.id = "btnLpiUsar_" + idDe(x.id);
+      b.onclick = () => lpiUsar(x.id, !x.evidOk);
+      lin.append(b);
+      if (risco) it.append(el("div", "lei-pre-ia-alerta", t("lpi_risco")));
+    }
+    if (k === "piora") it.append(el("div", "lei-pre-ia-alerta", "⚠ " + t("lpi_nao_usada_piora") + " " + piora[x.id]));
+    it.append(prova(x.motivo, x.evid, x.evidOk));
+    return it;
+  };
+  ["muda", "piora", "incerto"].forEach((k) => (grupos[k] || []).forEach((x) => box.append(item(x, k))));
   r.pontos.forEach((p) => {
-    const it = el("div", "lei-pre-ia-item");
+    const it = el("div", "lei-pre-ia-item ponto");
     it.id = "lpiPonto_" + p.n;
-    it.append(el("div", "lei-pre-ia-tit", t("lpi_ponto", { n: p.n }) + " — " + t("lpi_acao_" + (p.acao || "INCERTO").toLowerCase())));
+    it.append(el("div", "lei-pre-ia-tit", "◎ " + t("lpi_ponto", { n: p.n }) + " — " + t("lpi_acao_" + (p.acao || "INCERTO").toLowerCase())));
     if (p.diag) it.append(el("div", "", p.diag));
     if (p.fonte) it.append(el("div", "nota", t("lpi_fonte", { f: p.fonte })));
-    it.append(ev(p.evid));
+    it.append(prova("", p.evid, p.evidOk));
     box.append(it);
   });
-  r.sugs.forEach((x) => {
-    const it = el("div", "lei-pre-ia-item");
-    it.id = "lpiSug_" + String(x.id).replace(/[^A-Za-z0-9]/g, "_");
-    const rot = x.m ? t("lei_pre_g_" + x.m.grupo) + " (" + (x.m.grupo === "anexo" ? x.m.linhas[0] + "–" + x.m.linhas[1] : x.m.linhas.slice(0, 3).join(", ") + (x.m.linhas.length > 3 ? "…" : "")) + ")" : x.id;
-    it.append(el("div", "lei-pre-ia-tit", rot + " → " + (x.erro ? t("lpi_r_" + x.erro) : t("lpi_acao_" + String(x.acao).toLowerCase()))));
-    if (x.motivo) it.append(el("div", "", x.motivo));
-    it.append(ev(x.evid));
-    if (!x.erro && x.valor !== undefined && x.m) {
-      const usada = st.aplicadas[x.id] !== undefined && c.decisoes[x.id] === st.aplicadas[x.id];
-      if (usada) it.append(el("div", "lei-pre-ia-ok", "✓ " + t("lpi_usada")));
-      else if (c.decisoes[x.id] === x.valor) it.append(el("div", "lei-pre-ia-ok", "✓ " + t("lpi_ja")));
-      else if (piora[x.id]) {
-        /* (19.245.0) não usada: pioraria a lei — o porquê em números, e o "usar mesmo assim" para quem conferiu na fonte */
-        it.append(el("div", "lei-pre-ia-alerta", "⚠ " + t("lpi_nao_usada_piora") + " " + piora[x.id]));
-        const b = el("button", "btn-min", t("lpi_usar_apesar"));
-        b.type = "button"; b.id = "btnLpiApesar_" + String(x.id).replace(/[^A-Za-z0-9]/g, "_");
-        b.onclick = () => lpiUsar(x.id, true, true);
-        it.append(b);
-      } else {
-        const risco = (x.m.riscoLei || []).length && x.valor === true;
-        const b = el("button", "btn-min" + (x.evidOk && !risco ? " btn-min-ok" : ""), t(x.evidOk ? "lpi_usar" : "lpi_usar_mesmo"));
-        b.type = "button"; b.id = "btnLpiUsar_" + String(x.id).replace(/[^A-Za-z0-9]/g, "_");
-        b.onclick = () => lpiUsar(x.id, !x.evidOk);
-        if (risco) it.append(el("div", "lei-pre-ia-alerta", t("lpi_risco")));
-        it.append(b);
-      }
-    }
-    box.append(it);
-  });
+  /* recolhidos: o que já está como a IA sugere; as respostas recusadas */
+  const bloco = (ks, chave, id) => {
+    const xs = [];
+    ks.forEach((k) => (grupos[k] || []).forEach((x) => xs.push([x, k])));
+    if (!xs.length) return;
+    const d = el("details", "lei-pre-ia-bloco");
+    d.id = id;
+    d.append(el("summary", "", t(chave, { n: xs.length })));
+    xs.forEach(([x, k]) => d.append(item(x, k)));
+    box.append(d);
+  };
+  bloco(["usada", "concorda"], "lpi_bloco_ok", "lpiBlocoOk");
+  bloco(["erro"], "lpi_bloco_erro", "lpiBlocoErro");
   if (!r.pontos.length && !r.sugs.length) box.append(el("p", "lei-pre-ia-alerta", t("lpi_r_vazio")));
   return box;
 }

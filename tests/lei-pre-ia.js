@@ -168,9 +168,60 @@ async function testes() {
     api.leiPreCancelar();
   }
 
+  /* I7 (19.246.0): MENOS TEXTO, MAIS ELEMENTOS — e só o incerto vai à IA */
+  {
+    const T = [];
+    for (let i = 1; i <= 30; i++) {
+      if (i === 10) T.push("Art. 10. O valor será reduzido nos percentuais estabelecidos pelo § 1º do", "art. 5 a cada débito do imposto devido.");
+      else if (i === 20) T.push("Art. 20. O prazo será o fixado no", "Art. 3 desta Lei, contado da data da ciência.");
+      else T.push("Art. " + i + (i < 10 ? "º" : ".") + " Texto do artigo " + i + " sobre o imposto.");
+    }
+    const t7 = T.join(NL);
+    api.leiRevisarColagemAbrir({ modo: "criar", texto: t7, pre: api.leiPreAnalisar(t7).pre, aoConfirmar: () => {} });
+    const c7 = api.leiPreCtxAtual();
+    const rems = c7.pre.mudancas.filter((m) => m.grupo === "remissao");
+    const mi = rems.filter((m) => m.motivo === "minuscula")[0], sq = rems.filter((m) => m.motivo === "sequencia")[0];
+    /* a junção recusada vira artigo falso: o cartão desenha a junção e o topo junta todas */
+    c7.decisoes[mi.id] = false;
+    api.leiPrePintar();
+    const pn = api.$("leiPreNumeracao");
+    const junta = api.$("leiPreJunta_" + mi.id);
+    ok(pn.hidden === false && api.$("leiPreJuntaTopo") && api.$("btnLeiPreJuntarTodas") && junta && api.$("btnLeiPreJuntar_" + mi.id),
+      "I7 a junção recusada aparece no cartão da numeração, com '↩ juntar' e o 'juntar as N' no topo");
+    ok(junta && /↩ 11/.test(junta.textContent) && /fica:/.test(junta.textContent) && /pelo § 1º do art\. 5 a cada débito/.test(junta.textContent),
+      "I7a a junção desenhada: a linha que sobe (↩) e como fica: " + (junta && junta.textContent.slice(0, 200)));
+    ok(api.leiPreRecusadas(c7).some((x) => x.m.id === mi.id), "I7b a recusada é achada");
+    api.$("btnLeiPreJuntarTodas").onclick();
+    ok(c7.decisoes[mi.id] === true && !api.$("leiPreNumeracao").querySelectorAll("div").some((x) => x.id === "leiPreJuntaTopo"), "I7c 'juntar as N' junta e o aviso some");
+    /* só o incerto vai à IA: a troca segura (página) não; se a IA responder sobre ela, nada muda */
+    const pag = { id: "pagX", grupo: "pagina", linhas: [3], ocorrencias: 1, antes: "3", depois: "" };
+    c7.pre.mudancas.push(pag);
+    c7.decisoes.pagX = true;
+    const p7 = api.lpiPedido(c7);
+    ok(api.lpiVaiIa(pag) === false && api.lpiVaiIa(sq) === true && p7.indexOf("[SUGESTAO pagX]") < 0, "I7d a troca segura não vai à IA");
+    const st7 = api.lpiEstado(c7);
+    st7.resp = ["[SUGESTAO pagX]", "ACAO: NAO_APLICAR", "EVIDENCIA: 3 «Art. 3º Texto»",
+      "[SUGESTAO " + sq.id + "]", "ACAO: APLICAR", "EVIDENCIA: " + sq.linhas[0] + " «Art. 3 desta Lei»", "[FIM]"].join(NL);
+    c7.decisoes[sq.id] = false;
+    api.lpiLerResposta();
+    ok(st7.res.sugs[0].erro === "nao_pedida" && st7.res.sugs[1].valor === true, "I7e a resposta sobre o que não foi perguntado é recusada");
+    /* a tela: os 3 passos (o 3º em destaque), o placar agora → depois, os selos, a caixa da resposta recolhida */
+    const passos = api.$("lpiPassos"), placar = api.$("lpiPlacar"), selos = api.$("lpiSelos");
+    const atual = passos && passos.querySelectorAll("li").filter((li) => /atual/.test(li.className));
+    ok(atual && atual.length === 1 && /Usar as escolhas/.test(atual[0].textContent), "I7f os 3 passos, o 3º em destaque");
+    ok(placar && /Se usar as 1/.test(placar.textContent) && placar.querySelectorAll("span").some((x) => /melhor/.test(x.className) && /→/.test(x.textContent)),
+      "I7g o placar mostra agora → depois, a melhora em verde: " + (placar && placar.textContent));
+    ok(selos && /↔ 1 para mudar/.test(selos.textContent) && /✗ 1 recusadas/.test(selos.textContent), "I7h os selos contam: " + (selos && selos.textContent));
+    const ia7 = () => api.$("leiPreIa");
+    ok(!ia7().querySelectorAll("textarea").some((x) => x.id === "lpiResp") && ia7().querySelectorAll("button").some((x) => x.id === "btnLpiOutra"), "I7i lida a resposta, a caixa some e fica 'colar outra resposta'");
+    api.$("btnLpiOutra").onclick();
+    ok(ia7().querySelectorAll("textarea").some((x) => x.id === "lpiResp"), "I7j 'colar outra resposta' traz a caixa de volta");
+    api.leiPreCancelar();
+  }
+
   /* os textos, nas duas línguas */
   ["lpi_bt", "lpi_sm", "lpi_aj", "lpi_copiar", "lpi_ler", "lpi_pedido", "lpi_usar_todas", "lpi_usar", "lpi_usar_mesmo", "lpi_ev_ok", "lpi_ev_nao", "lpi_r_formato",
-    "lpi_acao_seguir", "lpi_acao_corrigir_a_mao", "lpi_acao_nao_aplicar", "lpi_piora", "lpi_piora_resumo", "lpi_usar_apesar", "lpi_desfazer", "lpi_desfeito", "lpi_r_certa", "lpi_efeito_remissao", "lpi_usadas_piora", "lei_pre_risco_lei", "lei_como_risco_lei", "lei_como_risco_lei_marcada"].forEach((k) =>
+    "lpi_acao_seguir", "lpi_acao_corrigir_a_mao", "lpi_acao_nao_aplicar", "lpi_piora", "lpi_piora_resumo", "lpi_usar_apesar", "lpi_desfazer", "lpi_desfeito", "lpi_r_certa", "lpi_efeito_remissao", "lpi_usadas_piora", "lpi_passo_1", "lpi_passo_3", "lpi_outra", "lpi_placar_se", "lpi_placar_num", "lpi_selo_muda", "lpi_selo_piora", "lpi_bloco_ok", "lpi_bloco_erro", "lpi_r_nao_pedida", "lpi_prova", "lpi_linhas", "lei_pre_juntar_bt", "lei_pre_juntar_todas", "lei_pre_juntar_topo", "lei_pre_juntar_fica", "lei_pre_juntou", "lei_pre_num_dica", "lei_pre_risco_lei", "lei_como_risco_lei", "lei_como_risco_lei_marcada"].forEach((k) =>
     ["pt", "en"].forEach((l) => { api.setLanguage(l); ok(api.t(k) && api.t(k) !== k, "T falta " + k + " em " + l); }));
   api.setLanguage("pt");
 

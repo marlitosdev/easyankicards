@@ -1890,6 +1890,53 @@ dialog.lei-sep-dlg{width:min(860px,96vw);max-width:860px}
 .lei-pre-ia-alerta{color:var(--atencao)}
 .lei-pre-ia-bt{border-color:var(--info);color:var(--info)}
 .lei-pre-ia-bt[hidden]{display:none}
+/* (19.246.0) a revisão da colagem maior (dialog.diag-modal limitava a 860px) e a IA em elementos: passos, placar, selos */
+dialog#dlgLeiPre[open]{width:min(1500px,97vw);max-width:97vw;max-height:96vh}
+.lei-pre-ia-aj{margin:var(--esp-1) 0}
+.lei-pre-ia-passos{display:flex;flex-wrap:wrap;gap:var(--esp-2);list-style:none;margin:var(--esp-2) 0;padding:0}
+.lei-pre-ia-passo{display:inline-flex;align-items:center;gap:var(--esp-1);padding:var(--esp-1) var(--esp-3);border:1px solid var(--borda);border-radius:var(--r-pilula);font-size:var(--fs-2);color:var(--sutil)}
+.lei-pre-ia-passo.atual{border-color:var(--info);color:var(--info);font-weight:var(--peso-f);background:color-mix(in srgb, var(--info) 10%, transparent)}
+.lei-pre-ia-passo.feito{border-color:var(--ok);color:var(--ok)}
+.lei-pre-ia-passo-n{display:inline-flex;align-items:center;justify-content:center;width:var(--esp-5);height:var(--esp-5);border-radius:var(--r-pilula);border:1px solid currentColor;font-size:var(--fs-1)}
+.lei-pre-ia-placar{display:flex;flex-wrap:wrap;gap:var(--esp-2);align-items:center}
+.lei-pre-ia-placar-rot{font-size:var(--fs-2);color:var(--sutil)}
+.lei-pre-ia-num{display:inline-flex;align-items:baseline;gap:var(--esp-1);padding:var(--esp-1) var(--esp-3);border:1px solid var(--borda);border-radius:var(--r-m);font-size:var(--fs-2);color:var(--texto)}
+.lei-pre-ia-num b{font-size:var(--fs-5)}
+.lei-pre-ia-num.igual{color:var(--sutil)}
+.lei-pre-ia-num.neutro{border-color:var(--info);color:var(--info)}
+.lei-pre-ia-num.melhor{border-color:var(--ok);color:var(--ok);background:color-mix(in srgb, var(--ok) 10%, transparent)}
+.lei-pre-ia-num.pior{border-color:var(--erro);color:var(--erro);background:color-mix(in srgb, var(--erro) 10%, transparent)}
+.lei-pre-ia-selos{display:flex;flex-wrap:wrap;gap:var(--esp-1)}
+.lei-pre-ia-selo{display:inline-flex;align-items:center;gap:var(--esp-1);padding:0 var(--esp-2);min-height:var(--esp-5);border-radius:var(--r-pilula);border:1px solid var(--borda);font-size:var(--fs-2);font-weight:var(--peso-m);color:var(--sutil)}
+.lei-pre-ia-selo.muda{border-color:var(--info);color:var(--info)}
+.lei-pre-ia-selo.piora,.lei-pre-ia-selo.erro{border-color:var(--erro);color:var(--erro)}
+.lei-pre-ia-selo.incerto{border-color:var(--atencao);color:var(--atencao)}
+.lei-pre-ia-selo.usada,.lei-pre-ia-selo.concorda{border-color:var(--ok);color:var(--ok)}
+.lei-pre-ia-selo.ponto{border-color:var(--texto);color:var(--texto)}
+.lei-pre-ia-lin{display:flex;flex-wrap:wrap;gap:var(--esp-2);align-items:center}
+.lei-pre-ia-onde{font-weight:var(--peso-m);font-size:var(--fs-3)}
+.lei-pre-ia-quer{color:var(--sutil)}
+.lei-pre-ia-item.muda{border-left:3px solid var(--info);padding-left:var(--esp-2)}
+.lei-pre-ia-item.piora{border-left:3px solid var(--erro);padding-left:var(--esp-2)}
+.lei-pre-ia-item.incerto{border-left:3px solid var(--atencao);padding-left:var(--esp-2)}
+.lei-pre-ia-item.usada,.lei-pre-ia-item.concorda,.lei-pre-ia-item.erro{opacity:.85}
+.lei-pre-ia-item.ponto{border-left:3px solid var(--texto);padding-left:var(--esp-2)}
+.lei-pre-ia-prova{margin:var(--esp-1) 0 0}
+.lei-pre-ia-prova>summary{cursor:pointer;font-size:var(--fs-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lei-pre-ia-bloco{border-top:1px solid var(--borda);padding-top:var(--esp-2)}
+.lei-pre-ia-bloco>summary{cursor:pointer;font-size:var(--fs-3);color:var(--sutil)}
+/* (19.246.0) a junção recusada desenhada no cartão da numeração */
+.lei-pre-junta{margin:var(--esp-2) 0;padding:var(--esp-2);border:1px dashed var(--info);border-radius:var(--r-p);background:var(--panel)}
+.lei-pre-junta-l{display:flex;gap:var(--esp-2);font-size:var(--fs-2);line-height:1.5}
+.lei-pre-junta-l.cima{color:var(--sutil)}
+.lei-pre-junta-l.sobe{color:var(--info);font-weight:var(--peso-m)}
+.lei-pre-junta-n{flex:0 0 auto;min-width:var(--esp-6);text-align:right;color:var(--sutil);font-variant-numeric:tabular-nums}
+.lei-pre-junta-fica{margin:var(--esp-1) 0;font-size:var(--fs-2);color:var(--texto)}
+.lei-pre-junta-rot{font-weight:var(--peso-f);color:var(--ok)}
+.lei-pre-junta-mk{background:color-mix(in srgb, var(--ok) 18%, transparent);color:inherit;border-radius:var(--r-p)}
+.lei-pre-junta-topo{display:flex;flex-wrap:wrap;gap:var(--esp-2);align-items:center;margin:var(--esp-2) 0;padding:var(--esp-2) var(--esp-3);border:1px solid var(--info);border-radius:var(--r-m);background:color-mix(in srgb, var(--info) 8%, transparent)}
+.lei-pre-junta-topo-tx{font-size:var(--fs-3);flex:1 1 20em}
+.lei-pre-num-dica{margin:var(--esp-1) 0 var(--esp-2)}
 .lei-pre-consequencia{font-size:11.5px;color:var(--atencao);margin:4px 0 0}
 .lei-pre-num{border:1px solid var(--laranja-borda,#e8940a);border-radius:10px;padding:9px 11px;background:var(--panel);margin-top:10px}
 /* (v19.24.0) gravidade: vermelho apaga linhas · amarelo muda a estrutura · cinza limpeza segura */
@@ -9199,7 +9246,7 @@ dialog.ui-modal.mat-ficha-dlg[open]{display:flex;flex-direction:column;overflow-
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.245.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.246.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>

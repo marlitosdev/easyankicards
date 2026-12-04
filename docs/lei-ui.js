@@ -8559,10 +8559,79 @@ function leiPreCausasNum(c, q) {
     return mm ? { m, linha: l, txt, num: Number(mm[1]) } : null;
   }).filter((x) => x && (faltam.indexOf(x.num) >= 0 || (lo != null && x.num >= lo && x.num <= hi)));
 }
-function leiPreNumCausaEl(c, q) {
+/* =====================================================================
+ * (19.246.0) A CAUSA AO CONTRÁRIO: A JUNÇÃO RECUSADA QUE VIROU ARTIGO FALSO
+ *
+ * O RELATO (Resolução CGIBS 6): as 29 junções "art. 521 a cada débito…" foram recusadas e a lei ganhou 28 artigos
+ * falsos e 40 problemas de numeração. Cada cartão dizia só "confira o trecho logo abaixo…" — o mesmo parágrafo 12
+ * vezes. Agora o cartão MOSTRA a junção (a linha de cima, a recusada, e como fica juntando) com "↩ juntar à linha de
+ * cima"; e o topo do painel junta todas de uma vez.
+ * ===================================================================== */
+function leiPreRecusadas(c) {
+  const L = String(c.texto || "").split("\n");
+  return ((c.pre && c.pre.mudancas) || []).filter((m) => m.grupo === "remissao" && !leiPreAceita(c, m)).map((m) => {
+    const l = (m.linhas || [])[0];
+    return { m, linha: l, txt: leiPreLinhaLimpa(L[(l || 1) - 1] || "").trim() };
+  }).filter((x) => x.txt.length >= 4);
+}
+/* as recusadas que abriram o artigo do problema (ou o de antes dele, no "volta") */
+function leiPreRecusadasNum(c, res, arts, q, rec) {
+  const T = String(res.texto || "").split("\n");
+  const i = (arts || []).findIndex((a) => a.linha === q.linha);
+  const lns = [q.linha];
+  if (i > 0) lns.push(arts[i - 1].linha);
+  const alvos = lns.map((n) => String(T[(n || 1) - 1] || "").trim().slice(0, 50)).filter((s) => s.length >= 4);
+  return (rec || leiPreRecusadas(c)).filter((x) => alvos.indexOf(x.txt.slice(0, 50)) >= 0);
+}
+function leiPreJuntar(c, ms, onde) {
+  ms.forEach((m) => { c.decisoes[m.id] = true; });
+  try { leiReg("gravar", "numeração: 'juntar à linha de cima' (" + onde + ")", ms.length + " junção(ões) · linhas " + ms.map((m) => (m.linhas || [])[0]).slice(0, 12).join(", ")); } catch (e) {}
+  leiPrePintar();
+  leiPreAvisar(t("lei_pre_juntou", { n: ms.length }));
+}
+/* a junção desenhada: a linha de cima, a recusada (↩) e como fica — a parte que entra, marcada */
+function leiPreJuntaEl(c, x) {
+  const L = String(c.texto || "").split("\n");
+  const box = leiPreEl("div", "lei-pre-junta");
+  box.id = "leiPreJunta_" + x.m.id;
+  const cima = leiPreLinhaAcima(L, x.linha);
+  const lin = (cls, n, s, marca) => {
+    const d = leiPreEl("div", "lei-pre-junta-l " + cls);
+    d.append(leiPreEl("span", "lei-pre-junta-n", (marca || "") + String(n)), document.createTextNode(String(s).length > 160 ? String(s).slice(0, 159) + "…" : String(s)));
+    return d;
+  };
+  if (cima) box.append(lin("cima", cima, leiPreLinhaLimpa(L[cima - 1]).trim()));
+  box.append(lin("sobe", x.linha, x.txt, "↩ "));
+  /* como fica juntando: o fim da linha de cima e, marcada, a parte que sobe */
+  const dep = String(x.m.depois || "").replace(/\s+/g, " ").trim();
+  const k = dep.indexOf(x.txt.slice(0, 30));
+  if (dep && k > 0) {
+    const fica = leiPreEl("div", "lei-pre-junta-fica");
+    const ini = Math.max(0, k - 70);
+    const mk = leiPreEl("mark", "lei-pre-junta-mk", dep.slice(k, k + 90) + (dep.length > k + 90 ? "…" : ""));
+    fica.append(leiPreEl("span", "lei-pre-junta-rot", t("lei_pre_juntar_fica")), document.createTextNode((ini ? "…" : "") + dep.slice(ini, k)), mk);
+    box.append(fica);
+  }
+  const b = leiPreEl("button", "btn-min btn-min-ok", t("lei_pre_juntar_bt"));
+  b.type = "button"; b.id = "btnLeiPreJuntar_" + x.m.id;
+  b.title = t("lei_pre_juntar_tip");
+  b.onclick = () => leiPreJuntar(c, [x.m], "um");
+  const v = leiPreEl("button", "btn-min", t("lei_pre_causa_ver"));
+  v.type = "button";
+  v.onclick = () => leiPreIrPara(c, x.m, x.linha);
+  const acoes = leiPreEl("div", "lei-pre-causa-acoes");
+  acoes.append(b, v);
+  box.append(acoes);
+  return box;
+}
+/* a linha viva logo acima de n (no texto colado) */
+function leiPreLinhaAcima(L, n) { for (let k = n - 1; k >= 1; k--) if (String(L[k - 1] || "").trim()) return k; return 0; }
+function leiPreNumCausaEl(c, q, res, arts, rec) {
   const box = leiPreEl("div", "lei-pre-causa");
+  const juntas = res ? leiPreRecusadasNum(c, res, arts, q, rec) : [];
+  juntas.slice(0, 2).forEach((x) => box.append(leiPreJuntaEl(c, x)));
   const causas = leiPreCausasNum(c, q);
-  if (!causas.length) { box.append(leiPreEl("p", "lei-pre-causa-tx", t("lei_pre_causa_nenhuma"))); return box; }
+  if (!causas.length) return box;
   causas.slice(0, 3).forEach((x) => {
     const p = leiPreEl("p", "lei-pre-causa-tx", t("lei_pre_causa_remissao", { t: x.txt.length > 90 ? x.txt.slice(0, 89) + "…" : x.txt, l: x.linha }));
     const b = leiPreEl("button", "btn-min btn-min-ok", t("lei_pre_causa_bt"));
@@ -9254,8 +9323,26 @@ function leiPrePintar() {
     pn.className = "lei-pre-num" + (num.graves.length ? "" : " ok");
     const cabN = document.createElement("div");
     cabN.className = "lei-pre-cab";
-    cabN.textContent = num.graves.length ? t("lei_pre_num_aviso") : t("lei_pre_num_ok", { n: arts.length });
+    cabN.textContent = num.graves.length ? t("lei_pre_num_aviso", { n: num.problemas.length }) : t("lei_pre_num_ok", { n: arts.length });
     pn.append(cabN);
+    /* (19.246.0) as junções recusadas que viraram artigo falso: todas de uma vez, no topo */
+    const rec = leiPreRecusadas(c);
+    if (num.problemas.length) {
+      const ids = {};
+      num.problemas.forEach((q) => leiPreRecusadasNum(c, res, arts, q, rec).forEach((x) => { ids[x.m.id] = x.m; }));
+      rec.filter((x) => x.m.motivo === "minuscula").forEach((x) => { ids[x.m.id] = x.m; });
+      const todas = Object.keys(ids).map((k) => ids[k]);
+      if (todas.length) {
+        const fx = leiPreEl("div", "lei-pre-junta-topo");
+        fx.id = "leiPreJuntaTopo";
+        fx.append(leiPreEl("span", "lei-pre-junta-topo-tx", t("lei_pre_juntar_topo", { n: todas.length })));
+        const bt = leiPreEl("button", "btn-min btn-min-ok", t("lei_pre_juntar_todas", { n: todas.length }));
+        bt.type = "button"; bt.id = "btnLeiPreJuntarTodas";
+        bt.onclick = () => leiPreJuntar(c, todas, "todas");
+        fx.append(bt);
+        pn.append(fx);
+      } else pn.append(leiPreEl("p", "nota lei-pre-num-dica", t("lei_pre_num_dica")));
+    }
     if (num.problemas.length) {
       const ul = document.createElement("ul");
       const ord = num.problemas.slice().sort((x, y) => (x.gravidade === y.gravidade ? 0 : x.gravidade === "grave" ? -1 : 1));
@@ -9266,7 +9353,7 @@ function leiPrePintar() {
         li.append(leiPreEl("div", "lei-pre-numq-tit", (p.gravidade === "grave" ? "✖ " : "⚠ ") + p.texto));
         li.append(leiPreSeqEl(arts, q));
         /* (19.157.0) a causa provável, com a correção na mão; e o trecho do texto ali mesmo (sem caixa com rolagem) */
-        li.append(leiPreNumCausaEl(c, q));
+        li.append(leiPreNumCausaEl(c, q, res, arts, rec));
         li.append(leiPreCtxInline(res.texto, q.linha, q.linhaFim || q.linha));
         ul.append(li);
       });
