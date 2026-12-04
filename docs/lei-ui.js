@@ -2633,8 +2633,16 @@ function leiChavePintura(l, bruto, ranking) {
    * da IA repintava com o desenho de antes: o botão contava 139 e o filtro deixava a tela vazia. */
   let imp = {};
   try { imp = typeof liDaLei === "function" ? liDaLei(l.id, liEditalAtual()) : {}; } catch (e) { imp = {}; }
+  /* (19.248.0) OS VÍNCULOS À MÃO (eac_cit_vinculos) mudam o desenho — o trecho ligado vira link, o desligado deixa de ser
+   * — e valem por tópico. Fora da chave, a Resolução CGIBS 6 (617 artigos, desenho guardado) reabria com o desenho de
+   * antes: "§ 3º do art. 44" ligado à mão ficava gravado e nunca aparecia; o "desligar" também não. */
+  let vinc = "";
+  try {
+    const ch = (leiAtual && leiAtual.chave) || "";
+    vinc = ch + "#" + leiJsonEstavel(typeof citVinculosLer === "function" ? citVinculosLer().filter((v) => !v.chave || v.chave === ch) : []);
+  } catch (e) { vinc = ""; }
   return [LANG, l.id, leiHashTexto(bruto), leiHashTexto(leiJsonEstavel(resto)),
-    leiHashTexto(JSON.stringify(ranking || {})), leiHashTexto(leiJsonEstavel(imp))].join("|");
+    leiHashTexto(JSON.stringify(ranking || {})), leiHashTexto(leiJsonEstavel(imp)), leiHashTexto(vinc)].join("|");
 }
 
 function leiCacheLer(id, chave) {

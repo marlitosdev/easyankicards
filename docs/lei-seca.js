@@ -5373,6 +5373,30 @@ function leiCitacoesNoTexto(texto) {
      * consumida seria lida de novo como início de outra citação */
     re.lastIndex = fim > m.index ? fim : m.index + 1;
   }
+  /* (19.248.0) A PARTE ANTES DO ARTIGO: "nos termos do § 3º do art. 44", "o inciso II do § 3º do art. 44", "alínea b do
+   * inciso I do art. 5º". Só o "art. 44" virava link (abria o artigo inteiro) — na Resolução CGIBS 6 é a forma mais
+   * comum, e a pessoa tentava ligar à mão. A parte de antes entra na citação, com o parágrafo, o inciso e a alínea. */
+  const RE_PARTE_ANTES = /(?:(?:[Aa]l[íi]nea\s+["“]?[a-z]["”]?|[Ii]nciso\s+[IVXLCDM]+|§\s*\d{1,3}(?:\s*[ºo°])?|[Pp]ar[áa]grafo\s+[úu]nico)\s+d[oa]\s+)+$/;
+  out.forEach((c, i) => {
+    if (c.lista && c.itemDaLista) return;
+    if ((c.paragrafos || []).length || (c.incisos || []).length || (c.alineas || []).length) return;
+    const m2 = s.slice(Math.max(0, c.ini - 90), c.ini).match(RE_PARTE_ANTES);
+    if (!m2) return;
+    const ini2 = c.ini - m2[0].length;
+    if (ini2 > 0 && /[A-Za-zÀ-ÿ0-9§]/.test(s[ini2 - 1])) return;
+    if (out.some((o, j) => j !== i && o.fim > ini2 && o.ini < c.ini)) return;
+    const pecas = m2[0].split(/\s+d[oa]\s+/).map((x) => x.trim()).filter(Boolean).reverse();
+    let e = null;
+    try { e = leiConsumirEndereco(", " + pecas.join(", ") + ", x"); } catch (er) { e = null; }
+    const sb = (e && e.sub) || {};
+    if (!((sb.paragrafos || []).length || (sb.incisos || []).length || (sb.alineas || []).length)) return;
+    c.ini = ini2;
+    c.texto = s.slice(ini2, c.fim);
+    c.paragrafos = (sb.paragrafos || []).slice();
+    c.incisos = (sb.incisos || []).slice();
+    c.alineas = (sb.alineas || []).slice();
+    c.parteAntes = true;
+  });
   /* (v18.50.0) "art. 148 E art. 149 da Constituição": cada "art." abre uma citação nova, e só a ÚLTIMA alcançava a lei —
    * a primeira ficava "sem lei" (cinza) e caía no menu de escolha. Duas citações separadas só por "e", "ou", vírgula ou
    * ponto e vírgula são a mesma frase: a lei nomeada na de trás vale para a da frente (de trás para frente, para valer

@@ -111,6 +111,44 @@ async function testes() {
     ok(api.leiDe("ctn").texto === CTN, "V6b a lei aberta antes não foi tocada");
   }
 
+  /* V8 (19.248.0): LEI GRANDE (desenho guardado) — o vínculo à mão e o desligado aparecem ao reabrir. O relato: na
+   * Resolução CGIBS 6 (617 artigos) o vínculo ficava gravado e o link nunca aparecia; o "desligar" também não. */
+  {
+    const api = montar();
+    const L = [];
+    for (let i = 1; i <= 80; i++) L.push("Art. " + i + (i < 10 ? "º" : ".") + " Regra número " + i + (i === 50 ? ", apurado o saldo devedor nos termos legais." : "."));
+    api.leiGuardar({ id: "gr", nome: "Resolução Grande 1/2026", texto: L.join("\n") });
+    const D = "Direito Tributário", T = "Reforma";
+    api.leiLigar("gr", api.matChave(D, T));
+    const espera = async () => { for (let i = 0; i < 40; i++) await new Promise((r) => setTimeout(r, 5)); };
+    const abrir = async () => { try { api.$("dlgLeiSeca").close(); } catch (e) {} api.leiAbrir(D, T, "gr"); await espera(); };
+    const chave = () => api.leiChavePintura(api.leiDe("gr"), api.leiDe("gr").texto, {});
+    await abrir();
+    const temLink = (tx) => links(api).some((b) => b.textContent === tx);
+    ok(!temLink("saldo devedor"), "V8-pre sem vínculo, nada vira link");
+    await abrir();
+    const k0 = chave();
+    api.citVinculoSalvar({ trecho: "saldo devedor", leiId: "gr", artigos: [{ num: "3", numCru: "3" }], chave: api.matChave(D, T) });
+    await abrir();
+    ok(chave() !== k0, "V8-k a chave do desenho guardado muda com o vínculo");
+    ok(temLink("saldo devedor"), "V8 o vínculo à mão aparece na lei grande reaberta (o desenho guardado é refeito)");
+    api.citVinculoSalvar({ trecho: "saldo devedor", nenhum: true, chave: api.matChave(D, T) });
+    await abrir();
+    ok(!temLink("saldo devedor"), "V8a e o desligado também");
+  }
+
+  /* V9 (19.248.0): a parte ANTES do artigo entra na citação ("§ 3º do art. 44") */
+  {
+    const api = montar();
+    const c1 = (s) => api.leiCitacoesNoTexto(s).map((c) => c.texto + "|" + c.paragrafos.join() + "|" + c.incisos.join() + "|" + c.alineas.join()).join(" ; ");
+    ok(c1("apurado nos termos do § 3º do art. 44, os valores") === "§ 3º do art. 44|3º||", "V9 '§ 3º do art. 44': " + c1("apurado nos termos do § 3º do art. 44, os valores"));
+    ok(c1("conforme o inciso II do § 3º do art. 44 desta Resolução") === "inciso II do § 3º do art. 44|3º|II|", "V9a 'inciso II do § 3º do art. 44': " + c1("conforme o inciso II do § 3º do art. 44 desta Resolução"));
+    ok(c1("na alínea b do inciso I do art. 5º da Constituição Federal") === "alínea b do inciso I do art. 5º da Constituição Federal||I|b", "V9b alínea e inciso, com a lei: " + c1("na alínea b do inciso I do art. 5º da Constituição Federal"));
+    ok(c1("previsto no parágrafo único do art. 12") === "parágrafo único do art. 12|único||", "V9c 'parágrafo único do art. 12'");
+    ok(c1("o art. 44, § 3º, diz") === "art. 44, § 3º|3º||" && c1("nos termos do art. 44 e do art. 45") === "art. 44||| ; art. 45|||", "V9d o que já funcionava não muda: " + c1("nos termos do art. 44 e do art. 45"));
+    ok(c1("o prazo do art. 44") === "art. 44|||", "V9e sem parte antes, só o artigo");
+  }
+
   /* V7: textos */
   {
     const { api } = rodar();

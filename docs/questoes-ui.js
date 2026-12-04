@@ -2797,6 +2797,8 @@ function citConfirmarNaTela(trecho, msgOk) {
       /* (19.50.0) só culpa os parágrafos quando o trecho de fato atravessa um; senão, diz onde procurar */
       try { toastMsg(t(partido ? "cit_vinc_invisivel" : "cit_vinc_invisivel_outro", { tr: qsVincCurto(trecho) }), 9000); } catch (e) {}
       try { reg("QUESTOES", "vínculo guardado mas o link não apareceu na tela", trecho); } catch (e) {}
+      /* (19.248.0) também no registro da lei: o relatório das 24 horas não mostrava a falha */
+      try { if (typeof leiReg === "function") leiReg("citacao", "falha: vínculo guardado, mas o link não apareceu na tela", trecho); } catch (e) {}
     }
   }, 250);
   return 0;
@@ -2833,6 +2835,8 @@ function qsVincSalvar() {
     try { reg("QUESTOES", (c.esc.cit ? "vínculo corrigido (permanente)" : "vínculo criado (permanente)"),
       trecho + " → " + l.nome + " · " + artigos.map((a) => a.numCru).join("; ")
       + (chave ? " · só no tópico " + (q.topico || "") : " · em todo o app")); } catch (e) {}
+    /* (19.248.0) no registro da lei também (o relatório das 24 horas só lê esse) */
+    try { if (typeof leiReg === "function") leiReg("citacao", r ? "vínculo gravado" : "falha ao gravar o vínculo", trecho + " → " + l.nome + " · " + (artigos.map((a) => a.numCru).join("; ") || "—") + (chave ? " · só no tópico " + (q.topico || "") : " · em todo o app")); } catch (e) {}
     if (!r) { try { uiAlert(t("qs_vinc_erro_gravar")); } catch (e) {} return false; }
     /* o vínculo velho do MESMO trecho, no outro alcance, sairia vencido em silêncio */
     if (c.esc.cit && c.esc.cit.vinculoK && c.esc.cit.vinculoK !== r.k) citVinculoRemover(c.esc.cit.vinculoK);
