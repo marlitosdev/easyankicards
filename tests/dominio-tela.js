@@ -439,6 +439,18 @@ async function testes() {
     a.domFiltroDefinir("vermelho");
     ok(discs().length === nDisc && cls(segDe("Receita Pública"), "dom-apagado") && !cls(segDe("Convênios"), "dom-apagado") && !cls(segDe("Lei 14.133"), "dom-apagado"),
       "M3 filtro vermelho: o mapa continua inteiro; só o que tem vermelho fica aceso");
+    {
+      /* (19.250.0) com filtro, as disciplinas sem nada da cor vão para um grupo recolhido no fim: o filtro nunca mostra MAIS
+       * linhas do que "todos"; uma linha diz o que os números contam (tópicos, não disciplinas) */
+      const fora = achar(pain(a, "disc"), (e) => cls(e, "dom-fora-filtro"))[0];
+      const dentro = fora ? achar(fora, (e) => cls(e, "dom-disc")).map((d) => achar(d, (e) => cls(e, "cov-nome"))[0].textContent) : [];
+      const nVerm = Number(/\((\d+)\)/.exec(achar(a.$("domFiltros"), (e) => cls(e, "dom-filtro")).find((b) => /^vermelho/.test(b.textContent)).textContent)[1]);
+      const res = a.$("domMapaResumo").textContent;
+      ok(fora && fora.open === false && dentro.join() === "Direito Financeiro" && /“vermelho”/.test(achar(fora, (e) => e.tagName === "SUMMARY")[0].textContent),
+        "M3d disciplina sem tópico vermelho fica no grupo recolhido do fim: " + dentro.join());
+      ok(res === a.t("dom_mapa_resumo_f", { f: a.t("dom_f_vermelho"), n: nVerm, k: 1, d: 2 }), "M3e a linha do mapa diz quantos tópicos e em quantas disciplinas: " + res);
+      ok(achar(a.$("domFiltros"), (e) => cls(e, "dom-filtros-rot"))[0].textContent === a.t("dom_f_rot"), "M3f os chips têm o rótulo 'Tópicos:' (o que os números contam)");
+    }
     const filtros = achar(a.$("domFiltros"), (e) => cls(e, "dom-filtro"));
     const fv = filtros.find((b) => /^vermelho/.test(b.textContent));
     ok(fv && cls(fv, "ativa") && achar(fv, (e) => cls(e, "dom-n-vermelho")).length === 1 && !filtros.some((b) => /^amarelo/.test(b.textContent)), "M3a os chips têm a cor (são a legenda); os vazios (amarelo) não aparecem");
@@ -448,6 +460,9 @@ async function testes() {
     ok(a.domFiltroAtual() === "verde" && achar(pain(a, "prior"), (e) => cls(e, "dom-linha")).some((l) => /Receita Pública/.test(l.textContent) && cls(l, "dom-linha-fora")),
       "M3c tocar numa cor da barra do topo filtra por ela; o verde (fora da fila) aparece na lista");
     a.domFiltroDefinir("todos");
+    ok(!achar(pain(a, "disc"), (e) => cls(e, "dom-fora-filtro")).length && /^2 disciplinas, \d+ tópicos/.test(a.$("domMapaResumo").textContent)
+      && /^Todos os \d+ tópicos/.test(achar(a.$("domFiltros"), (e) => cls(e, "dom-filtro"))[0].title),
+      "M3g em 'todos' o grupo do filtro some e a linha volta a contar disciplinas e tópicos: " + a.$("domMapaResumo").textContent);
     /* a busca */
     a.domBuscaDefinir("receita");
     const lin = achar(pain(a, "prior"), (e) => cls(e, "dom-linha"));

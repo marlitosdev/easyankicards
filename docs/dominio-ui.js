@@ -643,6 +643,7 @@ function domPintar() {
     [[true, "dom_agrupar_sim"], [false, "dom_agrupar_nao"]].forEach(([v, k]) => {
       const b = gerEl("button", "dom-filtro dom-agrupar-b" + (agrupar === v ? " ativa" : ""), t(k)); b.type = "button";
       b.setAttribute("aria-pressed", agrupar === v ? "true" : "false");
+      b.title = t(k + "_tip");
       b.onclick = () => domAgruparDefinir(v);
       lg.append(b);
     });
@@ -703,6 +704,7 @@ function domPintar() {
   [["edital", "dom_ordem_edital"], ["cor", "dom_ordem_cor"]].forEach(([v, k]) => {
     const b = gerEl("button", "dom-filtro dom-ordem-b" + ((ordemCor ? "cor" : "edital") === v ? " ativa" : ""), t(k)); b.type = "button";
     b.setAttribute("aria-pressed", (ordemCor ? "cor" : "edital") === v ? "true" : "false");
+    b.title = t(k + "_tip");
     b.onclick = () => domOrdemDefinir(v);
     linOrd.append(b);
   });
@@ -717,6 +719,11 @@ function domPintar() {
   bRec.hidden = !duas || !!domBusca; /* buscando, o mapa sempre aparece: o botão não teria efeito */
   linOrd.append(bRec);
   pDisc.append(linOrd);
+  /* (19.250.0) uma linha que diz o que o mapa mostra: quantas disciplinas e tópicos; com filtro, em quantas ele acha algo */
+  const resumoMapa = gerEl("p", "nota dom-mapa-resumo");
+  resumoMapa.id = "domMapaResumo";
+  pDisc.append(resumoMapa);
+  let nCasaD = 0, nFora = 0;
   const listaD = gerEl("div", "cov-lista dom-mapa");
   const semEstudo = gerEl("details", "dom-sem-estudo");
   const semLista = gerEl("div", "cov-lista dom-mapa");
@@ -725,6 +732,7 @@ function domPintar() {
   ordem.forEach((d) => {
     const casaT = (tp) => domCasaTopico(tp) && domBuscaCasa(d, tp);
     const casaD = d.topicos.some(casaT);
+    if (casaD) nCasaD++;
     const abertaAqui = domDiscAberta === d.nome || (!!domBusca && casaD);
     const linha = gerEl("div", "cov-disc dom-disc" + (abertaAqui ? " cov-aberta" : ""));
     const cab = gerEl("div", "cov-disc-cab");
@@ -814,12 +822,25 @@ function domPintar() {
       cab.setAttribute("aria-expanded", det.hidden ? "false" : "true");
     };
     linha.append(det);
-    /* "nada estudado" = todo o peso dela está em não estudado (com filtro ou busca não se agrupa: eles já recortam) */
+    /* "nada estudado" = todo o peso dela está em não estudado. (19.250.0) Com filtro ou busca, o grupo do fim é o das que
+     * NÃO têm nada que case: antes o mapa ficava inteiro e o filtro mostrava MAIS linhas do que "todos" (sem o grupo) */
+    if (filtrando && !casaD) { semLista.append(linha); nFora++; if (domDiscAberta === d.nome) abrirSem = true; return; }
     const nada = domFiltro === "todos" && !domBusca && dd.cinza >= ds - 1e-9;
     if (nada) { semLista.append(linha); nSem++; pesoSem += d.pesoPct; semNomes.push({ nome: d.nome, p: d.pesoPct }); if (domDiscAberta === d.nome) abrirSem = true; }
     else listaD.append(linha);
   });
   pDisc.append(listaD);
+  if (filtrando) {
+    const nF = domBusca ? 0 : m.folhas.filter(domCasa).length;
+    resumoMapa.textContent = domBusca ? t("dom_mapa_resumo_b", { k: nCasaD, d: ordem.length })
+      : t("dom_mapa_resumo_f", { f: t("dom_f_" + domFiltro), n: nF, k: nCasaD, d: ordem.length });
+  } else resumoMapa.textContent = t("dom_mapa_resumo", { d: ordem.length, n: m.folhas.length });
+  if (nFora) {
+    semEstudo.classList.add("dom-fora-filtro");
+    semEstudo.open = abrirSem || !listaD.children.length;
+    semEstudo.append(gerEl("summary", "", domBusca ? t("dom_fora_busca", { n: nFora }) : t("dom_fora_filtro", { n: nFora, f: t("dom_f_" + domFiltro) })), semLista);
+    pDisc.append(semEstudo);
+  }
   if (nSem) {
     semEstudo.open = abrirSem || !listaD.children.length;
     /* as maiores entre as não iniciadas, pelo nome, no próprio título do grupo */
@@ -827,7 +848,7 @@ function domPintar() {
     semEstudo.append(gerEl("summary", "", t("dom_sem_estudo", { n: nSem, p: pesoSem.toFixed(1).replace(".", ",") }) + (maiores ? " — " + maiores : "")), semLista);
     pDisc.append(semEstudo);
   }
-  if (recolhido) { listaD.hidden = true; semEstudo.hidden = true; linOrd.querySelectorAll(".dom-item-rot, .dom-ordem-b").forEach((b) => { b.hidden = true; }); }
+  if (recolhido) { listaD.hidden = true; semEstudo.hidden = true; resumoMapa.hidden = true; linOrd.querySelectorAll(".dom-item-rot, .dom-ordem-b").forEach((b) => { b.hidden = true; }); }
   domPintarDetalhe();
   domMarcarSel();
   domVisibilidade();
@@ -1071,6 +1092,10 @@ function domPintarFiltros(m) {
   const cx = $("domFiltros");
   cx.innerHTML = "";
   const tot = m.resumo.total || 1, dist = m.resumo.distribuicao || {};
+  /* (19.250.0) O QUE OS NÚMEROS CONTAM: tópicos (cada ramo conta como um), não disciplinas — o rótulo diz, à vista */
+  const rot = gerEl("span", "dom-item-rot dom-filtros-rot", t("dom_f_rot"));
+  rot.title = t("dom_f_rot_tip");
+  cx.append(rot);
   DOM_FILTROS.forEach((f) => {
     const n = f === "todos" ? m.folhas.length : m.folhas.filter((x) => (f === "vencida" ? (x.motivos || []).some((mm) => mm.cod === "revisao_vencida") : x.nivel === f)).length;
     if (!n && f !== "todos" && domFiltro !== f) return;
@@ -1079,7 +1104,7 @@ function domPintarFiltros(m) {
     if (cor) b.append(gerEl("i", "dom-leg-i dom-n-" + f));
     b.append(document.createTextNode((f === "vencida" ? "⏰ " : "") + t("dom_f_" + f) + " (" + n + ")"));
     b.setAttribute("aria-pressed", domFiltro === f ? "true" : "false");
-    b.title = cor ? t("dom_ajuda_" + f) + " — " + Math.round(((dist[f] || 0) / tot) * 100) + "% " + t("dom_do_peso") : t(f === "todos" ? "dom_f_todos_tip" : "dom_f_vencida_tip");
+    b.title = cor ? t("dom_ajuda_" + f) + " — " + Math.round(((dist[f] || 0) / tot) * 100) + "% " + t("dom_do_peso") : (f === "todos" ? t("dom_f_todos_tip", { n }) : t("dom_f_vencida_tip"));
     b.onclick = () => domFiltroDefinir(domFiltro === f ? "todos" : f);
     cx.append(b);
   });
