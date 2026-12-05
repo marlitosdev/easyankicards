@@ -1366,8 +1366,9 @@ function qsUiPintarSessao() {
         li.append(en, lin);
         if (x.q.comentario) {
           const cm = document.createElement("div");
-          cm.className = "qs-coment";
-          cm.textContent = x.q.comentario;
+          /* (19.251.0) o mesmo comentário em blocos da questão, com os links de lei */
+          try { qsUiComentario(cm, x.q, { resp: x.resp }); }
+          catch (e) { cm.className = "qs-coment"; cm.textContent = x.q.comentario; }
           li.append(cm);
         }
         const minha = qsDicaDeQuestao(x.q.id);
@@ -1449,8 +1450,16 @@ function qsUiPintarSessao() {
 
   const de = document.createElement("div");
   de.className = "qs-de";
-  de.textContent = [q.concurso, q.banca, q.disciplina, q.topico]
-    .filter(Boolean).join(" · ");
+  /* (19.251.0) DUAS LINHAS, como no caderno do TEC: em cima, pequena, de onde a questão veio (concurso · banca);
+   * embaixo, legível, a matéria e o assunto — é o que diz o que se está estudando. O texto continua o mesmo
+   * ("concurso · banca · disciplina · tópico"): o " · " do meio só fica escondido. */
+  {
+    const orig = [q.concurso, q.banca].filter(Boolean).join(" · ");
+    const ass = [q.disciplina, q.topico].filter(Boolean).join(" · ");
+    if (orig) { const so = document.createElement("span"); so.className = "qs-de-orig"; so.textContent = orig; de.append(so); }
+    if (orig && ass) { const sp = document.createElement("span"); sp.className = "qs-fmt-oc"; sp.textContent = " · "; de.append(sp); }
+    if (ass) { const sa = document.createElement("span"); sa.className = "qs-de-ass"; sa.textContent = ass; de.append(sa); }
+  }
   /* (v19.10.0) A ORIGEM PODE ENTREGAR A RESPOSTA ("Imunidades" no tópico de uma questão sobre imunidade): escondida
    * por preferência, aparece com um toque — só nesta questão — e sempre depois de responder */
   if (qsOrigemEscondida() && !qsOrigemVista[q.id] && !qsJaRespondida()) {
@@ -1597,8 +1606,12 @@ function qsUiPintarSessao() {
     depois.className = "qs-depois";
     const gb = document.createElement("div");
     gb.className = "qs-gab " + (jaFoi.acertou ? "qs-gab-ok" : "qs-gab-nao");
+    /* (19.251.0) "Errou · gabarito: E" não se lia numa questão de certo/errado — a letra solta parece a alternativa E.
+     * Agora o gabarito sai por extenso ("Errado") e, quando se erra, a linha diz também o que foi marcado. */
+    const ext = (l) => (q.tipo === "ce" ? (l === "C" ? t("qs_certo") : l === "E" ? t("qs_errado") : l) : l);
     gb.textContent = (jaFoi.acertou ? t(jaFoi.chute ? "qs_acertou_chute" : "qs_acertou") : t("qs_errou"))
-      + " · " + t("qs_gab_e", { g: q.gabarito });
+      + " · " + t("qs_gab_e", { g: ext(q.gabarito) })
+      + (!jaFoi.acertou && jaFoi.resp ? " · " + t("qs_gab_marcou", { r: ext(jaFoi.resp) }) : "");
     if (jaFoi.acertou && jaFoi.chute && gb.classList) gb.classList.add("qs-gab-chute");
 
     /* "VIRAR EM CARTÕES" E "INCLUIR/EDITAR MINHA DICA", AO LADO DO
@@ -1679,7 +1692,7 @@ function qsUiPintarSessao() {
 
     if (q.comentario) {
       let elCom = null;
-      depois.append(qsUiDobra("qs_coment_tit", (el) => { elCom = el; return qsUiComentario(el, q); }));
+      depois.append(qsUiDobra("qs_coment_tit", (el) => { elCom = el; return qsUiComentario(el, q, { resp: jaFoi.resp }); }));
       /* "🔗 vínculos de lei": ver o que o app entendeu em cada citação, corrigir uma
        * ("este vínculo está errado") e vincular um trecho selecionado */
       depois.append(qsVincBotao(q, () => elCom));
@@ -1931,7 +1944,7 @@ function qsUiJuris(q) {
  * O QUE ACONTECE AO TOCAR está em qsUiLeiIr, e as três respostas
  * possíveis são de propósito diferentes: abrir, escolher, ou vincular.
  * ===================================================================== */
-function qsUiComentario(el, q) {
+function qsUiComentario(el, q, opc) {
   el.className = "qs-coment";
   const txt = String((q && q.comentario) || "");
   el.textContent = "";
@@ -1963,7 +1976,12 @@ function qsUiComentario(el, q) {
     if (typeof fmtTemAlgo === "function" && fmtTemAlgo(pedaco)) fmtMontar(pai, pedaco);
     else pai.append(document.createTextNode(pedaco));
   };
-  if (!cits.length) {
+  /* (19.251.0) O COMENTÁRIO EM BLOCOS (cmMontar, grifo.js): gabarito, alternativas, listas, citação, dica */
+  const o = opc || {};
+  const letras = q && q.tipo !== "ce" && Array.isArray(q.opcoes) ? q.opcoes.map((x) => String(x.letra || "").toUpperCase()) : [];
+  let blocos = false;
+  try { blocos = typeof cmTemEstrutura === "function" && cmTemEstrutura(txt, { letras }); } catch (e) { blocos = false; }
+  if (!cits.length && !blocos) {
     if (typeof fmtTemAlgo === "function" && fmtTemAlgo(txt)) { fmtMontar(el, txt); return el; }
     el.textContent = txt; return el;
   }
@@ -1979,19 +1997,55 @@ function qsUiComentario(el, q) {
     doTopico = (typeof leisDoTopico === "function" && ch) ? leisDoTopico(ch) : [];
   } catch (e) {}
 
-  let pos = 0;
-  cits.forEach((c) => {
-    if (c.ini > pos) texto(el, pos, c.ini);
+  const link = (pai, c) => {
     if (c._jur) {
-      el.append(jurCitLink(c, { disciplina: q.disciplina, topico: q.topico, aoVoltar: qsUiVoltaDe(q), onde: "questao" }));
-      pos = c.fim;
+      pai.append(jurCitLink(c, { disciplina: q.disciplina, topico: q.topico, aoVoltar: qsUiVoltaDe(q), onde: "questao" }));
       return;
     }
     const lk = qsUiLeiLink(c, q, lista, doTopico);
-    el.append(lk);
+    pai.append(lk);
     /* a nota do artigo, ao lado do link (v18.31.0) */
     const nt = typeof citNotaEl === "function" ? citNotaEl(lk) : null;
-    if (nt) el.append(nt);
+    if (nt) pai.append(nt);
+  };
+
+  if (blocos) {
+    /* os blocos pedem o texto em pedaços, sempre em ordem; cada pedaço sai como texto ou, se uma citação começa
+     * nele, como o link dela. "feito" marca até onde o texto já saiu — uma citação que atravessa dois pedaços sai
+     * inteira no primeiro, e o segundo pula o que ela já cobriu. */
+    const ord = cits.slice().sort((a, b) => a.ini - b.ini);
+    let feito = 0;
+    const emitir = (a, b, pai) => {
+      a = Math.max(a, feito);
+      for (let k = 0; k < ord.length && a < b; k++) {
+        const c = ord[k];
+        if (c.fim <= a) continue;
+        if (c.ini >= b) break;
+        if (c.ini >= a) {
+          if (c.ini > a) pai.append(document.createTextNode(txt.slice(a, c.ini)));
+          link(pai, c);
+        }
+        a = Math.max(a, c.fim);
+      }
+      if (b > a) pai.append(document.createTextNode(txt.slice(a, b)));
+      feito = Math.max(feito, a, b);
+    };
+    el.className = "qs-coment qs-cm";
+    try {
+      cmMontar(el, txt, { letras, gabarito: q && q.gabarito, resp: o.resp, emitir, rotSua: t("qs_cm_sua") });
+      return el;
+    } catch (e) {
+      /* desenhar em blocos nunca pode custar o comentário: se algo falhar, ele sai como sempre saiu */
+      try { reg("QUESTOES", "comentário em blocos falhou; mostrado como texto", String(e && e.message || e)); } catch (e2) {}
+      el.className = "qs-coment";
+      el.textContent = "";
+    }
+  }
+
+  let pos = 0;
+  cits.forEach((c) => {
+    if (c.ini > pos) texto(el, pos, c.ini);
+    link(el, c);
     pos = c.fim;
   });
   if (pos < txt.length) texto(el, pos, txt.length);

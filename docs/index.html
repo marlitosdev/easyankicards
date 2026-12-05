@@ -4085,6 +4085,50 @@ html:has(dialog:modal){overflow:hidden;overscroll-behavior:none}
 .qs-bt-mini{margin-top:0;padding:3px 8px;font-size:11px}
 .qs-coment{margin-top:6px;font-size:12.5px;line-height:1.5;color:var(--sutil);
   border-left:3px solid var(--borda);padding-left:10px}
+/* (19.251.0) O COMENTÁRIO EM BLOCOS (cmMontar, grifo.js): leitura confortável, gabarito em destaque, uma alternativa
+   por bloco com a letra e o veredito coloridos, listas, citação recuada e caixas de dica/pegadinha */
+.qs-coment.qs-cm{border-left:0;padding-left:0;color:var(--texto);line-height:1.7;white-space:pre-line}
+.qs-cm .qs-cm-p{margin:0 0 var(--esp-3)}
+.qs-cm > :last-child,.qs-cm-alt > :last-child{margin-bottom:0}
+.qs-cm-gab{margin:0 0 var(--esp-3);font-weight:var(--peso-f)}
+.qs-cm-gab-v{color:var(--info);margin-left:var(--esp-1)}
+.qs-cm-b{font-weight:var(--peso-f)}
+.qs-cm-enun{font-weight:var(--peso-m)}
+.qs-cm-lista{margin:0 0 var(--esp-3);padding-left:var(--esp-5);white-space:normal}
+.qs-cm-lista-num{list-style:none;padding-left:var(--esp-2)}
+.qs-cm-lista li{margin:0 0 var(--esp-2);white-space:pre-line}
+.qs-cm-cit{margin:0 0 var(--esp-3);padding:var(--esp-2) var(--esp-4);border-left:4px solid var(--borda);
+  font-style:italic;color:var(--sutil);background:color-mix(in srgb, var(--texto) 4%, var(--campo));border-radius:0 var(--r-p) var(--r-p) 0}
+.qs-cm-box{margin:0 0 var(--esp-3);padding:var(--esp-2) var(--esp-3);border:1px solid var(--borda);border-left-width:4px;
+  border-radius:var(--r-p);background:var(--campo)}
+.qs-cm-rot{font-weight:var(--peso-f)}
+.qs-cm-box-ok{border-left-color:var(--ok)}
+.qs-cm-box-ok .qs-cm-rot{color:var(--ok)}
+.qs-cm-box-atencao{border-left-color:var(--atencao)}
+.qs-cm-box-atencao .qs-cm-rot{color:var(--atencao)}
+.qs-cm-box-info{border-left-color:var(--info)}
+.qs-cm-box-info .qs-cm-rot{color:var(--info)}
+.qs-cm-box-acao{border-left-color:var(--acao)}
+.qs-cm-box-acao .qs-cm-rot{color:var(--acao)}
+.qs-cm-box-nota{border-left-color:var(--sutil)}
+.qs-cm-sep{border-top:1px solid var(--borda);margin:var(--esp-3) 0}
+.qs-cm-alt{padding:var(--esp-3) 0;border-top:1px solid var(--borda)}
+.qs-cm-alt-l{display:inline-grid;place-items:center;min-width:1.6em;height:1.6em;margin-right:var(--esp-2);
+  border:1px solid currentColor;border-radius:var(--r-pilula);font-weight:var(--peso-f);font-size:var(--fs-2);vertical-align:.1em;
+  text-transform:uppercase}
+.qs-cm-alt-ok .qs-cm-alt-l,.qs-cm-alt-ok .qs-cm-alt-t{color:var(--ok)}
+.qs-cm-alt-nao .qs-cm-alt-l,.qs-cm-alt-nao .qs-cm-alt-t{color:var(--erro)}
+.qs-cm-alt-ok{background:linear-gradient(to right, color-mix(in srgb, var(--ok) 7%, transparent), transparent 60%)}
+.qs-cm-ver{display:inline-block;margin:0 var(--esp-1);padding:0 var(--esp-2);border:1px solid currentColor;
+  border-radius:var(--r-pilula);font-size:var(--fs-1);font-weight:var(--peso-m);line-height:1.6;white-space:nowrap}
+.qs-cm-ver-ok{color:var(--ok)}
+.qs-cm-ver-nao{color:var(--erro)}
+.qs-cm-alt-sua > .qs-cm-alt-p1::before{content:attr(data-sua);display:inline-block;margin-right:var(--esp-2);
+  padding:0 var(--esp-2);border-radius:var(--r-pilula);background:var(--erro);color:var(--bg);font-size:var(--fs-1);
+  font-weight:var(--peso-m);line-height:1.6;vertical-align:.15em}
+/* (19.251.0) o cabeçalho da questão em duas linhas: de onde veio (pequena) e matéria · assunto (legível) */
+.qs-de-orig{display:block}
+.qs-de-ass{display:block;margin-top:2px;font-size:var(--fs-2);letter-spacing:0;color:var(--texto);font-weight:var(--peso-m)}
 .qs-fim{font-size:15px;text-align:center;padding:26px 10px}
 .lm-lista{max-height:46vh;overflow:auto;margin:6px 0}
 .lm-topo{display:flex;gap:6px;margin:4px 0}
@@ -9253,7 +9297,7 @@ dialog.ui-modal.mat-ficha-dlg[open]{display:flex;flex-direction:column;overflow-
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.250.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.251.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>

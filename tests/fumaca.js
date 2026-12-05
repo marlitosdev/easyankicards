@@ -800,7 +800,7 @@ function rodar(opc) {
     GR_CORES, grCorAtual, grEscolherCor, grMarcasDe, grGuardar,
     grEsquecerTudo, grPintarVetor, grTrechos, grNormalizar,
     grAcrescentar, grTirarEm, grLimpar, grPosicaoDe, grPintar,
-    grEnvolver, grDaSelecao, grLimparTela, grContar, qsLoteDe, qsLotes, qsApagarVarias, lixLer, qsUiVerLote, qsUiPintarLoteAcoes, qsUiApagarLote, qsUiRefazerLote, qsUiFiltroAtual: () => qsUiFiltro, leiVerDefinir, leiVerAtual: () => leiVerFiltro, leiVerContar, fmtMontar, fmtBlocos, fmtTemAlgo, fmtPedacos, qsTabelaEmLinhas, simbLigarCampo,
+    grEnvolver, grDaSelecao, grLimparTela, grContar, qsLoteDe, qsLotes, qsApagarVarias, lixLer, qsUiVerLote, qsUiPintarLoteAcoes, qsUiApagarLote, qsUiRefazerLote, qsUiFiltroAtual: () => qsUiFiltro, leiVerDefinir, leiVerAtual: () => leiVerFiltro, leiVerContar, fmtMontar, fmtBlocos, fmtTemAlgo, fmtPedacos, cmMontar, cmTemEstrutura, cmClassificar, qsTabelaEmLinhas, simbLigarCampo,
     grLembrarSelecao, grSelGuardadaAtual, grEsquecerSelecao,
     qsUiFerramentas, qsUiPintarCores,
     qsFerMenu, qsFerFechar, qsFerPosicionar,

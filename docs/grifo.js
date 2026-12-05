@@ -402,6 +402,254 @@ function fmtTemAlgo(txt) {
   return /\||\^|\$|\\\(/.test(s) && (fmtBlocos(s).some((b) => b.tipo === "tab") || fmtPedacos(s, 0, s.length).length > 0);
 }
 
+/* =====================================================================
+ * (19.251.0) O COMENTÁRIO EM BLOCOS
+ *
+ * O PEDIDO: o comentário como nos cadernos do TEC — "Gabarito: LETRA D." em destaque, cada alternativa num bloco
+ * próprio com a letra e o veredito ("ERRADA", "CORRETA") coloridos, listas com marcador, a citação de doutrina num
+ * recuo, e a dica ou a pegadinha numa caixa. Antes, o comentário era UM bloco de texto cinza, e um comentário de 5
+ * alternativas virava uma parede.
+ *
+ * O TEXTO GUARDADO NÃO MUDA: aqui ele só é DESENHADO em blocos. Cada caractere continua no DOM, na mesma ordem — os
+ * marcadores ("**", "- ", ">") e as quebras entre blocos ficam em <span> escondidos — e o textContent da caixa é o
+ * comentário original (a mesma invariante das citações de lei: linkar e formatar não reescrevem o que a IA escreveu).
+ * Nada de innerHTML: o comentário vem de fora.
+ *
+ * Comentário sem nada disso (uma frase, um parágrafo) continua no caminho antigo: texto puro.
+ * ===================================================================== */
+const CM_GAB_RE = /^\s*(?:gabarito|resposta)(?:\s+(?:oficial|preliminar|definitivo))?\s*[:：]\s*\S/i;
+const CM_ALT_RE = /^\s*(?:(?:alternativa|letra|item)\s+)?\(?([A-Ea-e])\s*\)\s*\S|^\s*(?:alternativa|letra)\s+([A-Ea-e])\s*[:\-–—.]\s*\S/i;
+const CM_LI_RE = /^(\s*)([-•*–—])\s+\S/;
+const CM_NUM_RE = /^\s*\d{1,2}[.)]\s+\S/;
+const CM_CIT_RE = /^(\s*>\s?)/;
+const CM_SEP_RE = /^\s*(?:-{3,}|_{3,}|\*(?:\s*\*){2,}|—{2,})\s*$/;
+const CM_BOX_RE = /^\s*(dica|macete|pegadinha|aten[çc][ãa]o|cuidado|importante|fundamento|fundamenta[çc][ãa]o|base legal|conclus[ãa]o|em resumo|resumo|observa[çc][ãa]o|obs\.?)\s*[:：–-]/i;
+const CM_VER_RE = /\s[-–—]\s*(CORRETAS?|CORRETOS?|CERTAS?|CERTOS?|ERRADAS?|ERRADOS?|INCORRETAS?|INCORRETOS?|FALSAS?|FALSOS?|VERDADEIRAS?|VERDADEIROS?)\b\s*[-–—:.]?\s*/i;
+const CM_NEG_RE = /\*\*([^*\n]{1,300}?)\*\*/g;
+function cmTipoBox(rot) {
+  const r = String(rot || "").toLowerCase();
+  if (/^(dica|macete)/.test(r)) return "ok";
+  if (/^(pegadinha|aten|cuidado|importante)/.test(r)) return "atencao";
+  if (/^(fundament|base)/.test(r)) return "info";
+  if (/^(conclus|em resumo|resumo)/.test(r)) return "acao";
+  return "nota";
+}
+/* as linhas do comentário, cada uma com o seu papel */
+function cmClassificar(txt, opc) {
+  const s = String(txt || "");
+  const o = opc || {};
+  const letras = o.letras || [];
+  const ls = fmtLinhas(s);
+  let naoVazias = 0;
+  const out = ls.map((l) => {
+    const tx = s.slice(l.ini, l.fim);
+    const r = { ini: l.ini, fim: l.fim, nl: l.nl, tipo: "txt" };
+    if (!tx.trim()) { r.tipo = "vazio"; return r; }
+    naoVazias++;
+    let m;
+    if (naoVazias <= 2 && CM_GAB_RE.test(tx)) r.tipo = "gab";
+    else if (CM_SEP_RE.test(tx)) r.tipo = "sep";
+    else if (letras.length && (m = CM_ALT_RE.exec(tx)) && letras.indexOf(String(m[1] || m[2]).toUpperCase()) >= 0) {
+      r.tipo = "alt"; r.letra = String(m[1] || m[2]).toUpperCase();
+    }
+    else if (CM_CIT_RE.test(tx)) r.tipo = "cit";
+    else if (CM_LI_RE.test(tx) && !/^\s*\*\*/.test(tx)) r.tipo = "li";
+    else if (CM_NUM_RE.test(tx)) r.tipo = "num";
+    else if (CM_BOX_RE.test(tx)) r.tipo = "box";
+    return r;
+  });
+  /* uma linha só com "a)" não faz uma lista de alternativas: são precisas duas */
+  if (out.filter((r) => r.tipo === "alt").length < 2) out.forEach((r) => { if (r.tipo === "alt") r.tipo = "txt"; });
+  return out;
+}
+/* há o que desenhar em blocos? */
+function cmTemEstrutura(txt, opc) {
+  const s = String(txt || "");
+  if (!s.trim()) return false;
+  if (/\*\*[^*\n]+\*\*/.test(s)) return true;
+  const ls = cmClassificar(s, opc);
+  if (ls.some((r) => r.tipo !== "txt" && r.tipo !== "vazio")) return true;
+  /* dois parágrafos ou mais (separados por linha em branco) já pedem espaço entre eles */
+  let pars = 0, dentro = false;
+  ls.forEach((r) => { if (r.tipo === "txt") { if (!dentro) pars++; dentro = true; } else dentro = false; });
+  return pars >= 2;
+}
+/* monta o comentário em "caixa". opc: { letras, gabarito, resp, emitir(a, b, pai), rotSua } */
+function cmMontar(caixa, txt, opc) {
+  const s = String(txt || "");
+  const o = opc || {};
+  const emitir = o.emitir || ((a, b, pai) => { if (b > a) pai.append(document.createTextNode(s.slice(a, b))); });
+  const gab = String(o.gabarito || "").toUpperCase();
+  const resp = String(o.resp || "").toUpperCase();
+  const el = (tag, cls) => { const e = document.createElement(tag); if (cls) e.className = cls; return e; };
+  const oculto = (pai, a, b) => { if (b > a) fmtOculto(pai, s, a, b, emitir); };
+  const fmt = (pai, a, b) => { if (b > a) fmtLinhaInline(pai, s, a, b, emitir); };
+  /* negrito "**...**" (os asteriscos ficam escondidos), e dentro dele/fora dele expoente e fórmula */
+  const inline = (pai, a, b) => {
+    if (b <= a) return;
+    const trecho = s.slice(a, b);
+    let m, pos = a;
+    CM_NEG_RE.lastIndex = 0;
+    while ((m = CM_NEG_RE.exec(trecho))) {
+      const ini = a + m.index, fim = ini + m[0].length;
+      fmt(pai, pos, ini);
+      oculto(pai, ini, ini + 2);
+      const st = el("strong", "qs-cm-b");
+      fmt(st, ini + 2, fim - 2);
+      pai.append(st);
+      oculto(pai, fim - 2, fim);
+      pos = fim;
+    }
+    fmt(pai, pos, b);
+  };
+  /* as linhas de um bloco, com as quebras internas visíveis (white-space: pre-line) */
+  const linhas = (pai, grupo, primeiro) => {
+    grupo.forEach((r, k) => {
+      if (k === 0 && primeiro) primeiro(pai, r); else inline(pai, r.ini, r.fim);
+      if (k < grupo.length - 1 && r.nl) inline(pai, r.fim, r.fim + 1);
+    });
+  };
+  const ls = cmClassificar(s, o);
+  const fimDe = (r) => r.fim + (r.nl ? 1 : 0);
+  let alvo = caixa;
+  let i = 0;
+  while (i < ls.length) {
+    const r = ls[i];
+    if (r.tipo === "vazio") { oculto(alvo, r.ini, fimDe(r)); i++; continue; }
+    if (r.tipo === "gab") {
+      alvo = caixa;
+      const d = el("div", "qs-cm-gab");
+      const tx = s.slice(r.ini, r.fim);
+      const dois = tx.indexOf(":") >= 0 ? tx.indexOf(":") : tx.indexOf("：");
+      const rot = el("span", "qs-cm-gab-r");
+      inline(rot, r.ini, r.ini + dois + 1);
+      const v = el("strong", "qs-cm-gab-v");
+      inline(v, r.ini + dois + 1, r.fim);
+      d.append(rot, v);
+      caixa.append(d);
+      if (r.nl) oculto(caixa, r.fim, r.fim + 1);
+      i++; continue;
+    }
+    if (r.tipo === "sep") {
+      const d = el("div", "qs-cm-sep");
+      oculto(d, r.ini, fimDe(r));
+      alvo.append(d);
+      i++; continue;
+    }
+    if (r.tipo === "alt") {
+      const sec = el("div", "qs-cm-alt " + (gab && r.letra === gab ? "qs-cm-alt-ok" : "qs-cm-alt-nao"));
+      const sua = !!(resp && r.letra === resp && r.letra !== gab);
+      if (sua) sec.className += " qs-cm-alt-sua";
+      sec.setAttribute("data-letra", r.letra);
+      caixa.append(sec);
+      alvo = sec;
+      /* a primeira linha: "a)" vira a letra num círculo, o texto da alternativa (até o veredito) ganha a cor, e o
+       * veredito vira um selo */
+      let j = i + 1;
+      while (j < ls.length && ls[j].tipo === "txt") j++;
+      const p = el("p", "qs-cm-p qs-cm-alt-p1");
+      /* "sua resposta" vem do CSS (::before com attr), e não do texto: o textContent continua sendo o comentário */
+      if (sua) p.setAttribute("data-sua", o.rotSua || "");
+      linhas(p, ls.slice(i, j), (pai, r1) => {
+        const tx = s.slice(r1.ini, r1.fim);
+        const mm = /^\s*(?:(?:alternativa|letra|item)\s+)?\(?[A-Ea-e]\s*\)\s*|^\s*(?:alternativa|letra)\s+[A-Ea-e]\s*[:\-–—.]\s*/i.exec(tx);
+        const fimL = r1.ini + (mm ? mm[0].length : 0);
+        /* no círculo só a letra: "(", ")", "alternativa" e os espaços em volta ficam escondidos */
+        const posL = mm ? r1.ini + mm[0].search(/[A-Ea-e]\s*[)\]:\-–—.]?\s*$/) : -1;
+        if (posL >= r1.ini) {
+          oculto(pai, r1.ini, posL);
+          const l = el("span", "qs-cm-alt-l");
+          emitir(posL, posL + 1, l);
+          pai.append(l);
+          oculto(pai, posL + 1, fimL);
+        }
+        const resto = s.slice(fimL, r1.fim);
+        const v = CM_VER_RE.exec(resto);
+        if (v) {
+          const t1 = el("span", "qs-cm-alt-t");
+          inline(t1, fimL, fimL + v.index);
+          const vIni = fimL + v.index, vFim = vIni + v[0].length;
+          const ver = el("span", "qs-cm-ver " + (/^(CORRET|CERT|VERDADEIR)/i.test(v[1]) ? "qs-cm-ver-ok" : "qs-cm-ver-nao"));
+          /* no selo só a palavra: os traços " - " em volta ficam escondidos (a margem do selo faz o respiro) */
+          const wIni = vIni + v[0].indexOf(v[1]), wFim = wIni + v[1].length;
+          pai.append(t1);
+          oculto(pai, vIni, wIni);
+          inline(ver, wIni, wFim);
+          pai.append(ver);
+          oculto(pai, wFim, vFim);
+          inline(pai, vFim, r1.fim);
+        } else {
+          inline(pai, fimL, r1.fim);
+        }
+      });
+      sec.append(p);
+      if (ls[j - 1].nl) oculto(sec, ls[j - 1].fim, ls[j - 1].fim + 1);
+      i = j; continue;
+    }
+    if (r.tipo === "li" || r.tipo === "num") {
+      const ul = el(r.tipo === "num" ? "ol" : "ul", "qs-cm-lista" + (r.tipo === "num" ? " qs-cm-lista-num" : ""));
+      let j = i;
+      while (j < ls.length && ls[j].tipo === r.tipo) {
+        const rj = ls[j];
+        const li = el("li", "");
+        if (r.tipo === "li") {
+          const m = CM_LI_RE.exec(s.slice(rj.ini, rj.fim));
+          const fimM = rj.ini + m[1].length + m[2].length + 1;
+          oculto(li, rj.ini, fimM);
+          inline(li, fimM, rj.fim);
+        } else inline(li, rj.ini, rj.fim);
+        if (rj.nl) oculto(li, rj.fim, rj.fim + 1);
+        ul.append(li);
+        j++;
+      }
+      alvo.append(ul);
+      i = j; continue;
+    }
+    if (r.tipo === "cit") {
+      const bq = el("blockquote", "qs-cm-cit");
+      let j = i;
+      while (j < ls.length && ls[j].tipo === "cit") j++;
+      const grupo = ls.slice(i, j);
+      grupo.forEach((rj, k) => {
+        const m = CM_CIT_RE.exec(s.slice(rj.ini, rj.fim));
+        oculto(bq, rj.ini, rj.ini + m[1].length);
+        inline(bq, rj.ini + m[1].length, rj.fim);
+        if (rj.nl) (k < grupo.length - 1 ? inline : oculto)(bq, rj.fim, rj.fim + 1);
+      });
+      alvo.append(bq);
+      i = j; continue;
+    }
+    /* parágrafo comum ou caixa ("Dica:", "Pegadinha:"): vai até a linha em branco ou o próximo bloco de outro tipo */
+    let j = i + 1;
+    while (j < ls.length && ls[j].tipo === "txt") j++;
+    const grupo = ls.slice(i, j);
+    if (r.tipo === "box") {
+      /* a dica e a conclusão falam da questão inteira, não da última alternativa: saem do bloco dela */
+      alvo = caixa;
+      const m = CM_BOX_RE.exec(s.slice(r.ini, r.fim));
+      const bx = el("div", "qs-cm-box qs-cm-box-" + cmTipoBox(m[1]));
+      linhas(bx, grupo, (pai, r1) => {
+        const rot = el("span", "qs-cm-rot");
+        inline(rot, r1.ini, r1.ini + m[0].length);
+        pai.append(rot);
+        inline(pai, r1.ini + m[0].length, r1.fim);
+      });
+      alvo.append(bx);
+    } else {
+      /* a assertiva repetida entre aspas, sozinha no parágrafo ("No modelo relacional, ..."), fica em destaque */
+      const tx = s.slice(r.ini, grupo[grupo.length - 1].fim).trim();
+      const ehEnun = /^["“].{12,}["”][.]?$/.test(tx);
+      const p = el("p", "qs-cm-p" + (ehEnun ? " qs-cm-enun" : ""));
+      linhas(p, grupo);
+      alvo.append(p);
+    }
+    const ult = grupo[grupo.length - 1];
+    if (ult.nl) oculto(alvo, ult.fim, ult.fim + 1);
+    i = j;
+  }
+  return caixa;
+}
+
 function grPintar(caixa, qid, texto) {
   if (!caixa) return;
   caixa.textContent = "";
