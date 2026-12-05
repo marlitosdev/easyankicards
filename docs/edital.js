@@ -344,10 +344,18 @@ function edAplicarEscolhas(disciplinas, cfg, achados, blocos) {
 function edOptativas(r) { return (r && r.optativas) || []; }
 /* os grupos em que o aluno ainda não escolheu: o plano é provisório enquanto houver algum */
 function edEscolhasPendentes(r) { return edOptativas(r).filter((g) => !g.escolhida); }
+/* (19.256.0) a linha "#" PRINCIPAL (nome | prova | horas): nem a fase 2, nem a discursiva, nem a ficha do concurso.
+ * Quem reescreve o cabeçalho (horas, escolha das optativas) mexe só nela — antes pegava a primeira "#", e num edital
+ * sem cabeçalho a ficha era a primeira e virava "horas: 20". */
+function edLinhaPrincipal(l) {
+  if (!/^\s*#/.test(String(l || ""))) return false;
+  const p0 = String(l).replace(/^\s*#\s*/, "").split("|")[0].trim();
+  return !ED_FASE2_RE.test(p0) && !/^(?:discursiva|ficha)$/i.test(p0);
+}
 /* Reescreve SÓ o cabeçalho: grupo + disciplina escolhida ("" tira a escolha). Devolve o texto novo. */
 function edDefinirEscolha(raw, grupo, disciplina) {
   const L = String(raw || "").split(/\r?\n/);
-  const i = L.findIndex((l) => /^\s*#/.test(l) && !ED_FASE2_RE.test(l.replace(/^\s*#\s*/, "").split("|")[0].trim()));
+  const i = L.findIndex(edLinhaPrincipal);
   const partes = i >= 0 ? L[i].replace(/^\s*#\s*/, "").split("|").map((x) => x.trim()).filter(Boolean) : [];
   let esc = {};
   const resto = partes.filter((p) => {
@@ -580,6 +588,12 @@ function lerEdital(raw) {
        * no peso das disciplinas (montarPlano) e nas regras que a tela mostra. Não é a "fase 2" (outra data). */
       if (/^discursiva$/i.test(String(partes[0] || "").trim())) {
         cfg.discursiva = edLerDiscursiva(partes.slice(1));
+        return;
+      }
+      /* (19.256.0) "# ficha | banca: … | cargo: … | vagas: … | inscricoes: AAAA-MM-DD | salario: … | taxa: … | edital: URL"
+       * — a ficha do concurso (guia-concurso.js). Não mexe no plano: só aparece no topo da bancada. */
+      if (/^ficha$/i.test(String(partes[0] || "").trim())) {
+        cfg.ficha = typeof gcLerFicha === "function" ? gcLerFicha(partes.slice(1)) : {};
         return;
       }
       const f2 = String(partes[0] || "").trim().match(ED_FASE2_RE);
@@ -3328,6 +3342,8 @@ function edParaTexto(r) {
   }
   /* (19.56.0) a discursiva volta para o texto junto com o cabeçalho, como a fase 2 */
   if (c.discursiva) L.push(edLinhaDiscursiva(c.discursiva));
+  /* (19.256.0) a ficha do concurso também volta (senão a primeira reescrita de rotina a apagaria) */
+  if (c.ficha && typeof gcLinhaFicha === "function" && typeof gcFichaVazia === "function" && !gcFichaVazia(c.ficha)) L.push(gcLinhaFicha(c.ficha));
   if (cab.length) L.push("");
 
   /* OS BLOCOS COM MÍNIMO TAMBÉM TÊM DE VOLTAR.
@@ -3646,12 +3662,12 @@ function edConsertarColagem(txt) {
     L = L.map((l) => { if (/^\s*[*•]\s+\S[^\n]*::/.test(l)) { out.topicos++; return l.replace(/^\s*[*•]\s+/, "+ "); } return l; });
     L = L.filter((l, i) => l.trim() || !(/^\s*\+/.test(L[i - 1] || "") && /^\s*\+/.test(L[i + 1] || "")));
   }
-  /* o cabeçalho sem "#": a primeira linha com "| prova:"/"| horas:", a "discursiva |" e a "fase 2:" */
+  /* o cabeçalho sem "#": a primeira linha com "| prova:"/"| horas:", a "discursiva |", a "ficha |" e a "fase 2:" */
   if (!L.some((l) => /^\s*#/.test(l))) {
     let cab = false;
     L = L.map((l) => {
       if (!cab && /^[^@&+\s][^\n]*\|\s*(?:prova|previsto|horas)\s*:/i.test(l)) { cab = true; out.cabecalho++; return "# " + l.trim(); }
-      if (/^\s*(?:discursiva\s*\||fase\s*2\s*:)/i.test(l)) { out.cabecalho++; return "# " + l.trim(); }
+      if (/^\s*(?:discursiva\s*\||ficha\s*\||fase\s*2\s*:)/i.test(l)) { out.cabecalho++; return "# " + l.trim(); }
       return l;
     });
   }

@@ -5416,7 +5416,8 @@ function edMudarHoras(h) {
   /* a data PREVISTA e a ESCOLHA das optativas moram nesta linha e não podem sumir ao mudar as horas */
   if (r.cfg.previsto) cab.push("previsto: " + r.cfg.previsto);
   if (typeof edEscolhasTexto === "function" && edEscolhasTexto(r.cfg.escolhas)) cab.push("escolhas: " + edEscolhasTexto(r.cfg.escolhas));
-  const i = L.findIndex((l) => /^\s*#/.test(l));
+  /* (19.256.0) só a linha principal: a ficha, a discursiva e a fase 2 ficam como estão */
+  const i = L.findIndex((l) => (typeof edLinhaPrincipal === "function" ? edLinhaPrincipal(l) : /^\s*#/.test(l)));
   if (i < 0) L.unshift("# " + cab.join(" | ")); else L[i] = "# " + cab.join(" | ");
   $("editalTexto").value = L.join("\n");
   $("edHoras").value = horas;
@@ -5984,6 +5985,8 @@ function edRender() {
   edNumeros(raw.split("\n").length);
   edSugestoes(r);
   edAchadosSelo();
+  /* (19.256.0) o guia do concurso: a ficha e a incidência das provas anteriores (guia-concurso.js) */
+  if (typeof gcPintarGuia === "function") { try { gcPintarGuia(); } catch (e) { if (typeof reg === "function") reg("ERRO", "guia do concurso", String(e && e.message || e)); } }
 
   /* config: os campos de data e horas mandam no texto, e vice-versa */
   if (r.cfg.prova && $("edProva").value !== r.cfg.prova) $("edProva").value = r.cfg.prova;

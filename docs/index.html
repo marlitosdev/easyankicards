@@ -9354,6 +9354,58 @@ dialog.ui-modal.mat-ficha-dlg[open]{display:flex;flex-direction:column;overflow-
   .mat-ficha-dlg .mat-ficha-acoes{flex-basis:auto;justify-content:flex-end}
 }
 
+/* (19.256.0) GUIA DO CONCURSO: a ficha e a incidência das provas anteriores no topo do plano do edital (guia-concurso.js) */
+.gc-guia{margin:0;padding:var(--esp-3) var(--esp-4);border:1px solid var(--borda);border-radius:var(--r-g);background:var(--panel)}
+.ed-plano>.gc-guia{grid-column:1/-1}
+.gc-cab{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--esp-2)}
+.gc-tit{margin:0;font-size:var(--fs-4);font-weight:var(--peso-f)}
+.gc-cab-acoes{display:inline-flex;flex-wrap:wrap;gap:var(--esp-2)}
+.gc-btn-ficha,.gc-btn-inc,.gc-btn-ligar{white-space:nowrap}
+.gc-btn-apagar{color:var(--sutil)}
+.gc-ficha{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:var(--esp-2) var(--esp-4);margin-top:var(--esp-3)}
+.gc-ficha-item{display:flex;flex-direction:column;gap:var(--esp-1);min-width:0}
+.gc-ficha-rot{font-size:var(--fs-1);color:var(--sutil)}
+.gc-ficha-val{font-size:var(--fs-3);font-weight:var(--peso-m);color:var(--texto);overflow-wrap:anywhere}
+.gc-ficha-link{font-size:var(--fs-3);color:var(--acao)}
+.gc-urgente .gc-ficha-val{color:var(--atencao)}
+.gc-vazio{margin:var(--esp-2) 0 0;font-size:var(--fs-2);color:var(--sutil)}
+.gc-inc{margin-top:var(--esp-4);border-top:1px solid var(--borda);padding-top:var(--esp-3)}
+.gc-inc-tit{font-weight:var(--peso-f);font-size:var(--fs-3)}
+.gc-inc-sub{margin:var(--esp-1) 0 var(--esp-2);font-size:var(--fs-2);color:var(--sutil)}
+.gc-inc-lista{display:flex;flex-direction:column;gap:var(--esp-2)}
+.gc-inc-lin{display:grid;grid-template-columns:minmax(120px,200px) 1fr 52px;grid-template-areas:"nome barras num" "det det det";align-items:center;gap:var(--esp-1) var(--esp-3)}
+.gc-inc-nome{grid-area:nome;font-size:var(--fs-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gc-inc-barras{grid-area:barras;display:flex;flex-direction:column;gap:var(--esp-1)}
+.gc-inc-barra{display:block;height:8px;border-radius:var(--r-pilula);background:var(--info)}
+.gc-inc-barra-tempo{display:block;height:4px;border-radius:var(--r-pilula);background:color-mix(in srgb,var(--sutil) 70%,transparent)}
+.gc-inc-num{grid-area:num;text-align:right;font-size:var(--fs-2);font-weight:var(--peso-m);font-variant-numeric:tabular-nums}
+.gc-inc-det{grid-area:det;font-size:var(--fs-1);color:var(--sutil)}
+.gc-alerta .gc-inc-nome{color:var(--atencao);font-weight:var(--peso-m)}
+.gc-inc-mais{margin-top:var(--esp-2)}
+.gc-inc-alertas{margin:var(--esp-3) 0 0;padding-left:var(--esp-4);color:var(--atencao);font-size:var(--fs-2)}
+.gc-inc-fora{margin:var(--esp-2) 0 0;font-size:var(--fs-2);color:var(--sutil)}
+.gc-inc-acoes{display:flex;flex-wrap:wrap;gap:var(--esp-2);margin-top:var(--esp-3)}
+dialog.ui-modal.gc-dlg{max-width:560px}
+.gc-dlg-ok,.gc-dlg-sair{min-width:96px}
+.gc-ficha-form{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:var(--esp-2) var(--esp-3);margin:var(--esp-2) 0}
+.gc-campo{display:flex;flex-direction:column;gap:var(--esp-1);font-size:var(--fs-2)}
+.gc-campo-rot{color:var(--sutil)}
+.gc-campo-inp{padding:var(--esp-2);border:1px solid var(--borda);border-radius:var(--r-m);background:var(--campo);color:var(--texto);font-size:var(--fs-3)}
+.gc-ia{margin-top:var(--esp-2);font-size:var(--fs-2)}
+.gc-ia>summary{cursor:pointer;color:var(--acao)}
+.gc-ia-copiar{margin:var(--esp-2) 0}
+.gc-ia-colar,.gc-inc-colar{width:100%;box-sizing:border-box;padding:var(--esp-2);border:1px solid var(--borda);border-radius:var(--r-m);background:var(--campo);color:var(--texto);font-size:var(--fs-2)}
+.gc-ia-eco,.gc-inc-eco{margin:var(--esp-1) 0 0}
+.gc-inc-arq-rot{display:inline-flex;align-items:center;gap:var(--esp-2);margin:var(--esp-2) 0;cursor:pointer}
+.gc-inc-arq{max-width:220px;font-size:var(--fs-1)}
+.gc-ligar-lista{display:flex;flex-direction:column;gap:var(--esp-1)}
+.gc-ligar-lin{display:grid;grid-template-columns:1fr minmax(140px,220px);gap:var(--esp-2);align-items:center;font-size:var(--fs-2)}
+.gc-ligar-nome{min-width:0;overflow-wrap:anywhere}
+.gc-ligar-sel{padding:var(--esp-1);border:1px solid var(--borda);border-radius:var(--r-m);background:var(--campo);color:var(--texto);font-size:var(--fs-2)}
+@media (max-width:600px){
+  .gc-inc-lin{grid-template-columns:1fr 46px;grid-template-areas:"nome num" "barras barras" "det det"}
+  .gc-ligar-lin{grid-template-columns:1fr}
+}
 /* =====================================================================
  * (19.93.0) A ABA EDITAL LEGÍVEL — fase 1: a escala de letra e o tamanho dos botões
  * Medido com o ISS: 62% do texto tinha 11,5 px ou menos, em 11 tamanhos diferentes (9 a 16 px), e 67 dos 149
@@ -9415,7 +9467,7 @@ dialog.ui-modal.mat-ficha-dlg[open]{display:flex;flex-direction:column;overflow-
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.255.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.256.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>
@@ -9938,6 +9990,9 @@ dialog.ui-modal.mat-ficha-dlg[open]{display:flex;flex-direction:column;overflow-
   <!-- (19.95.0) PLANO: a bancada e o plano de estudo. Lado a lado só quando cabem os dois (uma coluna de 89 px era o que
        sobrava ao "Plano de estudo" numa janela de 800 px, com a página rolando para o lado). -->
   <div class="ed-plano" id="edPlano" role="tabpanel" aria-labelledby="btnEdAbaPlano">
+    <!-- (19.256.0) GUIA DO CONCURSO: a ficha (banca, cargo, vagas, inscrições, salário, taxa, edital) e o que a banca
+         mais cobrou nas provas anteriores ao lado do seu tempo de estudo. Pintado por gcPintarGuia (guia-concurso.js). -->
+    <section id="edGuia" class="gc-guia" hidden aria-live="polite"></section>
     <div class="grupo" id="painelEdital">
       <div class="bancada-cab">
         <h2 class="bancada-nome" data-i18n="ed_bancada"></h2>
@@ -10422,6 +10477,12 @@ dialog.ui-modal.mat-ficha-dlg[open]{display:flex;flex-direction:column;overflow-
   <div class="dlg-rodape">
     <button class="btn btn-cinza" id="btnResIAFechar" data-i18n="help_close"></button>
   </div>
+</dialog>
+<!-- (19.256.0) uma janela só para o guia do concurso: ficha, importar a incidência e ligar as matérias (guia-concurso.js) -->
+<dialog id="dlgGuia" class="ui-modal gc-dlg" aria-labelledby="gcDlgTit">
+  <h3 id="gcDlgTit"></h3>
+  <div id="gcDlgCorpo"></div>
+  <div class="dlg-rodape" id="gcDlgRodape"></div>
 </dialog>
 <dialog id="dlgRegistro" class="ui-modal reg-dlg">
   <!-- (19.254.0) TOPO E RODAPÉ FIXOS, UMA ROLAGEM SÓ: o título fica em cima, o "salvar" (com o resumo do que vai ser
@@ -15305,6 +15366,7 @@ window.__sqlPromise = initSqlJs({
 <script src="fora-da-agenda.js"></script>
 <script src="edital-hub.js"></script>
 <script src="edital-ui.js"></script>
+<script src="guia-concurso.js"></script>
 <script src="leis-edital.js"></script>
 <script src="edital-pontua.js"></script>
 <script src="discursivas.js"></script>
