@@ -2793,6 +2793,7 @@ function regDifPintar(item) {
   let prox = null;
   try { prox = edIntervaloRevisao(regNRevDepois(), regDif || edNivelDoFator(item && item.fator)); } catch (e) { prox = null; }
   if (eco) eco.textContent = regComoFoiEfeito(atual, regDif, med, prox);
+  if (typeof regRodapePintar === "function") regRodapePintar();
 }
 
 /* O EFEITO DE CADA RESPOSTA DO "COMO FOI?", escrito: sem ele a pessoa escolhe sem saber o que muda. "atual" é a avaliação
@@ -2945,6 +2946,9 @@ function regPintarFormas() {
  * ainda pendente; revisão só ramo já estudado e não revisado. Os minutos sugeridos acompanham a escolha (soma do
  * tempo dos ramos; metade na revisão) e o tempo gravado é repartido entre os ramos pelo peso. */
 let regRamosSel = new Set();
+/* (19.254.0) quantos ramos ficam à vista antes do "+ N ramos", e se a pessoa abriu a lista inteira (vale até fechar a janela) */
+const REG_RAMOS_VISIVEIS = 8;
+let regRamosVerTodos = false;
 /* (v18.55.0) "JÁ ESTUDEI ANTES, SEM REGISTRAR". O relato: "estava como revisão e ficou escura a opção… eu já havia estudado
  * antes mas não tinha feito o registro. O aplicativo não me avisou que os tópicos ainda não haviam sido estudados e esse
  * era o motivo." Na revisão, o ramo que ainda não consta como estudado pode ser marcado: entra aqui, e ao confirmar ganha a
@@ -2984,6 +2988,21 @@ function regRamosPintar(i, refazerMinutos) {
   $("regRamosRot").textContent = t(regTipo === "revisado" ? "ed_reg_ramos_revisao" : "ed_reg_ramos_estudo");
   const cx = $("regRamos");
   cx.innerHTML = "";
+  /* (19.254.0) UMA ROLAGEM SÓ. A lista tinha altura máxima e barra própria dentro da janela que também rola. Agora, com
+   * muitos ramos, ficam à vista os marcados e os primeiros (até REG_RAMOS_VISIVEIS); o resto, a um toque. Os escondidos
+   * continuam na lista (hidden), então "Todos" e as contas valem para todos. */
+  const recolher = !regRamosVerTodos && rs.length > REG_RAMOS_VISIVEIS + 2;
+  const visiveis = new Set();
+  if (recolher) {
+    rs.forEach((r) => { if (regRamosElegivel(r) && regRamosSel.has(r.id)) visiveis.add(r.id); });
+    rs.forEach((r) => { if (visiveis.size < REG_RAMOS_VISIVEIS) visiveis.add(r.id); });
+  }
+  const bMais = $("btnRegRamosMais");
+  if (bMais) {
+    bMais.hidden = rs.length <= REG_RAMOS_VISIVEIS + 2;
+    bMais.textContent = regRamosVerTodos ? t("ed_reg_ramos_recolher") : t("ed_reg_ramos_mais", { n: rs.length - visiveis.size });
+    bMais.setAttribute("aria-expanded", regRamosVerTodos ? "true" : "false");
+  }
   rs.forEach((r) => {
     const el = regRamosElegivel(r);
     const antes = regRamoAntesSemRegistro(r);
@@ -3011,6 +3030,7 @@ function regRamosPintar(i, refazerMinutos) {
     lin.title = r.nome + " — " + t("ed_ramo_" + (r.pulado ? "pulado" : r.venceu ? "venceu" : r.revisado ? "revisado" : r.feito ? "feito" : "pend"))
       + " — " + t("ed_ramo_peso", { p: r.peso || 3 }) + (el ? " — ≈ " + horasTexto(r.minutos) : "") + (r.nota ? " — " + r.nota : "");
     lin.append(ck, nm, st);
+    if (recolher && !visiveis.has(r.id)) lin.hidden = true;
     cx.append(lin);
   });
   const n = regRamosSel.size, min = regRamosMinutos(i);
@@ -3181,6 +3201,7 @@ function regPintarBotoes() {
   if (br) br.setAttribute("aria-pressed", regTipo === "revisado" ? "true" : "false");
   const pq = $("regTipoPorque");
   if (pq) pq.textContent = regTipoPorqueTexto(regTipoSugerido, regTipo);
+  regRodapePintar();
 }
 
 /* =====================================================================
@@ -3269,6 +3290,7 @@ function abrirRegistro(i, opc) {
   regTipo = regTipoSugerido.tipo;
   regJaEstudei = new Set();
   regAdiantar = new Set();
+  regRamosVerTodos = false;
   regFormas = regTipo === "revisado" ? ["revisao"] : ["leitura"];
   regHumor = "media";
   regDif = "";
@@ -3319,6 +3341,9 @@ function abrirRegistro(i, opc) {
     regRamosSel = new Set([rEsc.id]);
     regRamosPintar(i, true);
   }
+  /* o miolo rola sozinho (19.254.0): cada registro novo começa do topo, não de onde o anterior parou */
+  if ($("regCorpo")) $("regCorpo").scrollTop = 0;
+  regRodapePintar();
   abrirModal("dlgRegistro");
 }
 
@@ -3404,7 +3429,6 @@ let regTempoOrigem = "";
 function regTempoDefinir(m, origem) {
   const v = Math.max(0, Math.min(600, Math.round(Number(m) || 0)));
   if ($("regMinutos")) $("regMinutos").value = v ? String(v) : "";
-  if ($("regMinSlider")) $("regMinSlider").value = String(Math.max(5, Math.min(240, v || 5)));
   regTempoOrigem = v ? (origem || "voce") : "";
   regPintarTempo();
   return v;
@@ -3428,6 +3452,27 @@ function regPintarTempo() {
     bu.hidden = !(regTempoPlanejado > 0) || regTempoPlanejado === m;
     bu.textContent = t("ed_reg_usar_plano", { p: horasTexto(regTempoPlanejado || 0) });
   }
+  regRodapePintar();
+  return txt;
+}
+
+/* (19.254.0) O RODAPÉ DIZ O QUE VAI SER GRAVADO, numa linha que acompanha cada toque: "Estudo · 45min · 3 ramos · Difícil".
+ * Com o botão de salvar sempre à vista, é a conferência final sem precisar rolar a janela de volta. */
+function regRodapeTexto() {
+  const partes = [t(regTipo === "revisado" ? "ed_reg_tipo_revisao" : "ed_reg_tipo_estudo")];
+  const m = regTempoAtual();
+  partes.push(m ? horasTexto(m) : t("ed_reg_rod_sem_tempo"));
+  const rs = (regAtual && regAtual.ramos) || [];
+  if (rs.length) partes.push(t("ed_reg_ramos_n", { n: rs.filter((r) => regRamosSel.has(r.id)).length }));
+  if (regDif) partes.push(t("ed_cf_" + regDif));
+  return partes.join(" · ");
+}
+function regRodapePintar() {
+  const el = $("regRodapeResumo");
+  if (!el) return "";
+  const txt = regAtual ? regRodapeTexto() : "";
+  el.textContent = txt;
+  el.classList && el.classList.toggle("reg-tempo-falta", !!regAtual && !regTempoAtual());
   return txt;
 }
 
@@ -5683,17 +5728,18 @@ function edIniciar() {
   $("btnDscFechar").onclick = () => $("dlgDisciplina").close();
   /* os dois campos de tempo são o MESMO valor: arrastar move o número e
    * digitar move a barra. Dois controles que discordam são um bug esperando. */
-  $("regMinSlider").addEventListener("input", () => {
-    $("regMinutos").value = $("regMinSlider").value;
-    regTempoOrigem = "voce";
-    regPintarTempo();
-  });
+  /* (19.254.0) a régua saiu: o campo, com − e + de 5 em 5 colados nele (o − nunca passa do zero, que esvazia o campo) */
   $("regMinutos").addEventListener("input", () => {
-    const v = Math.max(5, Math.min(240, Number($("regMinutos").value) || 5));
-    $("regMinSlider").value = v;
     regTempoOrigem = regTempoAtual() ? "voce" : "";
     regPintarTempo();
   });
+  if ($("btnRegMenos")) $("btnRegMenos").onclick = () => regTempoDefinir(Math.max(0, Math.ceil(regTempoAtual() / 5) * 5 - 5), "voce");
+  if ($("btnRegMais")) $("btnRegMais").onclick = () => regTempoDefinir(Math.min(600, Math.floor(regTempoAtual() / 5) * 5 + 5), "voce");
+  if ($("btnRegRamosMais")) $("btnRegRamosMais").onclick = () => {
+    regRamosVerTodos = !regRamosVerTodos;
+    if (regAtual) regRamosPintar(regAtual, false);
+    try { reg("EDITAL-PROGRESSO", "registro: lista de ramos " + (regRamosVerTodos ? "aberta inteira" : "recolhida"), (regAtual && regAtual.nome) || ""); } catch (e) {}
+  };
   if ($("btnRegUsarPlano")) $("btnRegUsarPlano").onclick = () => regTempoDefinir(regTempoPlanejado, "plano");
   $("edDias").onchange = edRender;
   /* (19.112.0) FECHAR COM ESC TAMBÉM ZERA O RETORNO: o "cancel" do navegador fechava o formulário sem passar pelo botão,

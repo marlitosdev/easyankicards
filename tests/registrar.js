@@ -204,9 +204,58 @@ async function testes() {
     ok(api.$("regMinutos").value == 70 && api.$("regMinFmt").textContent === "= 1h10 · a agenda reservou 1h30 para esta sessão", "G7c o atalho +15m soma e o texto acompanha: " + api.$("regMinFmt").textContent);
     atalhos.find((b) => b.textContent === api.t("ed_reg_zerar")).onclick();
     ok(api.$("regMinutos").value === "" && /^Quanto tempo você estudou/.test(api.$("regMinFmt").textContent), "G7d zerar esvazia o campo e o texto volta a perguntar");
-    api.$("regMinSlider").value = 120;
-    ((api.$("regMinSlider")._ouv || {}).input || []).forEach((fn) => fn());
-    ok(api.$("regMinutos").value == 120 && /^= 2h ·/.test(api.$("regMinFmt").textContent), "G7e arrastar a barra atualiza o número e o texto: " + api.$("regMinFmt").textContent);
+    /* (19.254.0) a régua saiu; − e + mexem de 5 em 5, e o − nunca passa do zero */
+    ok(!api.$("regMinSlider"), "G7e a régua do tempo saiu da janela");
+    api.$("btnRegMais").onclick(); api.$("btnRegMais").onclick();
+    ok(api.$("regMinutos").value == 10 && /^= 10min ·/.test(api.$("regMinFmt").textContent), "G7f o + soma 5 de cada vez: " + api.$("regMinutos").value);
+    api.$("regMinutos").value = 47;
+    ((api.$("regMinutos")._ouv || {}).input || []).forEach((fn) => fn());
+    api.$("btnRegMenos").onclick();
+    ok(api.$("regMinutos").value == 45, "G7g o − arredonda para o múltiplo de 5 de baixo: " + api.$("regMinutos").value);
+    api.$("btnRegMais").onclick();
+    ok(api.$("regMinutos").value == 50, "G7h o + vai ao múltiplo de 5 seguinte: " + api.$("regMinutos").value);
+    api.$("regMinutos").value = 5;
+    ((api.$("regMinutos")._ouv || {}).input || []).forEach((fn) => fn());
+    api.$("btnRegMenos").onclick(); api.$("btnRegMenos").onclick();
+    ok(api.$("regMinutos").value === "" && /^Quanto tempo você estudou/.test(api.$("regMinFmt").textContent), "G7i o − para no zero (campo vazio): " + api.$("regMinutos").value);
+  }
+
+  /* ---- G8 (19.254.0): o rodapé diz o que vai ser gravado, e a lista longa de ramos não tem rolagem própria ---- */
+  {
+    const { api } = rodar();
+    const ch = preparar(api);
+    api.edProgressoPor({});
+    api.abrirRegistro({ nome: "Lei 4.320", disciplina: "Direito Financeiro", chave: ch, minutos: 90 });
+    const rod = () => api.$("regRodapeResumo").textContent;
+    ok(rod() === "Estudo · falta o tempo" && /reg-tempo-falta/.test(api.$("regRodapeResumo").className || ""), "G8 sem tempo, o rodapé diz que falta: " + rod());
+    api.$("btnRegUsarPlano").onclick();
+    ok(rod() === "Estudo · 1h30", "G8a o rodapé acompanha o tempo: " + rod());
+    Array.from(api.$("regDificuldade").children)[0].onclick();
+    ok(rod() === "Estudo · 1h30 · Difícil", "G8b e o 'Como foi?': " + rod());
+    api.$("btnRegTipoRevisao").onclick && api.$("btnRegTipoRevisao").onclick();
+    ok(/^Revisão · /.test(rod()), "G8c e o tipo: " + rod());
+    api.$("btnRegFechar").onclick();
+    const html = require("fs").readFileSync(require("path").join(__dirname, "..", "docs", "index.html"), "utf8");
+    const i0 = html.indexOf('<dialog id="dlgRegistro"'), dlg = html.slice(i0, html.indexOf("</dialog>", i0));
+    const corpo = dlg.indexOf('id="regCorpo"'), rodape = dlg.indexOf('id="regRodapeResumo"'), salvar = dlg.indexOf('id="btnRegEstudo"');
+    ok(corpo > 0 && rodape > dlg.lastIndexOf("</details>") && salvar > rodape, "G8d o salvar e o resumo ficam fora do miolo que rola");
+    ok(!/\.reg-ramos-fila\{[^}]*max-height/.test(html) && /\.reg-corpo\{[^}]*overflow:auto/.test(html), "G8e uma rolagem só: a do miolo, não a da lista de ramos");
+    ok(!/data-i18n="ed_cf_dica"/.test(dlg) && /data-i18n-title="ed_cf_dica"/.test(dlg) && /data-i18n-title="ed_reg_forma_dica"/.test(dlg), "G8f as dicas longas viraram balão do título");
+
+    /* 14 ramos: 8 à vista (o marcado entre eles, mesmo sendo o último), o resto atrás de "+ 6 ramos" */
+    const ramos = Array.from({ length: 14 }, (_, k) => ({ id: "r" + k, nome: "Ramo " + k, minutos: 20, peso: 3, w: 1 }));
+    api.abrirRegistro({ nome: "Tópico grande", disciplina: "Direito Financeiro", chave: "direito financeiro›tópico grande", porque: "", minutos: 30, sessao: ["r13"], ramos });
+    const lins = () => api.$("regRamos").children;
+    const vis = () => lins().filter((l) => !l.hidden);
+    ok(lins().length === 14 && vis().length === 8 && vis().some((l) => /Ramo 13/.test(l.textContent)), "G8g lista longa: 8 à vista, com o marcado: " + vis().length);
+    ok(api.$("btnRegRamosMais").hidden === false && api.$("btnRegRamosMais").textContent === "+ 6 ramos", "G8h o resto a um toque: " + api.$("btnRegRamosMais").textContent);
+    api.$("btnRegRamosMais").onclick();
+    ok(vis().length === 14 && api.$("btnRegRamosMais").textContent === api.t("ed_reg_ramos_recolher"), "G8i abre a lista inteira e oferece recolher");
+    api.$("btnRegRamosTodos").onclick();
+    ok(api.$("regRodapeResumo").textContent === "Estudo · falta o tempo · 14 ramos", "G8j 'Todos' vale para todos, e o rodapé conta: " + api.$("regRodapeResumo").textContent);
+    api.$("btnRegFechar").onclick();
+    api.abrirRegistro({ nome: "Tópico grande", disciplina: "Direito Financeiro", chave: "direito financeiro›tópico grande", porque: "", minutos: 30, sessao: [], ramos });
+    ok(vis().length === 8, "G8k a janela seguinte volta recolhida");
   }
 
   /* ---- G4: o defeito relatado — questões de um tópico em revisão ---- */

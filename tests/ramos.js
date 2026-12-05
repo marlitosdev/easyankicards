@@ -3571,7 +3571,7 @@ async function testes() {
     const it = () => a.edItemDoPlano("Licitações", "Lei 14.133");
     const html = fs.readFileSync(path.join(__dirname, "..", "docs", "index.html"), "utf8");
     const i0 = html.indexOf('<dialog id="dlgRegistro"'), dlg = html.slice(i0, html.indexOf("</dialog>", i0));
-    const pos = ['id="regTipoBox"', 'id="regMinSlider"', 'id="regDificuldade"', 'id="regRamosBloco"', 'id="regFormas"', 'id="regQuestoesBloco"', 'id="regMais"'].map((x) => dlg.indexOf(x));
+    const pos = ['id="regTipoBox"', 'id="regMinutos"', 'id="regDificuldade"', 'id="regRamosBloco"', 'id="regFormas"', 'id="regQuestoesBloco"', 'id="regMais"'].map((x) => dlg.indexOf(x));
     ok(pos.every((p, k) => p > 0 && (k === 0 || p > pos[k - 1])), "S1a a ordem da janela: tipo, tempo, Como foi?, ramos, formas, questoes, Mais detalhes: " + pos);
     ok(!/id="regHumor"/.test(dlg) && /data-i18n="ed_cf_pergunta"/.test(dlg), "S1a2 'Como rendeu' saiu: so' 'Como foi?' pergunta pela sessao");
     const mais = dlg.slice(dlg.indexOf('id="regMais"'), dlg.indexOf("</details>"));

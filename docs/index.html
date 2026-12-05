@@ -7491,10 +7491,23 @@ dialog.dsc-dlg[open]{width:min(860px,96vw);max-height:92vh}
 .rt-nota{font-size:11.5px;color:var(--sutil);line-height:1.45;margin-top:8px}
 .rt-fora{font-size:11px;line-height:1.45;margin-top:7px;padding:7px 9px;border-radius:8px;
   background:rgba(245,158,11,.14);border:1px solid rgba(245,158,11,.4)}
-.reg-tempo{display:flex;align-items:center;gap:10px;margin-top:6px}
-.reg-tempo input[type=range]{flex:1}
-.reg-tempo input[type=number]{width:80px;padding:7px 9px;border-radius:8px;
-  border:1px solid var(--borda);background:var(--campo);color:var(--texto);font-size:13px}
+.reg-tempo{display:flex;align-items:center;flex-wrap:wrap;gap:var(--esp-2);margin-top:var(--esp-2)}
+.reg-tempo .reg-atalhos{margin-top:0}
+.reg-tempo input[type=number]{width:64px;padding:var(--esp-2);text-align:center;margin:0;
+  border:0;border-left:1px solid var(--borda);border-right:1px solid var(--borda);background:var(--campo);color:var(--texto);font-size:var(--fs-3)}
+/* (19.254.0) − [campo] + : um bloco só (a borda e o canto são do bloco; os botões e o campo ficam colados por dentro) */
+.reg-passo{display:inline-flex;align-items:stretch;border:1px solid var(--borda);border-radius:var(--r-m);overflow:hidden}
+.reg-passo-btn{all:unset;cursor:pointer;min-width:32px;text-align:center;font-size:var(--fs-4);font-weight:var(--peso-f);
+  color:var(--texto);background:var(--campo)}
+.reg-passo-btn:hover{background:color-mix(in srgb,var(--acao) 14%,var(--campo))}
+.reg-passo-btn:focus-visible{outline:2px solid var(--acao);outline-offset:1px}
+/* (19.254.0) TOPO E RODAPÉ FIXOS: a janela vira coluna; só o miolo rola, e o "salvar" fica sempre à vista */
+dialog.ui-modal.reg-dlg[open]{display:flex;flex-direction:column;max-height:94dvh}
+.reg-dlg>h3{flex:0 0 auto;margin-bottom:var(--esp-2)}
+.reg-corpo{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;padding-right:var(--esp-1)}
+.reg-dlg>.reg-rodape{flex:0 0 auto;align-items:center;justify-content:flex-end;margin-top:var(--esp-2)}
+.reg-rodape-resumo{flex:1 1 100%;margin:0;font-size:var(--fs-2);color:var(--sutil);text-align:left;font-variant-numeric:tabular-nums}
+.reg-ramos-mais{color:var(--acao);border-style:dashed}
 .reg-humor{all:unset;cursor:pointer;padding:6px 13px;border-radius:8px;font-size:11.5px;
   font-weight:600;border:1px solid var(--borda);color:var(--sutil);background:var(--campo)}
 /* O ACESO PRECISA DE UM ESTILO QUE VALHA PARA QUALQUER VARIANTE.
@@ -7543,7 +7556,7 @@ dialog.dsc-dlg[open]{width:min(860px,96vw);max-height:92vh}
 .reg-lin-col{font-size:12.5px}
 .reg-formas{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
 .reg-ramos{display:contents}
-.reg-ramos-fila{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;max-height:34vh;overflow:auto}
+.reg-ramos-fila{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .reg-ramos-cab{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}
 .reg-sec{font-weight:700}
 #regDifEco{font-size:12px}
@@ -9369,7 +9382,7 @@ dialog.ui-modal.mat-ficha-dlg[open]{display:flex;flex-direction:column;overflow-
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.253.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.254.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>
@@ -10377,8 +10390,12 @@ dialog.ui-modal.mat-ficha-dlg[open]{display:flex;flex-direction:column;overflow-
     <button class="btn btn-cinza" id="btnResIAFechar" data-i18n="help_close"></button>
   </div>
 </dialog>
-<dialog id="dlgRegistro" class="ui-modal">
+<dialog id="dlgRegistro" class="ui-modal reg-dlg">
+  <!-- (19.254.0) TOPO E RODAPÉ FIXOS, UMA ROLAGEM SÓ: o título fica em cima, o "salvar" (com o resumo do que vai ser
+       gravado) fica sempre à vista embaixo, e só o miolo (.reg-corpo) rola. Antes eram duas barras — a da janela e a
+       da lista de ramos — e o botão de gravar só aparecia depois de rolar tudo. -->
   <h3 data-i18n="ed_reg_tit"></h3>
+  <div class="reg-corpo" id="regCorpo">
   <div class="reg-topico"><b id="regTitulo"></b><div class="nota" id="regSub"></div></div>
   <!-- S1: DOIS NÍVEIS. À vista só o que muda o plano ou o diário: tipo, tempo, "Como foi?", ramos, formas e
        questões. O resto (onde parou, anotação, outros editais, a preferência dos ramos) fica em "Mais detalhes". -->
@@ -10391,22 +10408,25 @@ dialog.ui-modal.mat-ficha-dlg[open]{display:flex;flex-direction:column;overflow-
     </span>
     <span class="nota reg-tipo-porque" id="regTipoPorque"></span>
   </div>
-  <div class="reg-lin-col"><span class="reg-sec" data-i18n="ed_reg_min"></span>
+  <!-- (19.254.0) O TEMPO NUMA LINHA: − [campo] + ao lado de "usar o sugerido" e dos atalhos. A régua saiu: arrastar até
+       45 exigia pontaria, e com o campo vazio ela parava no mínimo, parecendo "5 minutos". Os atalhos SOMAM ao valor atual. -->
+  <div class="reg-lin-col" id="regTempoBloco"><span class="reg-sec" data-i18n="ed_reg_min"></span>
     <div class="reg-tempo">
-      <input type="range" id="regMinSlider" min="5" max="240" step="5" value="60">
-      <input type="number" id="regMinutos" min="1" max="600" step="5">
+      <span class="reg-passo">
+        <button type="button" class="reg-passo-btn" id="btnRegMenos" aria-label="−5 min" data-i18n-title="ed_reg_menos_tip">−</button>
+        <input type="number" id="regMinutos" min="1" max="600" step="5" inputmode="numeric" placeholder="min" data-i18n-title="ed_reg_min">
+        <button type="button" class="reg-passo-btn" id="btnRegMais" aria-label="+5 min" data-i18n-title="ed_reg_mais_tip">+</button>
+      </span>
+      <!-- (v18.58.0) o planejado não entra sozinho no campo: fica a um toque -->
+      <button type="button" class="reg-atalho reg-usar-plano" id="btnRegUsarPlano" hidden title="Põe no campo o tempo que a agenda planejou para o que você marcou. Use só se foi isso mesmo que você estudou."></button>
+      <span class="reg-atalhos" id="regAtalhos"></span>
     </div>
     <!-- o mesmo tempo em horas e minutos, e quanto a agenda tinha reservado para esta sessão -->
-    <p class="nota reg-tempo-fmt" id="regMinFmt" role="status" aria-live="polite"></p>
-    <!-- (v18.58.0) o planejado não entra sozinho no campo: fica a um toque -->
-    <button type="button" class="reg-atalho reg-usar-plano" id="btnRegUsarPlano" hidden title="Põe no campo o tempo que a agenda planejou para o que você marcou. Use só se foi isso mesmo que você estudou."></button>
-    <!-- Arrastar o cursor para acertar 45 minutos exige pontaria que
-         ninguém tem pressa de ter. Os atalhos SOMAM ao valor atual. -->
-    <div class="reg-atalhos" id="regAtalhos"></div></div>
+    <p class="nota reg-tempo-fmt" id="regMinFmt" role="status" aria-live="polite"></p></div>
   <!-- "COMO FOI?": UMA pergunta no lugar de "como rendeu" + "quanto domina" (as duas mexiam na MESMA alavanca, o fator
-       de prioridade). Opcional; o efeito de cada resposta aparece escrito logo abaixo. -->
-  <div class="reg-lin-col"><span class="reg-sec" data-i18n="ed_cf_pergunta"></span>
-    <span class="mat-f-dica" data-i18n="ed_cf_dica"></span>
+       de prioridade). Opcional; o efeito de cada resposta aparece escrito logo abaixo. A explicação longa mora no balão
+       do título (19.254.0): o eco abaixo dos botões já diz o que muda. -->
+  <div class="reg-lin-col"><span class="reg-sec" data-i18n="ed_cf_pergunta" data-i18n-title="ed_cf_dica"></span>
     <div class="reg-formas" id="regDificuldade"></div>
     <div class="nota dif-eco" id="regDifEco" role="status" aria-live="polite"></div></div>
   <!-- Tópico COM ramos: fichas compactas (a primeira é "Todos"), e uma linha por ramo marcado dizendo o que falta -->
@@ -10415,14 +10435,15 @@ dialog.ui-modal.mat-ficha-dlg[open]{display:flex;flex-direction:column;overflow-
     <div class="reg-ramos-fila">
       <button type="button" class="reg-ramo-todos" id="btnRegRamosTodos" aria-pressed="false" data-i18n="ed_reg_ramos_todos" data-i18n-title="ed_reg_ramos_todos_tip"></button>
       <div class="reg-ramos" id="regRamos"></div>
+      <!-- (19.254.0) sem caixa com rolagem própria: com muitos ramos, os marcados e os primeiros à vista; o resto a um toque -->
+      <button type="button" class="reg-ramo-todos reg-ramos-mais" id="btnRegRamosMais" hidden></button>
     </div>
     <!-- (v18.55.0) por que há ramos "ainda não estudados" numa revisão, e o que fazer -->
     <p class="nota reg-ramos-aviso" id="regRamosAviso" hidden></p>
     <div id="regTrilha" class="reg-trilha" hidden></div>
     <p class="nota reg-exigir-efeito" id="regExigirEfeito" hidden></p>
   </div>
-  <div class="reg-lin-col"><span class="reg-sec" data-i18n="ed_reg_forma"></span>
-    <span class="mat-f-dica" data-i18n="ed_reg_forma_dica"></span>
+  <div class="reg-lin-col"><span class="reg-sec" data-i18n="ed_reg_forma" data-i18n-title="ed_reg_forma_dica"></span>
     <div class="reg-formas" id="regFormas"></div></div>
 
   <div class="reg-lin-col" id="regQuestoesBloco" hidden>
@@ -10465,9 +10486,12 @@ dialog.ui-modal.mat-ficha-dlg[open]{display:flex;flex-direction:column;overflow-
     </div>
     <div class="nota reg-exigir-lin" id="regRamosExigirLin"><label><input type="checkbox" id="regRamosExigir" data-i18n-title="ed_reg_exigir_tip"> <span data-i18n="ed_reg_exigir"></span></label> <button type="button" class="selo-ajuda" id="btnRegExigirAjuda" data-i18n-title="ed_reg_exigir_ajuda_tip" aria-label="?">?</button></div>
   </details>
-  <div class="dlg-rodape">
-    <button class="btn btn-verde" id="btnRegEstudo" data-i18n="ed_reg_estudo"></button>
+  </div>
+  <div class="dlg-rodape reg-rodape">
+    <!-- o que vai ser gravado, numa linha, atualizado a cada toque: tipo · tempo · ramos · como foi -->
+    <span class="nota reg-rodape-resumo" id="regRodapeResumo" role="status" aria-live="polite"></span>
     <button class="btn btn-cinza" id="btnRegFechar" data-i18n="help_close"></button>
+    <button class="btn btn-verde" id="btnRegEstudo" data-i18n="ed_reg_estudo"></button>
   </div>
 </dialog>
 <dialog id="dlgMatColar" class="ui-modal">
