@@ -7540,6 +7540,36 @@ dialog.ui-modal.reg-dlg[open]{display:flex;flex-direction:column;max-height:94dv
 .reg-partilha{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--esp-1) var(--esp-2);margin-top:var(--esp-1)}
 .reg-partilha-txt{margin:0;font-size:var(--fs-2);color:var(--sutil)}
 .reg-partilha-ajustar{font-size:var(--fs-2)}
+/* (19.257.0) trocar o tópico principal, a lista de questões por tópico e a marca de troca no diário */
+.reg-topico-cab{display:flex;align-items:baseline;justify-content:space-between;gap:var(--esp-2)}
+.reg-topico-cab>b{flex:1 1 auto;min-width:0}
+.reg-trocar{flex:0 0 auto;font-size:var(--fs-2)}
+.reg-troca-info{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--esp-1) var(--esp-2);margin-top:var(--esp-1)}
+.reg-troca-txt{margin:0;font-size:var(--fs-2);color:var(--atencao)}
+.reg-troca-voltar{font-size:var(--fs-2)}
+.reg-somar-limite{margin:0;font-size:var(--fs-2);color:var(--atencao)}
+.reg-ql{display:flex;flex-direction:column;gap:var(--esp-2);margin-top:var(--esp-1)}
+.reg-ql-aj{margin:0;font-size:var(--fs-2);color:var(--sutil)}
+.reg-ql-lin{display:grid;grid-template-columns:minmax(0,1fr) 64px 64px 40px;grid-template-areas:"nome f c pct" "dif dif dif dif";align-items:end;gap:var(--esp-1) var(--esp-2);
+  padding:var(--esp-2);border:1px solid var(--borda);border-radius:var(--r-m);background:var(--panel)}
+.reg-ql-nome{grid-area:nome;display:flex;flex-direction:column;min-width:0;font-size:var(--fs-2);font-weight:var(--peso-m);overflow-wrap:anywhere}
+.reg-ql-disc{margin:0;font-size:var(--fs-1);font-weight:var(--peso-n);color:var(--sutil)}
+.reg-ql-campo{display:flex;flex-direction:column;gap:var(--esp-1);font-size:var(--fs-1);color:var(--sutil)}
+.reg-ql-campo:nth-of-type(1){grid-area:f}
+.reg-ql-campo:nth-of-type(2){grid-area:c}
+.reg-ql-campo input{width:100%;box-sizing:border-box;padding:var(--esp-1) var(--esp-2);border:1px solid var(--borda);border-radius:var(--r-p);background:var(--campo);color:var(--texto);font-size:var(--fs-3)}
+.reg-ql-pct{grid-area:pct;text-align:right}
+.reg-ql-dif{grid-area:dif;display:flex;flex-wrap:wrap;gap:var(--esp-1)}
+.reg-ql-dif-btn{all:unset;cursor:pointer;padding:var(--esp-1) var(--esp-2);border-radius:var(--r-pilula);font-size:var(--fs-1);font-weight:var(--peso-m);
+  border:1px solid var(--borda);color:var(--sutil);background:var(--campo)}
+.reg-ql-dif-btn:focus-visible{outline:2px solid var(--acao);outline-offset:2px}
+.reg-ql-dif-btn.ativa{color:var(--texto);border-color:var(--acao);background:color-mix(in srgb,var(--acao) 18%,var(--campo))}
+.reg-ql-dif-btn.reg-ql-sug{border-style:dashed;color:var(--texto)}
+.reg-ql-total{margin:0;font-size:var(--fs-2);color:var(--sutil);font-variant-numeric:tabular-nums}
+.di-troca{font-size:var(--fs-1);padding:0 var(--esp-2);border-radius:var(--r-pilula);color:var(--atencao);background:color-mix(in srgb,var(--atencao) 14%,transparent)}
+@media (max-width:600px){
+  .reg-ql-lin{grid-template-columns:minmax(0,1fr) 56px 56px 36px}
+}
 .di-conj{font-size:var(--fs-1);padding:0 var(--esp-2);border-radius:var(--r-pilula);color:var(--info);background:color-mix(in srgb,var(--info) 14%,transparent)}
 .reg-humor{all:unset;cursor:pointer;padding:6px 13px;border-radius:8px;font-size:11.5px;
   font-weight:600;border:1px solid var(--borda);color:var(--sutil);background:var(--campo)}
@@ -9467,7 +9497,7 @@ dialog.ui-modal.gc-dlg{max-width:560px}
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.256.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.257.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>
@@ -10490,7 +10520,9 @@ dialog.ui-modal.gc-dlg{max-width:560px}
        da lista de ramos — e o botão de gravar só aparecia depois de rolar tudo. -->
   <h3 data-i18n="ed_reg_tit"></h3>
   <div class="reg-corpo" id="regCorpo">
-  <div class="reg-topico"><b id="regTitulo"></b><div class="nota" id="regSub"></div></div>
+  <!-- (19.257.0) «trocar» o tópico (a mesma busca do «somar»): o que já foi preenchido fica; «voltar ao sugerido» desfaz -->
+  <div class="reg-topico"><div class="reg-topico-cab"><b id="regTitulo"></b><button type="button" class="btn-link reg-trocar" id="btnRegTrocar" aria-expanded="false" data-i18n="ed_reg_trocar" data-i18n-title="ed_reg_trocar_tip"></button></div><div class="nota" id="regSub"></div>
+    <div class="reg-troca-info" id="regTrocaInfo" hidden><span class="nota reg-troca-txt" id="regTrocaTxt"></span><button type="button" class="btn-link reg-troca-voltar" id="btnRegVoltarSug" data-i18n="ed_reg_trocar_voltar"></button></div></div>
   <!-- (19.255.0) VÁRIOS TÓPICOS NUM REGISTRO: cada tópico somado vira um cartão (estudo/revisão decidido pelo app, um toque
        troca; os ramos a um toque; ✕ tira). O tempo é dito uma vez e repartido; "Como foi?" e "Como estudou" valem para todos. -->
   <div class="reg-extras" id="regExtras" hidden></div>
@@ -10532,7 +10564,7 @@ dialog.ui-modal.gc-dlg{max-width:560px}
   <!-- "COMO FOI?": UMA pergunta no lugar de "como rendeu" + "quanto domina" (as duas mexiam na MESMA alavanca, o fator
        de prioridade). Opcional; o efeito de cada resposta aparece escrito logo abaixo. A explicação longa mora no balão
        do título (19.254.0): o eco abaixo dos botões já diz o que muda. -->
-  <div class="reg-lin-col"><span class="reg-sec" data-i18n="ed_cf_pergunta" data-i18n-title="ed_cf_dica"></span>
+  <div class="reg-lin-col" id="regComoFoiBloco"><span class="reg-sec" data-i18n="ed_cf_pergunta" data-i18n-title="ed_cf_dica"></span>
     <div class="reg-formas" id="regDificuldade"></div>
     <div class="nota dif-eco" id="regDifEco" role="status" aria-live="polite"></div></div>
   <!-- Tópico COM ramos: fichas compactas (a primeira é "Todos"), e uma linha por ramo marcado dizendo o que falta -->
@@ -10569,6 +10601,8 @@ dialog.ui-modal.gc-dlg{max-width:560px}
       <span class="reg-q-pct" id="regQPctEco"></span>
     </div>
     <button type="button" class="btn-min" id="btnRegQSoPct"></button>
+    <!-- (19.257.0) mais de um tópico: uma linha por tópico (feitas, certas, %, "Como foi?"), o total e o tempo repartido -->
+    <div class="reg-ql" id="regQLista" hidden></div>
   </div>
 
   <!-- o que é útil mas raro: recolhido, lembrando se a pessoa o deixou aberto -->

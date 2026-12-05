@@ -1255,6 +1255,8 @@ function anotarDiario(i, acao, detalhe) {
                   mo: (detalhe && detalhe.mo) || undefined,
                   /* (19.255.0) registro conjunto: as linhas de uma mesma sessão com vários tópicos levam o mesmo g */
                   g: (detalhe && detalhe.g) || undefined,
+                  /* (19.257.0) TROCADO: a tela sugeriu este outro tópico (chave) e a pessoa registrou o que estudou de fato */
+                  tr: (detalhe && detalhe.tr) || undefined, trn: (detalhe && detalhe.tr && detalhe.trn) || undefined,
                   /* (19.216.0) FORA DA TRILHA: o tópico não estava na agenda desta semana (estudado pelos pontos fracos,
                    * pelo painel ou adiantando a semana seguinte). O tempo conta na meta igual; a marca é para a trilha
                    * dizer de onde ele veio. */
@@ -2527,6 +2529,14 @@ function diarioLinha(it, sub) {
     cj.title = t("ed_diario_conj_tip", { l: irmas.map((y) => y.n).join(" · ") });
     meio.append(cj);
   }
+  /* (19.257.0) registrado em outro tópico que não o sugerido: a marca diz qual era a sugestão */
+  if (x.tr) {
+    const tr = document.createElement("span");
+    tr.className = "di-troca";
+    tr.textContent = t("ed_diario_troca");
+    tr.title = t("ed_diario_troca_tip", { n: x.trn || String(x.tr).split("›").slice(1).join("›") || String(x.tr) });
+    meio.append(tr);
+  }
   /* O QUE O REGISTRO DIZ DE VERDADE.
    * A linha mostrava data, ação, tópico e disciplina — e escondia
    * justamente o que se quer saber ao reler o diário: de que jeito se
@@ -3294,6 +3304,9 @@ function abrirRegistro(i, opc) {
     });
   }
   regAtual = i;
+  /* (19.257.0) o que a tela sugeriu: é para ele que o «voltar ao sugerido» volta, e o diário diz quando houve troca */
+  regOriginal = i;
+  regDeOutroEdital = !!deOutroEdital;
   /* O TIPO (estudo × revisão) E A FORMA PADRÃO SEGUEM A SITUAÇÃO REAL — do ramo, quando aberto por um ramo. Era só
    * "já foi estudado?": a 2ª sessão no MESMO dia virava revisão, e o diário contava uma revisão que não houve. */
   const rEsc0 = opc && opc.ramo ? (i.ramos || []).find((x) => x.id === opc.ramo) : null;
@@ -3309,10 +3322,7 @@ function abrirRegistro(i, opc) {
   regDif = "";
   const minReg = i.minutosSessao || i.minutos;
   $("regTitulo").textContent = i.nome;
-  /* o subtítulo não pode dizer "revisão" quando a sugestão é continuar o estudo (estudado há menos de REV_DIAS dias) */
-  $("regSub").textContent = i.disciplina + " · " + (regTipoSugerido && regTipoSugerido.motivo === "recente"
-    ? t("ed_reg_sub_recente", { q: regTipoSugerido.dias === 0 ? t("ed_reg_hoje") : t("ed_reg_ha_dias", { n: regTipoSugerido.dias }) })
-    : edPorque(i, true));
+  $("regSub").textContent = regSubTexto(i);
   regTempoPlanejado = Math.max(0, Math.round(Number(minReg) || 0));
   regTempoDefinir(0, "");
   ["regQFeitas", "regQCertas", "regQPctCampo", "regOnde", "regObs"].forEach((id) => {
@@ -3356,8 +3366,15 @@ function abrirRegistro(i, opc) {
   }
   /* o miolo rola sozinho (19.254.0): cada registro novo começa do topo, não de onde o anterior parou */
   if ($("regCorpo")) $("regCorpo").scrollTop = 0;
+  regTrocaPintar();
   regRodapePintar();
   abrirModal("dlgRegistro");
+}
+/* o subtítulo não pode dizer "revisão" quando a sugestão é continuar o estudo (estudado há menos de REV_DIAS dias) */
+function regSubTexto(i) {
+  return i.disciplina + " · " + (regTipoSugerido && regTipoSugerido.motivo === "recente"
+    ? t("ed_reg_sub_recente", { q: regTipoSugerido.dias === 0 ? t("ed_reg_hoje") : t("ed_reg_ha_dias", { n: regTipoSugerido.dias }) })
+    : edPorque(i, true));
 }
 
 /* Os campos de questão só existem quando "questões" está marcado. */
@@ -3375,6 +3392,20 @@ function regPintarQuestoes() {
   const bl = $("regQuestoesBloco");
   if (!bl) return;
   bl.hidden = regFormas.indexOf("questoes") < 0;
+  /* (19.257.0) com mais de um tópico, as questões viram UMA LISTA (uma linha por tópico): o formulário do principal some
+   * e a linha dele escreve nos mesmos campos. Assim ninguém digita o total no principal e as do somado de novo. */
+  /* na lista, cada linha tem o seu "Como foi?" (a do principal escreve no mesmo regDif): o geral sai para não haver dois */
+  if ($("regComoFoiBloco")) $("regComoFoiBloco").hidden = regQListaAtiva();
+  if (regQListaAtiva()) {
+    regQSoPct = false;
+    if ($("regQContagem")) $("regQContagem").hidden = true;
+    if ($("regQSoPctCx")) $("regQSoPctCx").hidden = true;
+    if ($("btnRegQSoPct")) $("btnRegQSoPct").hidden = true;
+    regQListaPintar();
+    return;
+  }
+  if ($("regQLista")) { $("regQLista").hidden = true; $("regQLista").innerHTML = ""; }
+  if ($("btnRegQSoPct")) $("btnRegQSoPct").hidden = false;
   const par = $("regQSoPctCx");
   const btn = $("btnRegQSoPct");
   /* dois blocos irmãos, cada um com o seu id: esconder pelo parentNode do
@@ -3516,6 +3547,233 @@ let regExtras = [];
 let regPartilhaManual = false;
 let regPlanoCache = null;
 const REG_SOMAR_SUG = 8;
+
+/* =====================================================================
+ * (19.257.0) TROCAR O TÓPICO PRINCIPAL · QUESTÕES POR TÓPICO · "COMO FOI?" DE CADA UM
+ *
+ *  · «trocar» no cartão do tópico: a mesma busca do «somar». Troca SÓ o que depende do tópico (estudo/revisão, ramos,
+ *    o reservado na agenda, o subtítulo, os outros editais); o tempo, as formas, as questões e as notas ficam.
+ *    «↩ voltar ao sugerido» desfaz. Se o novo já estava somado, os dois trocam de lugar.
+ *  · rodada de questões do app: as questões já estão no banco com o tópico de onde vieram — a troca não as leva junto.
+ *    O tópico original entra como somado, com elas, e o app diz isso.
+ *  · com mais de um tópico e "Questões" marcada, as questões viram uma lista: uma linha por tópico (feitas, certas, %),
+ *    o total embaixo e o tempo repartido por elas. É o que impede contar em dobro.
+ *  · na lista, cada tópico tem o seu "Como foi?": sugerido pelo acerto (abaixo de 60% difícil, de 80% fácil) e trocado
+ *    num toque. Tocado = declarado; só sugerido = "sessao" (não pisa numa declaração que ainda vale).
+ *  · o diário guarda a troca (tr = a chave que a tela sugeriu): é dado para a orientação honesta.
+ * ===================================================================== */
+let regOriginal = null;
+let regDeOutroEdital = false;
+let regBuscaModo = "somar";
+const REG_MAX_DISC = 3;
+const REG_DIF_MIN_Q = 3;
+
+function regQListaAtiva() { return regFormas.indexOf("questoes") >= 0 && regExtras.length > 0; }
+/* o "Como foi?" que o acerto sugere (vazio com poucas questões: 1 de 2 não diz nada) */
+function regDifSugerida(q) {
+  if (!q || !(q.feitas >= REG_DIF_MIN_Q)) return "";
+  const p = Math.round(Math.min(q.certas || 0, q.feitas) / q.feitas * 100);
+  return p < 60 ? "alta" : p >= 80 ? "baixa" : "media";
+}
+/* põe uma contagem no formulário do principal (a de uma rodada do app volta a ser "do app") */
+function regQFormDefinir(q) {
+  regQSoPct = !!(q && q.semContagem);
+  if ($("regQFeitas")) $("regQFeitas").value = q && q.feitas ? String(q.feitas) : "";
+  if ($("regQCertas")) $("regQCertas").value = q && q.feitas ? String(Math.min(q.certas || 0, q.feitas)) : "";
+  if ($("regQPctCampo")) $("regQPctCampo").value = q && q.semContagem && q.pct != null ? String(q.pct) : "";
+  regQDoApp = q && q.app && q.feitas ? { feitas: q.feitas, certas: q.certas || 0 } : null;
+}
+function regQLerNum(v) { const n = Math.round(Number(v)); return isFinite(n) && n > 0 ? Math.min(999, n) : 0; }
+
+/* a lista de questões por tópico. As linhas não são refeitas a cada tecla (o foco cairia): cada campo atualiza a sua
+ * linha, o total e a repartição do tempo. */
+function regQListaPintar() {
+  const box = $("regQLista");
+  if (!box) return;
+  box.innerHTML = "";
+  box.hidden = false;
+  const aj = document.createElement("p");
+  aj.className = "nota reg-ql-aj";
+  aj.textContent = t("ed_reg_ql_aj");
+  box.append(aj);
+  const linhas = [{
+    nome: regAtual ? regAtual.nome : "", disc: regAtual ? regAtual.disciplina : "",
+    ler: () => regQuestoesDoFormulario(),
+    gravar: (f, c) => {
+      if ($("regQFeitas")) $("regQFeitas").value = f ? String(f) : "";
+      if ($("regQCertas")) $("regQCertas").value = f ? String(c) : "";
+      regPintarPct();
+    },
+    dif: () => regDif,
+    difDefinir: (v) => { regDif = v; if (regAtual) regDifPintar(regAtual); },
+  }].concat(regExtras.map((ex) => ({
+    nome: ex.item.nome, disc: ex.item.disciplina,
+    ler: () => ex.q,
+    gravar: (f, c) => {
+      ex.q = f ? (ex.qApp && ex.qApp.feitas === f && ex.qApp.certas === c ? { feitas: f, certas: c, app: true } : { feitas: f, certas: c }) : null;
+    },
+    dif: () => ex.dif,
+    difDefinir: (v) => { ex.dif = v; },
+  })));
+  const total = document.createElement("p");
+  total.className = "nota reg-ql-total";
+  const pintarTotal = () => {
+    let n = 0, c = 0, todos = true;
+    linhas.forEach((l) => { const q = l.ler(); if (q && q.feitas) { n += q.feitas; c += Math.min(q.certas || 0, q.feitas); } else todos = false; });
+    total.textContent = (n ? t("ed_reg_ql_total", { n, p: Math.round(c / n * 100) }) : t("ed_reg_ql_total_vazio"))
+      + t(todos ? "ed_reg_ql_rateio" : "ed_reg_ql_rateio_falta");
+  };
+  linhas.forEach((l, k) => {
+    const lin = document.createElement("div");
+    lin.className = "reg-ql-lin";
+    lin.setAttribute("data-k", String(k));
+    const nm = document.createElement("span");
+    nm.className = "reg-ql-nome";
+    nm.textContent = l.nome;
+    nm.title = l.disc + " › " + l.nome;
+    const ds = document.createElement("span");
+    ds.className = "nota reg-ql-disc";
+    ds.textContent = l.disc;
+    nm.append(ds);
+    const q0 = l.ler() || {};
+    const campo = (rot, val) => {
+      const lb = document.createElement("label");
+      lb.className = "reg-ql-campo";
+      const sp = document.createElement("span");
+      sp.textContent = t(rot);
+      const inp = document.createElement("input");
+      inp.type = "number"; inp.min = "0"; inp.max = "999"; inp.step = "1"; inp.placeholder = "0";
+      inp.value = val ? String(val) : "";
+      lb.append(sp, inp);
+      return { lb, inp };
+    };
+    const cf = campo("ed_reg_ql_feitas", q0.feitas), cc = campo("ed_reg_ql_certas", q0.feitas ? Math.min(q0.certas || 0, q0.feitas) : 0);
+    const pct = document.createElement("span");
+    pct.className = "reg-q-pct reg-ql-pct";
+    const difs = document.createElement("span");
+    difs.className = "reg-ql-dif";
+    difs.setAttribute("role", "group");
+    difs.title = t("ed_reg_ql_dif_tip");
+    const pintarLinha = () => {
+      const q = l.ler();
+      if (q && q.feitas) {
+        const p = Math.round(Math.min(q.certas || 0, q.feitas) / q.feitas * 100);
+        pct.textContent = p + "%";
+        pct.className = "reg-q-pct reg-ql-pct" + (p < 60 ? " baixo" : p < 80 ? " medio" : "");
+      } else { pct.textContent = ""; pct.className = "reg-q-pct reg-ql-pct"; }
+      difs.innerHTML = "";
+      const sug = regDifSugerida(q);
+      (typeof DIF_NIVEIS !== "undefined" ? DIF_NIVEIS : []).forEach((nv) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        const escolhido = l.dif() === nv.id, sugerido = !l.dif() && sug === nv.id;
+        b.className = "reg-ql-dif-btn dif-" + nv.id + (escolhido ? " ativa" : "") + (sugerido ? " reg-ql-sug" : "");
+        b.setAttribute("aria-pressed", escolhido ? "true" : "false");
+        b.textContent = t("ed_cf_" + nv.id);
+        b.title = sugerido ? t("ed_reg_ql_dif_sug") : t("ed_cf_" + nv.id + "_tip");
+        b.onclick = () => {
+          l.difDefinir(l.dif() === nv.id ? "" : nv.id);
+          try { reg("EDITAL-PROGRESSO", "registro: Como foi? por tópico", l.nome + " → " + (l.dif() || "(sem resposta)")); } catch (e) {}
+          pintarLinha();
+          regRodapePintar();
+        };
+        difs.append(b);
+      });
+    };
+    const aoDigitar = () => {
+      const f = regQLerNum(cf.inp.value);
+      const c = Math.min(f, regQLerNum(cc.inp.value));
+      l.gravar(f, c);
+      pintarLinha();
+      pintarTotal();
+      regPintarTempo();
+    };
+    cf.inp.addEventListener("input", aoDigitar);
+    cc.inp.addEventListener("input", aoDigitar);
+    pintarLinha();
+    lin.append(nm, cf.lb, cc.lb, pct, difs);
+    box.append(lin);
+  });
+  pintarTotal();
+  box.append(total);
+}
+
+/* o cartão do tópico: «trocar» (some no registro de outro edital) e, depois de uma troca, o que a tela sugeriu */
+function regTrocaPintar() {
+  const bt = $("btnRegTrocar");
+  if (bt) bt.hidden = !regAtual || regDeOutroEdital;
+  const box = $("regTrocaInfo");
+  if (!box) return;
+  const trocado = !!(regAtual && regOriginal && regChaveN(regAtual.chave) !== regChaveN(regOriginal.chave));
+  box.hidden = !trocado;
+  if (trocado && $("regTrocaTxt")) $("regTrocaTxt").textContent = t("ed_reg_trocar_txt", { n: regOriginal.nome });
+}
+
+/* TROCA O TÓPICO PRINCIPAL. opc.volta = o «voltar ao sugerido» (o principal de agora sai, em vez de virar somado). */
+function regTrocarPrincipal(novo, opc) {
+  opc = opc || {};
+  if (!regAtual || !novo || !novo.chave) return false;
+  if (regDeOutroEdital) { try { toastMsg(t("ed_reg_trocar_outro"), 4500); } catch (e) {} return false; }
+  const k = regChaveN(novo.chave);
+  if (k === regChaveN(regAtual.chave)) return false;
+  const velho = regAtual;
+  const qForm = regQuestoesDoFormulario();
+  const qVelhoApp = qForm && qForm.app ? qForm : null;
+  const ix = regExtras.findIndex((x) => regChaveN(x.item.chave) === k);
+  const exNovo = ix >= 0 ? regExtras.splice(ix, 1)[0] : null;
+  /* o principal de agora continua no registro quando as questões da rodada são dele, ou quando é uma troca de lugar */
+  const manterVelho = !!qVelhoApp || (!!exNovo && !opc.volta);
+  let it = exNovo ? exNovo.item : novo;
+  if (it.porque == null) {
+    const real = edItemDoPlano(it.disciplina, it.nome);
+    if (real) it = Object.assign({}, real, { edital: it.edital != null ? it.edital : real.edital });
+  }
+  if (manterVelho) {
+    regExtras.unshift({ item: Object.assign({}, velho), tipo: regTipo, sug: regTipoSugerido, sel: new Set(regRamosSel), min: null,
+      q: qForm || null, qApp: qVelhoApp ? { feitas: qVelhoApp.feitas, certas: qVelhoApp.certas } : null, aberto: false, dif: regDif });
+    regQFormDefinir(exNovo ? exNovo.q : null);
+    regDif = exNovo ? exNovo.dif || "" : "";
+  } else if (exNovo) {
+    /* o «voltar ao sugerido» com o original somado: as questões e o "Como foi?" dele voltam para o principal */
+    regQFormDefinir(exNovo.q);
+    regDif = exNovo.dif || regDif;
+  }
+  /* sem nenhum dos dois casos, é correção ("estudei Y, não X"): o que foi digitado continua — agora é de Y */
+  regAtual = it;
+  regTipoSugerido = regTipoPadrao(it, edIntervaloRevisao(0, edNivelDoFator(it.fator)));
+  regTipo = exNovo ? exNovo.tipo : regTipoSugerido.tipo;
+  /* a forma de base acompanha o tipo; as outras (questões, lei seca…) ficam como estão */
+  if (regFormas.some((x) => x === "leitura" || x === "revisao")) {
+    regFormas = [regTipo === "revisado" ? "revisao" : "leitura"].concat(regFormas.filter((x) => x !== "leitura" && x !== "revisao"));
+  }
+  regJaEstudei = new Set();
+  regAdiantar = new Set();
+  regRamosVerTodos = false;
+  regTempoPlanejado = Math.max(0, Math.round(Number(it.minutosSessao || it.minutos) || 0));
+  $("regTitulo").textContent = it.nome;
+  $("regSub").textContent = regSubTexto(it);
+  regPintarFormas();
+  regPintarBotoes();
+  regRamosIniciar(it);
+  if (exNovo && (it.ramos || []).length && exNovo.sel && exNovo.sel.size) { regRamosSel = new Set(exNovo.sel); regRamosPintar(it, true); }
+  try { regEspelhoPintar(it); } catch (e) {}
+  regMaisPintar();
+  regDifPintar(it);
+  regExtrasPintar();
+  regPintarTempo();
+  regTrocaPintar();
+  try {
+    reg("EDITAL-PROGRESSO", opc.volta ? "registro: de volta ao tópico sugerido" : "registro: tópico principal trocado",
+      velho.disciplina + " › " + velho.nome + " → " + it.disciplina + " › " + it.nome
+      + (manterVelho ? " · o anterior ficou somado" + (qVelhoApp ? " com as " + qVelhoApp.feitas + " questões da rodada" : "") : ""));
+  } catch (e) {}
+  try {
+    toastMsg(opc.volta ? t("ed_reg_trocar_volta_ok", { n: it.nome })
+      : qVelhoApp ? t("ed_reg_trocar_ok_q", { n: it.nome, q: qVelhoApp.feitas, o: velho.nome })
+      : t("ed_reg_trocar_ok", { n: it.nome }), qVelhoApp ? 6000 : 2500);
+  } catch (e) {}
+  return true;
+}
 function regChaveN(c) { return typeof matChaveNormal === "function" ? matChaveNormal(String(c || "")) : String(c || "").toLowerCase(); }
 function regNormTxt(s) { return String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase(); }
 /* os tópicos do plano do edital aberto (uma conta por janela: o plano não muda enquanto ela está aberta) */
@@ -3528,9 +3786,14 @@ function regPlanoItens() {
   } catch (e) { regPlanoCache = []; }
   return regPlanoCache;
 }
-function regSomarSugestoes(q, lim) {
+function regSomarSugestoes(q, lim, modo) {
   const base = regAtual;
-  const ja = new Set([regChaveN(base && base.chave)].concat(regExtras.map((x) => regChaveN(x.item.chave))));
+  const trocar = modo === "trocar";
+  /* no "trocar", os somados também servem (viram o principal e trocam de lugar com ele) */
+  const ja = new Set([regChaveN(base && base.chave)].concat(trocar ? [] : regExtras.map((x) => regChaveN(x.item.chave))));
+  /* (19.257.0) no "somar", com 3 disciplinas no registro só entram tópicos delas */
+  const ds = regDiscsDoRegistro();
+  const cheio = !trocar && ds.size >= REG_MAX_DISC;
   const corte = Date.now() - 14 * 86400000;
   const recentes = new Set();
   (typeof edDiario !== "undefined" ? edDiario : []).forEach((x) => { if (x && x.c && new Date(String(x.d) + "T00:00:00") >= corte) recentes.add(regChaveN(x.c)); });
@@ -3539,6 +3802,7 @@ function regSomarSugestoes(q, lim) {
   regPlanoItens().forEach((it, ordem) => {
     const k = regChaveN(it.chave);
     if (ja.has(k)) return;
+    if (cheio && !ds.has(regNormTxt(it.disciplina))) return;
     const txt = regNormTxt(it.disciplina + " " + it.nome);
     if (termos.length && !termos.every((w) => txt.indexOf(w) >= 0)) return;
     const pts = (base && it.disciplina === base.disciplina ? 4 : 0) + (it.semana === 1 ? 3 : 0) + (recentes.has(k) ? 2 : 0);
@@ -3558,15 +3822,31 @@ function regExtraRamosPadrao(it, tipo) {
   return new Set((daAgenda.length ? daAgenda : eleg.slice(0, 1)).map((r) => r.id));
 }
 function regExtraMinPlano(it) { return Math.max(5, Math.round(Number(it && (it.minutosSessao || it.minutos)) || 30)); }
+/* as disciplinas que já estão no registro (principal + somados), sem acento e em minúsculas */
+function regDiscsDoRegistro() {
+  return new Set([regAtual && regAtual.disciplina].concat(regExtras.map((x) => x.item.disciplina)).filter(Boolean).map(regNormTxt));
+}
 /* soma um tópico ao registro aberto. opc.q = a contagem de questões dele (vinda de uma rodada do app). */
 function regSomarTopico(it, opc) {
   if (!regAtual || !it || !it.chave) return null;
   const k = regChaveN(it.chave);
   if (k === regChaveN(regAtual.chave) || regExtras.some((x) => regChaveN(x.item.chave) === k)) return null;
+  /* (19.257.0) ATÉ 3 DISCIPLINAS POR REGISTRO quando é você que soma: mais do que isso a janela vira formulário de novo,
+   * e o "Como foi?" de cada uma perde sentido. A rodada do app (opc.q) não tem limite: as questões já foram feitas. */
+  if (!(opc && (opc.q || opc.semLimite))) {
+    const ds = regDiscsDoRegistro();
+    if (!ds.has(regNormTxt(it.disciplina)) && ds.size >= REG_MAX_DISC) {
+      try { reg("EDITAL-PROGRESSO", "registro: tópico não somado (limite de disciplinas)", it.disciplina + " › " + it.nome + " · já há " + ds.size); } catch (e) {}
+      try { toastMsg(t("ed_reg_somar_limite", { n: REG_MAX_DISC }), 4500); } catch (e) {}
+      return null;
+    }
+  }
   let sug = null;
   try { sug = regTipoPadrao(it, edIntervaloRevisao(0, edNivelDoFator(it.fator))); } catch (e) { sug = regTipoPadrao(it); }
   const ex = { item: Object.assign({}, it), tipo: sug.tipo, sug, sel: regExtraRamosPadrao(it, sug.tipo), min: null,
-    q: (opc && opc.q) || null, aberto: false };
+    q: (opc && opc.q) || null, aberto: false,
+    /* (19.257.0) a contagem que veio da rodada do app (para saber se ainda é a dela depois de editada) e o "Como foi?" dele */
+    qApp: opc && opc.q && opc.q.app ? { feitas: opc.q.feitas, certas: opc.q.certas } : null, dif: "" };
   regExtras.push(ex);
   try { reg("EDITAL-PROGRESSO", "registro: tópico somado", it.disciplina + " › " + it.nome + " · " + sug.tipo + (ex.q ? " · " + ex.q.certas + "/" + ex.q.feitas + " questões" : "")); } catch (e) {}
   regExtrasPintar();
@@ -3588,8 +3868,11 @@ function regExtraTirar(ex) {
 function regPartilha() {
   const T = regTempoAtual();
   if (!regExtras.length) return { main: T, extras: [], ok: T > 0, manual: false };
-  const porQ = !!(regQDoApp && regQDoApp.feitas) && regExtras.every((x) => x.q && x.q.feitas);
-  const wMain = porQ ? regQDoApp.feitas : (regTempoPlanejado || regExtraMinPlano(regAtual));
+  /* (19.257.0) pelas questões de cada um também quando foram DIGITADAS (não só as de uma rodada do app): "2h em 30 + 10
+   * questões" vira 1h30 + 30min. Só quando a sessão teve questões e TODOS os tópicos têm a sua contagem. */
+  const qMain = regFormas.indexOf("questoes") >= 0 ? regQuestoesDoFormulario() : null;
+  const porQ = !!(qMain && qMain.feitas) && regExtras.every((x) => x.q && x.q.feitas);
+  const wMain = porQ ? qMain.feitas : (regTempoPlanejado || regExtraMinPlano(regAtual));
   const ws = regExtras.map((x) => (porQ ? x.q.feitas : regExtraMinPlano(x.item)));
   const soma = wMain + ws.reduce((a, b) => a + b, 0) || 1;
   const prop = ws.map((w) => Math.round(T * w / soma));
@@ -3698,6 +3981,8 @@ function regExtrasPintar() {
     }
     box.append(card);
   });
+  /* a lista de questões acompanha os tópicos (somar, tirar, trocar) */
+  regPintarQuestoes();
 }
 /* a linha "como o tempo se reparte" (e o "ajustar") — repintada a cada mudança de tempo, sem refazer os cartões (o foco
  * no campo de minutos de um cartão não pode cair enquanto se digita) */
@@ -3737,7 +4022,16 @@ function regSomarPintarSug() {
   const cx = $("regSomarSug");
   if (!cx) return;
   cx.innerHTML = "";
-  const lista = regSomarSugestoes(($("regSomarCampo") || {}).value || "");
+  const trocar = regBuscaModo === "trocar";
+  const lista = regSomarSugestoes(($("regSomarCampo") || {}).value || "", 0, regBuscaModo);
+  const ds = regDiscsDoRegistro();
+  if (!trocar && ds.size >= REG_MAX_DISC) {
+    const nt = document.createElement("div");
+    nt.className = "nota reg-somar-limite";
+    const nomes = [regAtual && regAtual.disciplina].concat(regExtras.map((x) => x.item.disciplina)).filter((d, k, a) => d && a.indexOf(d) === k);
+    nt.textContent = t("ed_reg_somar_limite_nota", { n: REG_MAX_DISC, l: nomes.join(", ") });
+    cx.append(nt);
+  }
   if (!lista.length) {
     const v = document.createElement("div");
     v.className = "nota";
@@ -3758,25 +4052,33 @@ function regSomarPintarSug() {
     d.textContent = it.disciplina + (it.semana === 1 ? " · " + t("ed_reg_somar_agenda") : "");
     b.append(n, d);
     b.onclick = () => {
-      regSomarTopico(it);
       if ($("regSomarCampo")) $("regSomarCampo").value = "";
       regSomarFechar();
-      try { toastMsg(t("ed_reg_somar_ok", { n: it.nome }), 2500); } catch (e) {}
+      if (trocar) { regTrocarPrincipal(it); return; }
+      if (regSomarTopico(it)) { try { toastMsg(t("ed_reg_somar_ok", { n: it.nome }), 2500); } catch (e) {} }
     };
     cx.append(b);
   });
 }
-function regSomarAbrir() {
+/* modo "somar" (o botão de baixo) ou "trocar" (o «trocar» do cartão do tópico): a mesma busca, para os dois */
+function regSomarAbrir(modo) {
   const bx = $("regSomarBusca");
   if (!bx) return;
+  regBuscaModo = modo === "trocar" ? "trocar" : "somar";
   bx.hidden = false;
   if ($("btnRegSomar")) $("btnRegSomar").hidden = true;
-  if ($("regSomarCampo")) { $("regSomarCampo").placeholder = t("ed_reg_somar_ph"); try { $("regSomarCampo").focus(); } catch (e) {} }
+  if ($("btnRegTrocar")) $("btnRegTrocar").setAttribute("aria-expanded", regBuscaModo === "trocar" ? "true" : "false");
+  if ($("regSomarCampo")) {
+    $("regSomarCampo").placeholder = t(regBuscaModo === "trocar" ? "ed_reg_trocar_ph" : "ed_reg_somar_ph");
+    try { $("regSomarCampo").focus(); } catch (e) {}
+  }
   regSomarPintarSug();
 }
 function regSomarFechar() {
   if ($("regSomarBusca")) $("regSomarBusca").hidden = true;
   if ($("btnRegSomar")) $("btnRegSomar").hidden = false;
+  if ($("btnRegTrocar")) $("btnRegTrocar").setAttribute("aria-expanded", "false");
+  regBuscaModo = "somar";
 }
 function regExtrasZerar() {
   regExtras = [];
@@ -3912,6 +4214,10 @@ function confirmarRegistro(estado) {
     return;
   }
   const espSel = estado ? regEspelhoDests.filter((d) => regEspelhoSel.has(regEspelhoChave(d))) : [];
+  /* (19.257.0) a troca de tópico e a lista de questões por tópico, lidas ANTES de a janela fechar */
+  const original = regOriginal;
+  const trocado = !!(original && regChaveN(original.chave) !== regChaveN(item.chave));
+  const lista = regQListaAtiva();
   /* tópico com ramos: a escolha vai junto (e sem nenhum ramo marcado não há o que registrar) */
   if (item.ramos && item.ramos.length && estado) {
     const eleg = item.ramos.filter(regRamosElegivel);
@@ -3940,6 +4246,7 @@ function confirmarRegistro(estado) {
   regDepois = null;
   $("dlgRegistro").close();
   regAtual = null;
+  regOriginal = null;
   /* A ORDEM IMPORTA: edMarcar redesenha a agenda, e a linha que eu queria
    * animar deixa de existir. Na primeira versão a animação nunca aparecia —
    * medi: zero linhas recebiam a classe. Agora a linha é marcada primeiro,
@@ -3953,7 +4260,12 @@ function confirmarRegistro(estado) {
   /* "Como foi?" respondido = declaração (vale 45 dias); sem resposta, a avaliação anterior fica de pé. O humor do diário
    * vem da mesma resposta: difícil = rendeu pouco, fácil = rendeu bem. */
   if (typeof difDefinir === "function" && regDif) difDefinir(item.disciplina, item.nome, regDif, "declarada");
-  regHumor = regDif === "alta" ? "ruim" : regDif === "baixa" ? "boa" : "media";
+  /* (19.257.0) na lista por tópico, sem resposta o acerto sugere — e a sugestão entra como "sessao" (não pisa no declarado) */
+  else if (typeof difDefinir === "function" && lista && regDifSugerida(regQuestoesDoFormulario())) {
+    difDefinir(item.disciplina, item.nome, regDifSugerida(regQuestoesDoFormulario()), "sessao");
+  }
+  const difMainH = regDif || (lista ? regDifSugerida(regQuestoesDoFormulario()) : "");
+  regHumor = difMainH === "alta" ? "ruim" : difMainH === "baixa" ? "boa" : "media";
   const minCerto = Math.max(1, Number($("regMinutos").value) || item.minutos);
   const origemTempo = Number($("regMinutos").value) ? (regTempoOrigem || "voce") : "plano";
   /* o grupo: as linhas do diário de um registro conjunto levam o mesmo g (o desfazer e o diário as reconhecem juntas) */
@@ -3970,6 +4282,8 @@ function confirmarRegistro(estado) {
     questoes: qDados,
     rp: item.ramosParciais || [],
     mo: origemTempo,
+    /* (19.257.0) a tela sugeriu outro tópico: o diário guarda qual (orientação honesta: quanto você foge do plano) */
+    tr: trocado ? original.chave : undefined, trn: trocado ? original.nome : undefined,
     onde: String(($("regOnde") || {}).value || "").trim() || null,
     obs: String(($("regObs") || {}).value || "").trim() || null,
   }, linhas.length > 0);
@@ -3984,10 +4298,20 @@ function confirmarRegistro(estado) {
     if (it.ramos && it.ramos.length) it.ramosEscolhidos = Array.from(ex.sel);
     try {
       linhas.push(...edMarcarLinhasSaindo(it, ex.tipo));
-      if (typeof difDefinir === "function" && regDif) difDefinir(it.disciplina, it.nome, regDif, "declarada");
-      edMarcar(it, ex.tipo, { g: gid, minutos: part.extras[k], formas: formasSessao, humor: regHumor, questoes: ex.q || null, mo: origemTempo }, true);
+      /* (19.257.0) "Como foi?" de cada tópico: o que você tocou na linha dele; sem toque, o que o acerto dele sugere
+       * ("sessao"); sem lista de questões, o da sessão vale para todos (como antes) */
+      const difEx = lista ? (ex.dif || "") : regDif;
+      const difSug = lista && !ex.dif ? regDifSugerida(ex.q) : "";
+      if (typeof difDefinir === "function" && difEx) difDefinir(it.disciplina, it.nome, difEx, "declarada");
+      else if (typeof difDefinir === "function" && difSug) difDefinir(it.disciplina, it.nome, difSug, "sessao");
+      const dH = difEx || difSug;
+      const huEx = dH === "alta" ? "ruim" : dH === "baixa" ? "boa" : lista ? "media" : regHumor;
+      edMarcar(it, ex.tipo, { g: gid, minutos: part.extras[k], formas: formasSessao, humor: huEx, questoes: ex.q || null, mo: origemTempo }, true);
     } catch (e) { try { reg("ERRO", "registro conjunto: tópico somado não gravou", it.nome + " · " + ((e && e.message) || "")); } catch (x) {} }
   });
+  if (trocado) {
+    try { reg("EDITAL-PROGRESSO", "registro gravado em tópico trocado", "sugerido: " + original.disciplina + " › " + original.nome + " · gravado: " + item.disciplina + " › " + item.nome); } catch (e) {}
+  }
   if (extras.length) {
     try { reg("EDITAL-PROGRESSO", "registro conjunto gravado (" + (extras.length + 1) + " tópicos)",
       [item.nome + " " + part.main + "min"].concat(extras.map((ex, k) => ex.item.nome + " " + part.extras[k] + "min (" + ex.tipo + ")")).join(" · ") + " · g=" + gid); } catch (e) {}
@@ -6109,6 +6433,12 @@ function edIniciar() {
   if ($("btnRegMais")) $("btnRegMais").onclick = () => regTempoDefinir(Math.min(600, Math.floor(regTempoAtual() / 5) * 5 + 5), "voce");
   /* (19.255.0) somar outro tópico: a busca filtra enquanto se digita; Enter soma a primeira sugestão; Esc fecha a busca */
   if ($("btnRegSomar")) $("btnRegSomar").onclick = () => regSomarAbrir();
+  /* (19.257.0) «trocar» abre a mesma busca no modo troca (tocar de novo fecha); «voltar ao sugerido» desfaz a troca */
+  if ($("btnRegTrocar")) $("btnRegTrocar").onclick = () => {
+    if ($("regSomarBusca") && !$("regSomarBusca").hidden && regBuscaModo === "trocar") regSomarFechar();
+    else regSomarAbrir("trocar");
+  };
+  if ($("btnRegVoltarSug")) $("btnRegVoltarSug").onclick = () => { if (regOriginal) regTrocarPrincipal(regOriginal, { volta: true }); };
   if ($("regSomarCampo")) {
     $("regSomarCampo").addEventListener("input", regSomarPintarSug);
     $("regSomarCampo").addEventListener("keydown", (ev) => {

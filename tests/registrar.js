@@ -314,6 +314,145 @@ async function testes() {
     api.$("btnRegFechar").onclick();
   }
 
+  /* ---- G10–G14 (19.257.0): trocar o tópico, questões por tópico, "Como foi?" de cada um e até 3 disciplinas ---- */
+  const EDITAL4 = [
+    "# TCE-PE | prova: 2027-06-01 | horas: 40",
+    "@ Direito Financeiro :: 5", "+ Lei 4.320 :: 5", "+ Restos a pagar :: 4",
+    "@ Contabilidade :: 4", "+ Balanço :: 4",
+    "@ Português :: 3", "+ Crase :: 3",
+    "@ Estatística :: 2", "+ Média :: 2",
+  ].join("\n");
+  const preparar4 = (api) => {
+    api.matIniciar(); api.edIniciar(); api.edCarregarLista();
+    api.edCriar("TCE-PE", EDITAL4);
+    api.$("editalTexto").value = EDITAL4;
+    api.$("edHoras").value = 40;
+    api.$("edProva").value = "2027-06-01";
+    api.edProgressoPor({});
+  };
+  const digitar = (el, v) => { el.value = String(v); ((el._ouv || {}).input || []).forEach((fn) => fn()); };
+  const busca = (api, txt) => { digitar(api.$("regSomarCampo"), txt); return api.$("regSomarSug").querySelectorAll(".reg-somar-item"); };
+  {
+    /* G10 trocar mantém o que foi preenchido; voltar ao sugerido desfaz; o diário guarda a troca */
+    const { api } = rodar();
+    preparar4(api);
+    const lei = api.edItemDoPlano("Direito Financeiro", "Lei 4.320");
+    api.abrirRegistro(lei);
+    ok(api.$("btnRegTrocar").hidden === false && api.$("regTrocaInfo").hidden === true, "G10-pre o «trocar» está no cartão e não há aviso de troca");
+    digitar(api.$("regMinutos"), 50);
+    api.$("regOnde").value = "PDF pág. 10";
+    api.$("btnRegTrocar").onclick();
+    ok(api.$("regSomarBusca").hidden === false && api.$("regSomarCampo").placeholder === api.t("ed_reg_trocar_ph"), "G10 «trocar» abre a busca no modo troca");
+    const s1 = busca(api, "balanço");
+    ok(s1.length === 1, "G10a a busca acha o tópico de outra disciplina: " + s1.length);
+    s1[0].onclick();
+    ok(api.$("regTitulo").textContent === "Balanço" && /Contabilidade/.test(api.$("regSub").textContent), "G10b o tópico virou Balanço: " + api.$("regTitulo").textContent);
+    ok(api.$("regMinutos").value === "50" && api.$("regOnde").value === "PDF pág. 10" && api.$("regExtras").hidden === true, "G10c o tempo e as notas ficaram; nada foi somado");
+    ok(api.$("regTrocaInfo").hidden === false && /Lei 4\.320/.test(api.$("regTrocaTxt").textContent), "G10d o cartão diz o que a agenda sugeriu: " + api.$("regTrocaTxt").textContent);
+    api.$("btnRegVoltarSug").onclick();
+    ok(api.$("regTitulo").textContent === "Lei 4.320" && api.$("regTrocaInfo").hidden === true && api.$("regMinutos").value === "50", "G10e «voltar ao sugerido» desfaz a troca e mantém o tempo");
+    api.$("btnRegTrocar").onclick();
+    busca(api, "balanço")[0].onclick();
+    const n0 = api.edDiarioAtual().length;
+    await api.$("btnRegEstudo").onclick();
+    const nova = api.edDiarioAtual().slice(n0);
+    ok(nova.length === 1 && nova[0].n === "Balanço" && nova[0].m === 50 && nova[0].tr === lei.chave && nova[0].trn === "Lei 4.320", "G10f grava no tópico trocado, com tr (e o nome) do sugerido: " + JSON.stringify(nova.map((x) => [x.n, x.m, x.tr])));
+    ok(/registro gravado em tópico trocado/.test(api.registroTexto()) && /tópico principal trocado/.test(api.registroTexto()), "G10g o registro de diagnóstico guarda a troca");
+  }
+  {
+    /* G11 rodada de questões do app: a troca não leva as questões — o original fica somado com elas, e volta com elas */
+    const { api } = rodar();
+    preparar4(api);
+    api.abrirRegistro(api.edItemDoPlano("Direito Financeiro", "Lei 4.320"));
+    api.regDeQuestoes(20, 15, 40, true);
+    api.regTrocarPrincipal(api.edItemDoPlano("Português", "Crase"));
+    const cards = () => api.$("regExtras").querySelectorAll(".reg-extra");
+    ok(api.$("regTitulo").textContent === "Crase" && cards().length === 1 && /Lei 4\.320/.test(cards()[0].textContent) && /15\/20/.test(cards()[0].textContent),
+      "G11 as 20 questões ficaram com Lei 4.320, agora somado: " + (cards()[0] && cards()[0].textContent));
+    ok(!api.regQuestoesDoFormulario(), "G11a o principal novo começa sem questões (não herda as da rodada)");
+    ok(api.regQListaAtiva() && api.$("regQLista").hidden === false && api.$("regQContagem").hidden === true, "G11b dois tópicos com questões: vira a lista por tópico");
+    api.$("btnRegVoltarSug").onclick();
+    const q = api.regQuestoesDoFormulario();
+    ok(api.$("regTitulo").textContent === "Lei 4.320" && cards().length === 0 && q && q.feitas === 20 && q.certas === 15 && q.app === true,
+      "G11c voltar ao sugerido devolve as questões da rodada ao principal (ainda do app): " + JSON.stringify(q));
+    api.$("btnRegFechar").onclick();
+  }
+  {
+    /* G12 trocar por um tópico que já estava somado: os dois trocam de lugar */
+    const { api } = rodar();
+    preparar4(api);
+    api.abrirRegistro(api.edItemDoPlano("Direito Financeiro", "Lei 4.320"));
+    api.regSomarTopico(api.edItemDoPlano("Contabilidade", "Balanço"));
+    api.$("btnRegTrocar").onclick();
+    const s = busca(api, "balanço");
+    ok(s.length === 1, "G12 no «trocar», o somado aparece na busca");
+    s[0].onclick();
+    const cards = api.$("regExtras").querySelectorAll(".reg-extra");
+    ok(api.$("regTitulo").textContent === "Balanço" && cards.length === 1 && /Lei 4\.320/.test(cards[0].textContent), "G12a Balanço virou o principal e Lei 4.320 foi para os somados");
+    api.$("btnRegFechar").onclick();
+  }
+  {
+    /* G13 a lista por tópico: sem contar em dobro, tempo repartido pelas questões digitadas, "Como foi?" de cada um */
+    const { api } = rodar();
+    preparar4(api);
+    api.abrirRegistro(api.edItemDoPlano("Direito Financeiro", "Lei 4.320"));
+    api.regSomarTopico(api.edItemDoPlano("Português", "Crase"));
+    const bq = Array.from(api.$("regFormas").children).find((b) => b.textContent === api.t("ed_forma_questoes"));
+    bq.onclick();
+    const lins = () => api.$("regQLista").querySelectorAll(".reg-ql-lin");
+    ok(lins().length === 2 && api.$("regQContagem").hidden === true && api.$("btnRegQSoPct").hidden === true, "G13 'Questões' com 2 tópicos: uma linha por tópico, sem o formulário do principal");
+    const ins = (k) => lins()[k].querySelectorAll("input");
+    digitar(ins(0)[0], 30); digitar(ins(0)[1], 27);
+    digitar(ins(1)[0], 10); digitar(ins(1)[1], 4);
+    const total = api.$("regQLista").querySelectorAll(".reg-ql-total")[0].textContent;
+    ok(/40 questões · 78%/.test(total), "G13a o total soma as linhas: " + total);
+    const qf = api.regQuestoesDoFormulario();
+    ok(qf && qf.feitas === 30 && qf.certas === 27, "G13b a linha do principal escreve no formulário dele (30/27)");
+    digitar(api.$("regMinutos"), 120);
+    const p = api.regPartilha();
+    ok(p.porQ && p.main === 90 && p.extras[0] === 30 && /questões de cada tópico/.test(api.$("regPartilha").textContent), "G13c 2h em 30 + 10 questões = 1h30 + 30min: " + JSON.stringify(p));
+    const sug = lins()[1].querySelectorAll(".reg-ql-sug");
+    ok(sug.length === 1 && /dif-alta/.test(sug[0].className), "G13d 40% de acerto sugere 'Difícil' na linha de Crase");
+    const n0 = api.edDiarioAtual().length;
+    await api.$("btnRegEstudo").onclick();
+    const nov = api.edDiarioAtual().slice(n0);
+    const a = nov.find((x) => x.n === "Lei 4.320"), b = nov.find((x) => x.n === "Crase");
+    ok(a && b && a.q.feitas === 30 && b.q.feitas === 10 && a.m === 90 && b.m === 30 && nov.reduce((s2, x) => s2 + ((x.q && x.q.feitas) || 0), 0) === 40,
+      "G13e cada linha do diário com as suas questões e o seu tempo — 40 questões, não 50: " + JSON.stringify(nov.map((x) => [x.n, x.m, x.q])));
+    const dC = api.difDe("Português", "Crase"), dL = api.difDe("Direito Financeiro", "Lei 4.320");
+    ok(dC.nivel === "alta" && dC.origem === "sessao" && dL.nivel === "baixa" && dL.origem === "sessao", "G13f sem resposta, o acerto de cada um vale como 'sessao': " + JSON.stringify([dC, dL]));
+  }
+  {
+    /* G13g a resposta tocada na linha vale como declarada, e só para aquele tópico */
+    const { api } = rodar();
+    preparar4(api);
+    api.abrirRegistro(api.edItemDoPlano("Direito Financeiro", "Lei 4.320"));
+    api.regSomarTopico(api.edItemDoPlano("Português", "Crase"));
+    Array.from(api.$("regFormas").children).find((b) => b.textContent === api.t("ed_forma_questoes")).onclick();
+    const lins = () => api.$("regQLista").querySelectorAll(".reg-ql-lin");
+    digitar(lins()[0].querySelectorAll("input")[0], 10); digitar(lins()[0].querySelectorAll("input")[1], 5);
+    digitar(lins()[1].querySelectorAll("input")[0], 10); digitar(lins()[1].querySelectorAll("input")[1], 4);
+    lins()[1].querySelectorAll(".reg-ql-dif-btn").find((x) => /dif-baixa/.test(x.className)).onclick();
+    digitar(api.$("regMinutos"), 40);
+    await api.$("btnRegEstudo").onclick();
+    const dC = api.difDe("Português", "Crase"), dL = api.difDe("Direito Financeiro", "Lei 4.320");
+    ok(dC.nivel === "baixa" && dC.origem === "declarada" && dL.nivel === "alta" && dL.origem === "sessao", "G13g Crase declarada 'Fácil'; Lei 4.320 (50%) sugerida 'Difícil': " + JSON.stringify([dC, dL]));
+  }
+  {
+    /* G14 até 3 disciplinas somadas à mão; a rodada do app não tem limite */
+    const { api } = rodar();
+    preparar4(api);
+    api.abrirRegistro(api.edItemDoPlano("Direito Financeiro", "Lei 4.320"));
+    ok(!!api.regSomarTopico(api.edItemDoPlano("Contabilidade", "Balanço")) && !!api.regSomarTopico(api.edItemDoPlano("Português", "Crase")), "G14-pre duas disciplinas somadas (3 no registro)");
+    ok(api.regSomarTopico(api.edItemDoPlano("Estatística", "Média")) === null && /limite de disciplinas/.test(api.registroTexto()), "G14 a 4ª disciplina é recusada, e o registro diz por quê");
+    ok(!!api.regSomarTopico(api.edItemDoPlano("Direito Financeiro", "Restos a pagar")), "G14a outro tópico de uma disciplina que já está entra");
+    api.$("btnRegSomar").onclick();
+    const s = busca(api, "");
+    ok(!s.some((b) => /Média/.test(b.textContent)) && /Até 3 disciplinas/.test(api.$("regSomarSug").textContent), "G14b a busca avisa o limite e não oferece a 4ª disciplina");
+    ok(!!api.regSomarTopico(api.edItemDoPlano("Estatística", "Média"), { q: { feitas: 5, certas: 3, app: true } }), "G14c a rodada do app soma a 4ª disciplina (as questões já foram feitas)");
+    api.$("btnRegFechar").onclick();
+  }
+
   /* ---- G4: o defeito relatado — questões de um tópico em revisão ---- */
   {
     const { api } = rodar();

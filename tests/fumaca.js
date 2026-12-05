@@ -941,6 +941,7 @@ function rodar(opc) {
     regAtualTeste: () => regAtual, edMarcarProgresso,
     regDeLeitura, regSugerir, matRegistrarLeitura,
     regQuestoesDoFormulario, regPintarQuestoes, edItemDoPlano, edChave,
+    regSomarTopico, regTrocarPrincipal, regPartilha, regQListaAtiva, regDifSugerida, regTrocaPintar,
     ndAbrir, ndAplicarIA, ndLerRespostaIA, ndMontarPrompt, edExplicarCor,
     hubViradaDePagina, edSituacao, edCarregarLista, edCriar,
     edPintarBlocos, edCumprimentoBlocos, hubEdAlternar, hubEdVisivel,
