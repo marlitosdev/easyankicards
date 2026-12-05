@@ -258,6 +258,62 @@ async function testes() {
     ok(vis().length === 8, "G8k a janela seguinte volta recolhida");
   }
 
+  /* ---- G9 (19.255.0): somar outro tópico do edital — busca, cartão, tempo repartido, "ajustar", grupo no diário e desfazer ---- */
+  {
+    const { api } = rodar();
+    const ch = preparar(api);
+    api.edProgressoPor({});
+    api.abrirRegistro(api.edItemDoPlano("Direito Financeiro", "Lei 4.320"));
+    ok(api.$("regExtras").hidden === true && api.$("btnRegSomar").hidden === false && api.$("regSomarBusca").hidden === true, "G9 a janela abre com um tópico só e o 'somar' à vista");
+    api.$("btnRegSomar").onclick();
+    const sug = () => api.$("regSomarSug").querySelectorAll(".reg-somar-item");
+    ok(api.$("regSomarBusca").hidden === false && sug().length === 1 && /Restos a pagar/.test(sug()[0].textContent), "G9a a busca sugere os outros tópicos do edital (sem o principal): " + sug().map((b) => b.textContent));
+    api.$("regSomarCampo").value = "xyz";
+    ((api.$("regSomarCampo")._ouv || {}).input || []).forEach((fn) => fn());
+    ok(sug().length === 0 && /Nenhum tópico/.test(api.$("regSomarSug").textContent), "G9b busca sem resultado diz que não achou");
+    api.$("regSomarCampo").value = "restos";
+    ((api.$("regSomarCampo")._ouv || {}).input || []).forEach((fn) => fn());
+    sug()[0].onclick();
+    const cards = () => api.$("regExtras").querySelectorAll(".reg-extra");
+    ok(cards().length === 1 && api.$("regSomarBusca").hidden === true && /Restos a pagar/.test(cards()[0].textContent) && /Estudo/.test(cards()[0].textContent),
+      "G9c o tópico somado vira um cartão, como estudo (nunca estudado): " + (cards()[0] && cards()[0].textContent));
+    ok(/2 tópicos/.test(api.$("regRodapeResumo").textContent) && /Informe o tempo total/.test(api.$("regPartilha").textContent), "G9d sem tempo: o rodapé conta 2 tópicos e a repartição pede o total");
+    api.$("regMinutos").value = 60;
+    ((api.$("regMinutos")._ouv || {}).input || []).forEach((fn) => fn());
+    ok(/^Repartido pelo que a agenda reservou: /.test(api.$("regPartilha").textContent), "G9e com tempo, diz como se repartiu: " + api.$("regPartilha").textContent);
+    /* ajustar: um campo no cartão; o principal fica com o resto */
+    api.$("regPartilha").querySelectorAll(".reg-partilha-ajustar")[0].onclick();
+    const campo = () => cards()[0].querySelectorAll("input")[0];
+    ok(!!campo(), "G9f 'ajustar' abre um campo de minutos no cartão");
+    campo().value = 65;
+    ((campo()._ouv || {}).input || []).forEach((fn) => fn());
+    ok(/passam do total/.test(api.$("regPartilha").textContent), "G9g somados acima do total: a tela avisa: " + api.$("regPartilha").textContent);
+    const n0 = api.edDiarioAtual().length;
+    await api.$("btnRegEstudo").onclick();
+    ok(api.edDiarioAtual().length === n0 && api.$("dlgRegistro").open === true, "G9h com um tópico sem tempo, não grava (e a janela fica aberta)");
+    campo().value = 20;
+    ((campo()._ouv || {}).input || []).forEach((fn) => fn());
+    ok(/fica com o resto: 40min/.test(api.$("regPartilha").textContent), "G9i o principal fica com o resto: " + api.$("regPartilha").textContent);
+    Array.from(api.$("regDificuldade").children)[0].onclick();
+    await api.$("btnRegEstudo").onclick();
+    const novas = api.edDiarioAtual().slice(n0);
+    const a = novas.find((x) => /Lei 4.320/.test(x.n)), b = novas.find((x) => /Restos a pagar/.test(x.n));
+    ok(novas.length === 2 && a && b && a.g && a.g === b.g && a.m === 40 && b.m === 20 && a.a === "feito" && b.a === "feito",
+      "G9j duas linhas no diário, com o mesmo g e a sua parte do tempo: " + JSON.stringify(novas.map((x) => [x.n, x.m, x.a, x.g])));
+    ok(!a.q && !b.q && JSON.stringify(a.f) === JSON.stringify(b.f), "G9k as formas valem para os dois; sem questões contadas, nenhuma linha inventa questões");
+    ok(/registro conjunto gravado \(2 tópicos\)/.test(api.registroTexto()), "G9l o registro de diagnóstico guarda o grupo");
+    api.abrirDiario && api.abrirDiario();
+    const conj = api.$("diarioLista").querySelectorAll(".di-conj");
+    ok(conj.length >= 2 && /conjunto · 2 tópicos/.test(conj[0].textContent), "G9m o diário marca as linhas do registro conjunto: " + conj.length);
+    api.$("dlgDiario") && api.$("dlgDiario").close && api.$("dlgDiario").close();
+    api.edDesfazerUltimoRegistro();
+    ok(api.edDiarioAtual().length === n0 && !api.edProgressoAtual()[ch], "G9n o desfazer tira as duas linhas e devolve a marca de antes");
+    /* a janela seguinte começa com um tópico só */
+    api.abrirRegistro(api.edItemDoPlano("Direito Financeiro", "Lei 4.320"));
+    ok(cards().length === 0 && api.$("regPartilha").hidden === true, "G9o a janela seguinte não herda os tópicos somados");
+    api.$("btnRegFechar").onclick();
+  }
+
   /* ---- G4: o defeito relatado — questões de um tópico em revisão ---- */
   {
     const { api } = rodar();

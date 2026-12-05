@@ -7508,6 +7508,39 @@ dialog.ui-modal.reg-dlg[open]{display:flex;flex-direction:column;max-height:94dv
 .reg-dlg>.reg-rodape{flex:0 0 auto;align-items:center;justify-content:flex-end;margin-top:var(--esp-2)}
 .reg-rodape-resumo{flex:1 1 100%;margin:0;font-size:var(--fs-2);color:var(--sutil);text-align:left;font-variant-numeric:tabular-nums}
 .reg-ramos-mais{color:var(--acao);border-style:dashed}
+/* (19.255.0) vários tópicos num registro: os cartões dos somados, a busca e a linha da repartição do tempo */
+.reg-extras{display:flex;flex-direction:column;gap:var(--esp-2);margin-top:var(--esp-2)}
+.reg-extra{border:1px solid var(--borda);border-radius:var(--r-m);padding:var(--esp-2) var(--esp-3);background:var(--panel)}
+.reg-extra-cab{display:flex;align-items:center;gap:var(--esp-2)}
+.reg-extra-nome{flex:1 1 auto;min-width:0;font-size:var(--fs-3);font-weight:var(--peso-f)}
+.reg-extra-tipo{all:unset;cursor:pointer;flex:0 0 auto;padding:var(--esp-1) var(--esp-2);border-radius:var(--r-pilula);font-size:var(--fs-1);font-weight:var(--peso-f);
+  color:var(--acao);background:color-mix(in srgb,var(--acao) 14%,transparent)}
+.reg-extra-tipo-rev{color:var(--ok);background:color-mix(in srgb,var(--ok) 14%,transparent)}
+.reg-extra-tipo:focus-visible,.reg-extra-tirar:focus-visible{outline:2px solid var(--acao);outline-offset:2px}
+.reg-extra-tirar{all:unset;cursor:pointer;flex:0 0 auto;padding:0 var(--esp-1);color:var(--sutil);font-size:var(--fs-3)}
+.reg-extra-tirar:hover{color:var(--erro)}
+.reg-extra-sub{margin:var(--esp-1) 0 0;font-size:var(--fs-2);color:var(--sutil)}
+.reg-extra-min{display:inline-flex;align-items:center;gap:var(--esp-2);margin-top:var(--esp-2);font-size:var(--fs-2);color:var(--sutil)}
+.reg-extra-min input{width:72px;padding:var(--esp-1) var(--esp-2);border:1px solid var(--borda);border-radius:var(--r-p);background:var(--campo);color:var(--texto);font-size:var(--fs-3)}
+.reg-extra-ramos-abrir{margin-top:var(--esp-1);font-size:var(--fs-2)}
+.reg-extra-ramos{display:flex;flex-wrap:wrap;gap:var(--esp-2);margin-top:var(--esp-2)}
+.reg-extra-aviso{margin:var(--esp-1) 0 0;font-size:var(--fs-2);color:var(--atencao)}
+.reg-somar{margin-top:var(--esp-2)}
+.reg-somar-abrir{all:unset;cursor:pointer;display:block;box-sizing:border-box;width:100%;padding:var(--esp-2) var(--esp-3);border:1px dashed var(--borda);
+  border-radius:var(--r-m);color:var(--sutil);font-size:var(--fs-2)}
+.reg-somar-abrir:hover{color:var(--acao);border-color:var(--acao)}
+.reg-somar-abrir:focus-visible{outline:2px solid var(--acao);outline-offset:2px}
+.reg-somar-busca{display:flex;flex-direction:column;gap:var(--esp-2)}
+.reg-somar-busca input{width:100%;box-sizing:border-box}
+.reg-somar-sug{display:flex;flex-direction:column;gap:var(--esp-1)}
+.reg-somar-item{all:unset;cursor:pointer;display:flex;flex-direction:column;padding:var(--esp-2) var(--esp-3);border:1px solid var(--borda);border-radius:var(--r-p);background:var(--campo)}
+.reg-somar-item:hover,.reg-somar-item:focus-visible{border-color:var(--acao);outline:none}
+.reg-somar-nome{font-size:var(--fs-3);font-weight:var(--peso-m);color:var(--texto)}
+.reg-somar-disc{margin:0;font-size:var(--fs-1);color:var(--sutil)}
+.reg-partilha{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--esp-1) var(--esp-2);margin-top:var(--esp-1)}
+.reg-partilha-txt{margin:0;font-size:var(--fs-2);color:var(--sutil)}
+.reg-partilha-ajustar{font-size:var(--fs-2)}
+.di-conj{font-size:var(--fs-1);padding:0 var(--esp-2);border-radius:var(--r-pilula);color:var(--info);background:color-mix(in srgb,var(--info) 14%,transparent)}
 .reg-humor{all:unset;cursor:pointer;padding:6px 13px;border-radius:8px;font-size:11.5px;
   font-weight:600;border:1px solid var(--borda);color:var(--sutil);background:var(--campo)}
 /* O ACESO PRECISA DE UM ESTILO QUE VALHA PARA QUALQUER VARIANTE.
@@ -9382,7 +9415,7 @@ dialog.ui-modal.mat-ficha-dlg[open]{display:flex;flex-direction:column;overflow-
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.254.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.255.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>
@@ -10397,6 +10430,16 @@ dialog.ui-modal.mat-ficha-dlg[open]{display:flex;flex-direction:column;overflow-
   <h3 data-i18n="ed_reg_tit"></h3>
   <div class="reg-corpo" id="regCorpo">
   <div class="reg-topico"><b id="regTitulo"></b><div class="nota" id="regSub"></div></div>
+  <!-- (19.255.0) VÁRIOS TÓPICOS NUM REGISTRO: cada tópico somado vira um cartão (estudo/revisão decidido pelo app, um toque
+       troca; os ramos a um toque; ✕ tira). O tempo é dito uma vez e repartido; "Como foi?" e "Como estudou" valem para todos. -->
+  <div class="reg-extras" id="regExtras" hidden></div>
+  <div class="reg-somar" id="regSomarBox">
+    <button type="button" class="reg-somar-abrir" id="btnRegSomar" data-i18n="ed_reg_somar" data-i18n-title="ed_reg_somar_tip"></button>
+    <div class="reg-somar-busca" id="regSomarBusca" hidden>
+      <input type="search" id="regSomarCampo" class="mat-busca" autocomplete="off" data-i18n-title="ed_reg_somar_tip">
+      <div class="reg-somar-sug" id="regSomarSug" role="listbox"></div>
+    </div>
+  </div>
   <!-- S1: DOIS NÍVEIS. À vista só o que muda o plano ou o diário: tipo, tempo, "Como foi?", ramos, formas e
        questões. O resto (onde parou, anotação, outros editais, a preferência dos ramos) fica em "Mais detalhes". -->
   <!-- ESTUDO OU REVISÃO: um seletor com a sugestão do app e o porquê. -->
@@ -10422,7 +10465,9 @@ dialog.ui-modal.mat-ficha-dlg[open]{display:flex;flex-direction:column;overflow-
       <span class="reg-atalhos" id="regAtalhos"></span>
     </div>
     <!-- o mesmo tempo em horas e minutos, e quanto a agenda tinha reservado para esta sessão -->
-    <p class="nota reg-tempo-fmt" id="regMinFmt" role="status" aria-live="polite"></p></div>
+    <p class="nota reg-tempo-fmt" id="regMinFmt" role="status" aria-live="polite"></p>
+    <!-- (19.255.0) com mais de um tópico: como o tempo se reparte, e o "ajustar" que abre um campo por tópico -->
+    <div class="reg-partilha" id="regPartilha" hidden></div></div>
   <!-- "COMO FOI?": UMA pergunta no lugar de "como rendeu" + "quanto domina" (as duas mexiam na MESMA alavanca, o fator
        de prioridade). Opcional; o efeito de cada resposta aparece escrito logo abaixo. A explicação longa mora no balão
        do título (19.254.0): o eco abaixo dos botões já diz o que muda. -->

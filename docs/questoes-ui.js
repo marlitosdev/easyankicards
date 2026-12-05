@@ -3528,7 +3528,30 @@ async function qsUiRegistrarEstudo() {
   s.fila.forEach((q) => { if (q.chave) (chaves[qsChaveNormal(q.chave)] = chaves[qsChaveNormal(q.chave)] || []).push(q); });
   const nomes = Object.keys(chaves);
   let principal = nomes[0];
-  if (nomes.length !== 1) {
+  /* (19.255.0) RODADA COM VÁRIOS TÓPICOS VIRA REGISTRO CONJUNTO. O registro agora soma tópicos: o principal (o de onde a
+   * rodada foi aberta; sem ele, o de mais questões) abre a janela, e cada um dos outros entra como tópico somado com as
+   * SUAS questões — nada fica de fora, e o tempo se reparte pelas questões de cada um. Só o que não é tópico do edital
+   * aberto fica de fora (e a tela diz quantas). */
+  let somar = [];
+  if (nomes.length > 1 && typeof regSomarTopico === "function" && typeof edItemDoPlano === "function") {
+    const daRodada0 = /^topico:/.test(s.escopo || "") ? qsChaveNormal(String(s.escopo).slice(7).split("#")[0]) : "";
+    principal = chaves[daRodada0] ? daRodada0 : nomes.slice().sort((a, b) => chaves[b].length - chaves[a].length)[0];
+    const placarDe = (k) => {
+      const ids = {};
+      chaves[k].forEach((q) => { ids[q.id] = 1; });
+      const resp = s.respondidas.filter((x) => ids[x.id]);
+      return { feitas: resp.length, certas: resp.filter((x) => x.acertou).length };
+    };
+    /* o principal sem nenhuma resposta não serve de âncora: vai o tópico com mais respondidas */
+    if (!placarDe(principal).feitas) principal = nomes.slice().sort((a, b) => placarDe(b).feitas - placarDe(a).feitas)[0];
+    const pp = placarDe(principal);
+    p = { feitas: pp.feitas, certas: pp.certas, pct: pp.feitas ? Math.round((pp.certas / pp.feitas) * 100) : 0, total: chaves[principal].length };
+    somar = nomes.filter((k) => k !== principal).map((k) => ({ k, q0: chaves[k][0], placar: placarDe(k) })).filter((o) => o.placar.feitas > 0);
+    try {
+      reg("QUESTOES", "rodada com " + nomes.length + " tópicos vai como registro conjunto",
+        "escopo=" + (s.escopo || "—") + " · " + nomes.map((k) => (chaves[k][0].topico || k) + " ×" + chaves[k].length).join(" · "));
+    } catch (e) {}
+  } else if (nomes.length !== 1) {
     const lista = nomes.map((k) => chaves[k][0].topico || chaves[k][0].chave).join(" · ");
     /* a recusa deixa a PROVA no registro: as chaves cruas e quantas questões de cada — era isto que faltava para
      * não ter de deduzir o defeito das duas grafias */
@@ -3609,6 +3632,17 @@ async function qsUiRegistrarEstudo() {
   });
   if (typeof regDeQuestoes === "function") {
     regDeQuestoes(p.feitas, p.certas, min, ta.medido);
+  }
+  /* (19.255.0) os outros tópicos da rodada, cada um com as suas questões */
+  if (somar.length) {
+    let fora = 0, foram = 0;
+    somar.forEach((o) => {
+      const it = edItemDoPlano(o.q0.disciplina, o.q0.topico);
+      const ex = it ? regSomarTopico(it, { q: { feitas: o.placar.feitas, certas: o.placar.certas, app: true } }) : null;
+      if (ex) foram++; else fora += o.placar.feitas;
+    });
+    try { reg("QUESTOES", "rodada misturada: tópicos somados ao registro", foram + " somado(s)" + (fora ? " · " + fora + " questão(ões) fora do edital aberto" : "")); } catch (e) {}
+    try { toastMsg(t("qs_registrar_conj", { n: foram + 1 }) + (fora ? " " + t("qs_registrar_fora", { n: fora }) : ""), 6000); } catch (e) {}
   }
   matReg("questao", "registro de estudo por questões aberto",
          modelo.topico + " · " + p.certas + "/" + p.feitas

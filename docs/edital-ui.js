@@ -1253,6 +1253,8 @@ function anotarDiario(i, acao, detalhe) {
                   rp: (detalhe && detalhe.rp && detalhe.rp.length) ? detalhe.rp.map((id) => ({ id })) : undefined,
                   /* (v18.58.0) de onde veio o tempo: "voce" (digitado), "medido" (sessão de questões/leitura), "plano" */
                   mo: (detalhe && detalhe.mo) || undefined,
+                  /* (19.255.0) registro conjunto: as linhas de uma mesma sessão com vários tópicos levam o mesmo g */
+                  g: (detalhe && detalhe.g) || undefined,
                   /* (19.216.0) FORA DA TRILHA: o tópico não estava na agenda desta semana (estudado pelos pontos fracos,
                    * pelo painel ou adiantando a semana seguinte). O tempo conta na meta igual; a marca é para a trilha
                    * dizer de onde ele veio. */
@@ -2516,6 +2518,15 @@ function diarioLinha(it, sub) {
   const meio = document.createElement("div");
   meio.className = "di-meio";
   meio.append(ds, ac);
+  /* (19.255.0) linha de um registro conjunto: a marca diz com quantos tópicos ela foi gravada */
+  if (x.g) {
+    const irmas = edDiario.filter((y) => y && y.g === x.g);
+    const cj = document.createElement("span");
+    cj.className = "di-conj";
+    cj.textContent = t("ed_diario_conj", { n: irmas.length });
+    cj.title = t("ed_diario_conj_tip", { l: irmas.map((y) => y.n).join(" · ") });
+    meio.append(cj);
+  }
   /* O QUE O REGISTRO DIZ DE VERDADE.
    * A linha mostrava data, ação, tópico e disciplina — e escondia
    * justamente o que se quer saber ao reler o diário: de que jeito se
@@ -3291,6 +3302,8 @@ function abrirRegistro(i, opc) {
   regJaEstudei = new Set();
   regAdiantar = new Set();
   regRamosVerTodos = false;
+  /* (19.255.0) cada janela começa com um tópico só; os somados da janela anterior não sobrevivem */
+  regExtrasZerar();
   regFormas = regTipo === "revisado" ? ["revisao"] : ["leitura"];
   regHumor = "media";
   regDif = "";
@@ -3420,6 +3433,10 @@ function regPintarPct() {
  * +30 e +15, não arrastar o cursor até o número exato. */
 /* "= 1h10 · a agenda reservou 1h30 para esta sessão": o tempo do registro em horas e minutos, e o reservado na agenda */
 let regTempoPlanejado = 0;
+function regTempoPlanejadoTotal() {
+  if (!regExtras.length || !regTempoPlanejado) return regTempoPlanejado;
+  return regTempoPlanejado + regExtras.reduce((a, x) => a + regExtraMinPlano(x.item), 0);
+}
 /* (v18.58.0) DE ONDE VEIO O TEMPO. O relato: "registrei 1 hora de estudo mas contou como 3h40". Marcar ramos (ou "Todos",
  * ou trocar estudo/revisão) REESCREVIA o campo com a soma do tempo PLANEJADO dos ramos — por cima do que a pessoa tinha
  * digitado. Agora o campo nasce VAZIO (a pessoa diz quanto estudou); o planejado fica ao lado, a um toque ("usar o
@@ -3440,18 +3457,21 @@ function regPintarTempo() {
   const m = regTempoAtual();
   let txt = m ? t("ed_reg_min_fmt", { h: horasTexto(m) }) + (regTempoOrigem === "medido" ? t("ed_reg_min_medido")
     : regTempoOrigem === "plano" ? t("ed_reg_min_do_plano") : "") : t("ed_reg_min_vazio");
-  if (regTempoPlanejado > 0 && regTempoOrigem !== "plano") {
-    txt += regTempoPlanejado === m ? t("ed_reg_min_plan_igual")
-      : t("ed_reg_min_plan", { p: horasTexto(regTempoPlanejado) });
+  /* (19.255.0) com tópicos somados, o reservado é a soma do de todos */
+  const plan = regTempoPlanejadoTotal();
+  if (plan > 0 && regTempoOrigem !== "plano") {
+    txt += plan === m ? t("ed_reg_min_plan_igual")
+      : t("ed_reg_min_plan", { p: horasTexto(plan) });
   }
   el.textContent = txt;
   el.classList && el.classList.toggle("reg-tempo-falta", !m);
   /* o planejado num toque (quando difere do que está no campo) */
   const bu = $("btnRegUsarPlano");
   if (bu) {
-    bu.hidden = !(regTempoPlanejado > 0) || regTempoPlanejado === m;
-    bu.textContent = t("ed_reg_usar_plano", { p: horasTexto(regTempoPlanejado || 0) });
+    bu.hidden = !(plan > 0) || plan === m;
+    bu.textContent = t("ed_reg_usar_plano", { p: horasTexto(plan || 0) });
   }
+  regPartilhaPintar();
   regRodapePintar();
   return txt;
 }
@@ -3462,6 +3482,7 @@ function regRodapeTexto() {
   const partes = [t(regTipo === "revisado" ? "ed_reg_tipo_revisao" : "ed_reg_tipo_estudo")];
   const m = regTempoAtual();
   partes.push(m ? horasTexto(m) : t("ed_reg_rod_sem_tempo"));
+  if (regExtras.length) partes.push(t("ed_reg_rod_topicos", { n: regExtras.length + 1 }));
   const rs = (regAtual && regAtual.ramos) || [];
   if (rs.length) partes.push(t("ed_reg_ramos_n", { n: rs.filter((r) => regRamosSel.has(r.id)).length }));
   if (regDif) partes.push(t("ed_cf_" + regDif));
@@ -3472,8 +3493,299 @@ function regRodapePintar() {
   if (!el) return "";
   const txt = regAtual ? regRodapeTexto() : "";
   el.textContent = txt;
-  el.classList && el.classList.toggle("reg-tempo-falta", !!regAtual && !regTempoAtual());
+  el.classList && el.classList.toggle("reg-tempo-falta", !!regAtual && (!regTempoAtual() || (regExtras.length > 0 && !regPartilha().ok)));
   return txt;
+}
+
+/* =====================================================================
+ * (19.255.0) VÁRIOS TÓPICOS NUM REGISTRO
+ *
+ * O relato: uma sessão de estudo real raramente fica num tópico só — e a rodada de questões de um caderno com
+ * vários assuntos era recusada (ou lançada só no tópico principal). Agora o registro soma outros tópicos do edital:
+ *  · "Somar outro tópico do edital…" abre uma busca; as sugestões vêm primeiro da mesma disciplina, da agenda desta
+ *    semana e do que foi estudado nos últimos 14 dias;
+ *  · cada tópico somado é um cartão: estudo/revisão decidido pelo app pela situação dele (regTipoPadrao; um toque
+ *    troca), os ramos que entram (os da agenda no estudo; os a revisar na revisão) a um toque, e ✕ para tirar;
+ *  · o tempo é dito UMA vez e repartido pelo que a agenda reservou para cada um (ou pelas questões de cada um, quando
+ *    todos vêm de uma rodada do app); "ajustar" abre um campo por tópico somado, e o principal fica com o resto;
+ *  · "Como foi?" e "Como estudou" valem para todos; questões digitadas à mão ficam no principal (são dele);
+ *  · no diário: uma linha por tópico (as contas por tópico continuam exatas), unidas pelo campo g; o desfazer
+ *    desfaz o grupo inteiro.
+ * ===================================================================== */
+let regExtras = [];
+let regPartilhaManual = false;
+let regPlanoCache = null;
+const REG_SOMAR_SUG = 8;
+function regChaveN(c) { return typeof matChaveNormal === "function" ? matChaveNormal(String(c || "")) : String(c || "").toLowerCase(); }
+function regNormTxt(s) { return String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase(); }
+/* os tópicos do plano do edital aberto (uma conta por janela: o plano não muda enquanto ela está aberta) */
+function regPlanoItens() {
+  if (regPlanoCache) return regPlanoCache;
+  try {
+    const r = lerEdital($("editalTexto").value);
+    const plano = montarPlano(r, { horas: Number($("edHoras").value) || r.cfg.horas, prova: $("edProva").value, feitos: edProgresso });
+    regPlanoCache = ((plano && plano.itens) || []).filter((x) => x && x.chave && String(x.chave).indexOf("›#") < 0);
+  } catch (e) { regPlanoCache = []; }
+  return regPlanoCache;
+}
+function regSomarSugestoes(q, lim) {
+  const base = regAtual;
+  const ja = new Set([regChaveN(base && base.chave)].concat(regExtras.map((x) => regChaveN(x.item.chave))));
+  const corte = Date.now() - 14 * 86400000;
+  const recentes = new Set();
+  (typeof edDiario !== "undefined" ? edDiario : []).forEach((x) => { if (x && x.c && new Date(String(x.d) + "T00:00:00") >= corte) recentes.add(regChaveN(x.c)); });
+  const termos = regNormTxt(q).split(/\s+/).filter(Boolean);
+  const out = [];
+  regPlanoItens().forEach((it, ordem) => {
+    const k = regChaveN(it.chave);
+    if (ja.has(k)) return;
+    const txt = regNormTxt(it.disciplina + " " + it.nome);
+    if (termos.length && !termos.every((w) => txt.indexOf(w) >= 0)) return;
+    const pts = (base && it.disciplina === base.disciplina ? 4 : 0) + (it.semana === 1 ? 3 : 0) + (recentes.has(k) ? 2 : 0);
+    out.push({ it, pts, ordem });
+  });
+  out.sort((a, b) => b.pts - a.pts || a.ordem - b.ordem);
+  return out.slice(0, lim || REG_SOMAR_SUG).map((x) => x.it);
+}
+/* os ramos que entram por padrão num tópico somado: estudo = os pendentes que a agenda propôs (sem proposta, o primeiro
+ * pendente); revisão = todos os que estão para revisar. É a mesma regra da janela para o tópico principal. */
+function regExtraElegivel(r, tipo) { return tipo === "revisado" ? (!!r.feito && (!r.revisado || !!r.venceu)) : (!r.feito && !r.pulado); }
+function regExtraRamosPadrao(it, tipo) {
+  const rs = (it && it.ramos) || [];
+  const eleg = rs.filter((r) => regExtraElegivel(r, tipo));
+  if (tipo === "revisado") return new Set(eleg.map((r) => r.id));
+  const daAgenda = eleg.filter((r) => (it.sessao || []).indexOf(r.id) >= 0);
+  return new Set((daAgenda.length ? daAgenda : eleg.slice(0, 1)).map((r) => r.id));
+}
+function regExtraMinPlano(it) { return Math.max(5, Math.round(Number(it && (it.minutosSessao || it.minutos)) || 30)); }
+/* soma um tópico ao registro aberto. opc.q = a contagem de questões dele (vinda de uma rodada do app). */
+function regSomarTopico(it, opc) {
+  if (!regAtual || !it || !it.chave) return null;
+  const k = regChaveN(it.chave);
+  if (k === regChaveN(regAtual.chave) || regExtras.some((x) => regChaveN(x.item.chave) === k)) return null;
+  let sug = null;
+  try { sug = regTipoPadrao(it, edIntervaloRevisao(0, edNivelDoFator(it.fator))); } catch (e) { sug = regTipoPadrao(it); }
+  const ex = { item: Object.assign({}, it), tipo: sug.tipo, sug, sel: regExtraRamosPadrao(it, sug.tipo), min: null,
+    q: (opc && opc.q) || null, aberto: false };
+  regExtras.push(ex);
+  try { reg("EDITAL-PROGRESSO", "registro: tópico somado", it.disciplina + " › " + it.nome + " · " + sug.tipo + (ex.q ? " · " + ex.q.certas + "/" + ex.q.feitas + " questões" : "")); } catch (e) {}
+  regExtrasPintar();
+  regPintarTempo();
+  return ex;
+}
+function regExtraTirar(ex) {
+  const k = regExtras.indexOf(ex);
+  if (k < 0) return;
+  regExtras.splice(k, 1);
+  try { reg("EDITAL-PROGRESSO", "registro: tópico tirado", ex.item.nome); } catch (e) {}
+  if (!regExtras.length) regPartilhaManual = false;
+  regExtrasPintar();
+  regPintarTempo();
+}
+/* COMO O TEMPO SE REPARTE. Total = o campo. Pesos: as questões de cada um quando TODOS vêm de uma rodada do app; senão o
+ * que a agenda reservou para cada um. No "ajustar", os tópicos somados ficam com o que a pessoa digitou e o principal com
+ * o resto. ok = todo tópico com pelo menos 1 minuto. */
+function regPartilha() {
+  const T = regTempoAtual();
+  if (!regExtras.length) return { main: T, extras: [], ok: T > 0, manual: false };
+  const porQ = !!(regQDoApp && regQDoApp.feitas) && regExtras.every((x) => x.q && x.q.feitas);
+  const wMain = porQ ? regQDoApp.feitas : (regTempoPlanejado || regExtraMinPlano(regAtual));
+  const ws = regExtras.map((x) => (porQ ? x.q.feitas : regExtraMinPlano(x.item)));
+  const soma = wMain + ws.reduce((a, b) => a + b, 0) || 1;
+  const prop = ws.map((w) => Math.round(T * w / soma));
+  const extras = regExtras.map((x, k) => (regPartilhaManual && x.min != null ? Math.max(0, Math.round(x.min)) : prop[k]));
+  const main = T - extras.reduce((a, b) => a + b, 0);
+  return { main, extras, ok: T > 0 && main >= 1 && extras.every((m) => m >= 1), manual: regPartilhaManual, porQ };
+}
+function regExtraSubTexto(ex, m) {
+  const rs = (ex.item.ramos || []);
+  const partes = [ex.item.disciplina];
+  if (rs.length) partes.push(ex.sel.size ? t("ed_reg_extra_ramos", { n: ex.sel.size, m: rs.length }) : t("ed_reg_extra_sem_ramo"));
+  if (m) partes.push("≈ " + horasTexto(m));
+  if (ex.q) partes.push(t("ed_reg_extra_q", { c: ex.q.certas, n: ex.q.feitas }));
+  return partes.join(" · ");
+}
+function regExtrasPintar() {
+  const box = $("regExtras");
+  if (!box) return;
+  box.innerHTML = "";
+  box.hidden = !regExtras.length;
+  const p = regPartilha();
+  regExtras.forEach((ex, k) => {
+    const card = document.createElement("div");
+    card.className = "reg-extra";
+    card.setAttribute("data-chave", ex.item.chave);
+    const cab = document.createElement("div");
+    cab.className = "reg-extra-cab";
+    const nm = document.createElement("b");
+    nm.className = "reg-extra-nome";
+    nm.textContent = ex.item.nome;
+    const tg = document.createElement("button");
+    tg.type = "button";
+    tg.className = "reg-extra-tipo" + (ex.tipo === "revisado" ? " reg-extra-tipo-rev" : "");
+    tg.textContent = t(ex.tipo === "revisado" ? "ed_reg_tipo_revisao" : "ed_reg_tipo_estudo");
+    tg.title = regTipoPorqueTexto(ex.sug, ex.tipo) + " " + t("ed_reg_extra_tipo_tip");
+    tg.onclick = () => {
+      ex.tipo = ex.tipo === "revisado" ? "feito" : "revisado";
+      ex.sel = regExtraRamosPadrao(ex.item, ex.tipo);
+      try { reg("EDITAL-PROGRESSO", "registro: tópico somado trocou de tipo", ex.item.nome + " → " + ex.tipo); } catch (e) {}
+      regExtrasPintar();
+      regPintarTempo();
+    };
+    const tr = document.createElement("button");
+    tr.type = "button";
+    tr.className = "reg-extra-tirar";
+    tr.textContent = "✕";
+    tr.setAttribute("aria-label", t("ed_reg_extra_tirar", { n: ex.item.nome }));
+    tr.title = t("ed_reg_extra_tirar", { n: ex.item.nome });
+    tr.onclick = () => regExtraTirar(ex);
+    cab.append(nm, tg, tr);
+    const sub = document.createElement("div");
+    sub.className = "nota reg-extra-sub";
+    sub.textContent = regExtraSubTexto(ex, p.extras[k]);
+    ex._sub = sub;
+    card.append(cab, sub);
+    /* no "ajustar": um campo de minutos por tópico somado */
+    if (regPartilhaManual) {
+      const lin = document.createElement("label");
+      lin.className = "reg-extra-min";
+      const rot = document.createElement("span");
+      rot.textContent = t("ed_reg_extra_min");
+      const inp = document.createElement("input");
+      inp.type = "number"; inp.min = "1"; inp.max = "600"; inp.step = "5";
+      inp.value = String(ex.min != null ? ex.min : p.extras[k] || "");
+      inp.addEventListener("input", () => {
+        const v = Number(inp.value);
+        ex.min = String(inp.value).trim() === "" || !isFinite(v) ? 0 : Math.max(0, Math.round(v));
+        regPintarTempo();
+      });
+      lin.append(rot, inp);
+      card.append(lin);
+    }
+    /* os ramos, a um toque: só os que cabem no tipo escolhido */
+    const eleg = (ex.item.ramos || []).filter((r) => regExtraElegivel(r, ex.tipo));
+    if (eleg.length) {
+      const ab = document.createElement("button");
+      ab.type = "button";
+      ab.className = "btn-link reg-extra-ramos-abrir";
+      ab.textContent = t(ex.aberto ? "ed_reg_extra_ramos_fechar" : "ed_reg_extra_ramos_abrir");
+      ab.setAttribute("aria-expanded", ex.aberto ? "true" : "false");
+      ab.onclick = () => { ex.aberto = !ex.aberto; regExtrasPintar(); };
+      card.append(ab);
+      if (ex.aberto) {
+        const fila = document.createElement("div");
+        fila.className = "reg-extra-ramos";
+        eleg.forEach((r) => {
+          const lin = document.createElement("label");
+          const marcado = ex.sel.has(r.id);
+          lin.className = "reg-ramo-lin" + (marcado ? " marcado" : "");
+          const ck = document.createElement("input");
+          ck.type = "checkbox"; ck.checked = marcado;
+          ck.onchange = () => { if (ck.checked) ex.sel.add(r.id); else ex.sel.delete(r.id); regExtrasPintar(); regPintarTempo(); };
+          const n2 = document.createElement("span");
+          n2.className = "reg-ramo-nome";
+          n2.textContent = r.nome;
+          lin.append(ck, n2);
+          fila.append(lin);
+        });
+        card.append(fila);
+      }
+    } else if ((ex.item.ramos || []).length) {
+      const av = document.createElement("div");
+      av.className = "nota reg-extra-aviso";
+      av.textContent = t(ex.tipo === "revisado" ? "ed_reg_extra_nada_rev" : "ed_reg_extra_nada_est");
+      card.append(av);
+    }
+    box.append(card);
+  });
+}
+/* a linha "como o tempo se reparte" (e o "ajustar") — repintada a cada mudança de tempo, sem refazer os cartões (o foco
+ * no campo de minutos de um cartão não pode cair enquanto se digita) */
+function regPartilhaPintar() {
+  const el = $("regPartilha");
+  if (!el) return;
+  el.innerHTML = "";
+  el.hidden = !regExtras.length;
+  if (!regExtras.length) return;
+  const p = regPartilha();
+  regExtras.forEach((ex, k) => { if (ex._sub) ex._sub.textContent = regExtraSubTexto(ex, p.extras[k]); });
+  const tx = document.createElement("span");
+  tx.className = "nota reg-partilha-txt";
+  const curto = (s) => (String(s).length > 28 ? String(s).slice(0, 26) + "…" : String(s));
+  if (!regTempoAtual()) tx.textContent = t("ed_reg_partilha_sem_tempo", { n: regExtras.length + 1 });
+  else if (p.manual) tx.textContent = t(p.main >= 1 ? "ed_reg_partilha_resto" : "ed_reg_partilha_falta", { t: curto(regAtual ? regAtual.nome : ""), m: horasTexto(Math.max(0, p.main)) });
+  else {
+    const lista = [curto(regAtual ? regAtual.nome : "") + " " + horasTexto(p.main)].concat(regExtras.map((x, k) => curto(x.item.nome) + " " + horasTexto(p.extras[k])));
+    tx.textContent = t(p.porQ ? "ed_reg_partilha_q" : "ed_reg_partilha", { l: lista.join(" + ") });
+  }
+  if (regTempoAtual() && !p.ok) tx.className += " reg-tempo-falta";
+  const aj = document.createElement("button");
+  aj.type = "button";
+  aj.className = "btn-link reg-partilha-ajustar";
+  aj.textContent = t(regPartilhaManual ? "ed_reg_partilha_auto" : "ed_reg_partilha_ajustar");
+  aj.onclick = () => {
+    const p0 = regPartilha();
+    regPartilhaManual = !regPartilhaManual;
+    regExtras.forEach((x, k) => { x.min = regPartilhaManual ? p0.extras[k] : null; });
+    try { reg("EDITAL-PROGRESSO", "registro: repartição do tempo " + (regPartilhaManual ? "ajustada à mão" : "de volta à automática"), String(regExtras.length + 1) + " tópicos"); } catch (e) {}
+    regExtrasPintar();
+    regPintarTempo();
+  };
+  el.append(tx, aj);
+}
+function regSomarPintarSug() {
+  const cx = $("regSomarSug");
+  if (!cx) return;
+  cx.innerHTML = "";
+  const lista = regSomarSugestoes(($("regSomarCampo") || {}).value || "");
+  if (!lista.length) {
+    const v = document.createElement("div");
+    v.className = "nota";
+    v.textContent = t("ed_reg_somar_nada");
+    cx.append(v);
+    return;
+  }
+  lista.forEach((it) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "reg-somar-item";
+    b.setAttribute("role", "option");
+    const n = document.createElement("span");
+    n.className = "reg-somar-nome";
+    n.textContent = it.nome;
+    const d = document.createElement("span");
+    d.className = "nota reg-somar-disc";
+    d.textContent = it.disciplina + (it.semana === 1 ? " · " + t("ed_reg_somar_agenda") : "");
+    b.append(n, d);
+    b.onclick = () => {
+      regSomarTopico(it);
+      if ($("regSomarCampo")) $("regSomarCampo").value = "";
+      regSomarFechar();
+      try { toastMsg(t("ed_reg_somar_ok", { n: it.nome }), 2500); } catch (e) {}
+    };
+    cx.append(b);
+  });
+}
+function regSomarAbrir() {
+  const bx = $("regSomarBusca");
+  if (!bx) return;
+  bx.hidden = false;
+  if ($("btnRegSomar")) $("btnRegSomar").hidden = true;
+  if ($("regSomarCampo")) { $("regSomarCampo").placeholder = t("ed_reg_somar_ph"); try { $("regSomarCampo").focus(); } catch (e) {} }
+  regSomarPintarSug();
+}
+function regSomarFechar() {
+  if ($("regSomarBusca")) $("regSomarBusca").hidden = true;
+  if ($("btnRegSomar")) $("btnRegSomar").hidden = false;
+}
+function regExtrasZerar() {
+  regExtras = [];
+  regPartilhaManual = false;
+  regPlanoCache = null;
+  if ($("regSomarCampo")) $("regSomarCampo").value = "";
+  regSomarFechar();
+  regExtrasPintar();
+  regPartilhaPintar();
 }
 
 function regPintarAtalhos() {
@@ -3590,6 +3902,15 @@ function edEspelharRegistro(item, estado, dests, idsRamos) {
 function confirmarRegistro(estado) {
   if (!regAtual) return;
   const item = regAtual;
+  /* (19.255.0) os tópicos somados e a repartição do tempo, lidos ANTES de a janela fechar */
+  const extras = estado ? regExtras.slice() : [];
+  const part = regPartilha();
+  if (extras.length && !part.ok) {
+    regPintarTempo();
+    try { toastMsg(t("ed_reg_partilha_corrigir"), 4500); } catch (e) {}
+    try { reg("EDITAL-PROGRESSO", "registro conjunto recusado: repartição sem tempo para algum tópico", "principal " + part.main + " · somados " + part.extras.join("/")); } catch (e) {}
+    return;
+  }
   const espSel = estado ? regEspelhoDests.filter((d) => regEspelhoSel.has(regEspelhoChave(d))) : [];
   /* tópico com ramos: a escolha vai junto (e sem nenhum ramo marcado não há o que registrar) */
   if (item.ramos && item.ramos.length && estado) {
@@ -3635,8 +3956,12 @@ function confirmarRegistro(estado) {
   regHumor = regDif === "alta" ? "ruim" : regDif === "baixa" ? "boa" : "media";
   const minCerto = Math.max(1, Number($("regMinutos").value) || item.minutos);
   const origemTempo = Number($("regMinutos").value) ? (regTempoOrigem || "voce") : "plano";
+  /* o grupo: as linhas do diário de um registro conjunto levam o mesmo g (o desfazer e o diário as reconhecem juntas) */
+  const gid = extras.length ? "g" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) : undefined;
+  const formasSessao = regFormas.slice();
   edMarcar(item, estado, {
-    minutos: minCerto,
+    g: gid,
+    minutos: extras.length ? part.main : minCerto,
     formas: regFormas.slice(),
     humor: regHumor,
     /* só grava questões quando houve questões: campo vazio não vira zero,
@@ -3652,11 +3977,33 @@ function confirmarRegistro(estado) {
     const ids = (edUltimasMudancasRamos || []).filter((x) => x.id !== "_topo").map((x) => x.id);
     try { edEspelharRegistro(item, estado, espSel, ids); } catch (e) { try { reg("ERRO", "espelho falhou", (e && e.message) || ""); } catch (x) {} }
   }
+  /* (19.255.0) os tópicos somados: cada um com a sua parte do tempo, o seu tipo e os seus ramos; "Como foi?" e as formas
+   * são os da sessão; questões só as que vieram contadas para ele (rodada do app) */
+  extras.forEach((ex, k) => {
+    const it = Object.assign({}, ex.item);
+    if (it.ramos && it.ramos.length) it.ramosEscolhidos = Array.from(ex.sel);
+    try {
+      linhas.push(...edMarcarLinhasSaindo(it, ex.tipo));
+      if (typeof difDefinir === "function" && regDif) difDefinir(it.disciplina, it.nome, regDif, "declarada");
+      edMarcar(it, ex.tipo, { g: gid, minutos: part.extras[k], formas: formasSessao, humor: regHumor, questoes: ex.q || null, mo: origemTempo }, true);
+    } catch (e) { try { reg("ERRO", "registro conjunto: tópico somado não gravou", it.nome + " · " + ((e && e.message) || "")); } catch (x) {} }
+  });
+  if (extras.length) {
+    try { reg("EDITAL-PROGRESSO", "registro conjunto gravado (" + (extras.length + 1) + " tópicos)",
+      [item.nome + " " + part.main + "min"].concat(extras.map((ex, k) => ex.item.nome + " " + part.extras[k] + "min (" + ex.tipo + ")")).join(" · ") + " · g=" + gid); } catch (e) {}
+  }
   if (typeof depois === "function") { try { depois(minCerto, estado); } catch (e) {} }
   /* O item some da agenda no mesmo instante em que o diálogo fecha, e some
    * calado: dá a impressão de que sumiu, não de que foi guardado. A saída
    * animada mostra PARA ONDE ele foi. */
   edDespedir(item, estado, linhas);
+  if (gid) {
+    /* o desfazer de um registro conjunto desfaz o grupo inteiro — e o aviso diz isso */
+    edUltimoRegistro.g = gid;
+    edUltimoRegistro.n = extras.length + 1;
+    if ($("desfazerRegTxt")) $("desfazerRegTxt").textContent = t("ed_desfazer_conj", { n: extras.length + 1 });
+    try { toastMsg(t("ed_reg_conj_ok", { n: extras.length + 1, m: horasTexto(minCerto) }), 4500); } catch (e) {}
+  }
 }
 
 /* Some devagar, com um recado de destino. Se o navegador não animar (ou o
@@ -3707,6 +4054,22 @@ function edDesfazerUltimoRegistro() {
   const bar = $("barraDesfazerReg");
   if (bar) bar.hidden = true;
   if (!edUltimoRegistro) { uiAlert(t("ed_desfazer_nada")); return; }
+  /* (19.255.0) REGISTRO CONJUNTO: desfaz todas as linhas do grupo, da mais nova para a mais velha (cada uma devolve a
+   * marca que ela mesma trocou) */
+  if (edUltimoRegistro.g) {
+    const g = edUltimoRegistro.g;
+    const doGrupo = edDiario.map((x, k) => ({ x, k })).filter((o) => o.x && o.x.g === g).reverse();
+    if (!doGrupo.length) { uiAlert(t("ed_desfazer_nada")); return; }
+    doGrupo.forEach((o) => edDesfazerUmRegistro(edDiario.indexOf(o.x)));
+    salvarDiario();
+    edSalvar();
+    reg("EDITAL-DIARIO", "registro conjunto desfeito (" + doGrupo.length + " tópicos)", doGrupo.map((o) => o.x.n).join(" · ") + " · g=" + g);
+    edUltimoRegistro = null;
+    edRender();
+    if (typeof hubPintarAgenda === "function") hubPintarAgenda();
+    toast("ed_desfeito_reg");
+    return;
+  }
   /* acha o registro MAIS RECENTE daquele tópico e usa o caminho normal de
    * apagar, que já sabe devolver o progresso anterior */
   let idx = -1;
@@ -3714,7 +4077,19 @@ function edDesfazerUltimoRegistro() {
     if (edDiario[k] && edDiario[k].c === edUltimoRegistro.chave) { idx = k; break; }
   }
   if (idx < 0) { uiAlert(t("ed_desfazer_nada")); return; }
+  const x = edDesfazerUmRegistro(idx);
+  salvarDiario();
+  edSalvar();
+  reg("EDITAL-DIARIO", "último registro desfeito: " + x.n, x.a + " de " + x.d);
+  edUltimoRegistro = null;
+  edRender();
+  if (typeof hubPintarAgenda === "function") hubPintarAgenda();
+  toast("ed_desfeito_reg");
+}
+/* tira UMA linha do diário (pelo índice) e devolve a marca de antes do tópico (ou dos ramos que ela tocou) */
+function edDesfazerUmRegistro(idx) {
   const x = edDiario[idx];
+  if (!x) return null;
   const ultimoDoTopico = edDiario.reduce(
     (m, y, k) => (y.c === x.c ? k : m), -1) === idx;
   edDiario.splice(idx, 1);
@@ -3728,13 +4103,7 @@ function edDesfazerUltimoRegistro() {
     if (antM) edProgresso[x.c] = antM;
     else delete edProgresso[x.c];
   }
-  salvarDiario();
-  edSalvar();
-  reg("EDITAL-DIARIO", "último registro desfeito: " + x.n, x.a + " de " + x.d);
-  edUltimoRegistro = null;
-  edRender();
-  if (typeof hubPintarAgenda === "function") hubPintarAgenda();
-  toast("ed_desfeito_reg");
+  return x;
 }
 
 function edDespedir(item, estado, linhas) {
@@ -5735,12 +6104,25 @@ function edIniciar() {
   });
   if ($("btnRegMenos")) $("btnRegMenos").onclick = () => regTempoDefinir(Math.max(0, Math.ceil(regTempoAtual() / 5) * 5 - 5), "voce");
   if ($("btnRegMais")) $("btnRegMais").onclick = () => regTempoDefinir(Math.min(600, Math.floor(regTempoAtual() / 5) * 5 + 5), "voce");
+  /* (19.255.0) somar outro tópico: a busca filtra enquanto se digita; Enter soma a primeira sugestão; Esc fecha a busca */
+  if ($("btnRegSomar")) $("btnRegSomar").onclick = () => regSomarAbrir();
+  if ($("regSomarCampo")) {
+    $("regSomarCampo").addEventListener("input", regSomarPintarSug);
+    $("regSomarCampo").addEventListener("keydown", (ev) => {
+      if (ev.key === "Escape") { ev.preventDefault && ev.preventDefault(); ev.stopPropagation && ev.stopPropagation(); regSomarFechar(); }
+      else if (ev.key === "Enter") {
+        ev.preventDefault && ev.preventDefault();
+        const b = ($("regSomarSug") && $("regSomarSug").querySelectorAll) ? $("regSomarSug").querySelectorAll(".reg-somar-item")[0] : null;
+        if (b) b.onclick();
+      }
+    });
+  }
   if ($("btnRegRamosMais")) $("btnRegRamosMais").onclick = () => {
     regRamosVerTodos = !regRamosVerTodos;
     if (regAtual) regRamosPintar(regAtual, false);
     try { reg("EDITAL-PROGRESSO", "registro: lista de ramos " + (regRamosVerTodos ? "aberta inteira" : "recolhida"), (regAtual && regAtual.nome) || ""); } catch (e) {}
   };
-  if ($("btnRegUsarPlano")) $("btnRegUsarPlano").onclick = () => regTempoDefinir(regTempoPlanejado, "plano");
+  if ($("btnRegUsarPlano")) $("btnRegUsarPlano").onclick = () => regTempoDefinir(regTempoPlanejadoTotal(), "plano");
   $("edDias").onchange = edRender;
   /* (19.112.0) FECHAR COM ESC TAMBÉM ZERA O RETORNO: o "cancel" do navegador fechava o formulário sem passar pelo botão,
    * e o retorno ficava armado para o PRÓXIMO registro (de outra tela) — a ficha voltaria num ramo que nada tinha a ver */

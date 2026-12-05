@@ -8,7 +8,8 @@
  *
  * O QUE PRECISA SER VERDADE:
  *  1. a mesma chave em grafias diferentes é UM tópico para o registro, que abre e lança no tópico da rodada;
- *  2. dois tópicos de verdade continuam recusados, e a mensagem diz quais são;
+ *  2. (19.255.0) dois tópicos de verdade viram registro conjunto: o da rodada abre a janela e o outro entra somado,
+ *     cada um com as suas questões e a sua parte do tempo; o desfazer desfaz os dois;
  *  3. a pergunta da rodada terminada mostra a DATA dela.
  * ===================================================================== */
 const { rodar } = require("./fumaca.js");
@@ -69,8 +70,8 @@ async function testes() {
     ok(api.regAtualLer() && api.regAtualLer().chave === ch, "Q1e lança na grafia do tópico de onde a rodada foi aberta, não na mais frequente: " + (api.regAtualLer() || {}).chave);
   }
 
-  /* ---- 2: dois tópicos de verdade — não é beco: lança só as do tópico da rodada, dizendo o que fica de fora ---- */
-  for (const escolha of ["sair", "parte"]) {
+  /* ---- 2 (19.255.0): dois tópicos de verdade viram REGISTRO CONJUNTO — nada fica de fora, cada um com as suas questões ---- */
+  {
     const { api } = rodar();
     const ch = preparar(api);
     const ch2 = api.matChave("Sistema Tributário", "Lançamento");
@@ -82,22 +83,30 @@ async function testes() {
     /* a rodada foi aberta em Lançamento (o tópico com MENOS questões): é ele o principal */
     api.qsSessaoIniciar(api.qsTodas(), { escopo: "topico:" + ch2 });
     for (let i = 0; i < 3; i++) { api.qsResponder(api.qsAtual().chave === ch2 ? "E" : "C"); api.qsAndar(1); }
-    const pr = api.qsUiRegistrarEstudo();
-    await new Promise((r) => setImmediate(r));
-    const msg = api.$("uiModalMsg").textContent;
-    ok(/misturou 2 tópicos/.test(msg) && /Lançamento/.test(msg) && /Fato gerador/.test(msg) && /só as 1 de «Lançamento»/.test(msg) && /outras 2 ficam de fora/.test(msg),
-      "Q2 dois tópicos: diz quais são e oferece lançar só as do tópico da rodada: " + msg);
-    api._uiFechar(escolha);
-    await pr;
-    const txt = api.registroTexto();
-    ok(/registro recusado: a rodada tem 2 tópicos/.test(txt) && txt.indexOf(ch2 + " ×1") >= 0 && txt.indexOf(ch + " ×2") >= 0, "Q2a a recusa fica no registro, com as chaves e quantas de cada: " + txt.slice(-300));
-    if (escolha === "sair") ok(api.$("dlgRegistro").open !== true, "Q2b cancelar não abre o registro");
-    else {
-      ok(api.$("dlgRegistro").open === true && String(api.$("regQFeitas").value) === "1" && String(api.$("regQCertas").value) === "0"
-        && api.regAtualLer() && api.regAtualLer().chave === ch2,
-        "Q2c lançar só as do tópico: abre no tópico da rodada com o placar só dele (1 feita, 0 certa): " + api.$("regQFeitas").value + "/" + api.$("regQCertas").value);
-      ok(/lançada só no tópico principal/.test(api.registroTexto()), "Q2d a escolha fica no registro");
-    }
+    api.$("uiModalMsg").textContent = "";
+    await api.qsUiRegistrarEstudo();
+    ok(api.$("dlgRegistro").open === true && !/misturou/.test(api.$("uiModalMsg").textContent), "Q2 dois tópicos: abre o registro direto, sem perguntar o que fica de fora");
+    ok(String(api.$("regQFeitas").value) === "1" && String(api.$("regQCertas").value) === "0" && api.regAtualLer() && api.regAtualLer().chave === ch2,
+      "Q2a o principal é o tópico da rodada, com o placar só dele (1 feita, 0 certa): " + api.$("regQFeitas").value + "/" + api.$("regQCertas").value);
+    const cards = api.$("regExtras").querySelectorAll(".reg-extra");
+    ok(api.$("regExtras").hidden === false && cards.length === 1 && api.matChaveNormal(cards[0].getAttribute("data-chave")) === api.matChaveNormal(ch)
+      && /2\/2 questões/.test(cards[0].textContent), "Q2b o outro tópico entra somado, com as suas 2 questões: " + (cards[0] && cards[0].textContent));
+    ok(/vai como registro conjunto/.test(api.registroTexto()) && /tópicos somados ao registro/.test(api.registroTexto()), "Q2c o registro de diagnóstico conta a rodada misturada");
+    /* tempo de 30 min: repartido pelas questões (1 : 2) → 10 + 20 */
+    api.$("regMinutos").value = 30;
+    ((api.$("regMinutos")._ouv || {}).input || []).forEach((fn) => fn());
+    ok(/Repartido pelas questões de cada tópico/.test(api.$("regPartilha").textContent) && /10min/.test(api.$("regPartilha").textContent) && /20min/.test(api.$("regPartilha").textContent),
+      "Q2d o tempo se reparte pelas questões de cada tópico: " + api.$("regPartilha").textContent);
+    ok(/2 tópicos/.test(api.$("regRodapeResumo").textContent), "Q2e o rodapé conta os tópicos: " + api.$("regRodapeResumo").textContent);
+    const n0 = api.edDiarioAtual().length;
+    await api.$("btnRegEstudo").onclick();
+    const novas = api.edDiarioAtual().slice(n0);
+    const doCh = novas.find((x) => api.matChaveNormal(x.c) === api.matChaveNormal(ch)), doCh2 = novas.find((x) => api.matChaveNormal(x.c) === api.matChaveNormal(ch2));
+    ok(novas.length === 2 && doCh && doCh2 && doCh.g && doCh.g === doCh2.g, "Q2f uma linha por tópico no diário, unidas pelo mesmo g: " + JSON.stringify(novas.map((x) => [x.n, x.m, x.g])));
+    ok(doCh2 && doCh2.m === 10 && doCh2.q && doCh2.q.feitas === 1 && doCh && doCh.m === 20 && doCh.q && doCh.q.feitas === 2 && doCh.q.certas === 2,
+      "Q2g cada linha com a sua parte do tempo e as suas questões: " + JSON.stringify(novas.map((x) => [x.n, x.m, x.q])));
+    api.edDesfazerUltimoRegistro();
+    ok(api.edDiarioAtual().length === n0 && /registro conjunto desfeito \(2 tópicos\)/.test(api.registroTexto()), "Q2h o desfazer desfaz o grupo inteiro");
   }
 
   /* ---- 4: arquivo do app que não carrega fica no registro ---- */
