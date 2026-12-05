@@ -4126,6 +4126,49 @@ html:has(dialog:modal){overflow:hidden;overscroll-behavior:none}
 .qs-cm-alt-sua > .qs-cm-alt-p1::before{content:attr(data-sua);display:inline-block;margin-right:var(--esp-2);
   padding:0 var(--esp-2);border-radius:var(--r-pilula);background:var(--erro);color:var(--bg);font-size:var(--fs-1);
   font-weight:var(--peso-m);line-height:1.6;vertical-align:.15em}
+/* (19.252.0) AS CORES DO COMENTÁRIO, no padrão dos cadernos do TEC: o que está ERRADO em vermelho (a alternativa, o
+   veredito, a palavra "ERRADO"), o que está CERTO e o gabarito em azul, e a conclusão ("Portanto, …") em azul */
+.qs-cm .qs-cm-alt-ok .qs-cm-alt-l,.qs-cm .qs-cm-alt-ok .qs-cm-alt-t{color:var(--info)}
+.qs-cm .qs-cm-alt-ok{background:linear-gradient(to right, color-mix(in srgb, var(--info) 8%, transparent), transparent 60%)}
+.qs-cm .qs-cm-ver-ok{color:var(--info)}
+.qs-cm-alt-t{font-weight:var(--peso-m)}
+.qs-cm-pal-ok{color:var(--info);font-weight:var(--peso-f)}
+.qs-cm-pal-nao{color:var(--erro);font-weight:var(--peso-f)}
+.qs-cm-concl{color:var(--info)}
+.qs-cm .qs-cm-enun{font-weight:var(--peso-f)}
+/* (19.252.0) AS PASTAS DO EDITAL (qsUiPintarPastas): pasta por edital, caderno por disciplina */
+.qs-pastas{margin:var(--esp-3) 0 var(--esp-4);padding:var(--esp-3) var(--esp-4);border:1px solid var(--borda);
+  border-radius:var(--r-m);background:var(--panel)}
+.qs-pas-cab{display:flex;align-items:center;flex-wrap:wrap;gap:var(--esp-2) var(--esp-3)}
+.qs-pas-tit{margin:0;font-size:var(--fs-4);font-weight:var(--peso-f)}
+.qs-pas-ordem{display:inline-flex;align-items:center;gap:var(--esp-1);flex-wrap:wrap}
+.qs-pas-recolher{margin-left:auto}
+.qs-pas-sub{margin:var(--esp-1) 0 var(--esp-2)}
+.qs-pas{border-top:1px solid var(--borda)}
+.qs-pas-sum{display:flex;align-items:center;flex-wrap:wrap;gap:var(--esp-1) var(--esp-3);padding:var(--esp-2) 0;cursor:pointer}
+.qs-pas-nome{font-weight:var(--peso-f);font-size:var(--fs-4);color:var(--acao)}
+.qs-pas-meta,.qs-pas-cad-meta{font-size:var(--fs-2);color:var(--sutil)}
+.qs-pas-sum .qs-pas-barra{flex:1 1 120px;max-width:220px}
+.qs-pas-lista{padding:0 0 var(--esp-2) var(--esp-4)}
+.qs-pas-cad{display:flex;align-items:center;justify-content:space-between;gap:var(--esp-3);flex-wrap:wrap;
+  padding:var(--esp-2) 0;border-top:1px solid color-mix(in srgb, var(--borda) 60%, transparent)}
+.qs-pas-cad:first-child{border-top:0}
+.qs-pas-cad-info{display:flex;align-items:center;flex-wrap:wrap;gap:var(--esp-1) var(--esp-3);flex:1 1 280px;min-width:0}
+.qs-pas-cad-info .btn-link.qs-pas-cad-nome{font-size:var(--fs-3);color:var(--texto);text-decoration:none;font-weight:var(--peso-m)}
+.qs-pas-cad-info .btn-link.qs-pas-cad-nome:hover,.qs-pas-cad-info .btn-link.qs-pas-cad-nome:focus-visible{color:var(--acao);text-decoration:underline}
+.qs-pas-cad-info .qs-pas-barra{flex:0 1 160px}
+.qs-pas-cad-acoes{display:flex;gap:var(--esp-2);flex-wrap:wrap}
+.qs-pas-barra{display:flex;height:8px;min-width:80px;border-radius:var(--r-pilula);overflow:hidden;
+  background:color-mix(in srgb, var(--texto) 10%, var(--campo))}
+.qs-pas-barra-ok{background:var(--ok)}
+.qs-pas-barra-nao{background:var(--erro)}
+.qs-pas-vazias{margin:var(--esp-2) 0 0;font-size:var(--fs-2);color:var(--sutil)}
+.qs-pas-sub{font-size:var(--fs-2);color:var(--sutil)}
+@media (max-width:760px){
+  .qs-pastas{padding:var(--esp-2) var(--esp-3)}
+  .qs-pas-lista{padding-left:0}
+  .qs-pas-cad-acoes{width:100%}
+}
 /* (19.251.0) o cabeçalho da questão em duas linhas: de onde veio (pequena) e matéria · assunto (legível) */
 .qs-de-orig{display:block}
 .qs-de-ass{display:block;margin-top:2px;font-size:var(--fs-2);letter-spacing:0;color:var(--texto);font-weight:var(--peso-m)}
@@ -9297,7 +9340,7 @@ dialog.ui-modal.mat-ficha-dlg[open]{display:flex;flex-direction:column;overflow-
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.251.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.252.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>
@@ -9614,6 +9657,8 @@ dialog.ui-modal.mat-ficha-dlg[open]{display:flex;flex-direction:column;overflow-
        questões tem DENTRO dos outros filtros já escolhidos — opção sem questão não aparece, e escolher a disciplina
        limita os tópicos a ela. À direita, a busca, os filtros ativos (removíveis um a um), a ação e a lista.
        No celular, uma coluna só. -->
+  <!-- (19.252.0) AS PASTAS DO EDITAL: uma por edital, um caderno por disciplina, com o que falta e o acerto (qsUiPintarPastas) -->
+  <div id="qsPastas" class="qs-pastas" hidden></div>
   <div class="qs-bib">
     <aside class="qs-bib-filtros" aria-labelledby="qsFiltrosTit">
       <div class="qs-bib-ftit">

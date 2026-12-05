@@ -137,6 +137,21 @@ async function testes() {
     ok(!!de && de.querySelectorAll(".qs-de-ass").length === 1 && /TI · BD/.test(de.textContent), "CB6c o cabeçalho não mostra matéria · assunto na linha própria");
   }
 
+  /* CB7 — (19.252.0) as cores do padrão TEC: veredito em maiúsculas colorido, conclusão em azul */
+  {
+    const { api } = rodar();
+    const COM = "Gabarito: ERRADO.\n\nO item está ERRADO: a afirmativa é INCORRETA porque a lei diz o contrário; o certo seria outra coisa.\n\nPortanto, a assertiva está INCORRETA e o gabarito é ERRADO.";
+    const el = api.document.createElement("div");
+    api.qsUiComentario(el, { tipo: "ce", gabarito: "E", disciplina: "D", topico: "T", comentario: COM });
+    ok(el.textContent === COM, "CB7 com as cores, o texto mudou");
+    const nao = el.querySelectorAll(".qs-cm-pal-nao").map((x) => x.textContent);
+    ok(nao.join(",") === "ERRADO,INCORRETA,INCORRETA,ERRADO", "CB7a as palavras-veredito não ganharam o vermelho (ou 'INCORRETA' foi partida): " + nao.join(","));
+    ok(el.querySelectorAll(".qs-cm-pal-ok").length === 0, "CB7b 'certo' minúsculo no meio da frase ganhou cor");
+    const gv = el.querySelectorAll(".qs-cm-gab-v")[0];
+    ok(!!gv && gv.querySelectorAll(".qs-cm-pal-nao").length === 0, "CB7c o valor do gabarito perdeu o azul dele");
+    ok(el.querySelectorAll(".qs-cm-concl").length === 1, "CB7d o 'Portanto, …' não ficou em azul");
+  }
+
   return Object.assign(falhas, { quantas: n });
 }
 

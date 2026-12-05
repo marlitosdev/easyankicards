@@ -4264,9 +4264,296 @@ function qsUiFiltrosNaTela() {
   if ($("qsBusca")) $("qsBusca").value = qsUiFiltro.busca || "";
 }
 
+/* =====================================================================
+ * (19.252.0) AS PASTAS DO EDITAL
+ *
+ * O PEDIDO (comparando com os cadernos do TEC): abrir a aba e já ver "o que tenho de cada matéria e onde parei", sem
+ * montar filtro. Os filtros são poderosos, mas pedem que se saiba o recorte antes de começar — e o recorte de quase
+ * todo dia é o mesmo: UM edital, UMA disciplina.
+ *
+ * O DESENHO: uma pasta por edital (📋) e, dentro dela, um caderno por disciplina do edital que tem questões, na ordem
+ * do peso na prova. Cada caderno diz quantas questões tem, quantas já foram resolvidas e o acerto (pela última
+ * resposta de cada uma, como no TEC), com a barra verde/vermelha. As ações ficam na própria linha:
+ *  · "continuar · faltam N" abre uma rodada com as que ainda não foram resolvidas (ou retoma a rodada deste caderno
+ *    que ficou pela metade — o mesmo "continuar de onde parei" das outras portas, pelo escopo "cad:…");
+ *  · "só erradas (N)" abre as que se errou ou chutou da última vez;
+ *  · o nome do caderno filtra a lista de baixo (edital + disciplina) para ver as questões uma a uma.
+ * As questões que não caem em tópico de edital nenhum ficam na pasta "Sem edital", por disciplina.
+ * O banco de questões continua sem saber o que é edital: a pasta é só uma forma de olhar (as chaves dos tópicos).
+ * ===================================================================== */
+const QS_PAS_ABERTAS = "eac_qs_pastas_abertas";
+const QS_PAS_ORDEM = "eac_qs_pastas_ordem";
+const QS_PAS_RECOLHIDO = "eac_qs_pastas_recolhido";
+const qsPasCache = new Map();
+function qsPasLerJson(ch, padrao) { try { const v = JSON.parse(localStorage.getItem(ch) || "null"); return v == null ? padrao : v; } catch (e) { return padrao; } }
+function qsPasGravarJson(ch, v) { try { localStorage.setItem(ch, JSON.stringify(v)); } catch (e) {} }
+function qsPasOrdem() { const o = qsPasLerJson(QS_PAS_ORDEM, "peso"); return ["peso", "nome", "acerto"].indexOf(o) >= 0 ? o : "peso"; }
+/* as disciplinas de um edital com as chaves dos tópicos (lerEdital é caro: guardado enquanto o texto não muda) */
+function qsPasDiscDoEdital(e) {
+  const tx = String((e && e.texto) || "");
+  const c = qsPasCache.get(e.id);
+  if (c && c.texto === tx) return c.disc;
+  let r = {};
+  try { r = (typeof lerEdital === "function" ? lerEdital(tx) : {}) || {}; } catch (er) { r = {}; }
+  const disc = (r.disciplinas || []).map((d, i) => ({
+    nome: d.nome, peso: Number(d.peso) || 0, ordem: i,
+    chaves: new Set((d.topicos || []).map((tp) => qsChaveNormal((d.nome + "›" + tp.nome).toLowerCase()))),
+  }));
+  qsPasCache.set(e.id, { texto: tx, disc });
+  return disc;
+}
+/* resolvidas, certas e erradas pela ÚLTIMA resposta de cada questão; "rev" = errou ou chutou da última vez */
+function qsPasEstat(lista) {
+  let res = 0, cer = 0, rev = 0;
+  (lista || []).forEach((q) => {
+    const ts = q.tentativas || [];
+    if (!ts.length) return;
+    res++;
+    const u = ts[ts.length - 1];
+    if (u.acertou) cer++;
+    if (qsPedeRevisao(u)) rev++;
+  });
+  const total = (lista || []).length;
+  return { total, res, cer, err: res - cer, rev, ined: total - res, pct: res ? Math.round((cer / res) * 100) : null };
+}
+/* as pastas: [{ id, nome, cadernos: [{ nome, peso, ordem, qs }], qs, vazias: [nomes] }] */
+function qsPasMontar() {
+  const banco = qsTodas() || [];
+  const lista = (typeof editais !== "undefined" ? editais : []) || [];
+  const vistas = new Set();
+  const pastas = [];
+  lista.forEach((e) => {
+    const disc = qsPasDiscDoEdital(e);
+    if (!disc.length) return;
+    const porChave = new Map();
+    disc.forEach((d, i) => d.chaves.forEach((k) => { if (!porChave.has(k)) porChave.set(k, i); }));
+    const grupos = disc.map(() => []);
+    const qsEd = [];
+    banco.forEach((q) => {
+      const i = porChave.get(qsChaveNormal(q.chave || ""));
+      if (i == null) return;
+      grupos[i].push(q); qsEd.push(q); vistas.add(q.id);
+    });
+    const cadernos = disc.map((d, i) => ({ nome: d.nome, peso: d.peso, ordem: d.ordem, qs: grupos[i] })).filter((c) => c.qs.length);
+    pastas.push({ id: e.id, nome: e.nome || "—", cadernos, qs: qsEd,
+      vazias: disc.filter((d, i) => !grupos[i].length).map((d) => d.nome) });
+  });
+  const soltas = banco.filter((q) => !vistas.has(q.id));
+  if (soltas.length) {
+    const porDisc = new Map();
+    soltas.forEach((q) => {
+      const nm = String(q.disciplina || "").trim() || t("qs_pas_sem_disc");
+      const k = qsNormal(nm);
+      if (!porDisc.has(k)) porDisc.set(k, { nome: nm, peso: 0, ordem: porDisc.size, qs: [] });
+      porDisc.get(k).qs.push(q);
+    });
+    pastas.push({ id: "_sem", nome: t("qs_pas_sem_edital"), cadernos: Array.from(porDisc.values()), qs: soltas, vazias: [] });
+  }
+  return pastas;
+}
+function qsPasOrdenar(cadernos) {
+  const o = qsPasOrdem();
+  const cs = cadernos.slice();
+  if (o === "nome") cs.sort((a, b) => String(a.nome).localeCompare(String(b.nome), "pt"));
+  else if (o === "acerto") {
+    cs.sort((a, b) => {
+      const pa = qsPasEstat(a.qs).pct, pb = qsPasEstat(b.qs).pct;
+      if (pa == null && pb == null) return a.ordem - b.ordem;
+      if (pa == null) return 1;
+      if (pb == null) return -1;
+      return pa - pb || a.ordem - b.ordem;
+    });
+  } else cs.sort((a, b) => (b.peso - a.peso) || (a.ordem - b.ordem));
+  return cs;
+}
+function qsPasEscopo(pastaId, disc) { return "cad:" + pastaId + ":" + qsNormal(disc); }
+/* a barra do caderno: verde = certas, vermelho = erradas, o resto = ainda sem resolver */
+function qsPasBarra(es) {
+  const b = document.createElement("div");
+  b.className = "qs-pas-barra";
+  b.title = t("qs_pas_barra_tip", { c: es.cer, e: es.err, i: es.ined });
+  b.setAttribute("role", "img");
+  b.setAttribute("aria-label", b.title);
+  [["qs-pas-barra-ok", es.cer], ["qs-pas-barra-nao", es.err]].forEach(([cls, n]) => {
+    if (!n || !es.total) return;
+    const s = document.createElement("span");
+    s.className = cls;
+    s.style.width = ((n / es.total) * 100).toFixed(2) + "%";
+    b.append(s);
+  });
+  return b;
+}
+function qsPasMeta(es) {
+  return t("qs_pas_cad_meta", { n: es.total, r: es.res }) + (es.pct == null ? "" : t("qs_pas_pct", { p: es.pct }));
+}
+/* abrir uma rodada do caderno: as que faltam (ou todas, se não falta nenhuma); a retomada vem do escopo */
+function qsPasResolver(pasta, cad, modo) {
+  const es = qsPasEstat(cad.qs);
+  let lista, esc;
+  if (modo === "erradas") {
+    lista = cad.qs.filter((q) => { const ts = q.tentativas || []; return ts.length && qsPedeRevisao(ts[ts.length - 1]); });
+    esc = qsPasEscopo(pasta.id, cad.nome) + ":erradas";
+  } else {
+    lista = es.ined ? cad.qs.filter((q) => !(q.tentativas || []).length) : cad.qs.slice();
+    esc = qsPasEscopo(pasta.id, cad.nome);
+  }
+  try { reg("QUESTOES", "caderno aberto pela pasta do edital", pasta.nome + " › " + cad.nome + " · " + (modo || "continuar") + " · " + lista.length + " questão(ões)"); } catch (e) {}
+  return qsUiResponderAbrir(lista, "aba", esc);
+}
+/* ver as questões do caderno na lista de baixo: edital + disciplina (a grafia mais comum entre as questões dele) */
+function qsPasVer(pasta, cad) {
+  const conta = {};
+  cad.qs.forEach((q) => { const d = String(q.disciplina || ""); conta[d] = (conta[d] || 0) + 1; });
+  const disc = Object.keys(conta).sort((a, b) => conta[b] - conta[a])[0] || "";
+  qsUiFiltro = { disciplina: disc, concurso: "", banca: "", tipo: "", soIneditas: false, soErradas: false, caderno: false,
+    busca: "", edital: pasta.id === "_sem" ? "" : pasta.id, chave: "", ramo: "", lote: "" };
+  qsUiFiltrosNaTela();
+  qsUiRender();
+  const n = qsUiListaFiltrada().length;
+  try { reg("QUESTOES", "caderno da pasta mostrado na lista", pasta.nome + " › " + cad.nome + " · " + n); } catch (e) {}
+  try { toastMsg(t("qs_pas_vendo", { n, d: cad.nome }), 3000); } catch (e) {}
+  try { const l = $("qsLista"); if (l && l.scrollIntoView) l.scrollIntoView({ behavior: "smooth", block: "start" }); } catch (e) {}
+}
+function qsPasCaderno(pasta, cad) {
+  const es = qsPasEstat(cad.qs);
+  const li = document.createElement("div");
+  li.className = "qs-pas-cad";
+  li.setAttribute("data-disc", cad.nome);
+  const info = document.createElement("div");
+  info.className = "qs-pas-cad-info";
+  const nome = document.createElement("button");
+  nome.type = "button";
+  nome.className = "btn-link qs-pas-cad-nome";
+  nome.textContent = cad.nome;
+  nome.title = t("qs_pas_ver_tip");
+  nome.onclick = () => qsPasVer(pasta, cad);
+  const meta = document.createElement("span");
+  meta.className = "qs-pas-cad-meta";
+  meta.textContent = qsPasMeta(es) + (cad.peso ? " · " + t("qs_pas_peso", { p: cad.peso }) : "");
+  info.append(nome, meta, qsPasBarra(es));
+  const ac = document.createElement("div");
+  ac.className = "qs-pas-cad-acoes";
+  const esc = qsPasEscopo(pasta.id, cad.nome);
+  let ret = null;
+  try { ret = qsSessaoRetomavel(esc); } catch (e) { ret = null; }
+  const bc = document.createElement("button");
+  bc.type = "button";
+  bc.className = "btn-min btn-min-ok qs-pas-continuar";
+  bc.textContent = ret && !ret.terminada ? t("qs_pas_retomar", { f: ret.feitas, n: ret.total })
+    : es.ined === es.total ? t("qs_pas_comecar", { n: es.total })
+    : es.ined ? t("qs_pas_continuar", { n: es.ined }) : t("qs_pas_refazer");
+  bc.title = t("qs_pas_continuar_tip");
+  bc.onclick = () => qsPasResolver(pasta, cad);
+  ac.append(bc);
+  if (es.rev) {
+    const be = document.createElement("button");
+    be.type = "button";
+    be.className = "btn-min qs-pas-erradas";
+    be.textContent = t("qs_pas_erradas", { n: es.rev });
+    be.title = t("qs_pas_erradas_tip");
+    be.onclick = () => qsPasResolver(pasta, cad, "erradas");
+    ac.append(be);
+  }
+  li.append(info, ac);
+  return li;
+}
+function qsUiPintarPastas() {
+  const box = $("qsPastas");
+  if (!box) return;
+  box.textContent = "";
+  const pastas = qsPasMontar().filter((p) => p.qs.length);
+  box.hidden = !pastas.length;
+  if (!pastas.length) return;
+  const recolhido = !!qsPasLerJson(QS_PAS_RECOLHIDO, false);
+  const totalQs = new Set();
+  pastas.forEach((p) => p.qs.forEach((q) => totalQs.add(q.id)));
+
+  const cab = document.createElement("div");
+  cab.className = "qs-pas-cab";
+  const tit = document.createElement("h3");
+  tit.className = "qs-pas-tit";
+  tit.textContent = t("qs_pas_tit");
+  const res = document.createElement("span");
+  res.className = "nota qs-pas-resumo";
+  res.textContent = t("qs_pas_resumo", { e: pastas.length, n: totalQs.size });
+  cab.append(tit, res);
+  if (!recolhido) {
+    const ord = document.createElement("span");
+    ord.className = "qs-pas-ordem";
+    const rot = document.createElement("span");
+    rot.className = "nota";
+    rot.textContent = t("qs_pas_ordem");
+    ord.append(rot);
+    [["peso", "qs_pas_ord_peso"], ["nome", "qs_pas_ord_nome"], ["acerto", "qs_pas_ord_acerto"]].forEach(([v, ch]) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "btn-min btn-p" + (qsPasOrdem() === v ? " qs-filtro-on" : "");
+      b.setAttribute("aria-pressed", qsPasOrdem() === v ? "true" : "false");
+      b.textContent = t(ch);
+      b.onclick = () => { qsPasGravarJson(QS_PAS_ORDEM, v); qsUiPintarPastas(); };
+      ord.append(b);
+    });
+    cab.append(ord);
+  }
+  const bRec = document.createElement("button");
+  bRec.type = "button";
+  bRec.className = "btn-quieto qs-pas-recolher";
+  bRec.id = "btnQsPasRecolher";
+  bRec.setAttribute("aria-expanded", recolhido ? "false" : "true");
+  bRec.textContent = t(recolhido ? "qs_pas_mostrar" : "qs_pas_recolher");
+  bRec.onclick = () => { qsPasGravarJson(QS_PAS_RECOLHIDO, !recolhido); qsUiPintarPastas(); };
+  cab.append(bRec);
+  box.append(cab);
+  if (recolhido) return;
+
+  const sub = document.createElement("p");
+  sub.className = "nota qs-pas-sub";
+  sub.textContent = t("qs_pas_sub");
+  box.append(sub);
+
+  let abertas = qsPasLerJson(QS_PAS_ABERTAS, null);
+  if (!abertas || typeof abertas !== "object") abertas = { [pastas[0].id]: true };
+  pastas.forEach((p) => {
+    const es = qsPasEstat(p.qs);
+    const d = document.createElement("details");
+    d.className = "qs-pas" + (p.id === "_sem" ? " qs-pas-sem" : "");
+    d.setAttribute("data-pasta", p.id);
+    const aberta = !!abertas[p.id];
+    d.open = aberta;
+    if (aberta) d.setAttribute("open", "");
+    const sm = document.createElement("summary");
+    sm.className = "qs-pas-sum";
+    const nm = document.createElement("span");
+    nm.className = "qs-pas-nome";
+    nm.textContent = (p.id === "_sem" ? "📁 " : "📋 ") + p.nome;
+    const mt = document.createElement("span");
+    mt.className = "qs-pas-meta";
+    mt.textContent = t("qs_pas_meta", { c: p.cadernos.length, n: es.total, r: es.res }) + (es.pct == null ? "" : t("qs_pas_pct", { p: es.pct }));
+    sm.append(nm, mt, qsPasBarra(es));
+    d.append(sm);
+    const lst = document.createElement("div");
+    lst.className = "qs-pas-lista";
+    qsPasOrdenar(p.cadernos).forEach((c) => lst.append(qsPasCaderno(p, c)));
+    if (p.vazias.length) {
+      const v = document.createElement("p");
+      v.className = "nota qs-pas-vazias";
+      v.textContent = t("qs_pas_vazias", { n: p.vazias.length, l: p.vazias.slice(0, 6).join(", ") + (p.vazias.length > 6 ? "…" : "") });
+      lst.append(v);
+    }
+    d.append(lst);
+    d.ontoggle = () => {
+      const a = qsPasLerJson(QS_PAS_ABERTAS, null) || Object.assign({}, abertas);
+      a[p.id] = !!d.open;
+      qsPasGravarJson(QS_PAS_ABERTAS, a);
+    };
+    box.append(d);
+  });
+}
+
 function qsUiRender() {
   const box = $("qsLista");
   if (!box) return;
+  try { qsUiPintarPastas(); } catch (e) { try { reg("QUESTOES", "pastas do edital: falha ao desenhar", String(e && e.message || e)); } catch (e2) {} }
   /* a ordem importa: o tópico depende do edital e da disciplina; as contagens, de tudo */
   qsUiPintarEditais();
   qsUiPintarTopicos();

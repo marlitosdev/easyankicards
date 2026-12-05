@@ -426,6 +426,9 @@ const CM_SEP_RE = /^\s*(?:-{3,}|_{3,}|\*(?:\s*\*){2,}|—{2,})\s*$/;
 const CM_BOX_RE = /^\s*(dica|macete|pegadinha|aten[çc][ãa]o|cuidado|importante|fundamento|fundamenta[çc][ãa]o|base legal|conclus[ãa]o|em resumo|resumo|observa[çc][ãa]o|obs\.?)\s*[:：–-]/i;
 const CM_VER_RE = /\s[-–—]\s*(CORRETAS?|CORRETOS?|CERTAS?|CERTOS?|ERRADAS?|ERRADOS?|INCORRETAS?|INCORRETOS?|FALSAS?|FALSOS?|VERDADEIRAS?|VERDADEIROS?)\b\s*[-–—:.]?\s*/i;
 const CM_NEG_RE = /\*\*([^*\n]{1,300}?)\*\*/g;
+const CM_PAL_RE = /(^|[^A-Za-zÀ-ÿ])(CERT[OA]S?|CORRET[OA]S?|VERDADEIR[OA]S?|ERRAD[OA]S?|INCORRET[OA]S?|FALS[OA]S?)(?![A-Za-zÀ-ÿ])/g;
+/* o parágrafo que fecha o raciocínio ("Portanto, …") fica em azul, como no TEC */
+const CM_CONCL_RE = /^\s*(?:portanto|logo|dessa forma|desse modo|em suma|conclui-se|concluindo)\b/i;
 function cmTipoBox(rot) {
   const r = String(rot || "").toLowerCase();
   if (/^(dica|macete)/.test(r)) return "ok";
@@ -484,23 +487,42 @@ function cmMontar(caixa, txt, opc) {
   const el = (tag, cls) => { const e = document.createElement(tag); if (cls) e.className = cls; return e; };
   const oculto = (pai, a, b) => { if (b > a) fmtOculto(pai, s, a, b, emitir); };
   const fmt = (pai, a, b) => { if (b > a) fmtLinhaInline(pai, s, a, b, emitir); };
-  /* negrito "**...**" (os asteriscos ficam escondidos), e dentro dele/fora dele expoente e fórmula */
-  const inline = (pai, a, b) => {
+  /* (19.252.0) as palavras-veredito EM MAIÚSCULAS ("ERRADO", "CORRETA", "INCORRETO") ganham a cor do que dizem, como
+   * no TEC: vermelho para o errado, azul para o certo. Só em maiúsculas — "certo" no meio da frase é só uma palavra. */
+  const pal = (pai, a, b) => {
     if (b <= a) return;
+    const trecho = s.slice(a, b);
+    let m, pos = a;
+    CM_PAL_RE.lastIndex = 0;
+    while ((m = CM_PAL_RE.exec(trecho))) {
+      const ini = a + m.index + m[1].length, fim = ini + m[2].length;
+      fmt(pai, pos, ini);
+      const sp = el("span", /^(CERT|CORRET|VERDADEIR)/.test(m[2]) ? "qs-cm-pal-ok" : "qs-cm-pal-nao");
+      fmt(sp, ini, fim);
+      pai.append(sp);
+      pos = fim;
+    }
+    fmt(pai, pos, b);
+  };
+  /* negrito "**...**" (os asteriscos ficam escondidos), e dentro dele/fora dele expoente e fórmula; "semCor" para o
+   * selo e o valor do gabarito, que já têm a cor deles */
+  const inline = (pai, a, b, semCor) => {
+    if (b <= a) return;
+    const txt = semCor ? fmt : pal;
     const trecho = s.slice(a, b);
     let m, pos = a;
     CM_NEG_RE.lastIndex = 0;
     while ((m = CM_NEG_RE.exec(trecho))) {
       const ini = a + m.index, fim = ini + m[0].length;
-      fmt(pai, pos, ini);
+      txt(pai, pos, ini);
       oculto(pai, ini, ini + 2);
       const st = el("strong", "qs-cm-b");
-      fmt(st, ini + 2, fim - 2);
+      txt(st, ini + 2, fim - 2);
       pai.append(st);
       oculto(pai, fim - 2, fim);
       pos = fim;
     }
-    fmt(pai, pos, b);
+    txt(pai, pos, b);
   };
   /* as linhas de um bloco, com as quebras internas visíveis (white-space: pre-line) */
   const linhas = (pai, grupo, primeiro) => {
@@ -524,7 +546,7 @@ function cmMontar(caixa, txt, opc) {
       const rot = el("span", "qs-cm-gab-r");
       inline(rot, r.ini, r.ini + dois + 1);
       const v = el("strong", "qs-cm-gab-v");
-      inline(v, r.ini + dois + 1, r.fim);
+      inline(v, r.ini + dois + 1, r.fim, true);
       d.append(rot, v);
       caixa.append(d);
       if (r.nl) oculto(caixa, r.fim, r.fim + 1);
@@ -574,7 +596,7 @@ function cmMontar(caixa, txt, opc) {
           const wIni = vIni + v[0].indexOf(v[1]), wFim = wIni + v[1].length;
           pai.append(t1);
           oculto(pai, vIni, wIni);
-          inline(ver, wIni, wFim);
+          inline(ver, wIni, wFim, true);
           pai.append(ver);
           oculto(pai, wFim, vFim);
           inline(pai, vFim, r1.fim);
@@ -639,7 +661,8 @@ function cmMontar(caixa, txt, opc) {
       /* a assertiva repetida entre aspas, sozinha no parágrafo ("No modelo relacional, ..."), fica em destaque */
       const tx = s.slice(r.ini, grupo[grupo.length - 1].fim).trim();
       const ehEnun = /^["“].{12,}["”][.]?$/.test(tx);
-      const p = el("p", "qs-cm-p" + (ehEnun ? " qs-cm-enun" : ""));
+      const ehConcl = !ehEnun && CM_CONCL_RE.test(tx);
+      const p = el("p", "qs-cm-p" + (ehEnun ? " qs-cm-enun" : "") + (ehConcl ? " qs-cm-concl" : ""));
       linhas(p, grupo);
       alvo.append(p);
     }
