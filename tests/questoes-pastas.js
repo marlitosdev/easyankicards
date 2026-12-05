@@ -97,6 +97,83 @@ async function testes() {
   ok(api.$("qsPastas").querySelectorAll(".qs-pas").length === 0 && /qs-pas-recolher/.test(cls(api.$("btnQsPasRecolher"))),
      "P6a recolher não escondeu as pastas");
   ok(api.$("btnQsPasRecolher").textContent === api.t("qs_pas_mostrar"), "P6b recolhido, o botão não oferece mostrar");
+  api.$("btnQsPasRecolher").onclick();
+
+  /* (19.253.0) P7 o caderno abre nos assuntos, na ordem do edital */
+  const pegaCad = (disc) => api.$("qsPastas").querySelectorAll(".qs-pas")[0].querySelectorAll(".qs-pas-cad").filter((c) => c.getAttribute("data-disc") === disc)[0];
+  let cT = pegaCad("Direito Tributário");
+  const bAbrir = cT && cT.querySelectorAll(".qs-pas-ass-abrir")[0];
+  ok(!!bAbrir && bAbrir.textContent === api.t("qs_pas_ass_abrir", { n: 2 }), "P7 o caderno não oferece abrir os 2 assuntos: " + (bAbrir && bAbrir.textContent));
+  ok(cT.querySelectorAll(".qs-pas-ass").length === 0, "P7a os assuntos já vieram abertos");
+  bAbrir.onclick();
+  cT = pegaCad("Direito Tributário");
+  const ass = () => pegaCad("Direito Tributário").querySelectorAll(".qs-pas-ass")[0];
+  ok(!!ass(), "P7b tocar em 'assuntos' não abriu o caderno");
+  ok(cT.querySelectorAll(".qs-pas-ass-abrir")[0].textContent === api.t("qs_pas_ass_fechar", { n: 2 }), "P7c aberto, o botão não oferece fechar");
+  const nomes = () => ass().querySelectorAll(".qs-pas-ass-item").map((l) => l.querySelectorAll(".qs-pas-ass-nome")[0].textContent).join(",");
+  ok(nomes() === "Lançamento,Imunidade", "P7d os assuntos não vieram na ordem do edital: " + nomes());
+  const metaA = ass().querySelectorAll(".qs-pas-ass-item")[0].querySelectorAll(".qs-pas-cad-meta")[0];
+  ok(!!metaA && /2 questões · 2 resolvidas · 50% de acerto/.test(metaA.textContent), "P7e a linha do assunto não traz a conta: " + (metaA && metaA.textContent));
+  ok(ass().querySelectorAll(".qs-pas-ass-item")[0].querySelectorAll(".qs-pas-barra").length === 1, "P7f a linha do assunto não tem barra");
+
+  /* P8 pontos fortes / fracos: guardado; o que nunca foi resolvido vai para o fim */
+  const bOrd = (v) => ass().querySelectorAll(".qs-pas-ass-ord").filter((b) => b.getAttribute("data-ordem") === v)[0];
+  bOrd("fracos").onclick();
+  ok(api.lojaLer("eac_qs_pastas_ass_ordem") === "\"fracos\"", "P8 a ordem dos assuntos não ficou guardada");
+  ok(!!ass() && nomes() === "Lançamento,Imunidade", "P8a sem acerto, Imunidade não foi para o fim (ou o caderno fechou): " + (ass() ? nomes() : "fechado"));
+  bOrd("indice").onclick();
+
+  /* P9 marcar todos, o rodapé conta e "resolver selecionados" abre só os marcados */
+  const rod = () => ass().querySelectorAll(".qs-pas-ass-rodape")[0];
+  const bRes = () => rod().querySelectorAll(".qs-pas-ass-resolver")[0];
+  const bErr = () => rod().querySelectorAll(".qs-pas-ass-erradas")[0];
+  ok(bRes().disabled === true && rod().querySelectorAll(".qs-pas-ass-resumo")[0].textContent === api.t("qs_pas_ass_sel_nada"), "P9 sem marcação o resolver devia estar desligado");
+  const cxImu = ass().querySelectorAll(".qs-pas-ass-item")[1].querySelectorAll("input")[0];
+  cxImu.checked = true; cxImu.onchange();
+  ok(bRes().textContent === api.t("qs_pas_ass_resolver", { n: 2 }) && bRes().disabled === false, "P9a o resolver não conta as 2 de Imunidade: " + bRes().textContent);
+  ok(bErr().disabled === true, "P9b 'só erradas' ligado sem erro nos marcados");
+  const todos = ass().querySelectorAll(".qs-pas-ass-todos")[0].querySelectorAll("input")[0];
+  ok(todos.indeterminate === true, "P9c com 1 de 2 marcado, 'marcar todos' não ficou parcial");
+  todos.checked = true; todos.onchange();
+  ok(ass().querySelectorAll(".qs-pas-ass-item").every((l) => l.querySelectorAll("input")[0].checked), "P9d 'marcar todos' não marcou as linhas");
+  ok(rod().querySelectorAll(".qs-pas-ass-resumo")[0].textContent === api.t("qs_pas_ass_sel", { a: 2, n: 4, r: 2, c: 1, e: 1 }), "P9e o resumo não soma: " + rod().querySelectorAll(".qs-pas-ass-resumo")[0].textContent);
+  ok(bErr().textContent === api.t("qs_pas_ass_erradas", { n: 1 }), "P9f 'só erradas' não conta 1: " + bErr().textContent);
+  todos.checked = false; todos.onchange();
+  const cxImu2 = ass().querySelectorAll(".qs-pas-ass-item")[1].querySelectorAll("input")[0];
+  cxImu2.checked = true; cxImu2.onchange();
+  await bRes().onclick();
+  const idsSel = (api.qsSessaoAtual() || {}).fila ? api.qsSessaoAtual().fila.map((q) => q.id).sort().join(",") : "";
+  ok(api.$("dlgQsResponder").open === true && idsSel === "t3,t4", "P9g a rodada não ficou só com os assuntos marcados: " + idsSel);
+  api.$("dlgQsResponder").close();
+
+  /* P10 só erradas dos marcados */
+  const cxLan = ass().querySelectorAll(".qs-pas-ass-item")[0].querySelectorAll("input")[0];
+  cxLan.checked = true; cxLan.onchange();
+  await bErr().onclick();
+  const idsErr = (api.qsSessaoAtual() || {}).fila ? api.qsSessaoAtual().fila.map((q) => q.id).sort().join(",") : "";
+  ok(idsErr === "t2", "P10 'só erradas dos selecionados' não trouxe só a errada: " + idsErr);
+  api.$("dlgQsResponder").close();
+
+  /* P11 a planilha: os marcados, ou o caderno inteiro sem marcação */
+  const bCsv = () => rod().querySelectorAll(".qs-pas-ass-csv")[0];
+  const cxLan2 = ass().querySelectorAll(".qs-pas-ass-item")[0].querySelectorAll("input")[0];
+  cxLan2.checked = false; cxLan2.onchange();
+  ok(bCsv().textContent === api.t("qs_pas_ass_csv_sel"), "P11 com marcação o botão não diz 'dos marcados'");
+  const csv1 = bCsv().onclick().split("\n");
+  ok(csv1[0] === "edital;disciplina;assunto;questoes;resolvidas;certas;erradas;sem_resolver;acerto_pct", "P11a o cabeçalho do CSV mudou: " + csv1[0]);
+  ok(csv1.length === 2 && csv1[1] === "\"SEFAZ AL\";\"Direito Tributário\";\"Imunidade\";2;0;0;0;2;", "P11b a linha do marcado está errada: " + csv1[1]);
+  const t2 = ass().querySelectorAll(".qs-pas-ass-todos")[0].querySelectorAll("input")[0];
+  t2.checked = false; t2.onchange();
+  const csv2 = bCsv().onclick().split("\n");
+  ok(bCsv().textContent === api.t("qs_pas_ass_csv_todos") && csv2.length === 3 && csv2[1] === "\"SEFAZ AL\";\"Direito Tributário\";\"Lançamento\";2;2;1;1;0;50",
+     "P11c sem marcação o CSV não leva o caderno inteiro: " + csv2.join(" | "));
+
+  /* P12 a pasta "Sem edital" agrupa pelo tópico gravado; fechar some com os assuntos */
+  const pSem = api.$("qsPastas").querySelectorAll(".qs-pas")[1];
+  const bSem = pSem && pSem.querySelectorAll(".qs-pas-ass-abrir")[0];
+  ok(!!bSem && bSem.textContent === api.t("qs_pas_ass_abrir", { n: 1 }), "P12 'Sem edital' não oferece o assunto gravado");
+  pegaCad("Direito Tributário").querySelectorAll(".qs-pas-ass-abrir")[0].onclick();
+  ok(pegaCad("Direito Tributário").querySelectorAll(".qs-pas-ass").length === 0, "P12a fechar não recolheu os assuntos");
 
   return Object.assign(falhas, { quantas: n });
 }

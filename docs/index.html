@@ -4164,10 +4164,39 @@ html:has(dialog:modal){overflow:hidden;overscroll-behavior:none}
 .qs-pas-barra-nao{background:var(--erro)}
 .qs-pas-vazias{margin:var(--esp-2) 0 0;font-size:var(--fs-2);color:var(--sutil)}
 .qs-pas-sub{font-size:var(--fs-2);color:var(--sutil)}
+/* (19.253.0) o caderno aberto em assuntos: uma linha por tópico, caixa para marcar e as ações do rodapé */
+.qs-pas-cad-info .btn-link.qs-pas-ass-abrir{font-size:var(--fs-2);color:var(--acao);text-decoration:none}
+.qs-pas-cad-info .btn-link.qs-pas-ass-abrir:hover,.qs-pas-cad-info .btn-link.qs-pas-ass-abrir:focus-visible{text-decoration:underline}
+.qs-pas-cad-aberto{background:color-mix(in srgb, var(--acao) 4%, transparent);border-radius:var(--r-p)}
+.qs-pas-ass{flex:1 1 100%;margin:var(--esp-1) 0 0;padding:var(--esp-2) var(--esp-3);border:1px solid var(--borda);
+  border-radius:var(--r-m);background:var(--bg)}
+.qs-pas-ass-topo{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:var(--esp-2) var(--esp-3);
+  padding-bottom:var(--esp-2);border-bottom:1px solid color-mix(in srgb, var(--borda) 60%, transparent)}
+.qs-pas-ass-todos{font-size:var(--fs-2);color:var(--texto);cursor:pointer}
+.qs-pas-ass-todos input{width:auto;margin:0}
+.qs-pas-ass-ord{font-size:var(--fs-2)}
+.qs-pas-ass-lista{display:flex;flex-direction:column}
+.qs-pas-ass-item{display:grid;grid-template-columns:auto minmax(0,1fr) auto 140px;align-items:center;gap:var(--esp-1) var(--esp-3);
+  padding:var(--esp-2) var(--esp-1);border-bottom:1px solid color-mix(in srgb, var(--borda) 40%, transparent);cursor:pointer;
+  border-radius:var(--r-p)}
+.qs-pas-ass-item:hover{background:color-mix(in srgb, var(--acao) 6%, transparent)}
+.qs-pas-ass-item input{width:auto;margin:0}
+.qs-pas-ass-item .qs-pas-barra{min-width:0}
+.qs-pas-ass-nome{font-size:var(--fs-3);color:var(--texto);overflow-wrap:anywhere}
+.qs-pas-ass-rodape{display:flex;align-items:center;flex-wrap:wrap;gap:var(--esp-2);padding-top:var(--esp-2)}
+.qs-pas-ass-resumo{flex:1 1 220px;font-size:var(--fs-2);color:var(--sutil)}
+.qs-pas-ass-resolver,.qs-pas-ass-erradas,.qs-pas-ass-csv{white-space:nowrap}
 @media (max-width:760px){
   .qs-pastas{padding:var(--esp-2) var(--esp-3)}
   .qs-pas-lista{padding-left:0}
   .qs-pas-cad-acoes{width:100%}
+  .qs-pas-ass{padding:var(--esp-2)}
+  .qs-pas-ass-item{grid-template-columns:auto minmax(0,1fr);grid-template-areas:"c n" ". m" ". b"}
+  .qs-pas-ass-item input{grid-area:c}
+  .qs-pas-ass-item .qs-pas-ass-nome{grid-area:n}
+  .qs-pas-ass-item .qs-pas-cad-meta{grid-area:m}
+  .qs-pas-ass-item .qs-pas-barra{grid-area:b}
+  .qs-pas-ass-resolver,.qs-pas-ass-erradas,.qs-pas-ass-csv{flex:1 1 100%;white-space:normal}
 }
 /* (19.251.0) o cabeçalho da questão em duas linhas: de onde veio (pequena) e matéria · assunto (legível) */
 .qs-de-orig{display:block}
@@ -9340,7 +9369,7 @@ dialog.ui-modal.mat-ficha-dlg[open]{display:flex;flex-direction:column;overflow-
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.252.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.253.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>
