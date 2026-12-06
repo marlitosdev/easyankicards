@@ -433,13 +433,16 @@ function preMoverLigacoes(deChave, disciplina, topico, rec) {
 
 /* O cabeçalho da virada: o SEU (nome, horas, o resto), com a data do edital publicado no lugar do "previsto:". Sem data
  * no publicado, o "previsto:" fica (continua previsto, como a confirmação avisa). As linhas "# fase 2" e "# discursiva"
- * vêm da resposta; as de antes só ficam se a resposta não trouxer as suas. */
+ * vêm da resposta; as de antes só ficam se a resposta não trouxer as suas.
+ * (19.259.0) A FICHA DO CONCURSO (banca, cargo, vagas…) não some na virada: ela nunca é o cabeçalho, a da resposta entra
+ * logo depois das linhas "#" e a de antes manda campo a campo (a IA só completa o vazio) — a mesma regra da revisão. */
 function preCabecalhoVirada(txtAntes, txtNovo) {
   const linhasA = String(txtAntes || "").replace(/\r/g, "").split("\n");
   const linhasN = preTirarDePara(txtNovo).replace(/\r/g, "").split("\n");
+  const ehFicha = (l) => /^\s*#\s*ficha\s*(\||$)/i.test(l);
   const ehExtra = (l) => /^\s*#\s*(?:fase\s*2\s*:|discursiva\b)/i.test(l);
-  const iA = linhasA.findIndex((l) => /^\s*#/.test(l) && !ehExtra(l));
-  const iN = linhasN.findIndex((l) => /^\s*#/.test(l) && !ehExtra(l));
+  const iA = linhasA.findIndex((l) => /^\s*#/.test(l) && !ehExtra(l) && !ehFicha(l));
+  const iN = linhasN.findIndex((l) => /^\s*#/.test(l) && !ehExtra(l) && !ehFicha(l));
   const B = lerEdital(linhasN.join("\n"));
   const prova = B.cfg && B.cfg.prova;
   let cab = iA >= 0 ? linhasA[iA].trim() : (iN >= 0 ? linhasN[iN].trim() : "");
@@ -452,6 +455,12 @@ function preCabecalhoVirada(txtAntes, txtNovo) {
   }
   const extrasN = linhasN.filter(ehExtra);
   const extrasA = linhasA.filter(ehExtra).filter((l) => !extrasN.some((x) => /fase\s*2/i.test(x) === /fase\s*2/i.test(l)));
-  const corpo = linhasN.filter((l, i) => i !== iN && !ehExtra(l));
-  return [cab].concat(extrasN, extrasA, corpo).filter((l, i) => i > 0 || l).join("\n").replace(/^\n+/, "");
+  const corpo = linhasN.filter((l, i) => i !== iN && !ehExtra(l) && !ehFicha(l));
+  let out = [cab].concat(extrasN, extrasA, corpo).filter((l, i) => i > 0 || l).join("\n").replace(/^\n+/, "");
+  if (typeof gcFichaManter === "function") {
+    const fN = gcFichaDoTexto(linhasN.join("\n"));
+    if (!gcFichaVazia(fN)) out = gcFichaGravar(out, fN);
+    out = gcFichaManter(txtAntes, out).txt;
+  }
+  return out;
 }

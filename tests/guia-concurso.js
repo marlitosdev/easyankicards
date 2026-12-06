@@ -211,6 +211,34 @@ async function testes() {
     ok(/banca: FCC/.test(m4.txt) && !m4.manteve.length, "G15c plano atual sem ficha: a da IA entra como veio");
   }
 
+  /* ---- G16 (19.259.0) a virada do previsto (assuntos novos, ainda sem data) não apaga a ficha ---- */
+  {
+    const { api } = rodar();
+    const PRE = ["# RFB Auditor | previsto: 2027-03/2027-06 | horas: 20", "# ficha | banca: FGV | cargo: Auditor-Fiscal | vagas: 100",
+      "@ Direito Tributário :: 5", "+ Obrigação tributária :: 5 :: provável", "@ Comércio Internacional :: 3", "+ Incoterms :: 3 :: provável"].join("\n");
+    const POS = ["# RFB | horas: 12", "@ Direito Tributário :: 5", "+ Obrigação tributária :: 5", "@ Comércio Internacional e Legislação Aduaneira :: 4", "+ Incoterms :: 3",
+      "= Comércio Internacional :: Incoterms => Comércio Internacional e Legislação Aduaneira :: Incoterms"].join("\n");
+    const fin = api.preCabecalhoVirada(PRE, POS);
+    const L = fin.split("\n");
+    ok(L[0] === "# RFB Auditor | previsto: 2027-03/2027-06 | horas: 20" && L[1] === "# ficha | banca: FGV | cargo: Auditor-Fiscal | vagas: 100" && api.lerEdital(fin).cfg.fase === "pre",
+      "G16 sem data, continua previsto e a ficha fica logo depois do cabeçalho: " + L.slice(0, 2).join(" ⏎ "));
+    const comFichaIA = api.preCabecalhoVirada(PRE, POS.replace("# RFB | horas: 12", "# RFB | horas: 12\n# ficha | banca: Cebraspe | inscricoes: 2027-01-20"));
+    const f = api.lerEdital(comFichaIA).cfg.ficha;
+    ok(f.banca === "FGV" && f.inscricoes === "2027-01-20" && f.vagas === "100" && (comFichaIA.match(/# ficha/g) || []).length === 1,
+      "G16a a resposta com ficha: a sua manda (FGV), a da IA completa (inscrições), uma linha só: " + JSON.stringify(f));
+    const soFicha = api.preCabecalhoVirada(PRE, "# ficha | banca: Cebraspe\n@ Direito Tributário :: 5\n+ Obrigação tributária :: 5");
+    ok(/^# RFB Auditor \| previsto:/.test(soFicha) && api.lerEdital(soFicha).cfg.concurso === "RFB Auditor", "G16b resposta sem cabeçalho e com ficha: a ficha não vira o cabeçalho");
+    ok(!/# ficha/.test(api.preCabecalhoVirada("# A | horas: 10\n@ D :: 3\n+ t :: 3", POS)), "G16c sem ficha antes nem na resposta, nada é inventado");
+    api.matIniciar(); api.edIniciar(); api.edCarregarLista();
+    const e = api.edCriar("RFB Auditor", PRE);
+    api.hubAbrirEdital(e.id);
+    api.$("editalTexto").value = PRE;
+    api.vrAbrir();
+    api.$("vrTexto").value = POS;
+    api.vrConferir();
+    ok(/ficha do concurso/.test(api.$("vrAviso").textContent || ""), "G16d a conferência da virada diz que a ficha vai junto: " + String(api.$("vrAviso").textContent).slice(0, 200));
+  }
+
   return Object.assign(falhas, { quantas: n });
 }
 

@@ -9274,6 +9274,8 @@ function vrConferir() {
     n: d.nome, c: d.confianca || t("vr_sem_confianca"), t: d.topicos }), "vr-perigo"));
   if (!c.temData) linha(t("vr_r_sem_data"), "vr-perigo");
   if (c.depara.length) linha(t("vr_r_depara", { n: c.depara.length }), "vr-ok");
+  /* (19.259.0) a ficha do concurso vai junto: dizer, para ninguém achar que precisa preencher de novo */
+  try { if (typeof gcFichaDoTexto === "function" && !gcFichaVazia(gcFichaDoTexto($("editalTexto").value))) linha(t("vr_r_ficha"), "vr-ok"); } catch (e) {}
 
   vrPintarOrfaos(novo, c);
   return c;
@@ -9445,7 +9447,8 @@ async function vrAplicar() {
       + c.estudadosQueSomem.length + " estudados), " + c.surgem.length + " novos · "
       + carimbados + " registros carimbados como pré-edital · "
       + mats + " materiais e " + estudos + " estudos remanejados · "
-      + lig.leis + " leis, " + lig.jur + " julgados, " + lig.qs + " questões, " + lig.cit + " citações levadas");
+      + lig.leis + " leis, " + lig.jur + " julgados, " + lig.qs + " questões, " + lig.cit + " citações levadas"
+      + (/^\s*#\s*ficha\b/im.test(rec.textoDepois) ? " · ficha do concurso mantida" : ""));
 
   $("dlgVirada").close();
   edRender();
