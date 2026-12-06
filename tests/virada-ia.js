@@ -11,6 +11,7 @@
  *   VI8  o carimbo de pré-edital só pega os registros deste concurso
  *   VI9  (19.102.0) a virada guarda um recibo, e o ⋯ do topo oferece desfazer
  *   VI10 desfazer devolve tudo: texto, resumo, lei, citação e o carimbo; avisa se o plano mudou depois
+ *   VI11 (19.260.0) previsto com ramos: a regra dos "++" entra, com a ordem de mantê-los; o texto divulgado vai dentro do pedido
  */
 const { rodar } = require("./fumaca.js");
 
@@ -45,6 +46,32 @@ async function testes() {
   api.uiModalResponder(true);
   ok(await r2 === false, "VI2b a cópia falhou: avisa e não diz 'copiado'");
   janela.navigator.clipboard.writeText = wt;
+
+  /* ---- VI11 (19.260.0) previsto com ramos: a regra dos "++" entra, com a ordem de mantê-los; o texto divulgado vai DENTRO ---- */
+  {
+    const PRER = PRE + "\n@ Direito Administrativo :: 4\n+ Licitações :: 5\n++ Contratação direta :: 4\n++ Modalidades :: 5";
+    const semR = api.vrPrompt(PRE), comR = api.vrPrompt(PRER);
+    ok(!/RAMIFICAÇÕES/.test(semR) && !/JÁ TEM RAMOS/.test(semR), "VI11 previsto sem ramos: o pedido não fala de ramos");
+    const nR = (comR.match(/\n(\d+)\. RAMIFICAÇÕES/) || [])[1], nM = (comR.match(/\n(\d+)\. O SEU PLANO JÁ TEM RAMOS/) || [])[1], nN = (comR.match(/\n(\d+)\. OS NOMES DO PREVISTO VALEM/) || [])[1];
+    ok(nR && nM && nN && Number(nM) === Number(nR) + 1 && Number(nN) === Number(nM) + 1 && /NUNCA os transforme em tópicos "\+"/.test(comR) && /\n\+\+ Contratação direta :: 4/.test(comR),
+      "VI11a com ramos: a regra dos ramos e a de mantê-los entram numeradas antes dos nomes, e o previsto leva os '++': " + [nR, nM, nN].join("/"));
+    const pub = "ANEXO II — CONTEÚDO PROGRAMÁTICO\nDireito Tributário: 1. Obrigação tributária. 2. ISS.";
+    const comPub = api.vrPrompt(PRE, pub);
+    ok(comPub.indexOf(pub) > comPub.indexOf("EDITAL PUBLICADO:") && !/\[cole aqui o edital que saiu\]/.test(comPub), "VI11b o texto divulgado vai dentro do pedido, no lugar do lembrete");
+    ok(/\[cole aqui o edital que saiu\]/.test(semR), "VI11c sem o texto, o lembrete fica");
+    /* o botão: com o campo preenchido, copia com o texto e avisa em verde; vazio, avisa em âmbar onde colar */
+    api.vrAbrir();
+    ok(api.$("vrEdital") && api.$("vrEdital").value === "" && api.$("vrPromptMsg").textContent === "", "VI11d abrir a janela limpa o campo e o aviso");
+    api.$("vrEdital").value = pub;
+    janela.__area = "";
+    await api.vrGerarPrompt();
+    ok((janela.__area || "").indexOf(pub) > 0 && /ok/.test(api.$("vrPromptMsg").className) && /com o texto divulgado dentro/.test(api.$("vrPromptMsg").textContent), "VI11e o botão leva o texto colado e confirma");
+    ok((api.registroAtual() || []).some((x) => x.tipo === "VIRADA" && /com o texto divulgado/.test(String(x.extra))), "VI11f o registro diz que o texto foi junto");
+    api.$("vrEdital").value = "";
+    await api.vrGerarPrompt();
+    ok(/atencao/.test(api.$("vrPromptMsg").className) && /SEM o texto divulgado/.test(api.$("vrPromptMsg").textContent), "VI11g vazio: copia, mas avisa onde colar o texto na IA");
+    api.$("btnVrFechar") && api.$("btnVrFechar").onclick && api.$("btnVrFechar").onclick();
+  }
 
   /* ---- coisas no tópico que vai sair ("Mineração de dados" → "Mineração de dados e big data") e no que muda de nome ("PCASP") ---- */
   const chMin = api.matChave("Contabilidade", "Mineração de dados");

@@ -4268,6 +4268,12 @@ mark.mat-piscando{outline:3px solid #f5a524;outline-offset:2px;
   .ed-item.ed-indo{animation:none;opacity:.35}
 }
 .vr-orfaos{max-height:34vh;overflow:auto;margin:8px 0}
+/* (19.260.0) o texto divulgado (edital ou só os assuntos) colado ANTES de copiar o pedido */
+.vr-edital-rot{display:block;margin:var(--esp-2) 0 var(--esp-1);font-size:var(--fs-2);font-weight:var(--peso-f)}
+.vr-edital{width:100%;box-sizing:border-box;margin:0 0 var(--esp-2)}
+.vr-prompt-msg{margin:var(--esp-1) 0 var(--esp-2);min-height:1em}
+.vr-prompt-msg.ok{color:var(--ok)}
+.vr-prompt-msg.atencao{color:var(--atencao)}
 .vr-linha{padding:8px 0;border-bottom:1px solid var(--borda);font-size:11.5px}
 .vr-linha:last-child{border-bottom:0}
 .vr-o-nome{color:var(--texto);font-weight:700}
@@ -9512,7 +9518,7 @@ dialog.ui-modal.gc-dlg{max-width:560px}
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.259.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.260.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>
@@ -11632,13 +11638,16 @@ dialog.ui-modal.gc-dlg{max-width:560px}
 <dialog id="dlgVirada" class="ui-modal diag-modal">
   <h3 data-i18n="vr_titulo"></h3>
   <p class="nota" data-i18n="vr_ajuda"></p>
+  <label class="vr-edital-rot" for="vrEdital" data-i18n="vr_edital_rot">1. Cole aqui o que foi divulgado</label>
+  <textarea id="vrEdital" class="vr-edital" rows="4" data-i18n-ph="vr_edital_ph" placeholder="O edital ou só a lista de assuntos (conteúdo programático) — vai dentro do pedido à IA"></textarea>
   <div class="mc-passos">
     <button class="btn btn-roxo" id="btnVrPrompt" data-i18n="vr_prompt_btn"></button>
     <span class="mc-seta">›</span>
     <span class="nota" data-i18n="vr_passo2"></span>
   </div>
+  <p class="nota vr-prompt-msg" id="vrPromptMsg" aria-live="polite"></p>
   <textarea id="vrTexto" rows="7" style="width:100%;box-sizing:border-box"
-    placeholder="Cole aqui o edital publicado, já no formato do app (# concurso | prova: ... / @ disciplina / + tópico)"></textarea>
+    placeholder="Cole aqui a resposta da IA, já no formato do app (# concurso / @ disciplina / + tópico / ++ ramo)"></textarea>
   <div id="vrAviso" class="ed-nao-cabe" hidden></div>
   <div id="vrOrfaos" class="vr-orfaos"></div>
   <div class="dlg-rodape">

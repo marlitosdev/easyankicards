@@ -9198,6 +9198,8 @@ function vrAtualizarBotao() {
 function vrAbrir() {
   if (!vrEhPrevisto()) { uiAlert(t("vr_nao_e_previsto")); return; }
   $("vrTexto").value = "";
+  if ($("vrEdital")) $("vrEdital").value = "";
+  if ($("vrPromptMsg")) { $("vrPromptMsg").textContent = ""; $("vrPromptMsg").className = "nota vr-prompt-msg"; }
   $("vrAviso").hidden = true;
   $("vrOrfaos").innerHTML = "";
   vrCmp = null; vrOrfaos = [];
@@ -9207,8 +9209,13 @@ function vrAbrir() {
 
 /* (19.101.0) O PEDIDO DA VIRADA: o MESMO bloco "FORMATO + REGRAS" do pedido do edital (blocos com mínimo, peso em
  * questões, ramos, 2ª fase — o pedido antigo da virada tinha só 6 regras e perdia tudo isso), mais duas: os nomes do
- * previsto valem, e o de-para do que mudou de nome. O previsto vai sem o cabeçalho (a data e as horas são da pessoa). */
-function vrPrompt(textoPrevisto) {
+ * previsto valem, e o de-para do que mudou de nome. O previsto vai sem o cabeçalho (a data e as horas são da pessoa).
+ * (19.260.0) RAMOS E O TEXTO OFICIAL. O bloco de regras do ed_prompt não tem a dos ramos ("++", que só entra quando
+ * pedida): com um previsto que tem ramos, a IA lia "++" como erro de formato e prometia achatá-los em "+" — os ramos e
+ * o progresso deles sumiriam. Agora, havendo "++" no previsto, a regra dos ramos entra, com a ordem de mantê-los.
+ * E o texto divulgado (edital ou só os assuntos) pode ir DENTRO do pedido, no lugar do "[cole aqui…]": o lembrete no
+ * fim do pedido passava despercebido, e a IA recebia o pedido sem nada para converter. */
+function vrPrompt(textoPrevisto, textoPublicado) {
   const ed = t("ed_prompt");
   const ini = ed.search(/\n\n(?:FORMATO|FORMAT)\b/);
   const fim = ed.search(/\n\n(?:EXEMPLO DE SAÍDA|SYLLABUS|EDITAL):/);
@@ -9216,13 +9223,22 @@ function vrPrompt(textoPrevisto) {
   let n = 0;
   miolo.replace(/(?:^|\n)(\d+)\./g, (m, d) => { n = Math.max(n, Number(d)); return m; });
   const corpo = typeof preBaseDoEdital === "function" ? preBaseDoEdital(textoPrevisto || "") : String(textoPrevisto || "");
-  return [t("vr_prompt_intro"), "", miolo, t("vr_prompt_nomes", { n: n + 1 }), t("vr_prompt_depara", { n: n + 2 }), "",
-    t("vr_prompt_previsto"), corpo, "", t("vr_prompt_publicado"), "", t("vr_prompt_onde")].join("\n");
+  const regras = [miolo];
+  if (/^\s*\+\+/m.test(corpo)) {
+    regras.push(t("ed_prompt_ramos", { n: n + 1 }), t("vr_prompt_ramos", { n: n + 2 }));
+    n += 2;
+  }
+  const pub = String(textoPublicado || "").trim();
+  const blocoPub = pub ? t("vr_prompt_publicado").replace(/\[cole aqui o edital que saiu\]|\[paste the notice that came out here\]/, () => pub) : t("vr_prompt_publicado");
+  return [t("vr_prompt_intro"), ""].concat(regras, [t("vr_prompt_nomes", { n: n + 1 }), t("vr_prompt_depara", { n: n + 2 }), "",
+    t("vr_prompt_previsto"), corpo, "", blocoPub, "", t("vr_prompt_onde")]).join("\n");
 }
 
-/* (19.101.0) "copiado" só quando copiou: antes, o aviso saía mesmo com a área de transferência recusada */
+/* (19.101.0) "copiado" só quando copiou: antes, o aviso saía mesmo com a área de transferência recusada.
+ * (19.260.0) com o texto divulgado colado na janela, ele vai dentro do pedido; sem ele, o aviso diz onde colá-lo na IA. */
 async function vrGerarPrompt() {
-  const txt = vrPrompt($("editalTexto").value);
+  const pub = String(($("vrEdital") || {}).value || "").trim();
+  const txt = vrPrompt($("editalTexto").value, pub);
   try {
     await navigator.clipboard.writeText(txt);
   } catch (e) {
@@ -9230,8 +9246,16 @@ async function vrGerarPrompt() {
     await uiAlert(t("vr_prompt_falhou"));
     return false;
   }
-  reg("VIRADA", "prompt de conversão gerado", "");
-  toast("vr_prompt_copiado");
+  const ramos = /^\s*\+\+/m.test($("editalTexto").value || "");
+  reg("VIRADA", "prompt de conversão gerado", (pub ? "com o texto divulgado (" + pub.length + " caracteres)" : "SEM o texto divulgado — a pessoa cola na IA")
+    + (ramos ? " · previsto com ramos: regra dos \"++\" incluída" : ""));
+  const msg = $("vrPromptMsg");
+  if (msg) {
+    msg.textContent = t(pub ? "vr_prompt_msg_com" : "vr_prompt_msg_sem");
+    msg.className = "nota vr-prompt-msg " + (pub ? "ok" : "atencao");
+  }
+  if (pub) toast("vr_prompt_copiado");
+  else { try { toastMsg(t("vr_prompt_copiado_sem"), 6000); } catch (e) { toast("vr_prompt_copiado"); } }
   return true;
 }
 
