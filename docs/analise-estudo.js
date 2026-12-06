@@ -479,6 +479,80 @@ function aeTempoModelo(opc) {
     periodo, total, sessoes, temPlano: base.length > 0, discs,
     formas: AE_FORMAS.map((f) => formas[f]).filter((f) => f.n).sort((a, b) => b.min - a.min),
     diaSemana: semana.map((m, i) => ({ i, media: vezes[i] ? Math.round(m / vezes[i]) : 0, total: Math.round(m) })),
+    trocas: aeTrocas(F.diario, I, base),
+  };
+}
+
+/* ---------------- (19.258.0) FORA DO ROTEIRO: as trocas do registro ----------------
+ * Desde a 19.257.0, o registro deixa trocar o tópico que a agenda sugeriu, e a linha do diário guarda qual era (tr =
+ * a chave, trn = o nome). Aqui isso vira orientação: quantas vezes você estudou outra coisa no lugar do sugerido, quais
+ * disciplinas perderam a vez, para onde o tempo foi e quais tópicos pulados continuam sem estudo.
+ *
+ * O tópico trocado NÃO sai da agenda: continua pendente e é sugerido de novo (o plano é refeito a cada registro, e a
+ * disciplina que perdeu tempo sobe no rodízio). O risco é outro — trocar sempre o mesmo assunto adia ele em silêncio.
+ *
+ * A base da porcentagem são os registros a partir do dia em que a marca passou a existir (AE_TROCA_DESDE): antes dela
+ * uma troca não deixava rastro, e contá-los diluiria a conta. Registro conjunto conta uma vez (o g agrupa as linhas). */
+const AE_TROCA_DESDE = "2026-12-05";
+function aeTrocas(diario, I, base) {
+  const nomeDisc = {};
+  (base || []).forEach((b) => { nomeDisc[b.k] = b.nome; });
+  const kTop = (c) => aeChaveDisc(c).replace(/\s*›\s*/g, "›");
+  const discDaChave = (c) => {
+    const s = String(c || "");
+    const i = s.indexOf("›");
+    const bruto = (i >= 0 ? s.slice(0, i) : s).trim();
+    const k = aeChaveDisc(bruto);
+    return { k, nome: nomeDisc[k] || (bruto ? bruto.charAt(0).toUpperCase() + bruto.slice(1) : "?") };
+  };
+  const ini = I.ini > AE_TROCA_DESDE ? I.ini : AE_TROCA_DESDE;
+  const grupos = new Set();
+  let b = 0;
+  const trocas = [];
+  /* quando cada tópico foi estudado (qualquer data): para saber se o pulado foi estudado DEPOIS da troca */
+  const estudo = {};
+  (diario || []).forEach((x, idx) => {
+    if (!x || x.a === "pendente") return;
+    const d = aeDiaDe(x.d);
+    if (!d) return;
+    const kc = kTop(x.c);
+    if (kc) (estudo[kc] = estudo[kc] || []).push({ d, idx });
+    if (d < ini || d > I.hoje) return;
+    if (x.g) { if (grupos.has(x.g)) { if (x.tr) trocas.push({ x, d, idx }); return; } grupos.add(x.g); }
+    b++;
+    if (x.tr) trocas.push({ x, d, idx });
+  });
+  const porDisc = {}, destino = {}, porTop = {};
+  trocas.forEach(({ x, d, idx }) => {
+    const dd = discDaChave(x.tr);
+    const P = porDisc[dd.k] || (porDisc[dd.k] = { nome: dd.nome, n: 0, topicos: [] });
+    P.n++;
+    const kt = kTop(x.tr);
+    let tp = porTop[kt];
+    if (!tp) {
+      const s = String(x.tr || "");
+      tp = porTop[kt] = { chave: x.tr, nome: x.trn || s.slice(s.indexOf("›") + 1).trim() || s, disc: dd.nome, n: 0, ultima: "", ultIdx: -1 };
+      P.topicos.push(tp);
+    }
+    tp.n++;
+    if (d > tp.ultima || (d === tp.ultima && idx > tp.ultIdx)) { tp.ultima = d; tp.ultIdx = idx; }
+    const dk = aeChaveDisc(x.disc);
+    const D = destino[dk] || (destino[dk] = { nome: nomeDisc[dk] || x.disc || "?", n: 0 });
+    D.n++;
+  });
+  /* estudado depois da última troca (ou no mesmo registro, como tópico somado) */
+  Object.keys(porTop).forEach((kt) => {
+    const tp = porTop[kt];
+    tp.estudado = (estudo[kt] || []).some((e) => e.d > tp.ultima || (e.d === tp.ultima && e.idx !== tp.ultIdx));
+  });
+  const discs = Object.keys(porDisc).map((k) => porDisc[k]).sort((a, c) => c.n - a.n || a.nome.localeCompare(c.nome));
+  discs.forEach((x) => x.topicos.sort((a, c) => (a.estudado - c.estudado) || c.n - a.n));
+  const pendentes = Object.keys(porTop).map((k) => porTop[k]).filter((x) => !x.estudado).sort((a, c) => c.n - a.n);
+  return {
+    desde: ini, base: b, n: trocas.length,
+    pct: b ? Math.round((trocas.length / b) * 100) : null,
+    discs, pendentes,
+    destino: Object.keys(destino).map((k) => destino[k]).sort((a, c) => c.n - a.n),
   };
 }
 
@@ -620,6 +694,9 @@ function aePintarTempo(box, d) {
   c1.append(leg);
   box.append(c1);
 
+  /* (19.258.0) fora do roteiro: as trocas do registro */
+  aePintarTrocas(box, m.trocas);
+
   const lado = aeEl("div", "ae-graficos");
   /* 2. as formas de estudo e o quanto renderam */
   const c2 = aeCartao(t("ae_t_formas_tit"), "aeTempoFormas");
@@ -664,6 +741,58 @@ function aePintarTempo(box, d) {
   box.append(lado);
   box.append(aeEl("p", "nota ae-fonte", t("ae_t_fonte")));
   return m;
+}
+
+/* (19.258.0) o cartão "Fora do roteiro". Sem nenhum registro desde que a marca existe, ele não aparece (não há o que
+ * dizer); com registros e nenhuma troca, diz que você seguiu o sugerido — também é informação. */
+function aePintarTrocas(box, X) {
+  if (!X || !X.base) return null;
+  const c = aeCartao(t("ae_tr_tit"), "aeTrocas");
+  const desde = X.desde.split("-").reverse().join("/");
+  if (!X.n) {
+    c.append(aeEl("p", "ae-tr-resumo ok", t("ae_tr_nenhuma", { b: X.base })));
+    c.append(aeEl("p", "nota ae-fonte", t("ae_tr_nota", { d: desde })));
+    box.append(c);
+    return c;
+  }
+  /* diagnóstico: o que o cartão mostrou (para conferir a conta se alguém disser que ela não bate) */
+  try { reg("ANALISE", "fora do roteiro: " + X.n + " troca(s) em " + X.base + " registro(s)", "desde " + X.desde
+    + (X.discs.length ? " · perderam a vez: " + X.discs.map((x) => x.nome + " " + x.n).join(", ") : "")
+    + (X.pendentes.length ? " · pendentes: " + X.pendentes.length : "")); } catch (e) {}
+  const nivel = X.pct >= 40 ? " ruim" : X.pct >= 20 ? " atencao" : " ok";
+  c.append(aeEl("p", "ae-tr-resumo" + nivel, t("ae_tr_resumo", { n: X.n, b: X.base, p: X.pct })));
+  /* as disciplinas que perderam a vez, com os tópicos pulados (o pendente primeiro) */
+  c.append(aeEl("div", "ae-cartao-tit ae-sub-tit", t("ae_tr_perderam")));
+  const maxN = Math.max(1, ...X.discs.map((x) => x.n));
+  X.discs.slice(0, 5).forEach((x, k) => {
+    const li = aeEl("div", "ae-linha ae-tr-linha");
+    li.id = "aeTr_" + k;
+    li.append(aeEl("span", "ae-linha-nome", x.nome));
+    const trilho = aeEl("span", "ae-trilho");
+    const s = aeEl("span", "ae-seg ae-tr-seg");
+    if (s.style) s.style.width = ((x.n / maxN) * 100).toFixed(1) + "%";
+    trilho.append(s);
+    li.append(trilho, aeEl("span", "ae-linha-num", t("ae_tr_vezes", { n: x.n })));
+    c.append(li);
+    const tops = aeEl("div", "ae-tr-tops");
+    x.topicos.slice(0, 4).forEach((tp) => {
+      const it = aeEl("span", "ae-tr-top" + (tp.estudado ? " feito" : " pend"),
+        tp.nome + (tp.n > 1 ? " ×" + tp.n : "") + " · " + t(tp.estudado ? "ae_tr_estudado" : "ae_tr_pendente"));
+      it.title = t(tp.estudado ? "ae_tr_estudado_tip" : "ae_tr_pendente_tip", { t: tp.nome, d: tp.ultima.split("-").reverse().join("/") });
+      tops.append(it);
+    });
+    if (x.topicos.length > 4) tops.append(aeEl("span", "ae-tr-top mais", t("ae_tr_mais", { n: x.topicos.length - 4 })));
+    c.append(tops);
+  });
+  /* para onde o tempo foi */
+  if (X.destino.length) c.append(aeEl("p", "ae-tr-destino", t("ae_tr_destino", { l: X.destino.slice(0, 4).map((x) => x.nome + " (" + x.n + ")").join(", ") })));
+  /* a orientação honesta: o tópico mais adiado, ou o hábito de trocar */
+  const adiado = X.pendentes.find((x) => x.n >= 2);
+  if (adiado) c.append(aeEl("p", "ae-tr-conselho", t("ae_tr_adiado", { t: adiado.nome, d: adiado.disc, n: adiado.n })));
+  else if (X.pct >= 40 && X.n >= 3) c.append(aeEl("p", "ae-tr-conselho", t("ae_tr_habito", { p: X.pct })));
+  c.append(aeEl("p", "nota ae-fonte", t("ae_tr_nota", { d: desde })));
+  box.append(c);
+  return c;
 }
 
 /* a linha do acerto de 13 semanas: pontos onde houve questão, as linhas de 60% e 85% ao fundo */
@@ -866,6 +995,13 @@ function aeOrientacoes(o) {
     const pr = Math.round((m.horas.revisao / m.horas.min) * 100);
     if (pr < 15) add("pouca_rev", "ajustar", { p: pr }, null);
     else if (pr > 50) add("muita_rev", "ajustar", { p: pr }, { aba: "fila" });
+  }
+  /* 9. (19.258.0) fora do roteiro: um assunto adiado de novo e de novo, ou o hábito de trocar o sugerido */
+  const X = T && T.trocas;
+  if (X && X.n) {
+    const adiado = X.pendentes.find((x) => x.n >= 2);
+    if (adiado) add("adiado", "ajustar", { t: adiado.nome, d: adiado.disc, n: adiado.n }, { aba: "tempo" });
+    else if (X.pct >= 40 && X.n >= 3) add("roteiro", "ajustar", { p: X.pct, n: X.n, b: X.base }, { aba: "tempo" });
   }
   const ordem = { agir: 0, ajustar: 1, manter: 2 };
   out.sort((a, b) => ordem[a.nivel] - ordem[b.nivel]);
@@ -1228,6 +1364,14 @@ function aeRelatorio(o) {
     T.discs.forEach((x) => L.push(x.nome + " | " + h(x.min) + " (estudo " + h(x.est) + ", revisao " + h(x.rev) + ") | " + pct(x.real) + " | " + pct(x.prova) + " | " + (x.desvio == null ? "-" : (x.desvio > 0 ? "+" : "") + x.desvio + "pp")));
     if (T.formas.length) L.push("formas de estudo: " + T.formas.map((f) => f.forma + " " + h(f.min) + (f.boa + f.media + f.ruim ? " (rendeu bem " + Math.round((f.boa / (f.boa + f.media + f.ruim)) * 100) + "%)" : "")).join("; "));
     L.push("media por dia da semana (seg..dom): " + T.diaSemana.map((x) => h(x.media)).join(", "));
+    /* (19.258.0) quando estudei outra coisa no lugar do que a agenda sugeriu */
+    const X = T.trocas;
+    if (X && X.base) {
+      L.push("trocas do sugerido (desde " + X.desde + "): " + X.n + " de " + X.base + " registros" + (X.pct != null ? " (" + X.pct + "%)" : "")
+        + (X.discs.length ? " | perderam a vez: " + X.discs.map((x) => x.nome + " " + x.n + "x").join(", ") : "")
+        + (X.destino.length ? " | o tempo foi para: " + X.destino.map((x) => x.nome + " " + x.n + "x").join(", ") : "")
+        + (X.pendentes.length ? " | pulados e ainda sem estudo: " + X.pendentes.slice(0, 5).map((x) => x.disc + " > " + x.nome + (x.n > 1 ? " (" + x.n + "x)" : "")).join("; ") : ""));
+    }
     L.push("");
   }
   if (S.desemp && D) {

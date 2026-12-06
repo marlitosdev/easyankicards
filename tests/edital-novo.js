@@ -275,9 +275,9 @@ async function testes() {
     const com = api.edPromptEdital(true);
     const corte = com.indexOf("\n\nEXEMPLO DE SAÍDA:");
     ok(com.length > base.length && /\+\+ Nome do ramo :: peso de 1 a 5 :: nota curta/.test(com) && corte > 0 && com.indexOf("RAMIFICAÇÕES") < corte, "N7c com a caixa o prompt ganha as regras de ramo, antes do exemplo");
-    ok(/\n13\. RAMIFICAÇÕES/.test(com), "N7d o bloco e' a regra seguinte (13), depois da 12 das disciplinas de escolha: " + (com.match(/\n\d+\. RAMIFICAÇÕES/) || [])[0]);
+    ok(/\n14\. RAMIFICAÇÕES/.test(com), "N7d o bloco e' a regra seguinte (14), depois da 13 da ficha: " + (com.match(/\n\d+\. RAMIFICAÇÕES/) || [])[0]);
     /* o resto do prompt nao mudou: tirando o bloco, sobra o prompt de sempre */
-    const bloco = api.t("ed_prompt_ramos", { n: 13 });
+    const bloco = api.t("ed_prompt_ramos", { n: 14 });
     ok(com.replace("\n" + bloco, "") === base, "N7e fora o bloco, o prompt com a caixa e' identico ao de sempre");
     ok(/fase 2:/.test(com) && /!d/.test(com) && /minimo:/.test(com) && /\d+q/.test(com), "N7f o prompt com a caixa continua ensinando fase 2, minimo e questoes");
     ok(/Perder tópico|todo tópico do edital continua aparecendo/.test(com), "N7g o bloco avisa que ramo nao substitui nem resume topico");
@@ -308,7 +308,7 @@ async function testes() {
     /* ingles: mesmo bloco, antes do SYLLABUS, numerado 9 */
     api.setLanguage("en");
     const en = api.edPromptEdital(true), enBase = api.t("ed_prompt");
-    ok(/\n10\. BRANCHES/.test(en) && en.indexOf("BRANCHES") < en.indexOf("\n\nSYLLABUS:") && !/\n1b\./.test(enBase) && en.replace("\n" + api.t("ed_prompt_ramos", { n: 10 }), "") === enBase, "N7i em ingles o bloco entra antes do SYLLABUS, numerado 10 (depois da regra 9 das disciplinas de escolha)");
+    ok(/\n11\. BRANCHES/.test(en) && en.indexOf("BRANCHES") < en.indexOf("\n\nSYLLABUS:") && !/\n1b\./.test(enBase) && en.replace("\n" + api.t("ed_prompt_ramos", { n: 11 }), "") === enBase, "N7i em ingles o bloco entra antes do SYLLABUS, numerado 11 (depois da regra 10 da ficha)");
     api.setLanguage("pt");
 
     /* a caixa do dialogo: marcada, o botao copia o prompt com ramos; desmarcada, o de sempre; abrir de novo desmarca */

@@ -6129,6 +6129,9 @@ async function edAplicarColagem() {
    * sem dono em destaque. Aplicar ou voltar; nada muda antes. */
   let previa = c.novoTxt, manteveP = null;
   try { if (typeof edManterPontuacao === "function") { manteveP = edManterPontuacao($("editalTexto").value, c.novoTxt); previa = manteveP.txt; } } catch (e) { previa = c.novoTxt; }
+  /* (19.258.0) a ficha do concurso (guia) que o plano atual tem também vai junto — e o painel já mostra o texto com ela */
+  let fichaM = null;
+  try { if (typeof gcFichaManter === "function") { fichaM = gcFichaManter($("editalTexto").value, previa); previa = fichaM.txt; } } catch (e) { fichaM = null; }
   const mud = edMudancasRevisao($("editalTexto").value, previa, c, manteveP);
   if (!(await edMudancasAbrir(mud))) {
     reg("EDITAL-COLAR", "colagem cancelada no painel das mudanças", mud.resumo);
@@ -6157,12 +6160,17 @@ async function edAplicarColagem() {
   if (manteve && (manteve.cortes || manteve.pesos || manteve.discursiva)) {
     try { reg("EDITAL-COLAR", "pontuação e cortes mantidos do plano anterior", (manteve.cortes ? "cortes " : "") + (manteve.pesos ? "pesos" : "")); } catch (e) {}
   }
+  if (fichaM && (fichaM.manteve.length || fichaM.completou.length)) {
+    try { reg("EDITAL-COLAR", "ficha do concurso na colagem", (fichaM.manteve.length ? "mantidos do plano atual: " + fichaM.manteve.join(", ") : "")
+      + (fichaM.manteve.length && fichaM.completou.length ? " · " : "") + (fichaM.completou.length ? "completados pela IA: " + fichaM.completou.join(", ") : "")); } catch (e) {}
+  }
   reg("EDITAL-COLAR", "plano corrigido colado",
       c.topicosAntes + " → " + c.topicosDepois + " tópicos, "
       + c.orfaos.length + " marcações órfãs");
   $("dlgEdColar").close();
   edRender();
   if (manteve && (manteve.cortes || manteve.pesos || manteve.discursiva)) { try { toastMsg(t("ed_colado_manteve"), 6000); } catch (e) { toast("ed_colado"); } }
+  else if (fichaM && fichaM.manteve.length) { try { toastMsg(t("ed_colado_ficha"), 5000); } catch (e) { toast("ed_colado"); } }
   else toast("ed_colado");
 }
 

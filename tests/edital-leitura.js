@@ -373,7 +373,7 @@ async function testes() {
     const miolo = base.slice(base.search(/\n\nFORMATO/) + 2, base.search(/\n\nEXEMPLO DE SAÍDA:/));
     const regras = miolo.split("\n").filter((l) => /^\d+\./.test(l));
     ok(rev.includes(miolo), "Y3j0 o bloco FORMATO + REGRAS do ed_prompt entra INTEIRO e idêntico no pedido de revisão (nem uma linha cortada)");
-    ok(regras.length >= 12 && regras.every((l) => rev.includes(l)) && rev.includes("13. ESTE É UM PLANO PRONTO"), "Y3j toda regra do ed_prompt (" + regras.length + ") está no pedido de revisão, e a nova vem numerada depois (13)");
+    ok(regras.length >= 12 && regras.every((l) => rev.includes(l)) && rev.includes((regras.length + 1) + ". ESTE É UM PLANO PRONTO"), "Y3j toda regra do ed_prompt (" + regras.length + ") está no pedido de revisão, e a nova vem numerada depois (" + (regras.length + 1) + ")");
     ok(!/Colar plano corrigido/.test(rev + base) && /Passo 2 — traga a resposta da IA para cá/.test(rev) && /Passo 2 — traga a resposta da IA para cá/.test(base), "Y3k os dois pedidos dizem para onde a resposta volta (passo 2), não para o botão antigo");
     ok(/✓ Copiado/.test(api.$("edColarPedidoMsg").textContent), "Y3l copiar no modo corrigir marca o passo 1");
     const LIMPO6 = ["# C | prova: 2030-05-10 | horas: 20"].concat([4, 4, 4, 3, 3].map((p, i) => ["@ D" + i + " :: " + p, "+ t" + i + "a :: 3 :: cai sempre", "+ t" + i + "b :: 3 :: cai bastante", "+ t" + i + "c :: 3 :: cai pouco"].join("\n"))).join("\n");

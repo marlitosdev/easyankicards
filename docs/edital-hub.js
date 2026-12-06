@@ -3042,6 +3042,13 @@ function hubNovoTexto(d) {
     /* (19.57.0) a linha "# discursiva" da IA FICA: ela não compete com o cabeçalho daqui (é outro dado) */
     const linhasP = plano.split(/\r?\n/);
     linhasP.filter((l) => /^\s*#\s*discursiva\b/i.test(l)).slice(0, 1).forEach((l) => L.push(l.trim()));
+    /* (19.258.0) a ficha que a IA leu no edital (banca, cargo, vagas, inscrições…) também fica: o guia já nasce preenchido.
+     * Relida e reescrita pelo formato do app (campos conhecidos, sem "|" nos valores); ficha vazia não vira linha. */
+    const fichaIA = linhasP.find((l) => typeof GC_FICHA_RE !== "undefined" && GC_FICHA_RE.test(l.trim()));
+    if (fichaIA && typeof gcLinhaFicha === "function") {
+      const lf = gcLinhaFicha(gcLerFicha(fichaIA.trim()));
+      if (lf) L.push(lf);
+    }
     const corpo = linhasP
       .filter((l) => !/^\s*#/.test(l))
       .join("\n").trim();
@@ -3080,7 +3087,8 @@ function hubNovoCriar() {
   edSalvarLista();
   reg("EDITAL", "edital criado", e.nome
     + (nTop ? " · " + (r.disciplinas || []).length + " disciplinas, "
-              + nTop + " tópicos" : " · sem disciplinas ainda"));
+              + nTop + " tópicos" : " · sem disciplinas ainda")
+    + (r.cfg && r.cfg.ficha && Object.keys(r.cfg.ficha).length ? " · ficha da IA: " + Object.keys(r.cfg.ficha).join(", ") : ""));
   hubAbrirEdital(e.id);
   return e;
 }

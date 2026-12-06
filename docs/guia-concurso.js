@@ -96,6 +96,23 @@ function gcFichaGravar(raw, f) {
   return L.join("\n");
 }
 
+/* (19.258.0) A REVISÃO COM IA NÃO APAGA A FICHA. O plano corrigido substitui o texto inteiro; se a IA devolver sem a linha
+ * "# ficha" (ou com campos a menos), o que a pessoa já tinha preenchido sumiria. O que JÁ está no plano manda — pode ter
+ * sido digitado à mão no guia —, e a resposta da IA só completa os campos vazios. PURA.
+ * Devolve { txt, manteve: [campos levados do plano atual], completou: [campos novos que vieram da IA] }. */
+function gcFichaManter(antigo, novo) {
+  const fa = gcFichaDoTexto(antigo), fn = gcFichaDoTexto(novo);
+  const out = { txt: String(novo == null ? "" : novo), manteve: [], completou: [] };
+  if (gcFichaVazia(fa)) return out;
+  const junta = {};
+  GC_FICHA_CAMPOS.forEach((k) => {
+    if (fa[k]) { junta[k] = fa[k]; if (fn[k] !== fa[k]) out.manteve.push(k); }
+    else if (fn[k]) { junta[k] = fn[k]; out.completou.push(k); }
+  });
+  if (out.manteve.length) out.txt = gcFichaGravar(out.txt, junta);
+  return out;
+}
+
 /* "21/10/2026", "21-10-2026", "2026-10-21" → "2026-10-21" ("" quando não é data) */
 function gcDataIso(s) {
   const t0 = String(s || "").trim();

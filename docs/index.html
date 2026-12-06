@@ -6497,6 +6497,20 @@ dialog.arm-modal{max-width:min(760px,96vw);width:min(760px,96vw)}
 .ae-linha-acerto{grid-template-columns:minmax(0,1fr) 140px 3.5em 4.2em 6.5em}
 .ae-linha-acerto.pouco{color:var(--sutil)}
 .ae-linha-forma{grid-template-columns:minmax(0,7.5em) minmax(40px,1fr) 3.8em 7.2em}
+/* (19.258.0) FORA DO ROTEIRO: as trocas do tópico sugerido no registro */
+.ae-tr-resumo{margin:0 0 var(--esp-2);padding:var(--esp-2) var(--esp-3);border-radius:var(--r-m);font-size:var(--fs-3);border-left:3px solid var(--borda);background:color-mix(in srgb,var(--texto) 4%,var(--bg))}
+.ae-tr-resumo.ok{border-left-color:var(--ok)}
+.ae-tr-resumo.atencao{border-left-color:var(--atencao)}
+.ae-tr-resumo.ruim{border-left-color:var(--erro)}
+.ae-linha.ae-tr-linha{grid-template-columns:minmax(0,13em) minmax(60px,1fr) 4em}
+.ae-seg.ae-tr-seg{background:color-mix(in srgb,var(--atencao) 70%,var(--bg))}
+.ae-tr-tops{display:flex;flex-wrap:wrap;gap:var(--esp-1);padding:0 0 var(--esp-2)}
+.ae-tr-top{font-size:var(--fs-1);padding:2px var(--esp-2);border-radius:var(--r-pilula);border:1px solid var(--borda);color:var(--sutil)}
+.ae-tr-top.pend{border-color:color-mix(in srgb,var(--atencao) 60%,var(--borda));color:var(--texto)}
+.ae-tr-top.feito{border-color:color-mix(in srgb,var(--ok) 50%,var(--borda))}
+.ae-tr-top.mais{border-style:dashed}
+.ae-tr-destino{margin:var(--esp-2) 0 0;font-size:var(--fs-2);color:var(--sutil)}
+.ae-tr-conselho{margin:var(--esp-2) 0 0;padding:var(--esp-2) var(--esp-3);border-radius:var(--r-m);font-size:var(--fs-2);background:color-mix(in srgb,var(--atencao) 10%,var(--bg));border:1px solid color-mix(in srgb,var(--atencao) 35%,var(--borda))}
 .ae-faisca{width:140px;height:34px;display:block}
 .ae-faisca .ae-ref{stroke:var(--borda);stroke-width:1;stroke-dasharray:3 3}
 .ae-faisca .ae-pl{fill:none;stroke:var(--acao);stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}
@@ -6561,7 +6575,8 @@ dialog.ae-ia-dlg{max-width:min(720px,96vw);width:min(720px,96vw)}
 .ae-orient .btn-min{flex:0 0 auto}
 @media (max-width:640px){.ae-orient{flex-wrap:wrap}.ae-orient .btn-min{margin-left:auto}}
 @media (max-width:640px){.ae-linha,.ae-linha-acerto{grid-template-columns:minmax(0,1fr) auto auto;row-gap:2px}
-  .ae-linha-nome{grid-column:1/-1}.ae-linha-q{display:none}}
+  .ae-linha-nome{grid-column:1/-1}.ae-linha-q{display:none}
+  .ae-linha.ae-tr-linha{grid-template-columns:minmax(0,1fr) auto}}
 @media (max-width:640px){.ae-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.ae-graficos{grid-template-columns:minmax(0,1fr)}
   .ae-mapa{max-width:none}.ae-alerta{flex-wrap:wrap}.ae-alerta-ir{margin-left:auto}}
 .plog-naoentra{font-size:10.5px;color:var(--sutil);font-style:italic}
@@ -9497,7 +9512,7 @@ dialog.ui-modal.gc-dlg{max-width:560px}
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.257.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.258.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>

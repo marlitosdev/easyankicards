@@ -10,6 +10,9 @@
  *  G6 o HTML do guia do TEC: a tabela "Matéria → %" na escala da primeira barra;
  *  G7 a ligação matéria → disciplina acerta os pares claros e deixa "fora do edital" o que não tem par;
  *  G8 a fatia por disciplina soma as matérias ligadas; o "fora do edital" fica à parte; o alerta compara com o tempo.
+ *  G13 (19.258.0) o pedido do edital novo pede a linha da ficha (PT e EN), e o próprio exemplo dela é lido pelo app;
+ *  G14 criar o edital com a resposta da IA guarda a ficha (reescrita no formato do app), sem virar o nome do concurso;
+ *  G15 a revisão com IA não apaga a ficha: o que está no plano manda, a IA só completa o que falta.
  * ===================================================================== */
 const fs = require("fs");
 const path = require("path");
@@ -20,7 +23,7 @@ function carregarPuro() {
   const ctx = { console, hojeISO: () => "2026-12-05" };
   vm.createContext(ctx);
   vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "docs", "guia-concurso.js"), "utf8")
-    + ";this.api={gcLerFicha,gcLinhaFicha,gcFichaDoTexto,gcFichaGravar,gcDataIso,gcDiasAte,gcEstiloDaBanca,gcLinkSeguro,"
+    + ";this.api={gcLerFicha,gcLinhaFicha,gcFichaDoTexto,gcFichaGravar,gcFichaManter,gcDataIso,gcDiasAte,gcEstiloDaBanca,gcLinkSeguro,"
     + "gcIncLerTexto,gcIncDoHtml,gcIncSugerir,gcIncMontar,gcIncPorDisciplina,gcIncComparar}", ctx);
   return ctx.api;
 }
@@ -156,6 +159,56 @@ async function testes() {
       api.gcPintarGuia();
       ok(box.hidden, "G12d sem edital aberto, o guia some");
     } else ok(false, "G9-pre gcPintarGuia não está exportado (fumaca.js)");
+  }
+
+  /* ---- G13 o pedido do edital novo pede a ficha ---- */
+  {
+    const { api } = rodar();
+    const p = api.t("ed_prompt");
+    const lf = p.split("\n").find((l) => /^# ficha \|/.test(l));
+    ok(/\n13\. FICHA DO CONCURSO/.test(p) && lf && p.indexOf("FICHA DO CONCURSO") < p.indexOf("\n\nEXEMPLO DE SAÍDA:"), "G13 o pedido traz a regra 13 da ficha, antes do exemplo");
+    ok(/não invente/.test(p.slice(p.indexOf("FICHA DO CONCURSO"))) && /ÚLTIMO dia/.test(p), "G13a a regra manda não inventar e diz que inscrições é o último dia");
+    const f = api.gcLerFicha(lf);
+    ok(f.banca && f.cargo && f.vagas === "10" && f.salario && f.taxa && f.edital, "G13b o formato do próprio pedido é lido pelo app: " + JSON.stringify(f));
+    ok(api.lerEdital(p).disciplinas.length === 0, "G13c o pedido colado por engano continua sem disciplinas");
+    ok(api.edPromptRevisao("# x | horas: 10\n@ A :: 3\n+ t :: 3", []).indexOf("FICHA DO CONCURSO") > 0, "G13d a revisão leva a mesma regra (o bloco de regras é um só)");
+    api.setLanguage("en");
+    const en = api.t("ed_prompt");
+    ok(/\n10\. EXAM FACT SHEET/.test(en) && /# ficha \| banca:/.test(en) && en.indexOf("FACT SHEET") < en.indexOf("\n\nSYLLABUS:"), "G13e em inglês, a regra 10 com os campos em português");
+    api.setLanguage("pt");
+  }
+
+  /* ---- G14 criar o edital com a resposta da IA guarda a ficha ---- */
+  {
+    const { api } = rodar();
+    const resp = ["# SEFAZ AL Auditor | prova: 2027-03-14 | horas: 15",
+      "# ficha | Banca: Cebraspe | cargo: Auditor Fiscal | vagas: 20 | inscrições: 10/01/2027 | salário: R$ 21.000,00 | taxa: R$ 200,00 | edital: https://exemplo.org/edital.pdf",
+      "@ Direito Tributário :: 5", "+ Lançamento :: 5 :: cai sempre", "+ Crédito tributário :: 4"].join("\n");
+    const tx = api.hubNovoTexto({ nome: "SEFAZ-AL", prova: "2027-03-14", horas: "15", plano: resp });
+    const linhas = tx.split("\n");
+    ok(/^# SEFAZ-AL \| prova: 2027-03-14/.test(linhas[0]) && linhas.filter((l) => /^#/.test(l) && !/^# ficha/.test(l)).length === 1, "G14 o cabeçalho é o do app (um só): " + linhas[0]);
+    ok(linhas[1] === "# ficha | banca: Cebraspe | cargo: Auditor Fiscal | vagas: 20 | inscricoes: 2027-01-10 | salario: R$ 21.000,00 | taxa: R$ 200,00 | edital: https://exemplo.org/edital.pdf",
+      "G14a a ficha da IA fica, reescrita no formato do app (campos sem acento, data ISO): " + linhas[1]);
+    const r = api.lerEdital(tx);
+    ok(r.cfg.concurso === "SEFAZ-AL" && r.cfg.ficha && r.cfg.ficha.banca === "Cebraspe" && r.disciplinas[0].topicos.length === 2, "G14b o edital lido: nome do app, ficha e tópicos: " + JSON.stringify(r.cfg));
+    ok(!/# ficha/.test(api.hubNovoTexto({ nome: "X", horas: "10", plano: "# ficha | lixo sem campo\n@ A :: 3\n+ t :: 3" })), "G14c ficha sem nenhum campo conhecido não vira linha");
+    ok(!/# ficha/.test(api.hubNovoTexto({ nome: "X", horas: "10", plano: "@ A :: 3\n+ t :: 3" })), "G14d resposta sem ficha: nada é inventado");
+  }
+
+  /* ---- G15 a revisão com IA não apaga a ficha ---- */
+  {
+    const a = carregarPuro();
+    const ATUAL = "# C | horas: 10\n# ficha | banca: FGV | cargo: Analista | inscricoes: 2027-02-01\n@ A :: 3\n+ t :: 3";
+    const m1 = a.gcFichaManter(ATUAL, "# C | horas: 10\n@ A :: 4\n+ t :: 3\n+ u :: 2");
+    ok(m1.manteve.length === 3 && /\n# ficha \| banca: FGV \| cargo: Analista \| inscricoes: 2027-02-01\n@ A :: 4/.test(m1.txt), "G15 o plano da IA sem ficha recebe a do plano atual, logo depois do cabeçalho: " + m1.txt.replace(/\n/g, " ⏎ "));
+    const m2 = a.gcFichaManter(ATUAL, "# C | horas: 10\n# ficha | banca: Cebraspe | vagas: 30\n@ A :: 3\n+ t :: 3");
+    const f2 = a.gcFichaDoTexto(m2.txt);
+    ok(f2.banca === "FGV" && f2.vagas === "30" && f2.cargo === "Analista" && m2.completou.join() === "vagas", "G15a o que está no plano manda (banca FGV); a IA só completa o vazio (vagas): " + JSON.stringify(f2));
+    const igual = "# C | horas: 10\n# ficha | banca: FGV | cargo: Analista | inscricoes: 2027-02-01\n@ A :: 3";
+    const m3 = a.gcFichaManter(ATUAL, igual);
+    ok(m3.txt === igual && !m3.manteve.length, "G15b a IA devolveu a mesma ficha: o texto dela fica intacto");
+    const m4 = a.gcFichaManter("# C | horas: 10\n@ A :: 3", "# C | horas: 10\n# ficha | banca: FCC\n@ A :: 3");
+    ok(/banca: FCC/.test(m4.txt) && !m4.manteve.length, "G15c plano atual sem ficha: a da IA entra como veio");
   }
 
   return Object.assign(falhas, { quantas: n });

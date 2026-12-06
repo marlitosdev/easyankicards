@@ -357,6 +357,76 @@ async function testes() {
     ok(/não conseguiu se desenhar/.test(box.textContent) && /número estranho/.test(box.textContent) && /Registro/.test(box.textContent), "R1f e diz o que houve, com o botão do registro");
   }
 
+  /* ================= 19.258.0: FORA DO ROTEIRO (as trocas do registro) =================
+   * TR1 conta as trocas sobre os registros desde que a marca existe (registro conjunto conta uma vez; pendente e antes
+   *     da marca não entram); agrupa por disciplina que perdeu a vez, diz para onde o tempo foi e o que segue pendente;
+   * TR2 o período da tela vale (7 dias corta o que ficou antes);
+   * TR3 a orientação: o assunto trocado 2+ vezes e ainda sem estudo vira "pare de adiar"; o hábito de trocar, "siga a agenda";
+   * TR4 o cartão: resumo, tópicos pendente/estudado, destino, conselho e a nota que explica que o trocado não sai da agenda. */
+  {
+    const { api } = rodar();
+    const AG2 = new Date(2026, 11, 20, 12, 0, 0).getTime();
+    const dTr = [
+      { d: "2026-12-01", disc: "Português", c: "português›crase", a: "feito", m: 20, tr: "direito financeiro›lei 4.320", trn: "Lei 4.320" },
+      { d: "2026-12-10", disc: "Contabilidade", c: "contabilidade›balanço", n: "Balanço", a: "feito", m: 60, tr: "direito financeiro›lei 4.320", trn: "Lei 4.320" },
+      { d: "2026-12-12", disc: "Português", c: "português›crase", a: "feito", m: 30, tr: "direito financeiro›lei 4.320", trn: "Lei 4.320" },
+      { d: "2026-12-14", disc: "Contabilidade", c: "contabilidade›dre", a: "feito", m: 40, tr: "estatística›média", trn: "Média" },
+      { d: "2026-12-15", disc: "Estatística", c: "estatística›média", a: "feito", m: 30 },
+      { d: "2026-12-16", disc: "Direito Financeiro", c: "direito financeiro›restos a pagar", a: "feito", m: 50, g: "g1" },
+      { d: "2026-12-16", disc: "Português", c: "português›crase", a: "feito", m: 10, g: "g1" },
+      { d: "2026-12-17", disc: "Português", c: "português›crase", a: "pendente", m: 0, tr: "estatística›média", trn: "Média" },
+    ];
+    const base = ["Direito Financeiro", "Estatística", "Contabilidade", "Português"].map((nome) => ({ nome, k: api.aeChaveDisc(nome) }));
+    const X = api.aeTrocas(dTr, { ini: "2026-11-21", hoje: "2026-12-20" }, base);
+    ok(X.desde === "2026-12-05" && X.base === 5 && X.n === 3 && X.pct === 60, "TR1 3 trocas em 5 registros desde a marca (conjunto conta 1; pendente e 01/12 fora): " + JSON.stringify({ d: X.desde, b: X.base, n: X.n, p: X.pct }));
+    const DF = X.discs[0], ES = X.discs[1];
+    ok(DF && DF.nome === "Direito Financeiro" && DF.n === 2 && DF.topicos.length === 1 && DF.topicos[0].nome === "Lei 4.320" && DF.topicos[0].n === 2 && DF.topicos[0].estudado === false,
+      "TR1a Direito Financeiro perdeu a vez 2× (Lei 4.320, ainda sem estudo), com o nome do plano: " + JSON.stringify(DF));
+    ok(ES && ES.nome === "Estatística" && ES.topicos[0].estudado === true, "TR1b Média foi trocada e estudada depois (15/12)");
+    ok(X.destino.map((x) => x.nome + x.n).join() === "Contabilidade2,Português1", "TR1c o tempo foi para Contabilidade (2) e Português (1): " + JSON.stringify(X.destino));
+    ok(X.pendentes.length === 1 && X.pendentes[0].nome === "Lei 4.320", "TR1d o que segue pendente: Lei 4.320");
+    const somado = api.aeTrocas(dTr.concat([{ d: "2026-12-18", disc: "Contabilidade", c: "contabilidade›balanço", a: "feito", m: 30, g: "g2", tr: "direito financeiro›lei 4.320", trn: "Lei 4.320" },
+      { d: "2026-12-18", disc: "Direito Financeiro", c: "direito financeiro›lei 4.320", a: "feito", m: 20, g: "g2" }]), { ini: "2026-11-21", hoje: "2026-12-20" }, base);
+    ok(somado.base === 6 && somado.n === 4 && somado.pendentes.length === 0, "TR1e trocado mas somado no mesmo registro (com questões da rodada): conta a troca e não fica pendente");
+    const semPlano = api.aeTrocas(dTr, { ini: "2026-11-21", hoje: "2026-12-20" }, []);
+    ok(semPlano.discs[0].nome === "Direito financeiro", "TR1f sem plano, o nome vem da chave: " + semPlano.discs[0].nome);
+    const vazio = api.aeTrocas(dTr, { ini: "2026-11-01", hoje: "2026-12-04" }, base);
+    ok(vazio.base === 0 && vazio.n === 0 && vazio.pct === null, "TR1g período todo antes da marca: nada a contar");
+
+    /* TR2 o período da tela */
+    const T7 = api.aeTempoModelo({ diario: dTr, banco: [], regs: {}, agora: AG2, periodo: "7" });
+    ok(T7.trocas && T7.trocas.base === 3 && T7.trocas.n === 1 && T7.trocas.discs[0].nome === "Estatística", "TR2 nos últimos 7 dias: 1 troca em 3 registros: " + JSON.stringify(T7.trocas && { b: T7.trocas.base, n: T7.trocas.n }));
+    const T30 = api.aeTempoModelo({ diario: dTr, banco: [], regs: {}, agora: AG2, periodo: "30" });
+    ok(T30.trocas.n === 3 && T30.trocas.base === 5, "TR2a em 30 dias: as 3");
+
+    /* TR3 a orientação */
+    const mO = api.aeModelo({ diario: [], banco: [], regs: {}, metaMin: 0, agora: AG2, periodo: "30" });
+    mO.dias = Object.assign({}, mO.dias, { estudados: 30 });
+    const oA = api.aeOrientacoes({ m: mO, T: { temPlano: false, discs: [], trocas: X }, D: null, diasProva: null });
+    const ad = oA.filter((x) => x.k === "adiado")[0];
+    ok(ad && /Pare de adiar Lei 4\.320/.test(ad.tit) && /2 vezes/.test(ad.txt) && ad.ir && ad.ir.aba === "tempo", "TR3 Lei 4.320 trocada 2× e sem estudo: 'pare de adiar', com o atalho para Tempo: " + JSON.stringify(ad));
+    const hab = { base: 5, n: 3, pct: 60, discs: [], destino: [], pendentes: [{ nome: "Média", disc: "Estatística", n: 1 }] };
+    const oH = api.aeOrientacoes({ m: mO, T: { temPlano: false, discs: [], trocas: hab }, D: null, diasProva: null });
+    ok(oH.some((x) => x.k === "roteiro" && /3 de 5 registros \(60%\)/.test(x.txt)), "TR3a sem assunto repetido, mas trocando em 60%: 'siga mais a agenda'");
+    const oPouco = api.aeOrientacoes({ m: mO, T: { temPlano: false, discs: [], trocas: { base: 10, n: 1, pct: 10, discs: [], destino: [], pendentes: [{ nome: "x", disc: "y", n: 1 }] } }, D: null, diasProva: null });
+    ok(!oPouco.some((x) => x.k === "roteiro" || x.k === "adiado"), "TR3b trocar de vez em quando não vira conselho");
+
+    /* TR4 o cartão */
+    const caixa = { filhos: [], append(...e) { this.filhos.push(...e); } };
+    const c = api.aePintarTrocas(caixa, X);
+    const tx = c ? c.textContent : "";
+    ok(c && c.id === "aeTrocas" && caixa.filhos[0] === c, "TR4 o cartão entra na aba Tempo");
+    ok(/Em 3 de 5 registros \(60%\)/.test(tx) && /Disciplinas que perderam a vez/.test(tx) && /Lei 4\.320 ×2 · ainda pendente/.test(tx) && /Média · estudado depois/.test(tx), "TR4a resumo e tópicos (o pendente marcado): " + tx.slice(0, 260));
+    ok(/O tempo foi para: Contabilidade \(2\), Português \(1\)/.test(tx) && /Lei 4\.320 \(Direito Financeiro\) foi trocado 2 vezes/.test(tx), "TR4b para onde o tempo foi e o conselho do assunto adiado");
+    ok(/não sai da agenda/.test(tx) && /05\/12\/2026/.test(tx), "TR4c a nota diz que o trocado continua na agenda e desde quando conta");
+    ok((api.registroAtual() || []).some((e) => e.tipo === "ANALISE" && /fora do roteiro: 3 troca\(s\) em 5 registro\(s\)/.test(e.msg)), "TR4d o que o cartão mostrou fica no registro");
+    const c0 = api.aePintarTrocas({ append() {} }, Object.assign({}, X, { n: 0, discs: [], destino: [], pendentes: [] }));
+    ok(c0 && /Nenhuma troca/.test(c0.textContent), "TR4e com registros e nenhuma troca: diz que você seguiu o sugerido");
+    ok(api.aePintarTrocas({ append() {} }, vazio) === null, "TR4f sem registro desde a marca, o cartão não aparece");
+    const css = html.slice(html.indexOf("FORA DO ROTEIRO"), html.indexOf("FORA DO ROTEIRO") + 2000);
+    ["ae-tr-resumo", "ae-tr-linha", "ae-tr-seg", "ae-tr-tops", "ae-tr-top", "ae-tr-destino", "ae-tr-conselho"].forEach((k) => ok(css.indexOf("." + k) >= 0, "TR4g a classe ." + k + " tem regra no CSS"));
+  }
+
   falhas.quantas = n;
   return falhas;
 }
