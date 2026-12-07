@@ -360,7 +360,7 @@ async function testes() {
     ok(pr("btnEdColarModoCor") === "true" && pr("btnEdColarModoOrg") === "false" && api.$("btnEdColarModoCor").disabled === false && /plano atual e os pontos/.test(api.$("edColarModoExp").textContent), "Y3d com plano lido, o padrão é 'Corrigir o plano que já tenho' (e a explicação diz o que a IA recebe)");
     ok(/vão no pedido à IA/.test(api.$("edAchLista").textContent), "Y3e o passo 0 diz que os pontos 'precisa da IA' vão no pedido");
     api.$("btnEdColarModoOrg").onclick();
-    ok(pr("btnEdColarModoOrg") === "true" && pr("btnEdColarModoCor") === "false" && api.edColarPedidoTexto().replace(/\n\d+\. PROVA DISCURSIVA[\s\S]*?não escreva a linha\./, "") === api.t("ed_prompt") && /instruções de como organizar/.test(api.$("edColarModoExp").textContent), "Y3f trocar para 'Montar a partir do edital oficial': o pedido é o ed_prompt de sempre");
+    ok(pr("btnEdColarModoOrg") === "true" && pr("btnEdColarModoCor") === "false" && api.edColarPedidoTexto().replace(/\n\d+\. PROVA DISCURSIVA[\s\S]*?não escreva a linha\./, "") === api.t("ed_prompt") && /monta o plano do zero/.test(api.$("edColarModoExp").textContent), "Y3f trocar para 'Montar a partir do edital oficial': o pedido é o ed_prompt de sempre");
     api.$("btnEdColarModoCor").onclick();
     janela.__area = "";
     await conduzir(api.$("btnEdColarPedido").onclick());
@@ -396,6 +396,45 @@ async function testes() {
     ok(api.$("btnEditalColar").onclick === api.edRevisaoAbrir, "Y4b o botão da bancada chama a mesma função (não há outro caminho)");
     api.$("dlgEdColar").open = false;
     ok(!/Cole aqui o resultado do prompt/.test(api.t("ed_colar")) && /Revisar o edital com a IA/.test(api.t("ed_colar")), "Y2b-u o rótulo do editor não convida mais a colar a resposta da IA ali: " + api.t("ed_colar"));
+    /* ---- Y5 (19.262.0): "os botões não avisam o que fazem; não se sabe onde o edital muda; a janela poderia ser maior" ---- */
+    {
+      const toastTxt = () => (api.$("toast") || {}).textContent || "";
+      const trilha = () => [1, 2, 3].map((n) => api.$("edColarTrilha" + n).className || "-").join(",");
+      api.$("editalTexto").value = PLANO; api.edRender();
+      api.edRevisaoAbrir();
+      ok(api.$("btnEdColarPedido").textContent === api.t("ed_colar_pedir_cor"), "Y5a o botão do pedido diz QUAL pedido copia: " + api.$("btnEdColarPedido").textContent);
+      ok(trilha() === "atual,-,-" && /\bespera\b/.test(api.$("edColarPasso3").className) && api.$("edColarP3Msg").textContent === api.t("ed_colar_p3_espera"),
+        "Y5b a trilha começa no passo 1, e o passo 3 diz que ainda não há nada a conferir: " + trilha() + " | " + api.$("edColarPasso3").className);
+      api.$("btnEdColarModoOrg").onclick();
+      ok(toastTxt() === api.t("ed_colar_modo_ok_org") && api.$("btnEdColarPedido").textContent === api.t("ed_colar_pedir_org"), "Y5c trocar o modo avisa e troca o rótulo do botão: " + toastTxt());
+      api.$("btnEdColarModoCor").onclick();
+      ok(toastTxt() === api.t("ed_colar_modo_ok_cor") && api.$("btnEdColarPedido").textContent === api.t("ed_colar_pedir_cor"), "Y5d e de volta: " + toastTxt());
+      api.$("edColarSoPesos").checked = true; api.$("edColarSoPesos").onchange();
+      ok(toastTxt() === api.t("ed_colar_so_pesos_ok") && api.$("btnEdColarPedido").textContent === api.t("ed_colar_pedir_pesos"), "Y5e marcar 'só pesos' avisa e o botão diz que o pedido é só de pesos");
+      api.$("edColarSoPesos").checked = false; api.$("edColarSoPesos").onchange();
+      ok(toastTxt() === api.t("ed_colar_so_pesos_nao") && api.$("btnEdColarPedido").textContent === api.t("ed_colar_pedir_cor"), "Y5f e desmarcar também");
+      janela.__area = "";
+      await conduzir(api.$("btnEdColarPedido").onclick());
+      ok(toastTxt() === api.t("ed_colar_pedido_toast") && trilha() === "feito,atual,-", "Y5g copiar avisa e leva a trilha ao passo 2: " + toastTxt() + " | " + trilha());
+      api.$("btnEdColarModoOrg").onclick();
+      ok(api.$("edColarPasso1").className === "ednovo-passo" && api.$("edColarPedidoMsg").textContent === "" && trilha() === "atual,-,-", "Y5h trocar o modo depois de copiar: o pedido copiado era do outro modo, o passo 1 volta a valer");
+      api.$("btnEdColarModoCor").onclick();
+      api.$("edColarTexto").value = PLANO + "\n+ tópico novo da IA :: 3 :: cai sempre"; api.edConferirColagem();
+      ok(trilha() === "feito,feito,atual" && /\bativo\b/.test(api.$("edColarPasso3").className) && api.$("edColarP3Msg").textContent === api.t("ed_colar_p3_pronto") && api.$("btnEdColarAplicar").disabled === false,
+        "Y5i com a resposta colada, a trilha chega ao passo 3, que diz que só o botão verde troca o plano: " + trilha());
+      api.$("edColarTexto").value = ""; api.edConferirColagem();
+      ok(/\bespera\b/.test(api.$("edColarPasso3").className), "Y5j caixa vazia de novo: o passo 3 volta a esperar");
+      api.$("dlgEdColar").open = false;
+      const fs3 = require("fs"), path3 = require("path");
+      const html = fs3.readFileSync(path3.join(__dirname, "..", "docs", "index.html"), "utf8");
+      const bloco = html.slice(html.indexOf('id="dlgEdColar"'), html.indexOf("</dialog>", html.indexOf('id="dlgEdColar"')));
+      const p3 = bloco.slice(bloco.indexOf('id="edColarPasso3"'));
+      const p2 = bloco.slice(bloco.indexOf('id="edColarPasso2"'), bloco.indexOf('id="edColarPasso3"'));
+      ok(/class="ui-modal ed-colar-dlg"/.test(bloco) && /dialog\.ui-modal\.ed-colar-dlg\{max-width:min\(920px,96vw\)/.test(html), "Y5k a janela é larga (até 920px), não os 440px dos modais");
+      ok(p3.includes('id="btnEdColarAplicar"') && p3.includes('id="edColarListaCx"') && !p3.includes('id="btnEdColarLimpar"') && p2.includes('id="btnEdColarLimpar"'),
+        "Y5l o que troca o plano mora só no passo 3; 'limpar a caixa' fica no passo 2, junto da caixa");
+      ok(bloco.indexOf('id="edAchCx"') > bloco.indexOf('id="edColarPasso1"') && bloco.indexOf('id="edAchCx"') < bloco.indexOf('id="edColarPasso2"'), "Y5m 'o que o app achou' fica dentro do passo 1 (vai no pedido)");
+    }
   }
 
   return Object.assign(falhas, { quantas: n });

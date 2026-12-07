@@ -1413,9 +1413,12 @@ function edAchadosPintar() {
     if (a.fix || a.linha) {
       const acoes = document.createElement("div");
       acoes.className = "sug-acao";
+      /* (19.262.0) este botão muda o plano NA HORA (fora dos passos 1-2-3): o aviso diz isso, para não parecer que nada houve */
       if (a.fix && edFixDe(a.fix)) acoes.append(botaoMini(null, "btn-azul", async () => {
+        const antes = $("editalTexto").value;
         await edAplicar(edFixDe(a.fix));
         edAchadosPintar();
+        if ($("editalTexto").value !== antes) toastMsg(t("ed_ach_corrigiu", { o: t(ED_ACH_FIXTXT[a.fix]) }), 3500);
       }, t(ED_ACH_FIXTXT[a.fix])));
       if (a.linha) acoes.append(botaoMini("goto_error", "btn-cinza", () => {
         $("dlgEdColar").close();
@@ -1439,6 +1442,7 @@ function edAchadosAbrir(abrir) {
   const lista = $("edAchLista"), b = $("btnEdAchAbrir"), seta = $("edAchSeta");
   if (!lista) return;
   lista.hidden = !abrir;
+  if ($("edAchDica")) $("edAchDica").hidden = !abrir;
   if (b) b.setAttribute("aria-expanded", abrir ? "true" : "false");
   if (seta) seta.textContent = abrir ? "▾" : "▸";
 }
@@ -1467,12 +1471,52 @@ function edColarModoDefinir(modo) {
   if (o) o.setAttribute("aria-pressed", edColarModo === "organizar" ? "true" : "false");
   if (c) { c.setAttribute("aria-pressed", edColarModo === "corrigir" ? "true" : "false"); c.disabled = !tem; }
   if (ex) ex.textContent = t(edColarModo === "corrigir" ? "ed_colar_modo_exp_cor" : "ed_rev_pedir_exp");
+  edColarPedidoRotulo();
   return edColarModo;
+}
+/* (19.262.0) O BOTÃO DIZ O QUE VAI COPIAR. Era sempre "Copiar o pedido para a IA", e trocar o modo só mudava uma linha
+ * de texto miúda — a pessoa apertava "Corrigir o plano que já tenho" e não sabia se algo tinha acontecido. */
+function edColarPedidoSoPesos() { return !!($("edColarSoPesos") && $("edColarSoPesos").checked && edColarTemPlano()); }
+function edColarPedidoRotulo() {
+  const b = $("btnEdColarPedido");
+  if (!b) return "";
+  const r = t(edColarPedidoSoPesos() ? "ed_colar_pedir_pesos" : edColarModo === "corrigir" ? "ed_colar_pedir_cor" : "ed_colar_pedir_org");
+  b.textContent = r;
+  if (b.classList) b.classList.remove("copiado");
+  return r;
+}
+/* a escolha feita pelo toque: confirma com um aviso, e o pedido copiado antes deixa de valer (era do outro modo) */
+function edColarModoEscolher(modo) {
+  const antes = edColarModo;
+  const m = edColarModoDefinir(modo);
+  if (m !== modo) { toastMsg(t("ed_colar_modo_sem_plano"), 3500); return m; }
+  if (m !== antes) {
+    edColarPassos(false);
+    if ($("edColarPedidoMsg")) $("edColarPedidoMsg").textContent = "";
+  }
+  toastMsg(t(m === "corrigir" ? "ed_colar_modo_ok_cor" : "ed_colar_modo_ok_org"), 2600);
+  reg("EDITAL", "revisão com a IA: pedido escolhido", m);
+  return m;
+}
+/* a trilha 1 › 2 › 3 e o passo 3: o que já foi feito, onde a pessoa está, e se o plano já pode mudar */
+function edColarTrilhaPintar() {
+  const p1 = $("edColarPasso1"), p2 = $("edColarPasso2"), p3 = $("edColarPasso3");
+  const f1 = !!(p1 && /\bfeito\b/.test(p1.className)), f2 = !!(p2 && /\bfeito\b/.test(p2.className));
+  const ap = $("btnEdColarAplicar");
+  const pronto = !!(ap && !ap.disabled && $("edColarTexto") && $("edColarTexto").value.trim());
+  const atual = pronto ? 3 : f1 ? 2 : 1;
+  [1, 2, 3].forEach((n) => {
+    const li = $("edColarTrilha" + n);
+    if (li) li.className = n === atual ? "atual" : (n === 1 && (f1 || pronto)) || (n === 2 && (f2 || pronto)) ? "feito" : "";
+  });
+  if (p3) p3.className = "ednovo-passo ed-colar-p3" + (pronto ? " ativo" : " espera");
+  if ($("edColarP3Msg")) $("edColarP3Msg").textContent = pronto ? t("ed_colar_p3_pronto") : t("ed_colar_p3_espera");
+  return atual;
 }
 /* o texto que o botão do passo 1 copia, conforme o modo */
 function edColarPedidoTexto() {
   /* (19.60.0) o marcador "só disciplinas e pesos": pedido curto, vale nos dois modos (com o plano já lido) */
-  if ($("edColarSoPesos") && $("edColarSoPesos").checked && edColarTemPlano() && typeof edPromptSoPesos === "function")
+  if (edColarPedidoSoPesos() && typeof edPromptSoPesos === "function")
     return edPromptSoPesos($("editalTexto").value);
   if (edColarModo === "corrigir") return edPromptRevisao($("editalTexto").value, edAchadosAtuais());
   /* (19.56.0) montar de novo a partir do edital: o MESMO pedido da criação — com a regra dos ramos quando o plano atual
@@ -1488,6 +1532,7 @@ function edColarPassos(copiado) {
   const p1 = $("edColarPasso1"), p2 = $("edColarPasso2");
   if (p1) p1.className = "ednovo-passo" + (copiado ? " feito" : "");
   if (p2) p2.className = "ednovo-passo" + (copiado ? " ativo" : "");
+  edColarTrilhaPintar();
 }
 
 function edColarSemaforo() {
@@ -1535,6 +1580,7 @@ function edColarSemaforo() {
   if ($("edColarAplicarExp")) $("edColarAplicarExp").textContent = t(est.soPesos ? "ed_colar_aplicar_pesos_exp" : "ed_colar_aplicar_exp");
   const p2 = $("edColarPasso2");
   if (p2 && est.estado === "ok") p2.className = "ednovo-passo feito";
+  edColarTrilhaPintar();
   return est;
 }
 
@@ -6536,8 +6582,15 @@ function edIniciar() {
     regRamosPintar(regAtual, true);
   };
   $("btnEditalColar").onclick = edRevisaoAbrir;
-  if ($("btnEdColarModoOrg")) $("btnEdColarModoOrg").onclick = () => edColarModoDefinir("organizar");
-  if ($("btnEdColarModoCor")) $("btnEdColarModoCor").onclick = () => edColarModoDefinir("corrigir");
+  if ($("btnEdColarModoOrg")) $("btnEdColarModoOrg").onclick = () => edColarModoEscolher("organizar");
+  if ($("btnEdColarModoCor")) $("btnEdColarModoCor").onclick = () => edColarModoEscolher("corrigir");
+  if ($("edColarSoPesos")) $("edColarSoPesos").onchange = () => {
+    edColarPedidoRotulo();
+    edColarPassos(false);
+    if ($("edColarPedidoMsg")) $("edColarPedidoMsg").textContent = "";
+    toastMsg(t(edColarPedidoSoPesos() ? "ed_colar_so_pesos_ok" : "ed_colar_so_pesos_nao"), 2600);
+    reg("EDITAL", "revisão com a IA: só pesos", edColarPedidoSoPesos() ? "sim" : "não");
+  };
   if ($("btnEdAchAbrir")) $("btnEdAchAbrir").onclick = () => edAchadosAbrir($("edAchLista").hidden);
   $("edColarTexto").addEventListener("input", edConferirColagem);
   $("btnEdColarAplicar").onclick = edAplicarColagem;
@@ -6572,7 +6625,15 @@ function edIniciar() {
     if (copiou) {
       if (msg) msg.textContent = t("ed_rev_pedir_ok", { l: txt.split("\n").length, c: txt.length });
       edColarPassos(true);
-      reg("EDITAL", "pedido de revisão copiado", txt.length + " caracteres");
+      /* (19.262.0) o aviso que se vê, e o caminho: o botão fica verde e a tela desce até a caixa do passo 2 */
+      toastMsg(t("ed_colar_pedido_toast"), 3500);
+      setTimeout(() => {
+        const b = $("btnEdColarPedido");
+        if (b && b.classList) { b.textContent = t("ed_colar_pedir_de_novo"); b.classList.add("copiado"); }
+      }, 1900);
+      const p2 = $("edColarPasso2");
+      try { if (p2 && p2.scrollIntoView) p2.scrollIntoView({ behavior: "smooth", block: "start" }); } catch (e) {}
+      reg("EDITAL", "pedido de revisão copiado", txt.length + " caracteres · " + (edColarPedidoSoPesos() ? "só pesos" : edColarModo));
     } else if (msg) msg.textContent = "";
   };
   $("btnEditalCopiar").onclick = async () => {

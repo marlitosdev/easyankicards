@@ -9457,6 +9457,36 @@ dialog.ui-modal.gc-dlg{max-width:560px}
   .gc-inc-lin{grid-template-columns:1fr 46px;grid-template-areas:"nome num" "barras barras" "det det"}
   .gc-ligar-lin{grid-template-columns:1fr}
 }
+/* (19.262.0) A REVISÃO COM A IA, EM TRÊS PASSOS. A janela tinha 440px (a regra geral dos modais) para um plano de centenas
+ * de tópicos, e nada dizia em que parte o plano mudava. Mais larga; uma trilha 1 › 2 › 3 no topo; o passo 3 é o único que
+ * muda o plano e diz isso no selo. "dialog.X" porque a regra geral vence a classe sozinha (E18). */
+dialog.ui-modal.ed-colar-dlg{max-width:min(920px,96vw);width:min(920px,96vw);max-height:94dvh;overflow-y:auto}
+.ed-colar-trilha{list-style:none;display:flex;gap:var(--esp-2);flex-wrap:wrap;margin:var(--esp-2) 0;padding:0}
+.ed-colar-trilha li{display:flex;align-items:center;gap:var(--esp-1);flex:1 1 150px;padding:var(--esp-1) var(--esp-2);
+  border:1px solid var(--borda);border-radius:var(--r-pilula);font-size:var(--fs-2);color:var(--sutil)}
+.ed-colar-trilha-n{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;flex:none;
+  border-radius:50%;background:var(--borda);color:var(--texto);font-size:var(--fs-1);font-weight:var(--peso-f)}
+.ed-colar-trilha li.atual{border-color:var(--info);color:var(--texto);font-weight:var(--peso-f);
+  background:color-mix(in srgb,var(--info) 12%,transparent)}
+.ed-colar-trilha li.atual .ed-colar-trilha-n{background:var(--info);color:#fff}
+.ed-colar-trilha li.feito{border-color:var(--ok);color:var(--texto)}
+.ed-colar-trilha li.feito .ed-colar-trilha-n{background:var(--ok);color:#fff}
+.ednovo-tag.tag-muda{color:var(--atencao)}
+.ed-colar-modo-rot{font-size:var(--fs-2);font-weight:var(--peso-f);margin-top:var(--esp-2)}
+.ed-colar-modo .btn-min{flex:1 1 200px;text-align:center}
+.ed-colar-opc{margin:var(--esp-2) 0;font-size:var(--fs-2)}
+.ed-colar-opc summary{cursor:pointer;color:var(--sutil)}
+.ed-colar-pedido-btn{display:block;width:100%;margin-top:var(--esp-2)}
+.ed-colar-pedido-btn.copiado{background:var(--ok);border-color:var(--ok)}
+.ed-ach-dica{margin:var(--esp-1) 0;font-size:var(--fs-2)}
+@media (max-width:600px){.ed-colar-trilha{flex-wrap:nowrap;gap:var(--esp-1)}
+  .ed-colar-trilha li{flex:1 1 0;min-width:0;font-size:var(--fs-1);border-radius:var(--r-m);line-height:1.2}}
+.ed-colar-limpar{margin-top:var(--esp-2)}
+.ed-colar-p3.espera{opacity:.75}
+.ed-colar-p3.espera .ed-colar-decidir{display:none}
+.ed-colar-rodape{display:flex;align-items:center;justify-content:flex-end;gap:var(--esp-3);flex-wrap:wrap}
+.ed-colar-rodape .nota{margin:0;font-size:var(--fs-2)}
+#edColarP3Msg{font-size:var(--fs-3);margin:var(--esp-1) 0}
 /* =====================================================================
  * (19.93.0) A ABA EDITAL LEGÍVEL — fase 1: a escala de letra e o tamanho dos botões
  * Medido com o ISS: 62% do texto tinha 11,5 px ou menos, em 11 tamanhos diferentes (9 a 16 px), e 67 dos 149
@@ -9518,7 +9548,7 @@ dialog.ui-modal.gc-dlg{max-width:560px}
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.261.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.262.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>
@@ -15077,41 +15107,45 @@ dialog.ui-modal.gc-dlg{max-width:560px}
     <button class="btn btn-cinza" id="btnDiarioFechar" data-i18n="help_close"></button>
   </div>
 </dialog>
-<dialog id="dlgEdColar" class="ui-modal">
+<dialog id="dlgEdColar" class="ui-modal ed-colar-dlg">
   <h3 data-i18n="ed_colar_tit"></h3>
   <p class="nota" data-i18n="ed_colar_ajuda"></p>
+  <!-- (19.262.0) A TRILHA: onde a pessoa está e o que vem depois, numa linha só. O pedido: "fluxo confuso — não se sabe se
+       onde muda o edital é na parte de cima ou na de baixo". Agora são três passos numerados, e o plano só muda no 3. -->
+  <ol class="ed-colar-trilha" id="edColarTrilha" aria-label="passos">
+    <li id="edColarTrilha1" data-p="1"><span class="ed-colar-trilha-n">1</span> <span data-i18n="ed_colar_trilha1"></span></li>
+    <li id="edColarTrilha2" data-p="2"><span class="ed-colar-trilha-n">2</span> <span data-i18n="ed_colar_trilha2"></span></li>
+    <li id="edColarTrilha3" data-p="3"><span class="ed-colar-trilha-n">3</span> <span data-i18n="ed_colar_trilha3"></span></li>
+  </ol>
 
-  <!-- PASSO 0 — O QUE O APP ACHOU. Era o botão "Procurar erros no plano", uma janela à parte que só listava e não dizia para
-       onde a resposta voltava. Agora é o começo da própria revisão: o que o app corrige sozinho, o que é decisão sua e o que é
-       da IA, com a ação ao lado de cada item. -->
-  <div id="edAchCx" class="ed-ach">
-    <button type="button" class="ed-ach-cab" id="btnEdAchAbrir" aria-expanded="false">
-      <span class="ed-ach-seta" id="edAchSeta">▸</span> <b data-i18n="ed_ach_tit"></b> <span id="edAchRes"></span>
-    </button>
-    <div id="edAchLista" hidden></div>
-  </div>
-
-  <!-- O PASSO 1 MORA AQUI AGORA.
-       Pedir a revisão e receber a revisão eram dois botões distantes na
-       bancada, e nada dizia que o segundo só faz sentido depois do
-       primeiro. Juntos, a caixa conta a história inteira: copie isto,
-       cole numa IA, traga a resposta para o campo de baixo. -->
-  <!-- DOIS CARTÕES, NA ORDEM EM QUE SE FAZEM — o mesmo desenho do Novo edital: o primeiro vai PARA a IA, o segundo volta DA IA.
-       Antes, "copiar" e "colar" eram dois blocos de texto soltos; o aviso de copiado era um popup que sumia, e o rótulo do
-       editor da bancada convidava a colar a resposta da IA direto ali, sem a conferência. -->
+  <!-- PASSO 1 — o pedido. "O que o app achou" mora DENTRO dele: são os pontos que vão no pedido (e os consertos de um toque,
+       que avisam que mexeram no plano). -->
   <div class="ednovo-passo" id="edColarPasso1">
     <div class="ednovo-passo-tit"><span class="ednovo-passo-n">1</span> <span data-i18n="ed_colar_passo1"></span> <span class="ednovo-tag tag-vai" data-i18n="ed_novo_tag1"></span></div>
+    <div id="edAchCx" class="ed-ach">
+      <button type="button" class="ed-ach-cab" id="btnEdAchAbrir" aria-expanded="false">
+        <span class="ed-ach-seta" id="edAchSeta">▸</span> <b data-i18n="ed_ach_tit"></b> <span id="edAchRes"></span>
+      </button>
+      <p class="nota ed-ach-dica" id="edAchDica" data-i18n="ed_ach_dica" hidden></p>
+      <div id="edAchLista" hidden></div>
+    </div>
+    <div class="ed-colar-modo-rot" data-i18n="ed_colar_modo_rot"></div>
     <div class="ed-colar-modo" role="group" data-i18n-title="ed_colar_modo_rot">
-      <button type="button" class="btn-min" id="btnEdColarModoOrg" aria-pressed="false" data-i18n="ed_colar_modo_org"></button>
       <button type="button" class="btn-min" id="btnEdColarModoCor" aria-pressed="false" data-i18n="ed_colar_modo_cor"></button>
+      <button type="button" class="btn-min" id="btnEdColarModoOrg" aria-pressed="false" data-i18n="ed_colar_modo_org"></button>
     </div>
     <span class="nota" id="edColarModoExp"></span>
     <!-- (19.60.0) pedido curto: só as disciplinas e os pesos (a resposta é mesclada, os tópicos ficam) -->
-    <label class="ed-colar-so-pesos"><input type="checkbox" id="edColarSoPesos"> <span data-i18n="ed_colar_so_pesos"></span></label>
-    <span class="nota" data-i18n="ed_colar_so_pesos_exp"></span>
-    <button class="btn btn-roxo" id="btnEdColarPedido" data-i18n="ed_rev_pedir"></button>
+    <details class="ed-colar-opc" id="edColarOpc">
+      <summary data-i18n="ed_colar_opc"></summary>
+      <label class="ed-colar-so-pesos"><input type="checkbox" id="edColarSoPesos"> <span data-i18n="ed_colar_so_pesos"></span></label>
+      <span class="nota" data-i18n="ed_colar_so_pesos_exp"></span>
+    </details>
+    <button class="btn btn-roxo ed-colar-pedido-btn" id="btnEdColarPedido" data-i18n="ed_rev_pedir"></button>
     <p class="nota ednovo-prompt-msg ed-colar-pedido-msg" id="edColarPedidoMsg" role="status"></p>
   </div>
+
+  <!-- PASSO 2 — a resposta da IA. "Limpar a caixa" mora aqui: ela só mexe nesta caixa. -->
   <div class="ednovo-passo" id="edColarPasso2">
     <div class="ednovo-passo-tit"><span class="ednovo-passo-n">2</span> <span data-i18n="ed_colar_passo2"></span> <span class="ednovo-tag tag-volta" data-i18n="ed_novo_tag2"></span></div>
     <span class="nota" data-i18n="ed_rev_colar_exp"></span>
@@ -15122,57 +15156,54 @@ dialog.ui-modal.gc-dlg{max-width:560px}
       <span class="ednovo-sem-txt" id="edColarSemTxt"></span>
       <span class="ednovo-sem-acoes" id="edColarSemAcoes"></span>
     </div>
-  </div>
-  <div id="edColarAviso" class="ed-nao-cabe" hidden></div>
-  <div id="edColarListaCx" class="ed-colar-lista" hidden>
-    <div class="ed-colar-lista-cab">
-      <b id="edColarListaTit"></b>
-    </div>
-    <div id="edColarLista"></div>
-  </div>
-
-  <!-- ANTES DE DECIDIR, O QUE DÁ PARA FAZER COM O TEXTO.
-       As três ações desta faixa mexem no texto colado ou no que sai
-       dele; nenhuma altera o seu plano. Ficam separadas, acima e em
-       estilo de contorno, porque misturá-las com "Substituir o plano"
-       punha a única ação irreversível no meio de duas inofensivas — e
-       um botão que substitui um plano de 533 tópicos não pode parecer
-       vizinho de um que copia texto. -->
-  <div id="edColarAcoes" class="ed-colar-acoes" hidden>
-    <div class="ed-colar-acoes-tit" data-i18n="ed_colar_antes"></div>
-    <div class="ed-colar-acoes-lin">
-      <div class="ed-colar-acao" id="edColarAcaoRecolocar">
-        <button class="btn-min" id="btnEdColarRecolocar"></button>
-        <span class="nota" data-i18n="ed_colar_recolocar_exp"></span>
-      </div>
-      <div class="ed-colar-acao" id="edColarAcaoPrompt">
-        <button class="btn-min" id="btnEdColarPrompt" data-i18n="ed_colar_prompt"></button>
-        <span class="nota" data-i18n="ed_colar_prompt_exp"></span>
-      </div>
-      <div class="ed-colar-acao" id="edColarAcaoCopiar">
-        <button class="btn-min" id="btnEdColarCopiarLista" data-i18n="ed_colar_copiar_lista"></button>
-        <span class="nota" data-i18n="ed_colar_copiar_exp"></span>
-      </div>
-    </div>
-  </div>
-
-  <!-- A DECISÃO, separada das ações que só mexem no texto. Cada botão
-       diz embaixo o que faz e o que acontece depois — a explicação junto
-       do botão, não num balão que aparece se o ponteiro parar em cima
-       (e que ninguém vê no telefone). -->
-  <div class="ed-colar-decidir">
-    <div class="ed-colar-acao">
-      <button class="btn btn-verde" id="btnEdColarAplicar" data-i18n="ed_colar_aplicar"></button>
-      <span class="nota" id="edColarAplicarExp" data-i18n="ed_colar_aplicar_exp"></span>
-    </div>
-    <div class="ed-colar-acao">
-      <button class="btn btn-cinza" id="btnEdColarLimpar" data-i18n="ed_colar_limpar"></button>
+    <div class="ed-colar-acao ed-colar-limpar">
+      <button class="btn-min" id="btnEdColarLimpar" data-i18n="ed_colar_limpar"></button>
       <span class="nota" data-i18n="ed_colar_limpar_exp"></span>
     </div>
-    <div class="ed-colar-acao">
-      <button class="btn btn-cinza" id="btnEdColarFechar" data-i18n="help_close"></button>
-      <span class="nota" data-i18n="ed_colar_fechar_exp"></span>
+  </div>
+
+  <!-- PASSO 3 — o ÚNICO lugar em que o plano muda. Antes de haver resposta, diz o que vai aparecer aqui. -->
+  <div class="ednovo-passo ed-colar-p3" id="edColarPasso3">
+    <div class="ednovo-passo-tit"><span class="ednovo-passo-n">3</span> <span data-i18n="ed_colar_passo3"></span> <span class="ednovo-tag tag-muda" data-i18n="ed_colar_tag3"></span></div>
+    <p class="nota" id="edColarP3Msg"></p>
+    <div id="edColarAviso" class="ed-nao-cabe" hidden></div>
+    <div id="edColarListaCx" class="ed-colar-lista" hidden>
+      <div class="ed-colar-lista-cab">
+        <b id="edColarListaTit"></b>
+      </div>
+      <div id="edColarLista"></div>
     </div>
+
+    <!-- ANTES DE DECIDIR, O QUE DÁ PARA FAZER COM O TEXTO: as três ações mexem no texto colado ou no que sai dele; nenhuma
+         altera o seu plano. Separadas, acima e em contorno, longe de "Substituir o plano" (a única irreversível). -->
+    <div id="edColarAcoes" class="ed-colar-acoes" hidden>
+      <div class="ed-colar-acoes-tit" data-i18n="ed_colar_antes"></div>
+      <div class="ed-colar-acoes-lin">
+        <div class="ed-colar-acao" id="edColarAcaoRecolocar">
+          <button class="btn-min" id="btnEdColarRecolocar"></button>
+          <span class="nota" data-i18n="ed_colar_recolocar_exp"></span>
+        </div>
+        <div class="ed-colar-acao" id="edColarAcaoPrompt">
+          <button class="btn-min" id="btnEdColarPrompt" data-i18n="ed_colar_prompt"></button>
+          <span class="nota" data-i18n="ed_colar_prompt_exp"></span>
+        </div>
+        <div class="ed-colar-acao" id="edColarAcaoCopiar">
+          <button class="btn-min" id="btnEdColarCopiarLista" data-i18n="ed_colar_copiar_lista"></button>
+          <span class="nota" data-i18n="ed_colar_copiar_exp"></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="ed-colar-decidir">
+      <div class="ed-colar-acao">
+        <button class="btn btn-verde" id="btnEdColarAplicar" data-i18n="ed_colar_aplicar"></button>
+        <span class="nota" id="edColarAplicarExp" data-i18n="ed_colar_aplicar_exp"></span>
+      </div>
+    </div>
+  </div>
+  <div class="dlg-rodape ed-colar-rodape">
+    <span class="nota" data-i18n="ed_colar_fechar_exp"></span>
+    <button class="btn btn-cinza" id="btnEdColarFechar" data-i18n="help_close"></button>
   </div>
 </dialog>
 <dialog id="dlgTexto" class="ui-modal">
