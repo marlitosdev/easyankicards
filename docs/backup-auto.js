@@ -134,9 +134,15 @@ function bkaEncolheu(antes, novo) {
      * os cartões salvos nos tópicos também caíram (ou quando a cópia de antes não sabia quantos eram, é rascunho: não
      * pausa). A perda no acervo de verdade é vigiada pela linha "cartões salvos nos tópicos", com a regra de sempre. */
     if (k === "cartoes" && N.cartoesTopicos != null && (A.cartoesTopicos == null || Number(N.cartoesTopicos) >= Number(A.cartoesTopicos))) return;
+    /* (19.261.0) a cópia de antes contou disciplinas/tópicos com a bancada (o edital aberto, em dobro): comparar com a
+     * conta nova acusaria uma queda que não houve. Essas duas linhas voltam a valer a partir da próxima cópia gravada. */
+    if ((k === "topicos" || k === "disciplinas") && bkaRegraTopicosMudou(A, N)) return;
     out.push({ chave: k, rotulo: BK_ROTULOS[k], de, para });
   });
   return out;
+}
+function bkaRegraTopicosMudou(antes, novo) {
+  return !!(antes && novo && novo.regraTopicos != null && antes.regraTopicos !== novo.regraTopicos);
 }
 /* com que se compara: a última cópia automática; sem ela, a última cópia manual registrada */
 function bkaReferencia(est) {
@@ -251,7 +257,8 @@ function bkaTentLinha(x) {
     + (x.a ? " · " + x.a : "") + (x.x ? " · " + x.x : "") + (etapas ? " · etapas: " + etapas : "") + " · permissão: " + (x.p || "?");
 }
 /* o relatório do backup para colar numa conversa de suporte (sem nada dos dados: só o estado e as tentativas) */
-function bkaRelatorio() {
+function bkaRelatorio(opc) {
+  const o = opc || {};
   const est = bkaEstado();
   const L = [];
   L.push("EasyAnkiCards " + (typeof VERSAO !== "undefined" ? VERSAO : "?") + " — relatório do backup automático — " + (typeof diagQuando === "function" ? diagQuando(Date.now()) : new Date().toString()) + (typeof diagFuso === "function" ? " (" + diagFuso() + ")" : ""));
@@ -265,7 +272,24 @@ function bkaRelatorio() {
   const mp = bkaMotivoParado();
   if (mp) L.push("parado: " + mp);
   if (est.erro) L.push("falha: " + (est.erro.cod || "?") + " · " + (est.erro.n || 1) + "ª seguida · " + (est.erro.msg || "") + (est.erro.proxima ? " · próxima tentativa " + local(est.erro.proxima) : ""));
-  if (est.pausado) L.push("pausado (encolheu): " + (est.pausado.nome || ""));
+  if (est.pausado) {
+    L.push("pausado (encolheu): " + (est.pausado.nome || "") + (est.pausado.quando ? " · desde " + local(est.pausado.quando) : ""));
+    /* (19.261.0) O QUE encolheu: sem isto, o relatório colado no suporte não deixava saber se foi um edital reescrito
+     * (decisão da pessoa) ou o app que abriu sem dados (perda) — e a resposta certa é oposta nos dois casos */
+    const enc = est.pausado.encolheu || [];
+    L.push("o que caiu (contra a última cópia boa): " + (enc.length ? enc.map((x) => x.rotulo + " " + x.de + " → " + x.para).join("; ") : "?"));
+    let c = null;
+    try { c = bkaComparacao(est); } catch (e) { c = null; }
+    if (c) {
+      const fmt = (l) => l.rotulo + " " + l.de + " → " + l.para;
+      L.push("agora, contra a última cópia boa: " + (c.caiu.length || c.menos.length ? "menos — " + c.caiu.concat(c.menos).map(fmt).join("; ") : "nada a menos")
+        + (c.mais.length ? " · mais — " + c.mais.map(fmt).join("; ") : "") + " · iguais: " + c.iguais.length + " de " + c.linhas.length);
+    }
+    if (o.onde) {
+      const ls = bkaOndeLinhas(o.onde);
+      L.push("onde (lido da cópia " + (o.onde.nome || "?") + "): " + (ls.length ? ls.join("; ") : "nenhum edital com menos"));
+    } else if (o.onde === null) L.push("onde: não deu para ler a última cópia boa na pasta");
+  }
   if (est.travado) L.push("travado: há backup mais novo de " + (est.travado.aparelho || "?"));
   const ts = bkaTentativas();
   L.push("tentativas (" + ts.length + ", a mais nova primeiro):");
@@ -273,7 +297,11 @@ function bkaRelatorio() {
   return L.join("\n");
 }
 async function bkaCopiarRelatorio() {
-  const txt = bkaRelatorio();
+  /* pausado: lê a última cópia boa para dizer em qual edital foi (com prazo — a pasta pode não responder) */
+  const est = bkaEstado();
+  let onde;
+  if (est.pausado) { try { onde = await bkaComPrazo(bkaOndeEncolheu(est), "listar"); } catch (e) { onde = null; } }
+  const txt = bkaRelatorio(est.pausado ? { onde } : {});
   try { reg("BACKUP", "relatório do backup copiado", bkaTentativas().length + " tentativa(s)"); } catch (e) {}
   try {
     if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(txt); if (typeof toast === "function") toast("bka_rel_copiado"); return txt; }
@@ -411,7 +439,8 @@ async function bkaGravarDeVerdade(motivo, o) {
     if (est.travado) { delete est.travado; bkaEstadoGravar(est); }
   }
   /* a mesma situação que já pausou: não grava outro "encolheu" a cada 30 minutos */
-  if (!o.aceitarEncolhido && est.pausado && est.pausado.hash === hash) return { ok: false, razao: "encolheu", jaGravado: true };
+  /* (19.261.0) …se a regra de hoje ainda vê a queda: uma pausa que a contagem nova desfaz (a bancada em dobro) solta sozinha */
+  if (!o.aceitarEncolhido && est.pausado && est.pausado.hash === hash && bkaEncolheu(bkaReferencia(est), bk.resumo).length) return { ok: false, razao: "encolheu", jaGravado: true };
   const agora = new Date(bkaRelogio());
   const aparelho = bkaAparelho();
   try {
@@ -433,6 +462,12 @@ async function bkaGravarDeVerdade(motivo, o) {
     }
     const nome = bkaNome(aparelho, agora, false, gz);
     await bkaEscrever(nome, dados);
+    const ref = bkaReferencia(est);
+    if (!o.aceitarEncolhido && bkaRegraTopicosMudou(ref, bk.resumo)) {
+      reg("BACKUP", "disciplinas e tópicos não comparados nesta cópia (contagem nova)",
+        "a cópia anterior somava também a bancada — o edital aberto, em dobro — " + (ref.disciplinas || 0) + "/" + (ref.topicos || 0)
+        + " → agora " + (bk.resumo.disciplinas || 0) + "/" + (bk.resumo.topicos || 0) + (est.pausado ? " · a pausa de " + est.pausado.quando.slice(0, 10) + " sai" : ""));
+    }
     est.ultimo = { quando: agora.toISOString(), nome, hash, resumo: bk.resumo };
     est.base = est.ultimo.quando;
     delete est.pausado;
@@ -713,7 +748,11 @@ function bkaComparacao(est) {
   let agora = {};
   try { agora = resumoAtual(); } catch (x) { agora = {}; }
   const graves = {};
-  ((e.pausado && e.pausado.encolheu) || []).forEach((x) => { graves[x.chave] = x; });
+  const regraMudou = bkaRegraTopicosMudou(antes, agora);
+  ((e.pausado && e.pausado.encolheu) || []).forEach((x) => {
+    if (regraMudou && (x.chave === "topicos" || x.chave === "disciplinas")) return;   /* a queda era da contagem velha */
+    graves[x.chave] = x;
+  });
   const linhas = Object.keys(BK_ROTULOS).map((k) => {
     const de = Number(antes[k]) || 0, para = Number(agora[k]) || 0;
     return { chave: k, rotulo: BK_ROTULOS[k], de, para, dif: para - de, pct: de ? Math.round((para - de) * 100 / de) : 0,
@@ -733,10 +772,30 @@ async function bkaOndeEncolheu(est) {
     const lista = (dados) => { try { const L = JSON.parse((((dados || {}).edital || {}).eac_editais) || "[]"); return Array.isArray(L) ? L : []; } catch (x) { return []; } };
     const A = lista(obj.dados), B = lista(montarBackup().dados);
     const n = (x) => Object.keys((x && x.progresso) || {}).length;
-    const editais = A.map((a) => { const b = B.find((y) => y.id === a.id); return { nome: a.nome || a.id, de: n(a), para: b ? n(b) : 0, sumiu: !b }; });
+    /* (19.261.0) também as disciplinas e os tópicos do texto: um edital reescrito encolhe sem perder marcação */
+    const plano = (x) => {
+      try { const r = lerEdital(String((x && x.texto) || "")); return { d: r.disciplinas.length, t: r.disciplinas.reduce((s2, d) => s2 + d.topicos.length, 0) }; }
+      catch (err) { return { d: 0, t: 0 }; }
+    };
+    const editais = A.map((a) => {
+      const b = B.find((y) => y.id === a.id), pa = plano(a), pb = b ? plano(b) : { d: 0, t: 0 };
+      return { nome: a.nome || a.id, de: n(a), para: b ? n(b) : 0, sumiu: !b, dDe: pa.d, dPara: pb.d, tDe: pa.t, tPara: pb.t };
+    });
     return { nome: e.ultimo.nome, quando: e.ultimo.quando, editais };
   } catch (x) { return null; }
 }
+/* (19.261.0) as linhas de "onde foi", uma por edital que mudou para menos: o que sumiu, os tópicos marcados e os tópicos
+ * do plano. O mesmo texto no painel, na confirmação do "fui eu" e no relatório. */
+function bkaOndeLinhas(onde) {
+  const out = [];
+  ((onde && onde.editais) || []).forEach((x) => {
+    if (x.sumiu) { out.push(t("bka_enc_ed_sumiu", { e: x.nome, de: x.de })); return; }
+    if (x.para < x.de) out.push(t("bka_enc_ed", { e: x.nome, de: x.de, para: x.para }));
+    if (x.tPara < x.tDe || x.dPara < x.dDe) out.push(t("bka_enc_ed_plano", { e: x.nome, dd: x.dDe, dp: x.dPara, td: x.tDe, tp: x.tPara }));
+  });
+  return out;
+}
+function bkaOndeMudou(x) { return x.sumiu || x.para < x.de || x.tPara < x.tDe || x.dPara < x.dDe; }
 /* abre a conferência de restauração com a última cópia boa (nada é trocado sem a confirmação de lá) */
 async function bkaVerBoa() {
   const est = bkaEstado();
@@ -776,13 +835,13 @@ function bkaPainelEncolheu(cx, est) {
   onde.id = "bkaEncOnde";
   onde.hidden = true;
   p.append(onde);
-  if (c.caiu.some((l) => l.chave === "progresso" || l.chave === "editais")) {
+  if (c.caiu.some((l) => l.chave === "progresso" || l.chave === "editais" || l.chave === "disciplinas" || l.chave === "topicos")) {
     bkaOndeEncolheu(est).then((r) => {
       if (!r || !onde.isConnected && typeof onde.isConnected === "boolean") return;
-      const mud = r.editais.filter((x) => x.sumiu || x.para < x.de), iguais = r.editais.length - mud.length;
+      const mud = r.editais.filter(bkaOndeMudou), iguais = r.editais.length - mud.length;
       if (!mud.length) return;
       onde.append(el("div", "bka-enc-sub", t("bka_enc_onde")));
-      mud.forEach((x) => onde.append(el("div", "bka-enc-ed", x.sumiu ? t("bka_enc_ed_sumiu", { e: x.nome, de: x.de }) : t("bka_enc_ed", { e: x.nome, de: x.de, para: x.para }))));
+      bkaOndeLinhas({ editais: mud }).forEach((l) => onde.append(el("div", "bka-enc-ed", l)));
       if (iguais) onde.append(el("div", "bka-enc-ed-ok", t("bka_enc_ed_iguais", { n: iguais })));
       onde.hidden = false;
     }).catch(() => {});
@@ -816,8 +875,7 @@ async function bkaAceitarPedido() {
   try { c = bkaComparacao(est); } catch (e) { c = null; }
   try { onde = await bkaOndeEncolheu(est); } catch (e) { onde = null; }
   const linhas = ((c && c.caiu) || []).map((l) => "· " + t("bka_conf_item", { r: l.rotulo, de: l.de, para: l.para, n: l.de - l.para }));
-  ((onde && onde.editais) || []).filter((x) => x.sumiu || x.para < x.de)
-    .forEach((x) => linhas.push("   " + (x.sumiu ? t("bka_enc_ed_sumiu", { e: x.nome, de: x.de }) : t("bka_enc_ed", { e: x.nome, de: x.de, para: x.para }))));
+  bkaOndeLinhas(onde).forEach((l) => linhas.push("   " + l));
   const msg = t("bka_conf_tit") + "\n\n" + (linhas.length ? linhas.join("\n") : t("bka_conf_sem_lista")) + "\n\n" + t("bka_conf_efeito", { d: BKA_DIAS });
   let sim = false;
   try { sim = await uiConfirm(msg); } catch (e) { sim = false; }

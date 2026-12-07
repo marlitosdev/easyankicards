@@ -228,6 +228,33 @@ async function testes() {
       const d3 = { edital: { eac_editais: JSON.stringify([{ id: "a", nome: "X", tocado: "2026-11-14T11:32:01.958Z", progresso: {} }]) } };
       ok(api.bkaImpressao(d1) === api.bkaImpressao(d2) && api.bkaImpressao(d1) !== api.bkaImpressao(d3), "E6i só o 'tocado' diferente = mesma impressão; progresso diferente = outra");
     }
+    /* (19.261.0) O RELATÓRIO DIZ O QUE CAIU, COMO ESTÁ AGORA E ONDE — e a bancada não conta o edital aberto em dobro */
+    {
+      const rel = api.bkaRelatorio({ onde: { nome: doDia, editais: [{ nome: "Receita", de: 1, para: 1, dDe: 16, dPara: 18, tDe: 569, tPara: 122 }] } });
+      ok(/o que caiu \(contra a última cópia boa\): questões 30 → 0/.test(rel), "EB1 o relatório pausado diz o que caiu: " + rel.slice(0, 400));
+      ok(/agora, contra a última cópia boa: menos — questões 30 → 0/.test(rel) && /iguais: \d+ de \d+/.test(rel), "EB2 e como está agora, contra a cópia boa");
+      ok(new RegExp("onde \\(lido da cópia " + doDia.replace(/\./g, "\\.") + "\\): Receita: o plano mudou — disciplinas 16 → 18, tópicos 569 → 122").test(rel), "EB3 e em qual edital (o plano)");
+      ok(/onde: não deu para ler a última cópia boa na pasta/.test(api.bkaRelatorio({ onde: null })) && !/^onde/m.test(api.bkaRelatorio()),
+        "EB4 sem a pasta, diz que não leu; sem pedir, não inventa a linha");
+      const ls = api.bkaOndeLinhas({ editais: [{ nome: "A", de: 3, para: 3, dDe: 5, dPara: 5, tDe: 40, tPara: 40 }, { nome: "B", sumiu: true, de: 2 }, { nome: "C", de: 4, para: 1, dDe: 2, dPara: 2, tDe: 9, tPara: 9 }] });
+      ok(ls.length === 2 && /B/.test(ls[0]) && /C/.test(ls[1]), "EB5 as linhas do onde: só o edital que sumiu e o que perdeu marcações; o igual não aparece: " + ls.join(" | "));
+      /* a bancada é espelho do edital aberto: trocar de edital não muda os totais */
+      const eA = "# A | 2027-01-01 | 10\n@ D1 | 1\n+ t1\n+ t2\n@ D2 | 1\n+ t3", eB = "# B | 2027-01-01 | 10\n@ X | 1\n+ x1\n++ x2";
+      const lista = JSON.stringify([{ id: "a", nome: "A", texto: eA }, { id: "b", nome: "B", texto: eB }]);
+      const rA = api.resumirBackup({ edital: { eac_editais: lista, eac_edital_texto: eA } });
+      const rB = api.resumirBackup({ edital: { eac_editais: lista, eac_edital_texto: eB } });
+      ok(rA.disciplinas === 3 && rA.topicos === 5 && rB.disciplinas === 3 && rB.topicos === 5 && rA.regraTopicos === 2,
+        "EB6 com a lista cheia, a bancada não entra na soma (trocar de edital não muda nada): " + JSON.stringify([rA.disciplinas, rA.topicos, rB.disciplinas, rB.topicos]));
+      const rV = api.resumirBackup({ edital: { eac_edital_texto: eA } });
+      ok(rV.disciplinas === 2 && rV.topicos === 3, "EB7 sem lista (formato antigo), a bancada é o edital e conta");
+      /* o caso de 06/12: a cópia de antes contou com a bancada — disciplinas/tópicos não se comparam; o resto, sim */
+      const velho = { disciplinas: 104, topicos: 2044, questoes: 30 };
+      ok(api.bkaEncolheu(velho, { disciplinas: 106, topicos: 1597, questoes: 30, regraTopicos: 2 }).length === 0, "EB8 a contagem velha contra a nova não pausa");
+      const q0 = api.bkaEncolheu(velho, { disciplinas: 106, topicos: 1597, questoes: 0, regraTopicos: 2 });
+      ok(q0.length === 1 && q0[0].chave === "questoes", "EB9 …mas o resto continua vigiado: " + JSON.stringify(q0));
+      const t2 = api.bkaEncolheu({ disciplinas: 104, topicos: 2044, regraTopicos: 2 }, { disciplinas: 104, topicos: 1597, regraTopicos: 2 });
+      ok(t2.length === 1 && t2[0].chave === "topicos", "EB10 e, com as duas cópias na regra nova, tópicos que caem pausam como sempre");
+    }
     /* a rotação não apaga um "encolheu" recente */
     await api.bkaAceitarEncolhido();
     {
@@ -243,6 +270,34 @@ async function testes() {
     L2.setItem("eac_questoes", "[]");
     const r3 = await conduzir(a2, a2.bkaConectar());
     ok(r3.r.razao === "encolheu", "E8 primeira gravação na pasta: compara com a última cópia manual (questões 30 → 0 pausa)");
+  }
+
+  /* ---- E9 (19.261.0): a pausa de 06/12 — a cópia boa contou a bancada em dobro — solta sozinha, sem "fui eu" ---- */
+  {
+    dia(0);
+    const { api, L, P } = preparar();
+    await conduzir(api, api.bkaConectar());
+    const bk = api.montarBackup();
+    const est = JSON.parse(L.getItem("eac_bk_auto"));
+    /* como estava a pessoa: referência na contagem velha (sem regraTopicos, tópicos inflados pela bancada) e pausa
+     * com a MESMA impressão dos dados de agora (nada mudou desde a pausa) */
+    const velho = Object.assign({}, est.ultimo.resumo, { disciplinas: (bk.resumo.disciplinas || 0) + 16, topicos: (bk.resumo.topicos || 0) + 569 });
+    delete velho.regraTopicos;
+    est.ultimo.resumo = velho;
+    est.ultimo.hash = "contagem-velha";
+    est.pausado = { quando: new Date(agora).toISOString(), nome: "x-encolheu.json.gz", hash: api.bkaImpressao(bk.dados),
+      encolheu: [{ chave: "topicos", rotulo: "tópicos do edital", de: velho.topicos, para: bk.resumo.topicos || 0 }] };
+    L.setItem("eac_bk_auto", JSON.stringify(est));
+    const n0 = P.escritas;
+    agora += 30 * 60000;
+    const r = await api.bkaGravarAgora("periódico");
+    const e2 = api.bkaEstado();
+    ok(r.ok && !e2.pausado && P.escritas > n0 && e2.ultimo.resumo.regraTopicos === 2, "E9a a pausa que era só da contagem velha sai e a cópia é gravada: " + JSON.stringify(r).slice(0, 160));
+    ok(/não comparados nesta cópia/.test(L.getItem("eac_registro") || ""), "E9b e o registro conta por que disciplinas e tópicos não foram comparados");
+    /* daqui em diante, a regra nova vale nas duas pontas: tópicos que caem de verdade pausam */
+    const lst = JSON.parse(L.getItem("eac_editais") || "[]");
+    ok(api.bkaEncolheu(e2.ultimo.resumo, Object.assign({}, e2.ultimo.resumo, { topicos: 0 })).length === (e2.ultimo.resumo.topicos > 0 ? 1 : 0),
+      "E9c com as duas cópias na regra nova, a comparação de tópicos volta (" + lst.length + " editais na loja)");
   }
 
   /* ---- S-A: gravação cortada ---- */

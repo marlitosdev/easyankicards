@@ -202,8 +202,12 @@ function resumirBackup(dados) {
   let lista = [];
   try { lista = JSON.parse(e.eac_editais || "[]"); } catch (x) { lista = []; }
   if (!Array.isArray(lista)) lista = [];
+  /* (19.261.0) A BANCADA É ESPELHO DO EDITAL ABERTO. Com a lista cheia, eac_edital_texto é uma cópia do edital que
+   * está na tela — somá-la contava o mesmo edital duas vezes, e só TROCAR de edital mudava o total: em 06/12, abrir a
+   * Receita (122 tópicos) no lugar da SEFAZ (569) "derrubou" os tópicos de 2044 para 1597 e pausou o automático sem
+   * nada perdido. A bancada só conta quando é o único lugar do edital (o formato antigo, sem lista). */
   const textoTodos = lista.map((x) => x.texto || "").join("\n")
-    + "\n" + (e.eac_edital_texto || "");
+    + (lista.length ? "" : "\n" + (e.eac_edital_texto || ""));
   const progTodos = lista.reduce((a, x) => a + Object.keys(x.progresso || {}).length, 0);
   return {
     cartoes: conta(c.eac_texto, /^[^\n#].*::/gm),
@@ -221,6 +225,9 @@ function resumirBackup(dados) {
     editais: lista.length,
     disciplinas: conta(textoTodos, /^\s*@/gm),
     topicos: conta(textoTodos, /^\s*\+/gm),
+    /* qual regra contou disciplinas/tópicos: 2 = sem a bancada (19.261.0). Um resumo sem ela foi contado com a bancada
+     * e não se compara com este nessas duas linhas (ver bkaEncolheu) */
+    regraTopicos: 2,
     progresso: progTodos || jsonN(e.eac_edital_progresso),
     diario: jsonN(e.eac_edital_diario),
     resumos: jsonN(m.eac_resumos),
