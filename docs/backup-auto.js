@@ -888,10 +888,15 @@ function bkaUltimasCopias(n) {
   const L = bkHistorico().slice(0, (n || 3) + 1);
   return L.slice(0, n || 3).map((x, k) => {
     const ant = L[k + 1], mud = [];
+    /* (19.263.0) entre uma cópia na contagem velha (com a bancada em dobro) e uma na nova, disciplinas/tópicos mudam
+     * só pela conta: "−16 disciplinas · −569 tópicos" em vermelho parecia perda. Essas duas linhas viram uma nota neutra. */
+    const regra = !!(ant && ant.resumo && x.resumo && bkaRegraTopicosMudou(ant.resumo, x.resumo));
     if (ant && ant.resumo && x.resumo) Object.keys(BK_ROTULOS).forEach((c) => {
+      if (regra && (c === "topicos" || c === "disciplinas")) return;
       const d = (Number(x.resumo[c]) || 0) - (Number(ant.resumo[c]) || 0);
       if (d) mud.push((d > 0 ? "+" : "−") + Math.abs(d) + " " + BK_ROTULOS[c]);
     });
+    if (regra) mud.push(t("bka_hist_regra"));
     return { quando: x.quando, onde: x.onde, nome: x.nome, mudou: mud, primeira: !ant };
   });
 }
@@ -954,6 +959,7 @@ function bkaPintarTudo() {
   try { bkaPintar(); } catch (e) {}
   try { bkaBolhaPintar(); } catch (e) {}
   try { if (typeof bkPintarSituacao === "function") bkPintarSituacao(); } catch (e) {}
+  try { if (typeof bkPintarUltimo === "function") bkPintarUltimo(); } catch (e) {}
   try { if (typeof atualizarSeloBase === "function") atualizarSeloBase(); } catch (e) {}
 }
 /* o que o selo do topo precisa dizer (null = nada a dizer, fica o selo de sempre) */

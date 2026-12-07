@@ -298,6 +298,28 @@ async function testes() {
     const lst = JSON.parse(L.getItem("eac_editais") || "[]");
     ok(api.bkaEncolheu(e2.ultimo.resumo, Object.assign({}, e2.ultimo.resumo, { topicos: 0 })).length === (e2.ultimo.resumo.topicos > 0 ? 1 : 0),
       "E9c com as duas cópias na regra nova, a comparação de tópicos volta (" + lst.length + " editais na loja)");
+    /* (19.263.0) "Últimas cópias": a troca de contagem não aparece como perda em vermelho (07/12: −16 disciplinas · −569) */
+    {
+      const q = new Date(agora).toISOString();
+      L.setItem("eac_backup_hist", JSON.stringify([
+        { quando: q, onde: "auto", nome: "c.json.gz", resumo: { regraTopicos: 2, disciplinas: 88, topicos: 1616, questoes: 30 } },
+        { quando: q, onde: "auto", nome: "b.json.gz", resumo: { regraTopicos: 2, disciplinas: 88, topicos: 1475, questoes: 30 } },
+        { quando: q, onde: "auto", nome: "a.json.gz", resumo: { disciplinas: 104, topicos: 2044, questoes: 30 } },
+      ]));
+      const u = api.bkaUltimasCopias(2);
+      ok(u[0].mudou.join("|") === "+141 tópicos do edital", "E9d entre duas cópias na regra nova, a diferença de sempre: " + u[0].mudou.join("|"));
+      ok(u[1].mudou.length === 1 && u[1].mudou[0] === api.t("bka_hist_regra") && !u[1].mudou.some((s) => s.charAt(0) === "−"),
+        "E9e entre a contagem velha e a nova: uma nota neutra, sem '−569 tópicos' em vermelho: " + u[1].mudou.join("|"));
+    }
+    /* (19.263.0) o topo do painel acompanha a gravação do automático (estava "hoje, 05:21" acima de "08:40") */
+    {
+      api.bkPintarPainel();
+      const antes = api.$("bkUltimo").textContent;
+      L.setItem("eac_backup_em", new Date(agora + 3 * 3600000).toISOString());
+      L.setItem("eac_backup_arq", "novo-depois.json.gz");
+      api.bkaPintarTudo();
+      ok(/novo-depois\.json\.gz/.test(api.$("bkUltimo").textContent) && api.$("bkUltimo").textContent !== antes, "E9f o automático repinta o 'Último backup' do topo: " + api.$("bkUltimo").textContent);
+    }
   }
 
   /* ---- S-A: gravação cortada ---- */

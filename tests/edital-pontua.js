@@ -182,6 +182,18 @@ async function testes() {
     ok(m.mantem.length === 1 && !tem(m.entra, /^Português/), "M4 azul só com o que o app manteve; o que não mudou não aparece");
     const m0 = api.edMudancasRevisao(A, A, api.edCompararColagem(A, A, {}), null);
     ok(!m0.sai.length && !m0.entra.length && !m0.muda.length, "M5 sem mudança, painel vazio");
+    /* (19.263.0) o caso de 07/12: um tópico composto dividido em dois. Saía "vira “[object Object]”" e as partes entravam
+     * TAMBÉM em "entra" (o herdeiro é { nome }, e era tratado como texto) */
+    {
+      const A2 = ["# R | horas: 10", "@ Português :: 3", "+ Ortografia oficial e acentuação gráfica :: 3", "+ Vírgula :: 2"].join("\n");
+      const D2 = ["# R | horas: 10", "@ Português :: 3", "+ Ortografia oficial :: 3", "+ Acentuação gráfica :: 3", "+ Vírgula :: 2"].join("\n");
+      const c2 = api.edCompararColagem(A2, D2, {});
+      const m2 = api.edMudancasRevisao(A2, D2, c2, null);
+      const linha = m2.muda.find((x) => /Ortografia oficial e acentuação/.test(x)) || "";
+      ok((c2.herdados || []).length === 1 && /Ortografia oficial/.test(linha) && /Acentuação gráfica/.test(linha) && !/object Object/.test(m2.muda.join("|")),
+        "M5b o tópico dividido diz em QUAIS partes virou (não '[object Object]'): " + linha);
+      ok(!tem(m2.entra, /Ortografia oficial$/) && !tem(m2.entra, /Acentuação gráfica$/), "M5c e as partes não aparecem de novo em 'entra': " + JSON.stringify(m2.entra));
+    }
     /* a regra da discursiva no pedido: só quando o plano ainda não tem a linha */
     ok(/PROVA DISCURSIVA/.test(api.edPromptEdital(false, undefined, { tem: false })) && !/PROVA DISCURSIVA/.test(api.edPromptEdital(false)) && !/PROVA DISCURSIVA/.test(api.edPromptEdital(false, undefined, { tem: true })), "M6 montar: a regra da discursiva só sem a linha");
     ok(!/\+\+/.test(api.t("ed_prompt_disc")), "M6b a regra nova não fala de ++");

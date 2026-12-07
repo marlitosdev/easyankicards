@@ -6238,9 +6238,15 @@ function edMudancasRevisao(antesTxt, depoisTxt, c, manteve) {
   (c.discSomem || []).forEach((d) => sai.push(t("ed_mud_disc", { d })));
   (c.discSurgem || []).forEach((d) => entra.push(t("ed_mud_disc", { d })));
   (c.semHerdeiro || []).forEach((x) => sai.push(x.d + " › " + x.t));
-  (c.herdados || []).forEach((x) => muda.push(t("ed_mud_renomeado", { d: x.d, a: x.t, b: (x.herdeiros || [])[0] || "?" })));
+  /* (19.263.0) o herdeiro é { nome, … } (edHerdeirosDe), não texto: a linha saía "vira “[object Object]”" e — pior — os
+   * herdeiros não eram reconhecidos, e a parte dividida aparecia TAMBÉM em "entra" (a contagem de 06/12: 146 entram) */
+  const hNome = (h) => String((h && typeof h === "object" ? h.nome : h) || "");
+  (c.herdados || []).forEach((x) => {
+    const ns = (x.herdeiros || []).map(hNome).filter(Boolean);
+    muda.push(t("ed_mud_renomeado", { d: x.d, a: x.t, b: ns.length ? ns.join("” + “") : "?" }));
+  });
   const herdeirosUsados = new Set();
-  (c.herdados || []).forEach((x) => (x.herdeiros || []).forEach((h) => herdeirosUsados.add(k(x.d + "›" + h))));
+  (c.herdados || []).forEach((x) => (x.herdeiros || []).forEach((h) => herdeirosUsados.add(k(x.d + "›" + hNome(h)))));
   (c.surgem || []).forEach((x) => { if (!herdeirosUsados.has(k(x.d + "›" + x.t))) entra.push(x.d + " › " + x.t); });
   (c.pesosMudam || []).forEach((p) => muda.push(t("ed_mud_peso_disc", { d: p.nome, a: p.de, b: p.para })));
   /* tópicos e ramos que existem nos dois */

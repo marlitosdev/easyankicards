@@ -516,6 +516,26 @@ function bkPintarSituacao() {
   return s;
 }
 
+/* (19.263.0) a linha "Último backup" do topo do painel. Só era pintada ao ABRIR o painel: com ele aberto, o automático
+ * gravava às 08:40 e o topo seguia dizendo "hoje, 05:21" logo acima de "Último automático: hoje, 08:40" (07/12). Agora o
+ * automático repinta esta linha também (bkaPintarTudo). */
+function bkPintarUltimo() {
+  const el = $("bkUltimo");
+  if (!el) return "";
+  const i = idadeBase();
+  /* COM HORA E COM O NOME DO ARQUIVO. A data por extenso já estava
+   * aqui; o que faltava era o nome, que é o que se procura na pasta
+   * de downloads quando há mais de uma cópia do mesmo dia. */
+  const arq = localStorage.getItem("eac_backup_arq") || "";
+  el.textContent = i
+    ? t(arq ? "bk_ultimo_arq" : "bk_ultimo", {
+        d: bkQuandoCurto(i.quando, i.dias),
+        o: bkOndeTexto(localStorage.getItem("eac_backup_onde")),
+        a: arq })
+    : t("bk_ultimo_nunca");
+  return el.textContent;
+}
+
 function bkPintarPainel() {
   const r = resumoAtual();
   if ($("bkAgora")) {
@@ -523,19 +543,7 @@ function bkPintarPainel() {
       c: r.cartoes, d: r.disciplinas, t: r.topicos, p: r.progresso,
       di: r.diario, re: r.resumos });
   }
-  const i = idadeBase();
-  if ($("bkUltimo")) {
-    /* COM HORA E COM O NOME DO ARQUIVO. A data por extenso já estava
-     * aqui; o que faltava era o nome, que é o que se procura na pasta
-     * de downloads quando há mais de uma cópia do mesmo dia. */
-    const arq = localStorage.getItem("eac_backup_arq") || "";
-    $("bkUltimo").textContent = i
-      ? t(arq ? "bk_ultimo_arq" : "bk_ultimo", {
-          d: bkQuandoCurto(i.quando, i.dias),
-          o: bkOndeTexto(localStorage.getItem("eac_backup_onde")),
-          a: arq })
-      : t("bk_ultimo_nunca");
-  }
+  bkPintarUltimo();
   bkPintarHistorico();
   bkPintarAntes().catch(() => {});
   try { if (typeof bkaPintar === "function") bkaPintar(); } catch (e) {}
