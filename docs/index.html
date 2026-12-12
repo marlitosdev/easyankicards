@@ -1582,8 +1582,6 @@ dialog.ui-modal.lei-cita-dlg[open]{display:flex;flex-direction:column}
 .di-tempo-plano{color:#f59e0b}
 .di-res-n.di-res-plano{border-color:rgba(245,158,11,.6);color:#f59e0b}
 .reg-usar-plano{margin:2px 0 4px}
-.reg-ramos-aviso{margin:6px 0 2px;padding:6px 9px;border-radius:8px;border:1px solid var(--borda);background:rgba(234,179,8,.08);font-size:12.5px;line-height:1.45}
-.reg-ramo-lin.reg-ramo-antes:not(.marcado){border-style:dashed;opacity:.85}
 .qs-gr-bolha .qs-cor{width:26px;height:26px}
 .qs-gr-bolha .btn-min{font-size:12px;padding:3px 8px}
 /* a linha de cima da questão: de onde ela é, e o ⋮ das ferramentas no canto */
@@ -7657,7 +7655,6 @@ dialog.ui-modal.reg-dlg[open]{display:flex;flex-direction:column;max-height:94dv
 .reg-ramo-indisp{opacity:.55;cursor:default}
 .reg-trilha{margin-top:6px;font-size:12px}
 .reg-trilha-lin{margin:3px 0;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
-.reg-exigir-efeito{margin:4px 0 0}
 .reg-mais{margin-top:10px}
 .reg-mais>summary{cursor:pointer;font-size:12.5px;color:var(--sutil)}
 .reg-mais[open]>summary{margin-bottom:4px}
@@ -9183,8 +9180,6 @@ button.ed-st-item{cursor:pointer}
 .dsc-ramo-pulado .dsc-ramo-nome{color:var(--sutil);text-decoration:line-through}
 .ed-ramo-vez{box-shadow:0 0 0 2px var(--acao);font-weight:800}
 .ed-ramos-leg{margin:0 6px 0 2px;vertical-align:middle}
-.reg-exigir-lin{display:flex;align-items:center;gap:6px;margin-top:6px}
-.reg-exigir-lin label{display:block}
 .ed-ramos-mais{padding:1px 8px;font-size:10.5px}
 button.ed-st-item:hover{border-color:var(--acao);color:var(--info)}
 .ed-st-1{font-weight:800;background:rgba(47,107,220,.14)}
@@ -9586,7 +9581,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.267.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.268.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>
@@ -10670,7 +10665,6 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
       <button type="button" class="reg-ramo-todos reg-ramos-mais" id="btnRegRamosMais" hidden></button>
     </div>
     <!-- (v18.55.0) por que há ramos "ainda não estudados" numa revisão, e o que fazer -->
-    <p class="nota reg-ramos-aviso" id="regRamosAviso" hidden></p>
     <!-- (19.266.0) a lista é de checagem: quem diz se o tópico está estudado é você -->
     <div class="reg-terminou" id="regTerminouLin" hidden>
       <span class="reg-sec" data-i18n="ed_reg_term_perg" data-i18n-title="ed_reg_term_tip"></span>
@@ -10681,7 +10675,6 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
       <p class="nota reg-terminou-eco" id="regTerminouEco" role="status" aria-live="polite"></p>
     </div>
     <div id="regTrilha" class="reg-trilha" hidden></div>
-    <p class="nota reg-exigir-efeito" id="regExigirEfeito" hidden></p>
   </div>
   <div class="reg-lin-col"><span class="reg-sec" data-i18n="ed_reg_forma" data-i18n-title="ed_reg_forma_dica"></span>
     <div class="reg-formas" id="regFormas"></div></div>
@@ -10726,7 +10719,6 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
       <p class="nota" data-i18n="ed_esp_tit" data-i18n-title="ed_esp_tit_tip"></p>
       <div id="regEspelhoLista"></div>
     </div>
-    <div class="nota reg-exigir-lin" id="regRamosExigirLin"><label><input type="checkbox" id="regRamosExigir" data-i18n-title="ed_reg_exigir_tip"> <span data-i18n="ed_reg_exigir"></span></label> <button type="button" class="selo-ajuda" id="btnRegExigirAjuda" data-i18n-title="ed_reg_exigir_ajuda_tip" aria-label="?">?</button></div>
   </details>
   </div>
   <div class="dlg-rodape reg-rodape">

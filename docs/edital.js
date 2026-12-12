@@ -926,27 +926,17 @@ function edTempoDosRamos(i, faixaMin) {
 }
 
 /* Aplica um REGISTRO (estudei / revisei / desmarcar) aos ramos do item, no objeto de progresso `prog`.
- *  · "feito": os ramos da SESSÃO que ainda estão pendentes;  · "revisado": os estudados ainda não revisados;
+ *  · "feito" / "revisado": a lista de checagem (edRamosRegistrarLista, 19.266.0);
  *  · sem estado (desmarcar): todos os ramos e a marca do tópico.
  * Devolve [{ id, ant }] com a marca de ANTES de cada um (o desfazer devolve exatamente isso; id "_topo" = marca do tópico). */
 function edRamosRegistrar(prog, item, estado, hoje) {
   const rs = item.ramos || [];
   const ch = (r) => item.chave + "›#" + r.id;
-  let alvo;
   const escolhidos = Array.isArray(item.ramosEscolhidos) ? item.ramosEscolhidos : null;
-  if (!estado) alvo = rs;
-  else if (escolhidos) {
-    /* a pessoa escolheu os ramos na janela de registro: vale a escolha, dentro do que faz sentido — estudo só de
-     * ramo pendente; revisão só de ramo já estudado e ainda não revisado */
-    alvo = rs.filter((r) => escolhidos.indexOf(r.id) >= 0 && (estado === "revisado" ? (r.feito && (!r.revisado || r.venceu)) : (!r.feito && !r.pulado)));
-  } else if (estado === "revisado") {
-    alvo = rs.filter((r) => r.feito && (!r.revisado || r.venceu));
-    if (!alvo.length) alvo = rs.filter((r) => (item.sessao || []).indexOf(r.id) >= 0);
-  } else alvo = rs.filter((r) => (item.sessao || []).indexOf(r.id) >= 0 && !r.feito && !r.pulado);
   const mud = [];
   if (estado && !rs.length) return mud;
   if (estado) return edRamosRegistrarLista(prog, item, estado, hoje, escolhidos);
-  alvo.forEach((r) => {
+  rs.forEach((r) => {
     const k = ch(r);
     mud.push({ id: r.id, ant: prog[k] === undefined ? null : prog[k] });
     delete prog[k];
@@ -2949,7 +2939,7 @@ function edMapaLeitura(M) {
  * ABSOLUTA: peso da disciplina × peso do tópico × parte do ramo no tópico (o quanto aquele pedaço vale na prova). Assim
  * um ramo de assunto pesado vem antes de assunto leve, mesmo que o assunto pesado tenha muitos ramos. O progresso é
  * PONDERADO pela relevância (estudar o ramo que mais vale conta mais), não pela contagem.
- * filtro: "todos" | "pendentes" (a estudar) | "revisar" (estudados com revisão vencida). */
+ * filtro: "todos" | "pendentes" (a estudar) | "pulados". (19.268.0) a revisão é do tópico: não há ramo "vencido". */
 function edPainelRamos(plano, disciplina, filtro) {
   const itens = ((plano && plano.itens) || []).filter((i) => i.disciplina === disciplina);
   const totalBruto = itens.reduce((a, i) => a + (i.bruto || 0), 0) || 1;
@@ -2960,7 +2950,7 @@ function edPainelRamos(plano, disciplina, filtro) {
       todas.push({
         topico: i.nome, topicoChave: i.chave, item: i, ramo: r, relevancia,
         relPct: Math.round((relevancia / totalBruto) * 1000) / 10,
-        estado: r.pulado ? "pulado" : r.venceu ? "venceu" : r.revisado ? "revisado" : r.feito ? "feito" : "pend",
+        estado: r.pulado ? "pulado" : r.revisado ? "revisado" : r.feito ? "feito" : "pend",
         ordem: i.linha,
       });
     });
@@ -2969,7 +2959,7 @@ function edPainelRamos(plano, disciplina, filtro) {
   const soma = (f) => todas.filter(f).reduce((a, x) => a + x.relevancia, 0);
   const totalRel = soma((x) => !x.ramo.pulado) || 1;
   const f = filtro || "todos";
-  const linhas = todas.filter((x) => f === "pendentes" ? (!x.ramo.feito && !x.ramo.pulado) : f === "pulados" ? x.ramo.pulado : f === "revisar" ? x.ramo.venceu : true);
+  const linhas = todas.filter((x) => f === "pendentes" ? (!x.ramo.feito && !x.ramo.pulado) : f === "pulados" ? x.ramo.pulado : true);
   const topicos = [];
   itens.filter((i) => i.ramos && i.ramos.length).forEach((i) => topicos.push({
     nome: i.nome, total: i.ramosTotal, feitos: i.ramosFeitos, vencidos: i.ramosVencidos, chave: i.chave }));

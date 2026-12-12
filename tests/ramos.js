@@ -1080,7 +1080,7 @@ async function testes() {
       ok(p1.feitos === 2 && p1.pendentes === 1 && p1.vencidos === 0 && p1.revisados === 0 && p1.pctFeito === 73, "R34d progresso PONDERADO: os 2 ramos vistos valem 73% (nao 67% da contagem); nenhum ramo vence sozinho: " + p1.pctFeito);
       ok(p1.linhas.map((x) => x.estado).join() === "feito,feito,pend", "R34e estado de cada ramo: visto, visto, a ver (sem revisao por ramo)");
       ok(a.edPainelRamos(plano({ [ch + "›#modalidades"]: { e: "feito", d: hoje }, [ch + "›#fase_preparatoria"]: { e: "feito", d: "2020-01-01" } }), "Licitações", "pendentes").linhas.map((x) => x.ramo.nome).join() === "Contratos", "R34f filtro 'a estudar': so' os pendentes");
-      ok(a.edPainelRamos(plano({ [ch + "›#modalidades"]: { e: "feito", d: hoje }, [ch + "›#fase_preparatoria"]: { e: "feito", d: "2020-01-01" } }), "Licitações", "revisar").linhas.length === 0, "R34g filtro 'a revisar' nao acha nada: a revisao e' do topico");
+      ok(a.edPainelRamos(plano({ [ch + "›#modalidades"]: { e: "feito", d: hoje }, [ch + "›#fase_preparatoria"]: { e: "feito", d: "2020-01-01" } }), "Licitações").linhas.every((x) => x.estado !== "venceu"), "R34g nenhum ramo fica 'revisao vencida' (19.268.0: a revisao e' do topico, o filtro 'a revisar' saiu)");
       ok(a.edPainelRamos(plano(), "Licitações", "qualquer").linhas.length === 3, "R34h filtro desconhecido = todos");
       const p2 = a.edPainelRamos(plano({ [ch + "›#modalidades"]: { e: "revisado", d: hoje } }), "Licitações");
       ok(p2.linhas[0].estado === "revisado", "R34i0 ramo revisado tem o estado 'revisado' (nao so' 'estudado')");
@@ -3041,7 +3041,7 @@ async function testes() {
       const marcas = () => linhas().map((l) => l.children[0].checked);
       const ch = item().chave;
       a.abrirRegistro(item());
-      ok(a.$("regRamosExigirLin").hidden === true, "R33v a caixa 'so marcar estudado com todas as etapas' saiu (19.266.0)");
+      ok(!a.$("regRamosExigirLin") && !a.$("regRamosExigir"), "R33v a caixa 'so marcar estudado com todas as etapas' saiu da janela (19.268.0)");
       ok(a.$("regRamosBloco").hidden === false && linhas().length === 3 && a.$("regRamosRot").textContent === "Que ramos você cobriu?", "R33 topico com ramos: a janela mostra a lista dos 3 ramos ('Que ramos voce cobriu?')");
       ok(marcas().join() === "true,false,false" && linhas()[0].children[1].textContent === "Modalidades" && linhas()[1].children[1].textContent === "Fase preparatória" && /peso 5/.test(linhas()[0].title) && /peso 3/.test(linhas()[1].title), "R33a vem marcado so' o ramo que a agenda propos, na ordem de relevancia (a ficha so' com o nome; o peso no balao)");
       ok(/(^| )marcado( |$)/.test(linhas()[0].className) && !/(^| )marcado( |$)/.test(linhas()[1].className) && /1h10/.test(linhas()[0].children[2].textContent) && linhas()[1].children[2].textContent === "" && /≈ 40min/.test(linhas()[1].title), "R33a2 a ficha marcada fica preenchida e mostra o tempo; a desmarcada, so' o nome (o tempo no balao)");
@@ -3128,7 +3128,7 @@ async function testes() {
       a.edProgressoPor({ [ch + "›#modalidades"]: { e: "feito", d: new Date().toISOString().slice(0, 10) } });
       a.abrirRegistro(item());
       const forma = (nome) => Array.from(a.$("regFormas").children || []).find((b) => b.textContent === nome);
-      ok(a.$("regRamosRot").textContent === "Que ramos você cobriu?" && a.$("regRamosAviso").hidden === true, "R33f1 no estudo, sem aviso");
+      ok(a.$("regRamosRot").textContent === "Que ramos você cobriu?" && !a.$("regRamosAviso"), "R33f1 no estudo, a lista de checagem (o aviso da revisao por ramo saiu em 19.268.0)");
       forma("Questões").onclick();
       forma("Revisão").onclick();
       ok(a.regTipoAtual() === "revisado" && a.$("regRamosBloco").hidden === true && a.regFormasAtual().join() === "revisao,questoes", "R33f2 tocar na forma 'Revisão' troca o registro para REVISÃO (e mantém 'Questões'): " + a.regFormasAtual());
@@ -3515,7 +3515,7 @@ async function testes() {
     ok(pos.every((p, k) => p > 0 && (k === 0 || p > pos[k - 1])), "S1a a ordem da janela: tipo, tempo, Como foi?, ramos, formas, questoes, Mais detalhes: " + pos);
     ok(!/id="regHumor"/.test(dlg) && /data-i18n="ed_cf_pergunta"/.test(dlg), "S1a2 'Como rendeu' saiu: so' 'Como foi?' pergunta pela sessao");
     const mais = dlg.slice(dlg.indexOf('id="regMais"'), dlg.indexOf("</details>"));
-    ok(['id="regOnde"', 'id="regObs"', 'id="regEspelho"', 'id="regRamosExigirLin"'].every((x) => mais.indexOf(x) >= 0), "S1a3 onde parou, anotacao, outros editais e a preferencia dos ramos moram em 'Mais detalhes'");
+    ok(['id="regOnde"', 'id="regObs"', 'id="regEspelho"'].every((x) => mais.indexOf(x) >= 0) && mais.indexOf('id="regRamosExigirLin"') < 0, "S1a3 onde parou, anotacao e outros editais moram em 'Mais detalhes' (a preferencia dos ramos saiu)");
     const regra = (sel) => (html.match(new RegExp("\\" + sel + "\\{[^}]*\\}")) || [""])[0];
     ok(!/border/.test(regra(".reg-trilha")) && !/border/.test(regra(".reg-espelho")) && /font-size:inherit/.test(regra(".reg-espelho-lin")) && /border-radius:999px/.test(regra(".reg-ramo-lin")), "S1a4 sem caixa dentro de caixa: trilha e espelho sem borda, espelho na letra normal, ramos em ficha: " + regra(".reg-trilha") + " " + regra(".reg-espelho"));
 
@@ -3584,10 +3584,10 @@ async function testes() {
     ok(a.$("regMaisResumo").textContent === "Mais detalhes: onde parou, anotação", "S1d4 na revisao a preferencia dos ramos nao vale, e sai do resumo: " + a.$("regMaisResumo").textContent);
     a.$("dlgRegistro").close();
     a.abrirRegistro(it());
-    ok(a.$("regRamosExigirLin").hidden === true, "S1d5-pre a preferencia 'so com todas as etapas' saiu (19.266.0): a pergunta 'Terminou o topico?' decide");
+    ok(!a.$("regRamosExigirLin"), "S1d5-pre a preferencia 'so com todas as etapas' saiu: a pergunta 'Terminou o topico?' decide");
     a.$("dlgRegistro").close();
     a.abrirRegistro({ nome: "Avulso", disciplina: "Outra", chave: a.matChave("Outra", "Avulso"), minutos: 30 });
-    ok(a.$("regRamosExigirLin").hidden === true && a.$("regMaisResumo").textContent === "Mais detalhes: onde parou, anotação", "S1d5 topico sem ramos: a preferencia dos ramos some (e sai do resumo)");
+    ok(a.$("regMaisResumo").textContent === "Mais detalhes: onde parou, anotação", "S1d5 topico sem ramos: o resumo de 'Mais detalhes' so' fala do que ha' la'");
     a.$("dlgRegistro").close();
 
     /* (19.266.0) S1e (a preferencia 'so marcar estudado com todas as etapas') saiu com a lista de checagem */
