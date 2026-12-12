@@ -49,15 +49,17 @@ async function testes() {
     const idx = api.edDiarioAtual().length - 1;
     const x = api.edDiarioAtual()[idx];
     const antes = x.m;
-    ok(antes > 60 && (x.rm || []).length === 3 && x.mo === "plano", "C0 premissa: um registro com o tempo planejado, em 3 ramos: " + JSON.stringify([x.m, (x.rm || []).map((r) => r.m), x.mo]));
+    /* (19.266.0) o rm guarda também a marca do tópico (_topo, sem minutos) para o desfazer: as contas são dos ramos */
+    const soR = (z) => (z.rm || []).filter((r) => r.id !== "_topo");
+    ok(antes > 60 && soR(x).length === 3 && x.mo === "plano", "C0 premissa: um registro com o tempo planejado, em 3 ramos: " + JSON.stringify([x.m, soR(x).map((r) => r.m), x.mo]));
     api.abrirDiario();
     const li = api.$("diarioLista").children.find((c) => /diario-item/.test(c.className || ""));
     const bTempo = li.children.find((c) => c.className === "di-acoes").children.find((b) => /di-bt-tempo/.test(b.className || ""));
     ok(bTempo && bTempo.textContent === "✎ tempo", "C1 cada registro tem '✎ tempo'");
     await conduzir(api, api.diarioCorrigirTempoPerguntar(idx), "1h");
     const y = api.edDiarioAtual()[idx];
-    const somaRm = y.rm.reduce((s, r) => s + r.m, 0);
-    ok(y.m === 60 && somaRm === 60 && y.rm.every((r) => r.m > 0), "C2 o registro passa a 1h e os ramos são repartidos de novo, fechando em 1h: " + JSON.stringify(y.rm.map((r) => r.m)));
+    const somaRm = soR(y).reduce((s, r) => s + r.m, 0);
+    ok(y.m === 60 && somaRm === 60 && soR(y).every((r) => r.m > 0), "C2 o registro passa a 1h e os ramos são repartidos de novo, fechando em 1h: " + JSON.stringify(soR(y).map((r) => r.m)));
     ok(y.mo === "voce" && y.mc && y.mc.de === antes, "C3 o tempo vira 'seu', e o registro lembra de quanto era: " + JSON.stringify(y.mc));
     ok(api.diarioTotais(api.edDiarioAtual().map((x2) => ({ x: x2 }))).minutos === 60, "C4 os totais do diário já usam 1h");
     const li2 = api.$("diarioLista").children.find((c) => /diario-item/.test(c.className || ""));
@@ -66,7 +68,7 @@ async function testes() {
     ok(api.$("diarioCorrecao").hidden === false && /Tempo corrigido em «Tributos»: .+ → 1h/.test(api.$("diarioCorrecaoTxt").textContent), "C6 a faixa confirma a correção: " + api.$("diarioCorrecaoTxt").textContent);
     api.$("btnDiarioTempoDesfazer").onclick();
     const z = api.edDiarioAtual()[idx];
-    ok(z.m === antes && z.mo === "plano" && z.mc === undefined && z.rm.reduce((s, r) => s + r.m, 0) === antes, "C7 desfazer volta tudo (tempo, ramos e origem)");
+    ok(z.m === antes && z.mo === "plano" && z.mc === undefined && soR(z).reduce((s, r) => s + r.m, 0) === antes, "C7 desfazer volta tudo (tempo, ramos e origem)");
     ok(api.$("diarioCorrecao").hidden === true, "C7a e a faixa some");
   }
   {
@@ -88,7 +90,7 @@ async function testes() {
     await p;
     /* a soma dos ramos fecha SEMPRE no total, qualquer que seja o arredondamento */
     const xs = api.edDiarioAtual()[idx];
-    const somasOk = [59, 61, 67, 71, 101, 137].every((v) => { api.diarioTempoCorrigir(xs, v); return xs.rm.reduce((s, r) => s + r.m, 0) === v; });
+    const somasOk = [59, 61, 67, 71, 101, 137].every((v) => { api.diarioTempoCorrigir(xs, v); return xs.rm.filter((r) => r.id !== "_topo").reduce((s, r) => s + r.m, 0) === v; });
     ok(somasOk, "C9a o tempo dos ramos fecha sempre no total corrigido (o último leva o resto)");
     api.diarioTempoDesfazer();
     /* duas correções seguidas: 'era' continua o valor original */

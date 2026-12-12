@@ -9515,6 +9515,15 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
 .ed-dom-alerta[hidden]{display:none}
 .ed-dom-al-lin{display:flex;flex-wrap:wrap;align-items:center;gap:var(--esp-2);margin-top:var(--esp-2)}
 .ed-dom-al-lin span{flex:1 1 240px}
+/* (19.266.0) "Terminou o tópico?" no registro de um tópico com ramos */
+.reg-terminou{margin-top:var(--esp-2);padding-top:var(--esp-2);border-top:1px dashed var(--borda)}
+.reg-terminou[hidden]{display:none}
+.reg-terminou-bts{display:flex;gap:var(--esp-2);margin-top:var(--esp-1);flex-wrap:wrap}
+.reg-terminou-eco{margin-top:var(--esp-1)}
+/* (19.266.0) a ficha do tópico: o ramo visto na lista de checagem */
+.mat-ficha-visto{flex:none;color:var(--ok);font-weight:var(--peso-f)}
+.btn-min.mat-ficha-esc.visto .mat-ficha-esc-nome{color:var(--sutil)}
+.btn-min.mat-ficha-esc.visto[aria-pressed="true"] .mat-ficha-esc-nome,.btn-min.mat-ficha-esc.visto[aria-pressed="true"] .mat-ficha-visto{color:inherit}
 /* =====================================================================
  * (19.93.0) A ABA EDITAL LEGÍVEL — fase 1: a escala de letra e o tamanho dos botões
  * Medido com o ISS: 62% do texto tinha 11,5 px ou menos, em 11 tamanhos diferentes (9 a 16 px), e 67 dos 149
@@ -9576,7 +9585,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.265.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.266.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>
@@ -10661,6 +10670,15 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
     </div>
     <!-- (v18.55.0) por que há ramos "ainda não estudados" numa revisão, e o que fazer -->
     <p class="nota reg-ramos-aviso" id="regRamosAviso" hidden></p>
+    <!-- (19.266.0) a lista é de checagem: quem diz se o tópico está estudado é você -->
+    <div class="reg-terminou" id="regTerminouLin" hidden>
+      <span class="reg-sec" data-i18n="ed_reg_term_perg" data-i18n-title="ed_reg_term_tip"></span>
+      <div class="reg-terminou-bts" role="group">
+        <button type="button" class="reg-ramo-todos" id="btnRegTermSim" aria-pressed="false" data-i18n="ed_reg_term_sim"></button>
+        <button type="button" class="reg-ramo-todos" id="btnRegTermNao" aria-pressed="false" data-i18n="ed_reg_term_nao"></button>
+      </div>
+      <p class="nota reg-terminou-eco" id="regTerminouEco" role="status" aria-live="polite"></p>
+    </div>
     <div id="regTrilha" class="reg-trilha" hidden></div>
     <p class="nota reg-exigir-efeito" id="regExigirEfeito" hidden></p>
   </div>

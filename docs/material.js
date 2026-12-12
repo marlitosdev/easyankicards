@@ -4254,11 +4254,35 @@ function matFichaFocarAtual() {
 /* (19.112.0) O PRÓXIMO RAMO: o mais fraco primeiro (a ordem do Domínio: vermelho, amarelo, não estudado, azul, verde),
  * depois o de maior peso, depois a ordem do edital. "ciclo" anda um passo nessa ordem (o botão); sem ele, o primeiro que
  * não é o atual (depois de registrar o atual). */
+/* (19.266.0) OS RAMOS VISTOS (a lista de checagem do tópico): a marca própria de estudo de cada ramo, no edital dono —
+ * lida do PROGRESSO (o item que a ficha guarda fica velho depois de um registro); sem progresso à mão, do item do plano
+ * (r.visto). Set de ids. */
+function matFichaVistos(x, ramos, edId, item) {
+  const out = new Set();
+  let prog = null;
+  try {
+    const abertoId = typeof editalAtual !== "undefined" ? String(editalAtual || "") : "";
+    if ((!edId || String(edId) === abertoId) && typeof edProgresso !== "undefined") prog = edProgresso;
+    else {
+      const ed = (typeof editais !== "undefined" ? editais : []).find((e) => e && String(e.id) === String(edId));
+      prog = ed ? (ed.progresso || {}) : null;
+    }
+  } catch (e) { prog = null; }
+  if (!prog) {
+    ((item && item.ramos) || []).forEach((r) => { if (r && r.visto) out.add(r.id); });
+    return out;
+  }
+  const ch = String(x.chave || ((x.disciplina || "") + "›" + (x.topico || ""))).toLowerCase();
+  (ramos || []).forEach((r) => { const m = prog[ch + "›#" + r.id]; if (m && (m.e === "feito" || m.e === "revisado")) out.add(r.id); });
+  return out;
+}
 function matFichaOrdemRamos(x, ramos, edId) {
   const est = matFichaRamosEstado(x, ramos, edId);
+  const vis = matFichaVistos(x, ramos, edId, typeof matFichaOpc !== "undefined" && matFichaOpc ? matFichaOpc.item : null);
   const ix = (nv) => { const i = typeof DOM_NIVEIS !== "undefined" ? DOM_NIVEIS.indexOf(nv) : -1; return i >= 0 ? i : (nv === "pulado" ? 99 : 2); };
-  return (ramos || []).map((r, i) => ({ r, i, n: ix((est[r.id] || {}).nivel), p: Number(r.peso) || 0 }))
-    .sort((a, b) => (a.n - b.n) || (b.p - a.p) || (a.i - b.i)).map((o) => o.r);
+  /* (19.266.0) os ainda NÃO VISTOS primeiro; dentro de cada grupo, o domínio e o peso, como antes */
+  return (ramos || []).map((r, i) => ({ r, i, v: vis.has(r.id) ? 1 : 0, n: ix((est[r.id] || {}).nivel), p: Number(r.peso) || 0 }))
+    .sort((a, b) => (a.v - b.v) || (a.n - b.n) || (b.p - a.p) || (a.i - b.i)).map((o) => o.r);
 }
 function matFichaProximoRamo(x, ramos, atual, edId, ciclo) {
   const ordem = matFichaOrdemRamos(x, ramos, edId);
@@ -4385,8 +4409,11 @@ function matPintarFicha() {
     /* (19.201.0) AS DUAS COLUNAS COM NOME: "Escolha o ramo" em cima da lista (o rótulo vem do CSS, pelo data-rot: os
      * botões da lista continuam sendo só os ramos) e "Material de" em cima do escolhido — quem chega desatento vê que a
      * lista manda no que aparece ao lado */
-    esc.setAttribute("data-rot", t("mat_ficha_col_ramos"));
-    esc.setAttribute("aria-label", t("mat_ficha_col_ramos"));
+    /* (19.266.0) a lista de checagem à vista: quantos ramos vistos no rótulo da coluna, ✓ em cada visto */
+    const vistos = ramos.length ? matFichaVistos(x, ramos, o.editalId, o.item) : new Set();
+    const rotCol = ramos.length ? t("mat_ficha_col_ramos_vistos", { f: ramos.filter((r) => vistos.has(r.id)).length, n: ramos.length }) : t("mat_ficha_col_ramos");
+    esc.setAttribute("data-rot", rotCol);
+    esc.setAttribute("aria-label", rotCol);
     const est = ramos.length ? matFichaRamosEstado(x, ramos, o.editalId) : {};
     [{ id: "", nome: t("mat_ficha_topico_todo") }].concat(ramos).forEach((r) => {
       const e = est[r.id || ""] || {};
@@ -4409,8 +4436,13 @@ function matPintarFicha() {
         ic.className = "mat-ficha-esc-ic ic-" + tp + (e[tp] ? " tem" : "");
         ics.append(ic);
       });
-      b.append(dot, nm, ics);
-      b.title = (r.id ? t("mat_ficha_esc_ramo_tip", { r: r.nome }) : t("mat_ficha_esc_topico_tip")) + " — " + matFichaRamoDica(e);
+      const visto = !!(r.id && vistos.has(r.id));
+      if (visto) {
+        b.className += " visto";
+        const ck = document.createElement("span"); ck.className = "mat-ficha-visto"; ck.textContent = "✓"; ck.setAttribute("aria-hidden", "true");
+        b.append(dot, ck, nm, ics);
+      } else b.append(dot, nm, ics);
+      b.title = (r.id ? t("mat_ficha_esc_ramo_tip", { r: r.nome }) : t("mat_ficha_esc_topico_tip")) + (visto ? " — " + t("mat_ficha_ramo_visto") : "") + " — " + matFichaRamoDica(e);
       b.onclick = () => matFichaEscolher(r.id);
       esc.append(b);
     });
@@ -4595,6 +4627,7 @@ function matPintarFicha() {
   if (rod) {
     rod.innerHTML = "";
     if (o.item && typeof abrirRegistro === "function") {
+      /* (19.266.0) o registro é do TÓPICO; com um ramo escolhido, ele já vem marcado entre os ramos cobertos */
       rod.append(botao(ramo ? t("mat_ficha_registrar_ramo", { r: ramo.nome }) : t("mat_ficha_registrar"), "btn-min mat-ficha-reg",
         () => {
           abrirRegistro(o.item, ramo ? { ramo: ramo.id } : undefined);
@@ -4603,7 +4636,7 @@ function matPintarFicha() {
             const xr = x, opr = Object.assign({}, o), feito = ramo.id;
             try { regDepois = () => { setTimeout(() => matFichaVoltarProximo(xr, opr, feito), 0); }; } catch (e) {}
           }
-        }, t("ed_reg_novo")));
+        }, ramo ? t("mat_ficha_registrar_ramo_tip", { r: ramo.nome }) : t("ed_reg_novo")));
     }
     if (ramos.length > 1) {
       const prox = matFichaProximoRamo(x, ramos, matFichaEscopo, o.editalId, true);

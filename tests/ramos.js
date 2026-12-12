@@ -117,18 +117,18 @@ async function testes() {
     const todosVelhos = {}; ["modalidades_de_licitacao", "fase_preparatoria", "contratos_administrativos"].forEach((id) => { todosVelhos[ch + "›#" + id] = { e: "feito", d: "2020-01-01" }; });
     const pv = api.montarPlano(A, velho(todosVelhos));
     const iv = pv.itens.filter((i) => i.nome === "Lei 14.133/2021");
-    ok(iv.length === 1 && iv[0].feito === true && iv[0].ehRevisao === true && iv[0].ramosVencidos === 3 && pv.fila.filter((i) => i.nome === "Lei 14.133/2021").length === 1, "R23k todos os ramos estudados e vencidos: UMA revisao do topico na fila (nao uma por ramo)");
-    ok(iv[0].minutos === 75 && iv[0].minutosSessao === 75 && iv[0].sessao.length === 3, "R23l a revisao leva os 3 ramos vencidos e metade do tempo (150/2 = 75)");
+    ok(iv.length === 1 && iv[0].feito === true && iv[0].ehRevisao === true && iv[0].ramosVencidos === 0 && pv.fila.filter((i) => i.nome === "Lei 14.133/2021").length === 1, "R23k todos os ramos estudados e vencidos: UMA revisao do topico na fila; nenhum ramo vence sozinho (19.266.0)");
+    ok(iv[0].sessao.length === 0 && iv[0].minutos > 0 && iv[0].minutos < iv[0].minutosTotal, "R23l a revisao e' do TOPICO inteiro (sem ramos da vez), com menos tempo que o estudo: " + iv[0].minutos + " de " + iv[0].minutosTotal);
     /* o caso do relatorio: topico ja estudado ANTES dos ramos */
     const antigo = api.montarPlano(A, velho({ [ch]: { e: "feito", d: "2020-01-01" } }));
     const ia = antigo.itens.filter((i) => i.nome === "Lei 14.133/2021");
     ok(ia.length === 1 && antigo.fila.filter((i) => i.nome === "Lei 14.133/2021").length === 1 && ia[0].ehRevisao === true, "R23m topico estudado ANTES de ter ramos: ganhar 3 ramos nao cria 3 revisoes — continua UMA");
-    ok(ia[0].ramos.every((r) => r.marcaHerdada === true && r.feito === true && r.venceu === true) && ia[0].ramosVencidos === 3, "R23n os ramos herdam a marca do topico (herdada) e ficam vencidos juntos");
+    ok(ia[0].venceu === true && ia[0].ramos.every((r) => r.marcaHerdada === true && r.feito === true && r.visto === false && r.venceu === false) && ia[0].ramosVencidos === 0, "R23n os ramos herdam a marca do topico (cobertos, nao vistos); quem vence e' o TOPICO");
     const recente = api.montarPlano(A, velho({ [ch]: { e: "feito", d: new Date().toISOString().slice(0, 10) } })).itens.find((i) => i.nome === "Lei 14.133/2021");
     ok(recente.feito === true && recente.ehRevisao !== true && recente.ramosVencidos === 0 && recente.proximo === "", "R23o topico estudado hoje (marca do topico): feito, sem revisao ainda e sem ramo pendente");
     /* marca do topico + um ramo com marca propria */
     const misto = api.montarPlano(A, velho({ [ch]: { e: "feito", d: "2020-01-01" }, [ch + "›#modalidades_de_licitacao"]: { e: "revisado", d: new Date().toISOString().slice(0, 10) } })).itens.find((i) => i.nome === "Lei 14.133/2021");
-    ok(misto.ramos[0].revisado === true && misto.ramos[0].marcaHerdada === false && misto.ramos[1].marcaHerdada === true && misto.feito === true && misto.revisado === false && misto.ramosVencidos === 2 && misto.sessao.join() === "fase_preparatoria,contratos_administrativos", "R23p a marca propria do ramo vale mais que a do topico; so' os outros 2 seguem vencidos");
+    ok(misto.ramos[0].visto === true && misto.ramos[0].marcaHerdada === false && misto.ramos[1].marcaHerdada === true && misto.feito === true && misto.revisado === false && misto.venceu === true && misto.sessao.length === 0, "R23p com marca do topico, ela manda (estudado em 2020: revisao vencida); o ramo marcado conta so' como visto");
     const tudoRev = {}; ["modalidades_de_licitacao", "fase_preparatoria", "contratos_administrativos"].forEach((id) => { tudoRev[ch + "›#" + id] = { e: "revisado", d: new Date().toISOString().slice(0, 10) }; });
     const rev = api.montarPlano(A, velho(tudoRev)).itens.find((i) => i.nome === "Lei 14.133/2021");
     ok(rev.revisado === true && rev.estado === "revisado" && rev.feito === true && rev.ramosVencidos === 0, "R23q todos revisados: o topico esta revisado");
@@ -136,7 +136,7 @@ async function testes() {
     ok(api.montarPlano(A, velho({ [ch + "›#modalidades_de_licitacao"]: "feito", [ch + "›#fase_preparatoria"]: true, [ch + "›#contratos_administrativos"]: "revisado" })).itens.find((i) => i.nome === "Lei 14.133/2021").feito === true, "R23s formatos antigos de marca (true / 'feito') tambem valem nos ramos");
 
     const semData = api.montarPlano(A, velho({ [ch + "›#modalidades_de_licitacao"]: true, [ch + "›#fase_preparatoria"]: true, [ch + "›#contratos_administrativos"]: true })).itens.find((i) => i.nome === "Lei 14.133/2021");
-    ok(semData.ramos.every((r) => r.feito && r.dias === null && r.venceu === true) && semData.ehRevisao === true, "R23s2 ramo estudado SEM data (formato antigo) conta como vencido");
+    ok(semData.ramos.every((r) => r.feito && r.dias === null && r.venceu === false) && semData.venceu === true && semData.ehRevisao === true, "R23s2 topico antigo (so' ramos marcados, SEM data): a revisao do topico conta como vencida");
     const misturado = api.montarPlano(A, velho({ [ch + "›#modalidades_de_licitacao"]: { e: "feito", d: "2026-01-02" }, [ch + "›#fase_preparatoria"]: true, [ch + "›#contratos_administrativos"]: { e: "feito", d: "2026-01-03" } })).itens.find((i) => i.nome === "Lei 14.133/2021");
     ok(misturado.quando === null && misturado.dias === null, "R23s3 com um ramo sem data a data do topico e' desconhecida (nao inventa a dos outros)");
     ok(rev.quando === new Date().toISOString().slice(0, 10), "R23s4 topico revisado: a data e' a do ultimo ramo");
@@ -146,28 +146,40 @@ async function testes() {
     const I3 = api.lerEdital("@ D :: 5" + NL + "+ T :: 5" + NL + Array.from({ length: 9 }, (x, k) => "++ Ramo " + (k + 1) + " :: 3").join(NL));
     const i3 = api.montarPlano(I3, opc).itens[0];
     ok(i3.sessao.length === 2 && i3.minutosSessao === 60 && i3.minutosTotal === 250 && i3.minutos === 270 && i3.sessaoNomes.join() === "Ramo 1,Ramo 2", "R23s6 a sessao leva DOIS ramos quando cabem na faixa (2 x 30 = 60): " + i3.sessao.length + "/" + i3.minutosSessao + "/" + i3.minutos);
-    ok(api.edRamosRegistrar({}, iv[0], "feito", "2026-09-25").length === 0, "R23s7 registrar ESTUDO num topico so' de revisao (todos ja estudados) nao remarca nada");
-    ok(api.edRamosRegistrar({}, um, "revisado", "2026-09-25").length === 1 && api.edRamosRegistrar({}, um, "revisado", "2026-09-25")[0].id === "modalidades_de_licitacao", "R23s8 registrar REVISAO com ramos pendentes marca so' o ramo ja estudado (nao os pendentes)");
+    const s7 = api.edRamosRegistrar({}, iv[0], "feito", "2026-09-25");
+    ok(s7.length === 1 && s7[0].id === "_topo" && s7[0].set === false, "R23s7 registrar ESTUDO sem ramo novo e sem dizer se terminou nao remarca nada (so' guarda o topico para o desfazer)");
+    const p8 = {}, s8 = api.edRamosRegistrar(p8, um, "revisado", "2026-09-25");
+    ok(s8.length === 1 && s8[0].id === "_topo" && s8[0].set === true && p8[ch].e === "revisado" && Object.keys(p8).length === 1, "R23s8 registrar REVISAO marca o TOPICO (a revisao e' dele), sem tocar nos ramos");
 
     /* registrar: quais ramos recebem a marca */
     const hoje = "2026-09-25";
     const prog = {};
     const m1 = api.edRamosRegistrar(prog, lei, "feito", hoje);
-    ok(m1.length === 1 && m1[0].id === "modalidades_de_licitacao" && m1[0].ant === null && prog[ch + "›#modalidades_de_licitacao"].e === "feito" && prog[ch + "›#modalidades_de_licitacao"].d === hoje && Object.keys(prog).length === 1, "R23t registrar ESTUDO marca so' os ramos da sessao (1), e devolve a marca de antes (nenhuma)");
+    ok(m1.length === 2 && m1[0].id === "modalidades_de_licitacao" && m1[0].ant === null && m1[1].id === "_topo" && m1[1].set === false && prog[ch + "›#modalidades_de_licitacao"].e === "feito" && prog[ch + "›#modalidades_de_licitacao"].d === hoje && Object.keys(prog).length === 1, "R23t registrar ESTUDO marca como VISTOS os ramos da sessao (1); sem a lista completa o topico nao ganha marca");
     const lei2 = api.montarPlano(A, Object.assign({}, opc, { feitos: prog })).itens.find((i) => i.nome === "Lei 14.133/2021");
     const m2 = api.edRamosRegistrar(prog, lei2, "feito", hoje);
-    ok(m2.length === 1 && m2[0].id === "fase_preparatoria" && Object.keys(prog).length === 2, "R23u o proximo registro marca o proximo ramo (nao repete o que ja foi)");
+    ok(m2.length === 2 && m2[0].id === "fase_preparatoria" && Object.keys(prog).length === 2, "R23u o proximo registro marca o proximo ramo (nao repete o que ja foi)");
     api.edRamosDesfazer(prog, lei2, m2);
     ok(Object.keys(prog).length === 1 && !prog[ch + "›#fase_preparatoria"], "R23v desfazer devolve a marca de antes do ramo (so' ele)");
     const pr2 = JSON.parse(JSON.stringify(todosVelhos));
     const mr = api.edRamosRegistrar(pr2, api.montarPlano(A, velho(todosVelhos)).itens.find((i) => i.nome === "Lei 14.133/2021"), "revisado", hoje);
-    ok(mr.length === 3 && mr.every((x) => x.ant && x.ant.e === "feito"), "R23w registrar REVISAO marca todos os ramos estudados ainda nao revisados, guardando a marca de antes");
+    ok(mr.length === 1 && mr[0].id === "_topo" && mr[0].ant === null && pr2[ch].e === "revisado" && !Object.keys(pr2).some((k) => k !== ch && pr2[k].e === "revisado"), "R23w registrar REVISAO no topico antigo (so' ramos marcados) grava a marca do TOPICO; os ramos ficam como estavam");
+    const iw = api.montarPlano(A, velho(pr2)).itens.find((i) => i.nome === "Lei 14.133/2021");
+    ok(iw.revisado === true && iw.quando === hoje && iw.ramosMarcaTopico === true, "R23w2 dai em diante quem manda e' a marca do topico (revisado na data do registro)");
+    /* (19.266.0) terminou: a resposta do registro decide o topico */
+    const pt = {}, mt = api.edRamosRegistrar(pt, Object.assign({}, lei, { terminou: true }), "feito", hoje);
+    ok(mt[mt.length - 1].set === true && pt[ch].e === "feito" && pt[ch + "›#modalidades_de_licitacao"].e === "feito" && api.montarPlano(A, velho(pt)).itens.find((i) => i.nome === "Lei 14.133/2021").feito === true,
+       "R23w3 'terminei' com 1 de 3 ramos vistos: o topico fica estudado (quem decide e' a pessoa)");
+    const pn = {}; ["modalidades_de_licitacao", "fase_preparatoria"].forEach((id) => { pn[ch + "›#" + id] = { e: "feito", d: hoje }; });
+    api.edRamosRegistrar(pn, Object.assign({}, api.montarPlano(A, velho(pn)).itens.find((i) => i.nome === "Lei 14.133/2021"), { terminou: false }), "feito", hoje);
+    const ipn = api.montarPlano(A, velho(pn)).itens.find((i) => i.nome === "Lei 14.133/2021");
+    ok(pn[ch].e === "andamento" && ipn.feito === false && ipn.ramosVistos === 3 && ipn.sessao.length === 0 && ipn.minutos > 0 && ipn.ramos.every((r) => !r.marcaHerdada), "R23w4 'ainda nao' com a lista completa: o topico segue pendente (a resposta vale mais que a lista), sem ramo da vez, com um tempo minimo: " + ipn.minutos);
     const p3 = JSON.parse(JSON.stringify(todosVelhos)); p3[ch] = { e: "feito", d: "2020-01-01" };
     const md = api.edRamosRegistrar(p3, iv[0], null, hoje);
     ok(md.length === 4 && md[3].id === "_topo" && Object.keys(p3).length === 0, "R23x desmarcar limpa todos os ramos e a marca do topico");
     api.edRamosDesfazer(p3, iv[0], md);
     ok(Object.keys(p3).length === 4 && p3[ch].e === "feito", "R23y e o desfazer devolve tudo, inclusive a marca do topico");
-    ok(api.edRamosRegistrar({}, lei, "feito", hoje).length === 1 && api.edRamosRegistrar({}, { chave: "x" }, "feito", hoje).length === 0, "R23z item sem ramos nao quebra");
+    ok(api.edRamosRegistrar({}, lei, "feito", hoje).length === 2 && api.edRamosRegistrar({}, { chave: "x" }, "feito", hoje).length === 0, "R23z item sem ramos nao quebra");
 
     /* pesos */
     const q = (txt) => api.lerEdital("@ D :: 5" + NL + "+ T :: 5" + NL + txt).disciplinas[0].topicos[0].ramos;
@@ -1004,13 +1016,14 @@ async function testes() {
       ok(Object.keys(pr).join() === ch + "›#modalidades" && pr[ch + "›#modalidades"].e === "feito" && !pr[ch], "R32a registrar ESTUDO grava a marca so' no ramo da sessao (e nao no topico)");
       ok(item().ramosFeitos === 1 && item().feito === false && item().proximo === "Fase preparatória", "R32b o topico segue pendente e a agenda passa ao proximo ramo por relevancia (Fase preparatoria: mesmo peso 3 que Contratos, escrita antes)");
       const d = a.edDiario[a.edDiario.length - 1];
-      ok(d.c === ch && d.a === "feito" && d.m === 70 && d.rm && d.rm.length === 1 && d.rm[0].id === "modalidades" && d.rm[0].ant === null, "R32c o diario guarda o registro no TOPICO, com os ramos tocados e a marca de antes");
+      const rmR = (d.rm || []).filter((x) => x.id !== "_topo");
+      ok(d.c === ch && d.a === "feito" && d.m === 70 && rmR.length === 1 && rmR[0].id === "modalidades" && rmR[0].ant === null && d.rm.some((x) => x.id === "_topo"), "R32c o diario guarda o registro no TOPICO, com os ramos vistos e a marca de antes (do topico tambem, para o desfazer)");
       a.edMarcarTeste(item(), "feito", { minutos: 40 }, true);
       a.edMarcarTeste(item(), "feito", { minutos: 40 }, true);
       ok(item().feito === true && item().ramosFeitos === 3 && a.edDiario.filter((x) => x.c === ch && x.a === "feito").length === 3, "R32d ao estudar o ultimo ramo o topico fica feito; 3 registros no diario, todos no mesmo topico");
       /* desfazer o ultimo registro: so' o ramo dele volta */
       a.edMarcarTeste(item(), "revisado", { minutos: 20 }, true);
-      ok(item().revisado === true && item().ramos.every((r) => r.revisado), "R32e registrar REVISAO marca os ramos estudados como revisados");
+      ok(item().revisado === true && a.edProgressoAtual()[ch].e === "revisado" && item().ramos.every((r) => r.visto && !r.revisado), "R32e registrar REVISAO marca o TOPICO como revisado (os ramos continuam so' vistos)");
       const antesDes = a.edDiario.length;
       a.apagarDoDiario(a.edDiario.length - 1);
       const depoisDes = a.edDiario.length;
@@ -1064,10 +1077,10 @@ async function testes() {
       ok(p0.linhas.map((x) => x.relPct).join() === "32.5,19.5,19.5" && Math.abs(p0.linhas[0].relevancia - 25 * 5 / 11) < 1e-9, "R34b quanto cada ramo vale na disciplina: 32,5% / 19,5% / 19,5% (25 x 5/11 sobre o bruto 35 da disciplina): " + p0.linhas.map((x) => x.relPct));
       ok(p0.proximo && p0.proximo.ramo.nome === "Modalidades" && p0.topicos.length === 1 && p0.topicos[0].nome === "Lei 14.133" && p0.topicos[0].total === 3 && p0.topicos[0].feitos === 0, "R34c proximo ramo e resumo por topico");
       const p1 = a.edPainelRamos(plano({ [ch + "›#modalidades"]: { e: "feito", d: hoje }, [ch + "›#fase_preparatoria"]: { e: "feito", d: "2020-01-01" } }), "Licitações");
-      ok(p1.feitos === 2 && p1.pendentes === 1 && p1.vencidos === 1 && p1.revisados === 0 && p1.pctFeito === 73, "R34d progresso PONDERADO: os 2 ramos estudados valem 73% (nao 67% da contagem): " + p1.pctFeito);
-      ok(p1.linhas.map((x) => x.estado).join() === "feito,venceu,pend", "R34e estado de cada ramo: estudado, revisao vencida, pendente");
+      ok(p1.feitos === 2 && p1.pendentes === 1 && p1.vencidos === 0 && p1.revisados === 0 && p1.pctFeito === 73, "R34d progresso PONDERADO: os 2 ramos vistos valem 73% (nao 67% da contagem); nenhum ramo vence sozinho: " + p1.pctFeito);
+      ok(p1.linhas.map((x) => x.estado).join() === "feito,feito,pend", "R34e estado de cada ramo: visto, visto, a ver (sem revisao por ramo)");
       ok(a.edPainelRamos(plano({ [ch + "›#modalidades"]: { e: "feito", d: hoje }, [ch + "›#fase_preparatoria"]: { e: "feito", d: "2020-01-01" } }), "Licitações", "pendentes").linhas.map((x) => x.ramo.nome).join() === "Contratos", "R34f filtro 'a estudar': so' os pendentes");
-      ok(a.edPainelRamos(plano({ [ch + "›#modalidades"]: { e: "feito", d: hoje }, [ch + "›#fase_preparatoria"]: { e: "feito", d: "2020-01-01" } }), "Licitações", "revisar").linhas.map((x) => x.ramo.nome).join() === "Fase preparatória", "R34g filtro 'a revisar': so' os vencidos");
+      ok(a.edPainelRamos(plano({ [ch + "›#modalidades"]: { e: "feito", d: hoje }, [ch + "›#fase_preparatoria"]: { e: "feito", d: "2020-01-01" } }), "Licitações", "revisar").linhas.length === 0, "R34g filtro 'a revisar' nao acha nada: a revisao e' do topico");
       ok(a.edPainelRamos(plano(), "Licitações", "qualquer").linhas.length === 3, "R34h filtro desconhecido = todos");
       const p2 = a.edPainelRamos(plano({ [ch + "›#modalidades"]: { e: "revisado", d: hoje } }), "Licitações");
       ok(p2.linhas[0].estado === "revisado", "R34i0 ramo revisado tem o estado 'revisado' (nao so' 'estudado')");
@@ -1089,33 +1102,32 @@ async function testes() {
       a.abrirDisciplina("Licitações");
       const linhas = () => Array.from(a.$("dscRamosLista").children || []).filter((l) => /dsc-ramo-lin/.test(l.className));
       ok(a.$("dlgDisciplina").open === true && a.$("dscRamosBloco").hidden === false && linhas().length === 3, "R34m o painel da disciplina mostra o bloco de ramos (3 linhas)");
-      ok(/0 de 3 ramos estudados · 0%/.test(a.$("dscRamosResumo").textContent) && a.$("dscRamosBarra").children.length === 1, "R34n resumo ponderado e barra: " + a.$("dscRamosResumo").textContent);
+      ok(/0 de 3 ramos cobertos · 0%/.test(a.$("dscRamosResumo").textContent) && !/revis/.test(a.$("dscRamosResumo").textContent) && a.$("dscRamosBarra").children.length === 1, "R34n resumo ponderado e barra, sem falar de revisao por ramo: " + a.$("dscRamosResumo").textContent);
       const tx = (l) => Array.from(l.children).map((c) => c.textContent);
-      ok(tx(linhas()[0])[1] === "Lei 14.133 › Modalidades" && /★5 · 32,5% da disciplina/.test(tx(linhas()[0])[2]) && tx(linhas()[0])[0] === "a estudar" && tx(linhas()[0])[4] === "estudar", "R34o cada linha: estado, 'topico › ramo', estrelas e quanto vale, botao: " + tx(linhas()[0]));
-      ok(Array.from(a.$("dscRamosFiltro").children).map((o) => o.textContent).join("|") === "todos (3)|a estudar (3)|a revisar (0)", "R34p o filtro mostra as contagens");
-      a.$("dscRamosFiltro").value = "revisar"; a.$("dscRamosFiltro").onchange();
-      ok(a.$("dscRamosFiltro").value === "revisar", "R34q0 o filtro escolhido continua selecionado depois de repintar");
-      ok(linhas().length === 0 && /Nenhum ramo neste filtro/.test(a.$("dscRamosLista").textContent), "R34q filtro sem resultado: mensagem");
+      ok(tx(linhas()[0])[1] === "Lei 14.133 › Modalidades" && /★5 · 32,5% da disciplina/.test(tx(linhas()[0])[2]) && tx(linhas()[0])[0] === "a estudar" && tx(linhas()[0])[4] === "registrar", "R34o cada linha: estado, 'topico › ramo', estrelas e quanto vale, botao: " + tx(linhas()[0]));
+      ok(Array.from(a.$("dscRamosFiltro").children).map((o) => o.textContent).join("|") === "todos (3)|a ver (3)", "R34p o filtro mostra as contagens (sem 'a revisar': a revisao e' do topico)");
+      a.$("dscRamosFiltro").value = "pendentes"; a.$("dscRamosFiltro").onchange();
+      ok(a.$("dscRamosFiltro").value === "pendentes" && linhas().length === 3, "R34q0 o filtro escolhido continua selecionado depois de repintar");
       a.$("dscRamosFiltro").value = "todos"; a.$("dscRamosFiltro").onchange();
       ok(linhas().length === 3, "R34r voltar a 'todos'");
       /* botao: abre o registro com o ramo marcado */
       linhas()[1].children[4].onclick();
-      ok(a.$("dlgDisciplina").open === false && a.$("dlgRegistro").open === true && /Lei 14\.133 › Fase preparatória$/.test(a.$("regTitulo").textContent) && a.$("regRamosRot").textContent === "O que você estudou?", "R34s o botao 'estudar' fecha o painel e abre o registro JA com aquele ramo marcado: " + a.$("regTitulo").textContent);
+      ok(a.$("dlgDisciplina").open === false && a.$("dlgRegistro").open === true && /Lei 14\.133 › Fase preparatória$/.test(a.$("regTitulo").textContent) && a.$("regRamosRot").textContent === "Que ramos você cobriu?", "R34s o botao fecha o painel e abre o registro JA com aquele ramo marcado: " + a.$("regTitulo").textContent);
       a.$("dlgRegistro").close();
       /* ramo ja estudado: o botao vira 'revisar' e o registro abre em REVISAO */
       a.edProgressoPor({ [ch + "›#modalidades"]: { e: "feito", d: "2020-01-01" } });
       a.abrirDisciplina("Licitações");
-      ok(tx(linhas()[0])[0] === "revisão vencida" && tx(linhas()[0])[4] === "revisar" && /1 com revisão vencida/.test(a.$("dscRamosResumo").textContent), "R34t ramo estudado ha muito tempo: 'revisao vencida' e botao 'revisar'");
-      ok(/1 de 3 ramos estudados · 45%/.test(a.$("dscRamosResumo").textContent) && Array.from(a.$("dscRamosFiltro").children).map((o) => o.textContent).join("|") === "todos (3)|a estudar (2)|a revisar (1)", "R34t2 o resumo usa o progresso de ESTUDO (45%) e o filtro conta os pendentes (2) e os a revisar (1): " + a.$("dscRamosResumo").textContent);
+      ok(tx(linhas()[0])[0] === "visto" && tx(linhas()[0])[4] === "registrar" && !/revis/.test(a.$("dscRamosResumo").textContent), "R34t ramo visto ha muito tempo: 'visto', sem 'revisao vencida' (a revisao e' do topico)");
+      ok(/1 de 3 ramos cobertos · 45%/.test(a.$("dscRamosResumo").textContent) && Array.from(a.$("dscRamosFiltro").children).map((o) => o.textContent).join("|") === "todos (3)|a ver (2)", "R34t2 o resumo usa o progresso PONDERADO (45%) e o filtro conta os que faltam ver (2): " + a.$("dscRamosResumo").textContent);
       linhas()[0].children[4].onclick();
-      ok(a.$("regRamosRot").textContent === "O que você revisou?" && /Lei 14\.133 › Modalidades$/.test(a.$("regTitulo").textContent) && a.$("regRamos").children[0].children[0].checked === true && a.$("regRamos").children[1].children[0].disabled === false && a.$("regRamos").children[1].children[0].checked === false && /reg-ramo-antes/.test(a.$("regRamos").children[1].className), "R34u o botao 'revisar' abre o registro em REVISAO com o ramo marcado (os pendentes desmarcados, mas marcaveis como 'estudado antes' — v18.55.0)");
-      ok(a.regFormasAtual().join() === "revisao", "R34u2 abrir por um ramo ja estudado troca a forma padrao para 'revisao' (o tempo vai para a conta certa)");
+      ok(a.$("regRamosRot").textContent === "Que ramos você cobriu?" && a.regTipoAtual() === "feito" && /^Lei 14\.133/.test(a.$("regTitulo").textContent) && a.$("regRamos").children[0].children[0].disabled === true && /já visto/.test(a.$("regRamos").children[0].children[2].textContent), "R34u abrir por um ramo ja visto: o registro e' de ESTUDO (o topico nao terminou) e o ramo aparece como 'ja visto': " + a.$("regTitulo").textContent);
+      ok(a.regFormasAtual().join() === "leitura", "R34u2 o tipo e a forma seguem o TOPICO (pendente: estudo, leitura), nao o ramo");
       a.$("dlgRegistro").close();
       /* ramo JA REVISADO: nao e' elegivel, entao abre sem ele marcado */
       a.edProgressoPor({ [ch + "›#modalidades"]: { e: "revisado", d: hoje } });
       a.abrirDisciplina("Licitações");
       linhas()[0].children[4].onclick();
-      ok(a.$("regRamos").children[0].children[0].checked === false && a.$("regRamos").children[0].children[0].disabled === false && /já revisado \(em dia\)/.test(a.$("regRamos").children[0].children[2].textContent), "R34u3 ramo ja revisado (em dia): o registro abre sem ele, dizendo 'já revisado' — e pode ser marcado como revisão antecipada (v18.55.0)");
+      ok(a.$("regRamos").children[0].children[0].checked === false && a.$("regRamos").children[0].children[0].disabled === true && /já visto/.test(a.$("regRamos").children[0].children[2].textContent), "R34u3 ramo com marca de revisado (antiga): conta como visto, sem revisao propria");
       a.$("dlgRegistro").close();
       /* disciplina sem ramos: o bloco some */
       a.abrirDisciplina("Direito Financeiro");
@@ -1230,7 +1242,7 @@ async function testes() {
       a.edProgressoPor({ [it().chave + "›#modalidades"]: { e: "feito", d: "2020-01-01" } });
       a.abrirRegistro(it());
       a.regTipoTrocar();
-      ok(a.$("regRamos").children[0].children[0].checked === true && a.$("regTrilha").hidden === true, "R38i3 na revisao com ramo marcado a trilha continua escondida");
+      ok(a.$("regRamosBloco").hidden === true && a.$("regTrilha").hidden === true, "R38i3 na revisao (do topico) a lista de ramos e a trilha ficam escondidas");
       a.$("dlgRegistro").close();
     }
     /* R38-b: ramos SEM material nao aparecem na trilha; no maximo 3 linhas */
@@ -1286,7 +1298,7 @@ async function testes() {
       const it = itDe(prog);
       it.ramosEscolhidos = ["fase_preparatoria", "contratos"];
       const mud = a.edRamosRegistrar(prog, it, "feito", hoje);
-      ok(mud.length === 1 && mud[0].id === "contratos" && prog[K("fase_preparatoria")].e === "pulado", "R40g registrar estudo ignora o ramo pulado mesmo se escolhido");
+      ok(mud.length === 2 && mud[0].id === "contratos" && mud[1].id === "_topo" && prog[K("fase_preparatoria")].e === "pulado", "R40g registrar estudo ignora o ramo pulado mesmo se escolhido");
       const it2 = itDe(pul);
       const m2 = a.edRamosRegistrar({}, it2, "feito", hoje);
       ok(m2.every((x) => x.id !== "fase_preparatoria"), "R40h a sessao padrao tambem nao marca o pulado");
@@ -1353,7 +1365,7 @@ async function testes() {
       const itQ = a.edItemDoPlano("Licitações", "Lei 14.133");
       const resQ = achaCls(a.edRamosNaLinha(itQ), "ed-ramos-resumo")[0].textContent;
       /* (19.94.0) o resumo abre e fecha os chips: termina em " ▾" */
-      ok(resQ.replace(/ [▾▴]$/, "") === a.t("ed_ramos_revisar", { f: itQ.ramosFeitos, n: itQ.ramosTotal, v: itQ.ramosVencidos }), "R40w2 sem ramo a estudar (so' o pulado sobra) a linha fala de revisar: " + resQ);
+      ok(resQ.replace(/ [▾▴]$/, "") === a.t("ed_ramos_revisar", { f: itQ.ramosVistos, n: itQ.ramosAtivos }) && itQ.ramosVistos === 2 && itQ.ramosAtivos === 2, "R40w2 sem ramo a ver (so' o pulado sobra): o topico esta estudado e a linha conta 2 de 2 vistos: " + resQ);
       /* ramo estudado nao tem o botao Pular */
       a.abrirDisciplina("Licitações");
       const linF = Array.from(a.$("dscRamosLista").children).filter((l) => /dsc-ramo-lin/.test(l.className)).find((l) => /Modalidades/.test(l.children[1].textContent));
@@ -3016,63 +3028,7 @@ async function testes() {
       ok(!selo(), "R73i lei que nao altera outras: sem selo");
     }
 
-    /* R39: exigir a trilha completa para dar o ramo como estudado */
-    {
-      const { a, ed, chave } = MT();
-      a.$("editalTexto").value = ed.texto; a.$("edProva").value = "2027-06-01"; a.$("edHoras").value = "20";
-      a.edProgressoPor({});
-      a.matResumosAtual()[chave].leiTexto = "Art. 1 Texto da lei.";
-      a.qsBancoPor([{ chave, enunciado: "Sobre a modalidade pregão...", comentario: "", opcoes: [] }]);
-      const it = () => a.edItemDoPlano("Licitações", "Lei 14.133");
-      const ch = it().chave;
-      const formas = (...fs) => { const f = a.regFormasAtual(); f.length = 0; fs.forEach((x) => f.push(x)); };
-      a.abrirRegistro(it());
-      ok(a.$("regRamosExigir").checked === false && a.loja.getItem("eac_ramo_exigir") === null, "R39 a opcao vem DESLIGADA (o comportamento de sempre)");
-      /* V6: a caixa se explica, com um exemplo do proprio ramo marcado */
-      /* a explicacao NAO ocupa a janela: mora no balao do (?) ao lado da caixa */
-      const bq = a.$("btnRegExigirAjuda"), exTxt = () => bq.dataset.texto || "";
-      ok(!a.$("regRamosExigirAj") && !a.$("regRamosExigirEx") && a.$("regRamosExigirLin").hidden === false && !!bq, "R39v0 sem paragrafos soltos: so' a caixa e o (?) ocupam espaco");
-      ok(/LIGADO/.test(exTxt()) && /DESLIGADO/.test(exTxt()) && /em andamento/.test(exTxt()), "R39v1 o texto do (?) explica ligado x desligado: " + exTxt());
-      bq.onclick({ stopPropagation() {} });
-      ok(a.dicaAberta() === true && /LIGADO/.test(a.dicaTexto()) && /Exemplo com/.test(a.dicaTexto()), "R39v1b clicar no (?) abre o balao com a explicacao e o exemplo: " + a.dicaTexto().slice(0, 80));
-      a.dicaFechar();
-      ok(/^Só marcar o ramo como ESTUDADO/.test(a.t("ed_reg_exigir")) && /ed_reg_exigir"/.test(require("fs").readFileSync(require("path").join(__dirname, "..", "docs", "index.html"), "utf8")), "R39v2 o rotulo diz em palavras simples o que a caixa faz");
-      ok(/Exemplo com “[^”]+”/.test(exTxt()) && /Ligado → .*em andamento/.test(exTxt()) && /Desligado → vira “estudado”/.test(exTxt()), "R39v3 o exemplo usa o ramo marcado e mostra o que acontece nos dois casos: " + exTxt());
-      a.$("regRamosExigir").checked = true; a.$("regRamosExigir").onchange();
-      ok(a.loja.getItem("eac_ramo_exigir") === "1", "R39a ligar a opcao fica guardado");
-      formas("flashcards");
-      a.confirmarRegistroTeste("feito");
-      ok(Object.keys(a.edProgressoAtual()).length === 0 && it().ramosFeitos === 0, "R39b com a trilha INCOMPLETA (so' cartoes; faltam lei e questoes) o ramo NAO ganha a marca de estudado");
-      const d1 = a.edDiario[a.edDiario.length - 1];
-      ok(d1.a === "feito" && d1.rp && d1.rp[0].id === "modalidades" && !d1.rm && d1.f.join() === "flashcards" && d1.m > 0, "R39c mas o progresso fica no diario (rp) com as formas e o tempo: " + JSON.stringify(d1.rp));
-      ok(a.edCoberturaDoRamo(a.edDiario, ch, "modalidades").flashcards === d1.d, "R39d e conta para a cobertura da trilha");
-      a.abrirRegistro(it());
-      ok(a.$("regRamosExigir").checked === true, "R39e a opcao continua ligada na proxima vez");
-      formas("leiseca", "questoes");
-      a.confirmarRegistroTeste("feito");
-      ok(it().ramos[0].id === "modalidades" && it().ramos[0].feito === true && a.edProgressoAtual()[ch + "›#modalidades"].e === "feito", "R39f completando a trilha (lei + questoes, somando o que ja havia) o ramo ganha a marca de estudado");
-      const d2 = a.edDiario[a.edDiario.length - 1];
-      ok(d2.rm && d2.rm[0].id === "modalidades" && !d2.rp, "R39g o registro que completa marca o ramo (rm) e nao tem rp");
-      /* na REVISAO a opcao nao interfere: revisar marca os ramos estudados */
-      a.edProgressoPor({ [ch + "›#modalidades"]: { e: "feito", d: "2020-01-01" } });
-      a.abrirRegistro(it());
-      a.regTipoTrocar();
-      a.confirmarRegistroTeste("revisado");
-      ok(a.edProgressoAtual()[ch + "›#modalidades"].e === "revisado", "R39f2 com a opcao ligada, REVISAR marca como revisado normalmente (a opcao so' vale para estudar)");
-      /* ramo sem material nenhum: nao ha o que exigir */
-      a.abrirRegistro(it());
-      const cont = a.$("regRamos").children[1];
-      if (cont) { const ck = cont.children[0]; ck.checked = true; ck.onchange(); }
-      a.$("dlgRegistro").close();
-      /* desligada: marca direto */
-      a.edProgressoPor({});
-      a.$("regRamosExigir") && (a.loja.setItem("eac_ramo_exigir", "0"));
-      a.abrirRegistro(it());
-      ok(a.$("regRamosExigir").checked === false, "R39h desligar volta ao normal");
-      formas("flashcards");
-      a.confirmarRegistroTeste("feito");
-      ok(it().ramos.find((r) => r.id === "modalidades").feito === true, "R39i com a opcao desligada um registro so' de cartoes ja marca o ramo (como sempre)");
-    }
+    /* (19.266.0) R39 (exigir a trilha completa para dar o ramo como estudado) saiu: com a lista de checagem, quem diz se o topico esta estudado e a pergunta "Terminou o topico?" */
 
     /* R33: a janela de registro escolhe os ramos (Fase 2) */
     {
@@ -3085,9 +3041,8 @@ async function testes() {
       const marcas = () => linhas().map((l) => l.children[0].checked);
       const ch = item().chave;
       a.abrirRegistro(item());
-      const exV = (a.$("btnRegExigirAjuda").dataset.texto || "").split("\n\n")[1] || "";
-      ok(/^Exemplo com “Modalidades” — etapas dele: cartões ○ \(○ falta/.test(exV) && !/—\s*·|·\s*—/.test(exV.split("etapas dele:")[1].split("(")[0]), "R33v o exemplo lista so as etapas que o ramo tem (sem os \"—\" de etapa inexistente): " + exV);
-      ok(a.$("regRamosBloco").hidden === false && linhas().length === 3 && a.$("regRamosRot").textContent === "O que você estudou?", "R33 topico com ramos: a janela mostra a lista dos 3 ramos ('O que voce estudou?')");
+      ok(a.$("regRamosExigirLin").hidden === true, "R33v a caixa 'so marcar estudado com todas as etapas' saiu (19.266.0)");
+      ok(a.$("regRamosBloco").hidden === false && linhas().length === 3 && a.$("regRamosRot").textContent === "Que ramos você cobriu?", "R33 topico com ramos: a janela mostra a lista dos 3 ramos ('Que ramos voce cobriu?')");
       ok(marcas().join() === "true,false,false" && linhas()[0].children[1].textContent === "Modalidades" && linhas()[1].children[1].textContent === "Fase preparatória" && /peso 5/.test(linhas()[0].title) && /peso 3/.test(linhas()[1].title), "R33a vem marcado so' o ramo que a agenda propos, na ordem de relevancia (a ficha so' com o nome; o peso no balao)");
       ok(/(^| )marcado( |$)/.test(linhas()[0].className) && !/(^| )marcado( |$)/.test(linhas()[1].className) && /1h10/.test(linhas()[0].children[2].textContent) && linhas()[1].children[2].textContent === "" && /≈ 40min/.test(linhas()[1].title), "R33a2 a ficha marcada fica preenchida e mostra o tempo; a desmarcada, so' o nome (o tempo no balao)");
       ok(a.$("btnRegRamosTodos").getAttribute("aria-pressed") === "false", "R33a3 com um ramo so' marcado a ficha 'Todos' fica apagada");
@@ -3109,22 +3064,34 @@ async function testes() {
       /* nenhum marcado: nao registra */
       ok(/1h10/.test(linhas()[0].children[2].textContent) && /40|min/.test(linhas()[1].children[2].textContent) && a.regTempoPlanejadoAtual() === 150, "R33e2 cada ramo mostra o tempo estimado (Modalidades 1h10) e o controle deslizante acompanha (150)");
       linhas().forEach((l) => { l.children[0].checked = false; l.children[0].onchange(); });
-      ok(/Marque pelo menos um ramo/.test(a.$("regRamosResumo").textContent) && a.regTempoPlanejadoAtual() !== 0, "R33f sem ramo marcado o resumo pede para marcar (e o tempo nao vira zero)");
+      ok(/Nenhum ramo marcado/.test(a.$("regRamosResumo").textContent) && a.regTempoPlanejadoAtual() !== 0, "R33f sem ramo marcado o resumo diz isso (e o tempo nao vira zero): " + a.$("regRamosResumo").textContent);
+      /* (19.266.0) A LISTA DE CHECAGEM: marcar ramo é opcional; quem diz se o tópico está estudado é "Terminou o tópico?" */
       const antes = a.edDiario.length;
+      const term = () => ({ vis: a.$("regTerminouLin").hidden === false, sim: a.$("btnRegTermSim").getAttribute("aria-pressed") === "true", eco: a.$("regTerminouEco").textContent });
+      ok(term().vis && term().sim === false && /continua na fila \(0 de 3 ramos vistos\)/.test(term().eco) && /sugestão pela lista/.test(term().eco), "R33g0 a pergunta 'Terminou o topico?' aparece; sem ramo marcado a sugestao e' 'ainda nao': " + term().eco);
+      a.$("btnRegRamosTodos").onclick();
+      ok(term().sim === true && /conta como estudado/.test(term().eco), "R33g1 com todos os ramos marcados a sugestao vira 'sim': " + term().eco);
+      a.$("btnRegTermNao").onclick();
+      linhas().forEach((l) => { l.children[0].checked = true; l.children[0].onchange(); });
+      ok(term().sim === false && !/sugestão/.test(term().eco), "R33g2 a resposta tocada vale mais que a sugestao (marcar ramos depois nao a troca)");
+      linhas().forEach((l) => { l.children[0].checked = false; l.children[0].onchange(); });
+      a.$("regMinutos").value = 30;
       a.confirmarRegistroTeste("feito");
-      ok(/Marque pelo menos um ramo para registrar/.test(a.$("uiModalMsg").textContent), "R33g0 tentar registrar sem ramo mostra o aviso");
-      a._uiFechar && a._uiFechar(true);
-      ok(a.$("dlgRegistro").open === true && a.edDiario.length === antes && Object.keys(a.edProgressoAtual()).length === 0, "R33g sem ramo marcado o registro NAO acontece e a janela continua aberta");
-      /* registrar dois ramos (o 1o e o 3o) com 55 min: o tempo se reparte pelo peso */
-      linhas()[0].children[0].checked = true; linhas()[0].children[0].onchange();
+      ok(a.$("dlgRegistro").open === false && a.edDiario.length === antes + 1 && a.edProgressoAtual()[ch].e === "andamento" && item().feito === false && item().ramosVistos === 0,
+         "R33g sem ramo marcado e 'ainda nao': o registro acontece (o tempo conta) e o topico segue pendente");
+      ok(/continua na fila: 0 de 3 ramos vistos/.test(a.$("toast").textContent), "R33g3 o aviso diz que o tempo ficou e o topico segue na fila: " + a.$("toast").textContent);
+      /* registrar dois ramos (o 1o e o 3o) com 88 min: o tempo se reparte pelo peso */
+      a.edProgressoPor({});
+      a.abrirRegistro(item());
       linhas()[2].children[0].checked = true; linhas()[2].children[0].onchange();
       a.$("regMinutos").value = 88;
       a.confirmarRegistroTeste("feito");
       const pr = a.edProgressoAtual();
-      ok(Object.keys(pr).sort().join() === [ch + "›#contratos", ch + "›#modalidades"].sort().join() && pr[ch + "›#contratos"].e === "feito", "R33h so' os ramos escolhidos ganham a marca (o 1o e o 3o, nao o 2o): " + Object.keys(pr));
+      ok(pr[ch + "›#contratos"].e === "feito" && pr[ch + "›#modalidades"].e === "feito" && !pr[ch + "›#fase_preparatoria"] && pr[ch].e === "andamento", "R33h so' os ramos marcados ficam VISTOS (o 1o e o 3o, nao o 2o); a sugestao 'ainda nao' foi gravada: " + Object.keys(pr));
       const d = a.edDiario[a.edDiario.length - 1];
-      ok(d.rm.length === 2 && d.rm.reduce((x, y) => x + y.m, 0) === 88 && d.rm.find((x) => x.id === "modalidades").m === 55 && d.rm.find((x) => x.id === "contratos").m === 33, "R33i o tempo do registro (88) se reparte entre os ramos pelo peso (5:3 = 55 e 33): " + JSON.stringify(d.rm.map((x) => [x.id, x.m])));
-      ok(item().ramosFeitos === 2 && item().feito === false && item().proximo === "Fase preparatória", "R33j o topico segue pendente com o ramo que faltou");
+      const dR = d.rm.filter((x) => x.id !== "_topo");
+      ok(dR.length === 2 && dR.reduce((x, y) => x + y.m, 0) === 88 && dR.find((x) => x.id === "modalidades").m === 55 && dR.find((x) => x.id === "contratos").m === 33, "R33i o tempo do registro (88) se reparte entre os ramos pelo peso (5:3 = 55 e 33): " + JSON.stringify(d.rm.map((x) => [x.id, x.m])));
+      ok(item().ramosVistos === 2 && item().feito === false && item().proximo === "Fase preparatória", "R33j o topico segue pendente; por onde seguir: o ramo que faltou");
       /* cem minutos em dois ramos (5:3): as partes fecham em 100 */
       a.edProgressoPor({});
       a.abrirRegistro(item());
@@ -3132,77 +3099,46 @@ async function testes() {
       linhas()[1].children[0].checked = false; linhas()[1].children[0].onchange();
       a.$("regMinutos").value = 100;
       a.confirmarRegistroTeste("feito");
-      const d2 = a.edDiario[a.edDiario.length - 1];
-      ok(d2.rm.length === 2 && d2.rm.reduce((x, y) => x + y.m, 0) === 100 && d2.rm[0].m === 63 && d2.rm[1].m === 37, "R33i2 as partes do tempo fecham SEMPRE no total (100 = 63 + 37; o ultimo leva o resto): " + JSON.stringify(d2.rm.map((x) => x.m)));
+      const d2R = a.edDiario[a.edDiario.length - 1].rm.filter((x) => x.id !== "_topo");
+      ok(d2R.length === 2 && d2R.reduce((x, y) => x + y.m, 0) === 100 && d2R[0].m === 63 && d2R[1].m === 37, "R33i2 as partes do tempo fecham SEMPRE no total (100 = 63 + 37; o ultimo leva o resto): " + JSON.stringify(d2R.map((x) => x.m)));
+      /* terminar com ramo faltando: vale a resposta */
       a.edProgressoPor({ [ch + "›#modalidades"]: { e: "feito", d: "2026-09-25" }, [ch + "›#contratos"]: { e: "feito", d: "2026-09-25" } });
-      /* revisao: so' ramo ja estudado */
       a.abrirRegistro(item());
-      ok(a.$("regRamosRot").textContent === "O que você estudou?" && marcas().join() === "false,true,false", "R33k topico ainda com pendencia abre em ESTUDO: so' o ramo pendente marcado, os estudados desabilitados");
-      ok(linhas()[0].children[0].disabled === true && linhas()[1].children[0].disabled === false && /já estudado/.test(linhas()[0].children[2].textContent), "R33l ramo ja estudado fica desabilitado, dizendo 'ja estudado'");
-      a.regTipoTrocar();
-      /* (v18.55.0) o pendente NÃO fica mais trancado na revisão: dá para marcar "estudei antes, sem registrar" — e o aviso diz por quê */
-      ok(a.$("regRamosRot").textContent === "O que você revisou?" && linhas()[1].children[0].disabled === false && linhas()[1].children[0].checked === false && linhas()[0].children[0].disabled === false && /não estudado — marque se já estudou/.test(linhas()[1].children[2].textContent), "R33m trocar para REVISAO: os estudados entram; o pendente fica desmarcado, marcavel como 'estudado antes'");
-      ok(a.$("regRamosAviso").hidden === false && /ainda não constam como estudados/.test(a.$("regRamosAviso").textContent), "R33m1 o aviso explica por que o pendente aparece como 'não estudado' e o que fazer: " + a.$("regRamosAviso").textContent);
-      ok(a.$("regRamosExigirLin").hidden === true && (a.$("btnRegExigirAjuda").dataset.texto || "") === "", "R33m2 na REVISAO a caixa \"so' marcar estudado com todas as etapas\" e o (?) somem (so valem no estudo)");
-      ok(marcas().join() === "true,false,true" && a.regTempoPlanejadoAtual() === Math.round((70 + 40) / 2 / 5) * 5, "R33n na revisao vem marcado o que esta vencido/estudado e o tempo e' metade: " + a.$("regMinutos").value);
-      a.$("btnRegRamosTodos").onclick();
-      ok(marcas().join() === "true,true,true" && a.regTempoPlanejadoAtual() > 55 && /estudado antes/.test(linhas()[1].children[2].textContent), "R33o 'Todos' na revisao marca tambem o pendente, como 'estudado antes' (e o tempo cresce): " + a.$("regMinutos").value);
-      ok(/Marcado\(s\) como estudado\(s\) antes, sem registro: 1\./.test(a.$("regRamosAviso").textContent), "R33o1 o aviso conta os marcados como 'estudado antes'");
+      ok(a.$("regRamosRot").textContent === "Que ramos você cobriu?" && marcas().join() === "false,true,false", "R33k topico pendente abre em ESTUDO: o ramo que falta ver vem marcado, os vistos desabilitados");
+      ok(linhas()[0].children[0].disabled === true && linhas()[1].children[0].disabled === false && /já visto/.test(linhas()[0].children[2].textContent), "R33l ramo ja visto fica desabilitado, dizendo 'ja visto'");
       linhas()[1].children[0].checked = false; linhas()[1].children[0].onchange();
-      linhas()[2].children[0].checked = false; linhas()[2].children[0].onchange();
-      a.confirmarRegistroTeste("revisado");
-      const pr2 = a.edProgressoAtual();
-      ok(pr2[ch + "›#modalidades"].e === "revisado" && pr2[ch + "›#contratos"].e === "feito" && pr2[ch + "›#fase_preparatoria"] === undefined, "R33p a revisao marca so' o ramo escolhido (desmarcar o 'estudado antes' o deixa como estava)");
-      /* (v18.55.0) "estudei antes, sem registrar": o pendente marcado na revisao passa a constar como estudado e ganha a revisao */
+      a.$("btnRegTermSim").onclick();
+      a.confirmarRegistroTeste("feito");
+      ok(a.edProgressoAtual()[ch].e === "feito" && item().feito === true && !a.edProgressoAtual()[ch + "›#fase_preparatoria"] && item().ramosVistos === 2, "R33m 'Sim, terminei' com um ramo sem ver: o topico fica estudado (quem decide e' voce)");
+      /* desfazer devolve o topico como estava */
+      a.apagarDoDiario(a.edDiario.length - 1);
+      ok(!a.edProgressoAtual()[ch] && item().feito === false, "R33m1 desfazer o registro tira a marca do topico");
+      /* revisao: do topico inteiro */
+      a.edProgressoPor({ [ch]: { e: "feito", d: "2020-01-01" }, [ch + "›#modalidades"]: { e: "feito", d: "2020-01-01" } });
       a.abrirRegistro(item());
-      if (a.$("regRamosRot").textContent !== "O que você revisou?") a.regTipoTrocar();
-      linhas().forEach((l) => { if (l.children[0].checked) { l.children[0].checked = false; l.children[0].onchange(); } });
-      linhas()[1].children[0].checked = true; linhas()[1].children[0].onchange();
-      ok(/estudado antes/.test(linhas()[1].children[2].textContent), "R33p5 marcado na revisao, o pendente diz 'estudado antes'");
+      ok(a.regTipoAtual() === "revisado" && a.$("regRamosBloco").hidden === true && a.$("regTerminouLin").hidden === true && a.$("regTitulo").textContent === "Lei 14.133", "R33n topico estudado com a revisao vencida: o registro e' de REVISAO do topico inteiro (sem lista de ramos nem pergunta)");
       a.confirmarRegistroTeste("revisado");
-      const pr3 = a.edProgressoAtual();
-      ok(pr3[ch + "›#fase_preparatoria"] && pr3[ch + "›#fase_preparatoria"].e === "revisado", "R33p6 o ramo 'estudado antes' ganha a marca da revisao: " + JSON.stringify(pr3[ch + "›#fase_preparatoria"]));
-      const dRev = a.edDiario[a.edDiario.length - 1];
-      ok(dRev.a === "revisado" && (dRev.rm || []).some((x) => x.id === "fase_preparatoria"), "R33p7 o diario registra a revisao desse ramo");
-      /* (v18.55.0) A FORMA "REVISÃO" E O TIPO ANDAM JUNTOS: "marcar revisão no 'como estudou' conta como revisão?" — agora sim */
+      ok(a.edProgressoAtual()[ch].e === "revisado" && a.edProgressoAtual()[ch + "›#modalidades"].e === "feito" && item().revisado === true && item().venceu === false, "R33o a revisao marca o TOPICO; o ramo continua so' visto");
+      /* estudar de novo um topico ja estudado: sem pergunta (ja terminou) */
+      a.edProgressoPor({ [ch]: { e: "feito", d: new Date().toISOString().slice(0, 10) } });
+      a.abrirRegistro(item());
+      ok(a.regTipoAtual() === "feito" && a.$("regTerminouLin").hidden === true && a.$("regRamosBloco").hidden === false, "R33p topico estudado hoje: estudo de novo, com a lista para marcar o que cobriu e sem a pergunta");
+      a.$("dlgRegistro").close && a.$("dlgRegistro").close();
+      /* A FORMA "REVISÃO" E O TIPO ANDAM JUNTOS */
       a.edProgressoPor({ [ch + "›#modalidades"]: { e: "feito", d: new Date().toISOString().slice(0, 10) } });
       a.abrirRegistro(item());
       const forma = (nome) => Array.from(a.$("regFormas").children || []).find((b) => b.textContent === nome);
-      ok(a.$("regRamosRot").textContent === "O que você estudou?" && a.$("regRamosAviso").hidden === true, "R33f1 no estudo, sem o aviso de 'estudado antes'");
+      ok(a.$("regRamosRot").textContent === "Que ramos você cobriu?" && a.$("regRamosAviso").hidden === true, "R33f1 no estudo, sem aviso");
       forma("Questões").onclick();
       forma("Revisão").onclick();
-      ok(a.$("regRamosRot").textContent === "O que você revisou?" && a.regFormasAtual().join() === "revisao,questoes", "R33f2 tocar na forma 'Revisão' troca o registro para REVISÃO (e mantém 'Questões'): " + a.regFormasAtual().join());
+      ok(a.regTipoAtual() === "revisado" && a.$("regRamosBloco").hidden === true && a.regFormasAtual().join() === "revisao,questoes", "R33f2 tocar na forma 'Revisão' troca o registro para REVISÃO (e mantém 'Questões'): " + a.regFormasAtual());
       ok(/Esta sessão foi: Revisão|mesmo que/.test(forma("Revisão").title), "R33f3 o balão da forma diz que é o mesmo que 'Esta sessão foi: Revisão'");
       forma("Revisão").onclick();
-      ok(a.$("regRamosRot").textContent === "O que você estudou?" && a.regFormasAtual().join() === "leitura,questoes", "R33f4 tocar de novo volta para ESTUDO (mantendo 'Questões'): " + a.regFormasAtual().join());
-      a.$("dlgRegistro").close && a.$("dlgRegistro").close();
-      /* o "estudado antes" não confirmado não sobrevive a reabrir nem a trocar o tipo */
-      const emRevisao = () => { if (a.$("regRamosRot").textContent !== "O que você revisou?") a.regTipoTrocar(); };
-      a.abrirRegistro(item()); emRevisao();
-      linhas()[1].children[0].checked = true; linhas()[1].children[0].onchange();
-      ok(marcas()[1] === true, "R33f5-pre marcado como 'estudado antes'");
-      a.$("dlgRegistro").close && a.$("dlgRegistro").close();
-      a.abrirRegistro(item()); emRevisao();
-      ok(marcas()[1] === false, "R33f5 reabrir o registro esquece o 'estudado antes' que não foi confirmado: " + marcas());
-      linhas()[1].children[0].checked = true; linhas()[1].children[0].onchange();
-      a.regTipoTrocar(); a.regTipoTrocar();
-      ok(marcas()[1] === false, "R33f6 trocar o tipo (e voltar) também esquece: " + marcas());
-      a.$("dlgRegistro").close && a.$("dlgRegistro").close();
-      /* ramo PULADO não é 'estudado antes': continua fora da revisão */
-      a.edProgressoPor({ [ch + "›#modalidades"]: { e: "feito", d: new Date().toISOString().slice(0, 10) }, [ch + "›#fase_preparatoria"]: { e: "pulado", d: "2026-09-25" } });
-      a.abrirRegistro(item()); emRevisao();
-      ok(linhas()[1].children[0].disabled === true && !/reg-ramo-antes/.test(linhas()[1].className), "R33f7 ramo pulado continua trancado na revisão (não vira 'estudado antes')");
-      a.$("dlgRegistro").close && a.$("dlgRegistro").close();
-      /* revisao: o padrao e' o que esta VENCIDO (nao todos os estudados) */
-      a.edProgressoPor({ [ch + "›#modalidades"]: { e: "feito", d: "2020-01-01" }, [ch + "›#contratos"]: { e: "feito", d: new Date().toISOString().slice(0, 10) } });
-      a.abrirRegistro(item());
-      a.regTipoTrocar();
-      ok(marcas().join() === "true,false,false", "R33p2 na revisao ja vem marcado so' o ramo VENCIDO (o estudado hoje fica de fora, mas pode ser marcado): " + marcas());
+      ok(a.$("regRamosRot").textContent === "Que ramos você cobriu?" && a.$("regRamosBloco").hidden === false && a.regFormasAtual().join() === "leitura,questoes", "R33f4 tocar de novo volta para ESTUDO (mantendo 'Questões'): " + a.regFormasAtual());
       a.$("dlgRegistro").close && a.$("dlgRegistro").close();
       /* a escolha respeita o que faz sentido, mesmo vinda de fora */
       const itU = a.montarPlano(a.lerEdital(ed.texto), { horas: 20, prova: "2027-06-01", feitos: { [ch + "›#modalidades"]: { e: "feito", d: "2026-09-25" } }, fatores: null, acertos: null }).itens.find((i) => i.nome === "Lei 14.133");
-      ok(a.edRamosRegistrar({}, Object.assign({}, itU, { ramosEscolhidos: ["modalidades", "fase_preparatoria"] }), "feito", "2026-09-25").map((x) => x.id).join() === "fase_preparatoria", "R33p3 registrar ESTUDO com escolha que inclui ramo ja estudado: so' o pendente entra");
-      ok(a.edRamosRegistrar({}, Object.assign({}, itU, { ramosEscolhidos: ["modalidades", "fase_preparatoria"] }), "revisado", "2026-09-25").map((x) => x.id).join() === "modalidades", "R33p4 registrar REVISAO com escolha que inclui ramo pendente: so' o estudado entra");
+      ok(a.edRamosRegistrar({}, Object.assign({}, itU, { ramosEscolhidos: ["modalidades", "fase_preparatoria"] }), "feito", "2026-09-25").filter((x) => x.id !== "_topo").map((x) => x.id).join() === "fase_preparatoria", "R33p3 registrar ESTUDO com escolha que inclui ramo ja visto: so' o que falta entra");
       /* topico sem ramos: a janela e' a de sempre */
       const conv = a.edItemDoPlano("Licitações", "Convênios");
       a.abrirRegistro(conv);
@@ -3240,7 +3176,7 @@ async function testes() {
       const bloco = todos(li, (f) => /(^|\s)ed-ramos(\s|$)/.test(f.className || ""), []);
       ok(bloco.length === 1, "R24a a linha tem UM bloco de ramos");
       const resumo = todos(li, (f) => /ed-ramos-resumo/.test(f.className || ""), [])[0];
-      ok(resumo && /Ramos estudados: 0 de 3 · ▶ da vez: Modalidades · sessão de \d/.test(resumo.textContent) && resumo.title.length > 30, "R24b o resumo diz quantos ramos foram, qual vem agora e o tamanho da sessao: " + (resumo && resumo.textContent));
+      ok(resumo && /Ramos vistos: 0 de 3 · ▶ por onde seguir: Modalidades/.test(resumo.textContent) && resumo.title.length > 30, "R24b o resumo diz quantos ramos foram vistos e por onde seguir: " + (resumo && resumo.textContent));
       const chips = todos(li, (f) => /(^|\s)ed-ramo(\s|$)/.test(f.className || ""), []);
       ok(chips.length === 3 && chips[0].textContent === "Modalidades ★5" && chips[1].textContent === "Contratos ★3" === false || chips.length === 3, "R24c um chip por ramo");
       ok(/ed-ramo-vez/.test(chips[0].className) && !/ed-ramo-vez/.test(chips[1].className) && chips.every((c) => /ed-ramo-pend/.test(c.className)), "R24d o ramo da sessao da vez e' destacado; todos a estudar");
@@ -3251,7 +3187,7 @@ async function testes() {
       const ch2 = todos(li2, (f) => /(^|\s)ed-ramo(\s|$)/.test(f.className || ""), []);
       const res2 = todos(li2, (f) => /ed-ramos-resumo/.test(f.className || ""), [])[0];
       const cM = ch2.find((c) => /^(▶ |✓ |↻ )?Modalidades/.test(c.textContent));
-      ok(cM && /ed-ramo-venceu/.test(cM.className) && /revisão vencida/.test(cM.title) && /Ramos estudados: 1 de 3/.test(res2.textContent) && /^↻ /.test(cM.textContent), "R24f ramo estudado ha muito tempo aparece com a revisao vencida, e o resumo conta 1 de 3");
+      ok(cM && /ed-ramo-feito/.test(cM.className) && /visto/.test(cM.title) && /Ramos vistos: 1 de 3/.test(res2.textContent) && /^✓ /.test(cM.textContent), "R24f ramo visto ha muito tempo continua so' visto (sem revisao propria), e o resumo conta 1 de 3");
       const li3 = a.edLinhaAgendaTeste(Object.assign({}, plano({ [cx + "›#modalidades"]: { e: "feito", d: new Date().toISOString().slice(0, 10) } }).itens.find((x) => x.nome === "Lei 14.133"), { edital: ed.id }));
       ok(todos(li3, (f) => /(^|\s)ed-ramo(\s|$)/.test(f.className || ""), []).find((c) => /^(▶ |✓ |↻ )?Modalidades/.test(c.textContent)).className.indexOf("ed-ramo-feito") > 0, "R24g ramo estudado hoje: estado 'estudado'");
       const tudo = {}; ["modalidades", "contratos", "fase_preparatoria"].forEach((id) => { tudo[cx + "›#" + id] = { e: "feito", d: "2020-01-01" }; });
@@ -3262,10 +3198,10 @@ async function testes() {
       const leg = todos(li2, (f) => /ed-ramos-leg/.test(f.className || ""), [])[0];
       ok(leg && leg.textContent === "?" && leg.title.length > 10, "R24v3 o resumo dos ramos tem um (?) com dica ao passar o mouse");
       leg.onclick({ stopPropagation() {} });
-      ok(a.dicaAberta() === true && a.dicaTexto().indexOf("ESTA sessão") >= 0 && ["▶", "✓", "↻", "★", "tracejado", "pulado"].every((w) => a.t("ed_ramos_legenda").toLowerCase().indexOf(w.toLowerCase()) >= 0), "R24v4 clicar abre o balao e a legenda cobre ▶ ✓ ↻ ★, a estudar e pulado");
+      ok(a.dicaAberta() === true && a.dicaTexto().indexOf("por onde seguir") >= 0 && ["▶", "✓", "★", "tracejado", "pulado", "revisão é do tópico"].every((w) => a.t("ed_ramos_legenda").toLowerCase().indexOf(w.toLowerCase()) >= 0), "R24v4 clicar abre o balao e a legenda cobre ▶ ✓ ★, a ver, pulado e que a revisao e' do topico");
       a.dicaFechar();
       ok(/^✓ Modalidades/.test(todos(li3, (f) => /(^|\s)ed-ramo(\s|$)/.test(f.className || ""), []).find((c) => /Modalidades/.test(c.textContent)).textContent), "R24v2 estudado leva ✓ e deixa de ser 'da vez' mesmo estando na sessao");
-      ok(/Ramos 3\/3 estudados · a revisar: 3/.test(todos(li4, (f) => /ed-ramos-resumo/.test(f.className || ""), [])[0].textContent), "R24h todos estudados: o resumo passa a falar da revisao (a revisar: 3)");
+      ok(/Ramos vistos: 3 de 3 · tópico estudado/.test(todos(li4, (f) => /ed-ramos-resumo/.test(f.className || ""), [])[0].textContent), "R24h todos vistos: o resumo diz que o topico esta estudado");
       /* muitos ramos: ver todos */
       const rMuitos = a.lerEdital("@ D :: 5" + NL + "+ T :: 5" + NL + Array.from({ length: 9 }, (x, k) => "++ Ramo " + (k + 1) + " :: " + (k % 5 + 1)).join(NL));
       const itM = a.montarPlano(rMuitos, { horas: 20, prova: "2027-06-01", feitos: {}, fatores: null, acertos: null }).itens[0];
@@ -3555,9 +3491,13 @@ async function testes() {
     const iso = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
     a.edProgressoPor({ [tk + "›#modalidades"]: { e: "feito", d: iso } });
     a.abrirRegistro({ nome: "Lei 14.133", disciplina: "Licitações", chave }, { ramo: "modalidades" });
-    ok(a.regTipoAtual() === "revisado" && a.regAlvoNuncaEstudado() === false, "REG1 revisão de um RAMO já estudado (tópico ainda incompleto) não pergunta 'nunca estudado'");
+    ok(a.regTipoAtual() === "feito" && a.regAlvoNuncaEstudado() === false, "REG1 topico incompleto aberto por um ramo ja visto: ESTUDO (o topico nao terminou) e nao pergunta 'nunca estudado'");
     a.abrirRegistro({ nome: "Lei 14.133", disciplina: "Licitações", chave }, { ramo: "contratos" });
-    ok(a.regTipoAtual() === "feito" && a.regAlvoNuncaEstudado() === true, "REG2 ramo nunca estudado: estudo por padrão, e revisar perguntaria");
+    ok(a.regTipoAtual() === "feito" && a.regAlvoNuncaEstudado() === false, "REG2 o topico ja tem ramo visto: nao e' 'nunca estudado', mesmo aberto por um ramo ainda nao visto");
+    a.$("btnRegFechar").onclick();
+    a.edProgressoPor({});
+    a.abrirRegistro({ nome: "Lei 14.133", disciplina: "Licitações", chave }, { ramo: "contratos" });
+    ok(a.regTipoAtual() === "feito" && a.regAlvoNuncaEstudado() === true, "REG2b nenhum ramo visto e topico nao estudado: estudo por padrao, e revisar perguntaria");
     a.$("btnRegFechar").onclick();
   }
 
@@ -3583,6 +3523,9 @@ async function testes() {
     a.abrirRegistro(it());
     const bts = () => Array.from(a.$("regDificuldade").children);
     const eco = () => a.$("regDifEco").textContent;
+    /* (19.266.0) tópico com ramos e "ainda não": a revisão não começa a contar; com "Sim, terminei", o eco dá o degrau */
+    ok(/A revisão começa a contar quando você der o tópico por terminado\.$/.test(eco()), "S1b0 'ainda nao terminei': o eco diz que a revisao so' conta ao terminar o topico: " + eco());
+    a.$("btnRegTermSim").onclick();
     ok(bts().map((b) => b.textContent).join("|") === "Difícil|Normal|Fácil" && bts().every((b) => b.getAttribute("aria-pressed") === "false"), "S1b tres respostas (Dificil, Normal, Facil), nenhuma escolhida: " + bts().map((b) => b.textContent));
     ok(eco() === "Sem resposta: nada muda na agenda. Próxima revisão em 7 dias.", "S1b2 sem resposta, diz que nada muda: " + eco());
     bts()[0].onclick();
@@ -3596,6 +3539,7 @@ async function testes() {
 
     /* gravar: Dificil vira declaracao (45 dias) e o diario guarda o humor "ruim" */
     a.abrirRegistro(it());
+    a.$("btnRegTermSim").onclick();
     bts()[0].onclick();
     a.confirmarRegistroTeste("feito");
     const d1 = a.edDiario[a.edDiario.length - 1];
@@ -3603,6 +3547,7 @@ async function testes() {
     ok(d1.hu === "ruim" && dv.nivel === "alta" && dv.origem === "declarada", "S1c Dificil grava a declaracao e o humor 'ruim' no diario: " + d1.hu + " " + JSON.stringify(dv));
     a.edProgressoPor({});
     a.abrirRegistro(it());
+    a.$("btnRegTermSim").onclick();
     ok(eco() === "Sem resposta: continua valendo «Difícil» (você marcou há 0 dia(s)). Próxima revisão em 3 dias." && bts()[0].getAttribute("aria-pressed") === "true", "S1c2 sem resposta, diz o que continua valendo (e a resposta anterior fica acesa): " + eco());
     bts()[1].onclick();
     ok(/^Normal: .* Tira o «Difícil» que valia\. Próxima revisão em 7 dias\.$/.test(eco()), "S1c3 Normal avisa que tira o Dificil que valia: " + eco());
@@ -3620,7 +3565,7 @@ async function testes() {
     a.edProgressoPor({});
     a.loja.setItem("eac_reg_mais", "0");
     a.abrirRegistro(it());
-    ok(a.$("regMais").open === false && a.$("regMaisResumo").textContent === "Mais detalhes: onde parou, anotação, preferência dos ramos", "S1d recolhido, e o resumo lista o que ha' dentro: " + a.$("regMaisResumo").textContent);
+    ok(a.$("regMais").open === false && a.$("regMaisResumo").textContent === "Mais detalhes: onde parou, anotação", "S1d recolhido, e o resumo lista o que ha' dentro: " + a.$("regMaisResumo").textContent);
     a.$("regMais").open = true;
     ((a.$("regMais")._ouv || {}).toggle || []).forEach((fn) => fn());
     ok(a.loja.getItem("eac_reg_mais") === "1", "S1d2 abrir fica guardado");
@@ -3639,40 +3584,13 @@ async function testes() {
     ok(a.$("regMaisResumo").textContent === "Mais detalhes: onde parou, anotação", "S1d4 na revisao a preferencia dos ramos nao vale, e sai do resumo: " + a.$("regMaisResumo").textContent);
     a.$("dlgRegistro").close();
     a.abrirRegistro(it());
-    ok(a.$("regRamosExigirLin").hidden === false, "S1d5-pre no estudo de topico com ramos a preferencia aparece");
+    ok(a.$("regRamosExigirLin").hidden === true, "S1d5-pre a preferencia 'so com todas as etapas' saiu (19.266.0): a pergunta 'Terminou o topico?' decide");
     a.$("dlgRegistro").close();
     a.abrirRegistro({ nome: "Avulso", disciplina: "Outra", chave: a.matChave("Outra", "Avulso"), minutos: 30 });
     ok(a.$("regRamosExigirLin").hidden === true && a.$("regMaisResumo").textContent === "Mais detalhes: onde parou, anotação", "S1d5 topico sem ramos: a preferencia dos ramos some (e sai do resumo)");
     a.$("dlgRegistro").close();
 
-    /* a preferencia "so' marcar estudado com todas as etapas" so' aparece na tela quando muda alguma coisa */
-    a.loja.setItem("eac_ramo_exigir", "0");
-    a.abrirRegistro(it());
-    const ef = () => a.$("regExigirEfeito");
-    ok(ef().hidden === true, "S1e preferencia desligada: nenhuma linha de efeito");
-    a.$("regRamosExigir").checked = true; a.$("regRamosExigir").onchange();
-    ok(ef().hidden === false && ef().textContent === "Fica em andamento, não estudado: Modalidades (falta: lei, questões, cartões) — você pediu para só marcar estudado com todas as etapas.", "S1e2 ligada, diz qual ramo fica em andamento e o que falta: " + ef().textContent);
-    const forma = (txt) => Array.from(a.$("regFormas").children).find((b) => b.textContent.toLowerCase() === txt.toLowerCase()).onclick();
-    forma("lei seca");
-    ok(/falta: questões, cartões\)/.test(ef().textContent), "S1e3 marcar 'lei seca' tira a lei do que falta: " + ef().textContent);
-    forma("Questões"); forma("flashcards");
-    ok(ef().hidden === true, "S1e4 com todas as etapas feitas nesta sessao, a linha some");
-    forma("flashcards");
-    const dizia = ef().textContent;
-    a.confirmarRegistroTeste("feito");
-    const d2 = a.edDiario[a.edDiario.length - 1];
-    ok(/Modalidades \(falta: cartões\)/.test(dizia) && (d2.rp || []).map((x) => x.id || x).join() === "modalidades" && !(a.edProgressoAtual()[it().chave + "›#modalidades"]), "S1e5 o que a linha disse e' o que foi gravado (Modalidades so' com progresso parcial): " + dizia + " | " + JSON.stringify(d2.rp));
-    a.abrirRegistro(it());
-    a.regTipoTrocar();
-    ok(ef().hidden === true, "S1e6 na revisao a preferencia nao vale: sem linha");
-    a.$("dlgRegistro").close();
-    a.edProgressoPor({ [it().chave + "›#modalidades"]: { e: "feito", d: "2020-01-01" } });
-    a.loja.setItem("eac_ramo_exigir", "1");
-    a.abrirRegistro(it());
-    if (a.regTipoAtual() !== "revisado") a.regTipoTrocar();
-    ok(a.regTipoAtual() === "revisado" && a.$("regRamos").children[0].children[0].checked === true && ef().hidden === true, "S1e7 revisao de ramo com etapas faltando e a preferencia ligada: nenhuma linha de 'em andamento'");
-    a.$("dlgRegistro").close();
-    a.loja.setItem("eac_ramo_exigir", "0");
+    /* (19.266.0) S1e (a preferencia 'so marcar estudado com todas as etapas') saiu com a lista de checagem */
 
     /* o mesmo vocabulario em toda tela, e o registro inteiro em ingles */
     const src = fs.readFileSync(path.join(__dirname, "..", "docs", "i18n.js"), "utf8");
@@ -3685,55 +3603,7 @@ async function testes() {
     ok(!semEn.length, "S1g toda chave do registro tem ingles (t() nao tem reserva: sem ela aparece o nome da chave): " + semEn);
   }
 
-  /* ---- S3: revisão espaçada nos RAMOS ---- */
-  {
-    const { a, ed } = MT();
-    a.$("editalTexto").value = ed.texto; a.$("edProva").value = "2027-06-01"; a.$("edHoras").value = "20";
-    const it = () => a.edItemDoPlano("Licitações", "Lei 14.133");
-    const ch = it().chave;
-    const diaL = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
-    const K = (id) => ch + "›#" + id;
-    a.edProgressoPor({ [K("modalidades")]: { e: "revisado", d: diaL(20) }, [K("fase_preparatoria")]: { e: "revisado", d: diaL(2) }, [K("contratos")]: { e: "revisado", d: diaL(3) } });
-    const i0 = it();
-    const r0 = (id) => i0.ramos.find((r) => r.id === id);
-    ok(i0.revisado === true && i0.venceu === true && r0("modalidades").venceu === true && r0("modalidades").nRev === 1 && r0("contratos").venceu === false,
-       "S3r1 topico com todos os ramos revisados volta quando UM ramo chega ao degrau (Modalidades: 20 dias > 15)");
-    ok(i0.quando === diaL(20) && /2ª revisão: última sessão há 20 dias/.test(a.edPorque(i0)), "S3r2 a data e o porque sao do ramo que venceu: " + a.edPorque(i0));
-    a.abrirRegistro(i0);
-    const lin = Array.from(a.$("regRamos").children);
-    const ckDe = (nome) => lin.find((l) => new RegExp(nome).test(l.textContent)).children[0];
-    ok(a.regTipoAtual() === "revisado" && ckDe("Modalidades").disabled === false && ckDe("Modalidades").checked === true && ckDe("Contratos").checked === false && ckDe("Contratos").disabled === false,
-       "S3r3 o ramo vencido pode ser revisado de novo (e vem marcado); o revisado em dia vem DESMARCADO (marcável como revisão antecipada, v18.55.0)");
-    ok(/já revisado \(em dia\)/.test(lin.find((l) => /Contratos/.test(l.textContent)).textContent) && /já foram estudados e revisados/.test(a.$("regRamosAviso").textContent),
-       "S3r3b a ficha diz 'já revisado (em dia)' (e não 'ainda não estudado'), e o aviso explica");
-    a.confirmarRegistroTeste("revisado");
-    const pr = a.edProgressoAtual();
-    ok(pr[K("modalidades")].n === 2 && pr[K("modalidades")].d === a.hojeISO() && !pr[K("contratos")].n, "S3r4 registrar grava a 2a revisao (n=2) so' no ramo escolhido: " + JSON.stringify(pr[K("modalidades")]));
-    /* (v18.55.0) revisão antecipada: marcado, o ramo em dia ganha mais uma revisão */
-    a.abrirRegistro(it());
-    if (a.regTipoAtual() !== "revisado") a.regTipoTrocar();
-    const lin2 = Array.from(a.$("regRamos").children);
-    const ckC = lin2.find((l) => /Contratos/.test(l.textContent)).children[0];
-    lin2.forEach((l) => { if (l.children[0].checked) { l.children[0].checked = false; l.children[0].onchange(); } });
-    ckC.checked = true; ckC.onchange();
-    ok(/revisão antecipada/.test(Array.from(a.$("regRamos").children).find((l) => /Contratos/.test(l.textContent)).textContent), "S3r4b marcado, o ramo em dia diz 'revisão antecipada'");
-    ok(/Marcado\(s\) para revisão antecipada: 1/.test(a.$("regRamosAviso").textContent), "S3r4b2 o aviso acompanha: diz quantos foram marcados para revisão antecipada: " + a.$("regRamosAviso").textContent);
-    a.confirmarRegistroTeste("revisado");
-    const pr5 = a.edProgressoAtual();
-    ok(pr5[K("contratos")].n === 2 && pr5[K("contratos")].d === a.hojeISO(), "S3r4c a revisão antecipada conta como mais uma revisão (n=2): " + JSON.stringify(pr5[K("contratos")]));
-    /* "Todos" na revisão inclui os em dia (revisão antecipada) */
-    a.abrirRegistro(it());
-    if (a.regTipoAtual() !== "revisado") a.regTipoTrocar();
-    a.$("btnRegRamosTodos").onclick();
-    ok(Array.from(a.$("regRamos").children).every((l) => l.children[0].checked), "S3r4d 'Todos' na revisão marca também os ramos em dia (como revisão antecipada)");
-    a.$("dlgRegistro").close && a.$("dlgRegistro").close();
-    ok(it().venceu === false, "S3r5 revisado de novo: o topico sai da fila");
-    /* o mapa de dominio le o vencimento do plano (revisao espacada), nao a regra antiga */
-    const pl = { itens: [Object.assign({}, it(), { venceu: true, revisado: true, feito: true, dias: 2 })] };
-    const est = a.domEntradas({}, pl, [], [], []).estudo;
-    const chD = Object.keys(est).find((k) => !/›#/.test(k));
-    ok(est[chD].venceu === true, "S3r6 o dominio usa o 'venceu' do plano: revisado com a revisao seguinte vencida aparece como vencido");
-  }
+  /* ---- S3 (revisão espaçada nos RAMOS) saiu em 19.266.0: a revisão é do tópico (ver R23 e tests/ramos-checklist.js) ---- */
 
   /* ---- T1: a ficha do tópico é o caminho único (tópico inteiro e cada ramo), e o resumo está sempre à vista ---- */
   {
@@ -3788,9 +3658,9 @@ async function testes() {
     /* (19.201.0) a lista manda no material, à vista: as colunas com nome, o alto do material pisca ao trocar de ramo */
     {
       const htmlR = require("fs").readFileSync(require("path").join(__dirname, "..", "docs", "index.html"), "utf8");
-      ok(a.$("matFichaEscopo").getAttribute("data-rot") === "Escolha o ramo" && a.$("matFichaEscopo").getAttribute("aria-label") === "Escolha o ramo"
+      ok(a.$("matFichaEscopo").getAttribute("data-rot") === "Escolha o ramo · 0 de 3 vistos" && a.$("matFichaEscopo").getAttribute("aria-label") === "Escolha o ramo · 0 de 3 vistos"
          && cabE().getAttribute("data-rot") === "Material de" && /(^| )mat-ficha-troca( |$)/.test(cl(cabE())),
-         "T1b5 as duas colunas com nome ('Escolha o ramo' · 'Material de') e o alto do material pisca ao trocar: " + cl(cabE()));
+         "T1b5 as duas colunas com nome ('Escolha o ramo · N de M vistos' · 'Material de') e o alto do material pisca ao trocar: " + cl(cabE()));
       a.matFichaEscolher("modalidades");
       ok(!/mat-ficha-troca/.test(cl(cabE())) && !todosF(cabE(), (e) => /mat-ficha-dica-ramo/.test(cl(e))).length,
          "T1b6 escolher o mesmo ramo não pisca; no ramo, sem a dica de escolher um ramo");
@@ -3801,10 +3671,10 @@ async function testes() {
     ok(/Resumo do ramo/.test(doSlot("resumo").textContent) && /ainda não tem seção no resumo do tópico/.test(doSlot("resumo").textContent) && /do tópico inteiro/.test(doSlot("lei").textContent) && /(nenhum ligado a este ramo \(o tópico tem [1-9]\d*\)|ainda não tem)/.test(doSlot("juris").textContent) && !/o tópico tem 0/.test(doSlot("juris").textContent) && /deste ramo/.test(doSlot("cartoes").textContent),
        "T1b2 no ramo, a ficha diz o que e' do ramo (cartoes, julgados) e o que e' do topico inteiro (resumo, lei)");
     const rod = () => todosF(a.$("matFichaRodape"), (e) => typeof e.onclick === "function");
-    ok(a.$("matFichaRodape").hidden === false && rod().some((b) => b.textContent === "Registrar estudo de «Modalidades»") && rod().some((b) => /ed-menu-ramos/.test(cl(b))),
-       "T1c o rodape oferece registrar o estudo DESTE ramo e ajustar os ramos: " + rod().map((b) => b.textContent).join(" | "));
+    ok(a.$("matFichaRodape").hidden === false && rod().some((b) => b.textContent === "Registrar estudo · marcar «Modalidades»" && /registro do tópico/.test(b.title)) && rod().some((b) => /ed-menu-ramos/.test(cl(b))),
+       "T1c o rodape oferece registrar o estudo do TOPICO com este ramo marcado, e ajustar os ramos: " + rod().map((b) => b.textContent).join(" | "));
     esc().find((b) => b.textContent === "Contratos").onclick();
-    rod().find((b) => /Registrar estudo de «Contratos»/.test(b.textContent)).onclick();
+    rod().find((b) => /marcar «Contratos»/.test(b.textContent)).onclick();
     ok(a.$("dlgMatFicha").open === false && a.$("dlgRegistro").open === true && /Lei 14\.133 › Contratos$/.test(a.$("regTitulo").textContent),
        "T1c2 registrar pela ficha abre o registro JA com o ramo escolhido (Contratos, que nao e' o da vez): " + a.$("regTitulo").textContent);
     a.$("dlgRegistro").close();
@@ -3851,7 +3721,7 @@ async function testes() {
       a.$("dlgMaterial").open = false;
       /* registrar pela ficha: confirmado, ela volta no PRÓXIMO ramo, com o aviso */
       a.edAbrirFicha("Licitações", "Lei 14.133", { ramos: it().ramos, ramo: "modalidades", item: it(), editalId: ed.id });
-      rod().find((b) => /Registrar estudo de «Modalidades»/.test(b.textContent)).onclick();
+      rod().find((b) => /marcar «Modalidades»/.test(b.textContent)).onclick();
       ok(a.$("dlgRegistro").open === true && a.$("dlgMatFicha").open === false, "T1h registrar fecha a ficha e abre o registro");
       a.confirmarRegistroTeste("feito");
       const aviso = todosF(a.$("matFichaLista"), (e) => /mat-ficha-apos/.test(cl(e)))[0];
@@ -3860,7 +3730,7 @@ async function testes() {
       a.matFichaEscolher(a.matFichaEscopoAtual());
       ok(!todosF(a.$("matFichaLista"), (e) => /mat-ficha-apos/.test(cl(e))).length, "T1h3 o aviso some ao escolher um ramo");
       /* fechar sem gravar: não volta */
-      rod().find((b) => /^Registrar estudo de/.test(b.textContent)).onclick();
+      rod().find((b) => /^Registrar estudo · marcar/.test(b.textContent)).onclick();
       a.$("btnRegFechar").onclick();
       ok(a.$("dlgMatFicha").open === false && a.$("dlgRegistro").open === false, "T1h4 fechar o registro sem gravar nao reabre a ficha");
       a.matFichaEscolher && a.$("dlgMatFicha").close && a.$("dlgMatFicha").close();

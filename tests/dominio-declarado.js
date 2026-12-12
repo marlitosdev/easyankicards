@@ -55,8 +55,8 @@ async function testes() {
     const p = a.montarPlano(a.lerEdital(ED), { horas: 20, prova: "2027-06-01", feitos });
     const atos = p.itens.find((i) => i.nome === "Atos administrativos"), lic = p.itens.find((i) => i.nome === "Licitações");
     ok(atos.feito && !atos.venceu && atos.dominio === "previo", "D2c o tópico dominado há 10 dias: estudado, revisão não venceu: " + J({ f: atos.feito, v: atos.venceu, d: atos.dominio }));
-    ok(lic.feito && lic.dominio === "acertos" && lic.ramos.every((r) => r.feito && r.marcaHerdada && r.dominio === "acertos") && lic.ramosVencidos === 2,
-      "D2d o tópico com ramos: os ramos herdam o domínio; há 61 dias, a revisão deles venceu: " + J(lic.ramos.map((r) => ({ f: r.feito, v: r.venceu }))));
+    ok(lic.feito && lic.dominio === "acertos" && lic.ramos.every((r) => r.feito && r.marcaHerdada && r.dominio === "acertos") && lic.venceu === true && lic.ramosVencidos === 0,
+      "D2d o tópico com ramos: os ramos herdam o domínio; há 61 dias, a revisão do TÓPICO venceu (não a de cada ramo): " + J(lic.ramos.map((r) => ({ f: r.feito, v: r.venceu }))));
     ok(!p.fila.some((i) => i.nome === "Atos administrativos" && !i.ehRevisao), "D2e o tópico dominado não está na fila de ESTUDO");
   }
 

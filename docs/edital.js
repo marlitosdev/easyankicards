@@ -817,13 +817,15 @@ function edPesosDosRamos(ramos) {
  * lista de estudo. Devolve o item alterado (item.feito, revisado, estado, quando, dias, parcial + contadores). */
 function edEstadoDosRamos(i, marcaDe, hoje) {
   const top = marcaDe(i.chave);
+  /* (19.266.0) "andamento": você disse "ainda não terminei" — não é estudo, e os ramos não o herdam */
+  const topR = top && top.e === "andamento" ? null : top;
   const agora = hoje !== undefined ? hoje : Date.now();
   const dias = (d) => (d ? Math.floor((agora - new Date(d + "T00:00:00")) / 86400000) : null);
   i.ramos.forEach((r) => {
     const propria = marcaDe(i.chave + "›#" + r.id);
-    const m = propria || top;
+    const m = propria || topR;
     r.chave = i.chave + "›#" + r.id;
-    r.marcaHerdada = !propria && !!top;
+    r.marcaHerdada = !propria && !!topR;
     r.estado = (m && m.e) || null;
     r.quando = (m && m.d) || null;
     r.dias = dias(r.quando);
@@ -835,6 +837,8 @@ function edEstadoDosRamos(i, marcaDe, hoje) {
     r.dominio = (m && m.e === "feito" && m.dom) || null;
     r.nRev = edNRevDaMarca(m);
     r.venceu = r.feito && edRevisaoVenceu(r.estado, r.dias, r.nRev, edNivelDoFator(i.fator));
+    /* (19.266.0) VISTO: o ramo marcado na lista de checagem (marca PRÓPRIA de estudo) — não a herdada do tópico */
+    r.visto = !!(propria && (propria.e === "feito" || propria.e === "revisado"));
   });
   const N = i.ramos.length;
   i.ramosTotal = N;
@@ -863,6 +867,30 @@ function edEstadoDosRamos(i, marcaDe, hoje) {
     i.quando = ativos.map((r) => r.quando).sort().pop() || null;
   } else i.quando = null;
   i.dias = dias(i.quando);
+  i.ramosVistos = i.ramos.filter((r) => r.visto).length;
+  i.ramosAtivos = ativos.length;
+  /* (19.266.0) OS RAMOS SÃO UMA LISTA DE CHECAGEM DO TÓPICO, não unidades com marca, revisão e tempo próprios.
+   * Quem decide que o tópico está estudado é a pessoa, ao registrar ("Terminou o tópico?"): a marca é a do TÓPICO, e a
+   * revisão também — uma só, no espaçamento de qualquer tópico. Os ramos não vencem mais um a um.
+   * Sem marca do tópico vale o jeito antigo (todos os ramos marcados = estudado), para nada do que já foi registrado se
+   * perder; a primeira revisão grava a marca do tópico e daí em diante é ela que conta. */
+  if (top && (top.e === "feito" || top.e === "revisado")) {
+    i.feito = true;
+    i.revisado = top.e === "revisado";
+    i.estado = top.e;
+    i.quando = top.d || null;
+    i.dias = dias(i.quando);
+    i.nRev = edNRevDaMarca(top);
+    i.venceu = edRevisaoVenceu(top.e, i.dias, i.nRev, edNivelDoFator(i.fator));
+    i.ramosMarcaTopico = true;
+  } else if (top && top.e === "andamento") {
+    /* a resposta "ainda não" vale mais que a lista: mesmo com todos os ramos vistos, o tópico segue pendente */
+    i.feito = false; i.revisado = false; i.estado = null; i.quando = null; i.dias = null; i.venceu = false; i.nRev = 0;
+    i.ramosMarcaTopico = true;
+  } else i.ramosMarcaTopico = false;
+  i.ramos.forEach((r) => { r.venceu = false; });
+  i.ramosVencidos = 0;
+  i.parcial = !i.feito && i.ramosVistos > 0;
   return i;
 }
 
@@ -876,17 +904,19 @@ function edTempoDosRamos(i, faixaMin) {
   i.ramos.forEach((r) => { r.minutos = Math.max(10, arred(total * r.share)); });
   i.minutos = total;
   i.minutosTotal = total;
-  const pend = i.ramos.filter((r) => !r.feito && !r.pulado);
+  /* (19.266.0) a lista de checagem: o tempo é do TÓPICO. Pendente, o plano reserva a parte dos ramos ainda não vistos (ou
+   * um mínimo, se todos estão vistos e você disse que ainda não terminou); os "próximos" são só a sugestão de por onde
+   * seguir. Estudado, a revisão é do tópico inteiro, como em qualquer tópico. */
+  const pend = i.feito ? [] : i.ramos.filter((r) => !r.visto && !r.pulado);
   let sessao = [], soma = 0;
   if (pend.length) {
     pend.forEach((r) => { if (!sessao.length || soma + r.minutos <= faixaMin) { sessao.push(r); soma += r.minutos; } });
-    /* o que o plano reserva é o que FALTA (ramos pendentes); o orçamento do tópico inteiro fica em minutosTotal, para a
-     * barra de progresso (tempo já posto x orçamento) não mudar de régua a cada ramo estudado */
+    /* o orçamento do tópico inteiro fica em minutosTotal, para a barra de progresso (tempo já posto x orçamento) não
+     * mudar de régua a cada ramo visto */
     i.minutos = pend.reduce((a, r) => a + r.minutos, 0);
-  } else {
-    sessao = i.ramos.filter((r) => r.venceu);
-    soma = sessao.reduce((a, r) => a + r.minutos, 0);
-    if (sessao.length) i.minutos = soma;
+  } else if (!i.feito) {
+    i.minutos = Math.min(total, arred(faixaMin / 2));
+    soma = i.minutos;
   }
   i.sessao = sessao.map((r) => r.id);
   i.sessaoNomes = sessao.map((r) => r.nome);
@@ -914,15 +944,49 @@ function edRamosRegistrar(prog, item, estado, hoje) {
     if (!alvo.length) alvo = rs.filter((r) => (item.sessao || []).indexOf(r.id) >= 0);
   } else alvo = rs.filter((r) => (item.sessao || []).indexOf(r.id) >= 0 && !r.feito && !r.pulado);
   const mud = [];
+  if (estado && !rs.length) return mud;
+  if (estado) return edRamosRegistrarLista(prog, item, estado, hoje, escolhidos);
   alvo.forEach((r) => {
     const k = ch(r);
     mud.push({ id: r.id, ant: prog[k] === undefined ? null : prog[k] });
-    if (estado) prog[k] = edMarcaNova(prog[k], estado, hoje); else delete prog[k];
+    delete prog[k];
   });
-  if (!estado) {
-    mud.push({ id: "_topo", ant: prog[item.chave] === undefined ? null : prog[item.chave] });
-    delete prog[item.chave];
+  mud.push({ id: "_topo", ant: prog[item.chave] === undefined ? null : prog[item.chave] });
+  delete prog[item.chave];
+  return mud;
+}
+/* (19.266.0) O REGISTRO NA LISTA DE CHECAGEM.
+ *  · estudo: os ramos marcados como cobertos (item.ramosEscolhidos; sem escolha, os "próximos" do plano) ficam VISTOS;
+ *    o tópico ganha a marca de estudado se item.terminou — e, quando ninguém disse (outras portas de entrada), se a lista
+ *    ficou completa, como antes;
+ *  · revisão: a marca do TÓPICO (a revisão é dele; no tópico antigo, sem marca própria, nasce com o espaçamento que os
+ *    ramos tinham), sem tocar nos ramos.
+ * A entrada "_topo" vai SEMPRE (com a marca de antes): o desfazer devolve o tópico como estava, mesmo quando nada mudou
+ * nele; set diz se ele mudou (o espelho em outros editais usa). */
+function edRamosRegistrarLista(prog, item, estado, hoje, escolhidos) {
+  const rs = item.ramos || [];
+  const mud = [];
+  const topAnt = prog[item.chave] === undefined ? null : prog[item.chave];
+  if (estado === "revisado") {
+    let base = topAnt;
+    if (!base && item.feito) base = item.nRev > 0 ? { e: "revisado", d: item.quando, n: item.nRev } : { e: "feito", d: item.quando };
+    prog[item.chave] = edMarcaNova(base, "revisado", hoje);
+    mud.push({ id: "_topo", ant: topAnt, set: true });
+    return mud;
   }
+  const visto = (r) => { const m = prog[item.chave + "›#" + r.id]; return !!(m && (m.e === "feito" || m.e === "revisado")); };
+  const ids = escolhidos || (item.sessao || []);
+  rs.filter((r) => ids.indexOf(r.id) >= 0 && !r.pulado && !r.visto && !visto(r)).forEach((r) => {
+    const k = item.chave + "›#" + r.id;
+    mud.push({ id: r.id, ant: prog[k] === undefined ? null : prog[k] });
+    prog[k] = { e: "feito", d: hoje };
+  });
+  const ativos = rs.filter((r) => !r.pulado);
+  const terminou = typeof item.terminou === "boolean" ? item.terminou : (ativos.length > 0 && ativos.every(visto));
+  if (terminou) prog[item.chave] = edMarcaNova(topAnt, "feito", hoje);
+  /* "ainda não" dito por você fica guardado no tópico (senão a lista completa o daria por estudado) */
+  else if (item.terminou === false && !(topAnt && (topAnt.e === "feito" || topAnt.e === "revisado"))) prog[item.chave] = { e: "andamento", d: hoje };
+  mud.push({ id: "_topo", ant: topAnt, set: terminou });
   return mud;
 }
 /* PULAR / VOLTAR: marca (ou desfaz a marca de) ramos que a pessoa decidiu não estudar. Só pula ramo ainda pendente e nunca o

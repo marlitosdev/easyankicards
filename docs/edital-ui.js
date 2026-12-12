@@ -100,10 +100,12 @@ function edRamosNaLinha(i) {
   const resumo = document.createElement("button");
   resumo.type = "button";
   resumo.className = "ed-ramos-resumo ed-ramos-alt";
-  const pend = rs.filter((r) => !r.feito && !r.pulado);
-  const txtRes = pend.length
-    ? t("ed_ramos_resumo", { f: i.ramosFeitos, n: i.ramosTotal, p: (i.sessaoNomes || []).join(", "), m: horasTexto(i.minutosSessao || i.minutos) })
-    : t("ed_ramos_revisar", { f: i.ramosFeitos, n: i.ramosTotal, v: i.ramosVencidos });
+  /* (19.266.0) a lista de checagem: quantos ramos vistos e por onde seguir; estudado, só a contagem */
+  const nAt = i.ramosAtivos !== undefined ? i.ramosAtivos : rs.filter((r) => !r.pulado).length;
+  const nVis = i.ramosVistos !== undefined ? i.ramosVistos : rs.filter((r) => r.feito).length;
+  const txtRes = i.feito ? t("ed_ramos_revisar", { f: nVis, n: nAt })
+    : (i.sessaoNomes || []).length ? t("ed_ramos_resumo", { f: nVis, n: nAt, p: (i.sessaoNomes || []).join(", ") })
+    : t("ed_ramos_todos_vistos", { n: nAt });
   resumo.title = t("ed_ramos_tip") + " " + t("ed_ramos_abrir_tip");
   cx.append(resumo);
   const det = document.createElement("div");
@@ -130,7 +132,8 @@ function edRamosNaLinha(i) {
   det.append(chips, leg);
   let aberto = false;
   const matRamos = edMaterialDosRamos(i);
-  const estadoDe = (r) => (r.pulado ? "pulado" : r.venceu ? "venceu" : r.revisado ? "revisado" : r.feito ? "feito" : "pend");
+  /* (19.266.0) o chip diz VISTO (marca própria) ou não; o tópico estudado não pinta os não vistos de verde */
+  const estadoDe = (r) => (r.pulado ? "pulado" : r.visto ? "feito" : "pend");
   const pintar = () => {
     chips.innerHTML = "";
     rs.slice(0, aberto ? rs.length : ED_RAMOS_LIM).forEach((r) => {
@@ -138,7 +141,7 @@ function edRamosNaLinha(i) {
       const est = estadoDe(r);
       /* O ANEL AZUL É "DA VEZ" — o que a agenda propõe para ESTA sessão —, e não "marcado": quem o lia como "já estudado" via
        * dois ramos estudados onde nenhum tinha sido. O sinal agora tem forma (▶) e o estudado tem a sua (✓). */
-      const vez = (i.sessao || []).indexOf(r.id) >= 0 && !r.revisado && !r.feito;
+      const vez = (i.sessao || []).indexOf(r.id) >= 0 && !r.visto;
       c.className = "ed-ramo ed-ramo-" + est + (vez ? " ed-ramo-vez" : "");
       const marca = vez ? "▶ " : est === "feito" || est === "revisado" ? "✓ " : est === "venceu" ? "↻ " : "";
       c.textContent = marca + (r.nome.length > 30 ? r.nome.slice(0, 29) + "…" : r.nome) + " ★" + (r.peso || 3);
@@ -2879,7 +2882,9 @@ function regNRevDepois() {
   return antes + 1;
 }
 function regComoFoiEfeito(atual, escolha, med, prox) {
-  const px = prox ? t("ed_cf_prox", { r: prox }) : "";
+  /* (19.266.0) tópico com ramos e "ainda não terminei": nenhuma revisão começa a contar agora */
+  const naoTerminou = !!regAtual && typeof regTerminouVale === "function" && regTerminouVale(regAtual) && !regTerminouValor(regAtual);
+  const px = naoTerminou ? t("ed_cf_prox_term") : prox ? t("ed_cf_prox", { r: prox }) : "";
   const nv = (typeof DIF_NIVEIS !== "undefined" ? DIF_NIVEIS : []).find((x) => x.id === escolha);
   const dias = typeof DIF_VALIDADE !== "undefined" ? DIF_VALIDADE : 45;
   const fx = (n) => String(n).replace(".", t("ed_cf_dec"));
@@ -3035,10 +3040,42 @@ function regRamoAdiantado(r) { return regTipo === "revisado" && !!r && !!r.feito
 function regRamosElegivel(r) {
   return regTipo === "revisado" ? ((r.feito && (!r.revisado || r.venceu)) || (regRamoAntesSemRegistro(r) && regJaEstudei.has(r.id))
       || (regRamoAdiantado(r) && regAdiantar.has(r.id)))
-    : (!r.feito && !r.pulado);
+    : (!r.visto && !r.pulado);
+}
+/* (19.266.0) "TERMINOU O TÓPICO?" — quem decide é você; a resposta vem sugerida pela lista (todos os ramos vistos ou
+ * marcados agora = sim). null = ainda não tocou (segue a sugestão); true/false = a sua resposta. */
+let regTerminou = null;
+function regTerminouSugerido(i) {
+  const at = ((i && i.ramos) || []).filter((r) => !r.pulado);
+  return at.length > 0 && at.every((r) => r.visto || regRamosSel.has(r.id));
+}
+function regTerminouValor(i) { return regTerminou === null ? regTerminouSugerido(i) : regTerminou; }
+/* a pergunta só vale no ESTUDO de um tópico com ramos que ainda não foi dado como estudado */
+function regTerminouVale(i) { return !!(i && i.ramos && i.ramos.length && regTipo !== "revisado" && !i.feito); }
+function regTerminouPintar(i) {
+  const lin = $("regTerminouLin");
+  if (!lin) return;
+  lin.hidden = !regTerminouVale(i);
+  if (lin.hidden) return;
+  const sim = regTerminouValor(i);
+  $("btnRegTermSim").textContent = t("ed_reg_term_sim");
+  $("btnRegTermNao").textContent = t("ed_reg_term_nao");
+  $("btnRegTermSim").setAttribute("aria-pressed", sim ? "true" : "false");
+  $("btnRegTermNao").setAttribute("aria-pressed", sim ? "false" : "true");
+  const at = i.ramos.filter((r) => !r.pulado);
+  const v = at.filter((r) => r.visto || regRamosSel.has(r.id)).length;
+  $("regTerminouEco").textContent = (sim ? t("ed_reg_term_sim_eco") : t("ed_reg_term_nao_eco", { f: v, n: at.length }))
+    + (regTerminou === null ? " " + t("ed_reg_term_sugerido") : "");
+}
+function regTerminouEscolher(sim) {
+  regTerminou = !!sim;
+  if (regAtual) { regTerminouPintar(regAtual); try { regDifPintar(regAtual); } catch (e) {} }
+  try { reg("EDITAL-PROGRESSO", "registro: terminou o tópico? " + (sim ? "sim" : "ainda não"), regAtual ? regAtual.nome : ""); } catch (e) {}
 }
 function regRamosPadrao(i) {
   const rs = i.ramos || [];
+  /* (19.266.0) a revisão é do TÓPICO: nenhum ramo entra nela */
+  if (regTipo === "revisado") return [];
   if (regTipo === "revisado") {
     const venc = rs.filter((r) => r.venceu);
     return (venc.length ? venc : rs.filter(regRamosElegivel)).map((r) => r.id);
@@ -3056,7 +3093,17 @@ function regRamosPintar(i, refazerMinutos) {
   const rs = (i && i.ramos) || [];
   bl.hidden = !rs.length;
   /* a preferência "só marcar com todas as etapas" mora em "Mais detalhes" (fora deste bloco): some junto em tópico sem ramos */
-  if (!rs.length) { if ($("regRamosExigirLin")) $("regRamosExigirLin").hidden = true; regMaisPintar(); return; }
+  if (!rs.length) { if ($("regRamosExigirLin")) $("regRamosExigirLin").hidden = true; regTerminouPintar(i); regMaisPintar(); return; }
+  /* (19.266.0) a revisão é do tópico inteiro: a lista de ramos não entra */
+  if (regTipo === "revisado") {
+    bl.hidden = true;
+    if ($("regRamosExigirLin")) $("regRamosExigirLin").hidden = true;
+    if ($("regTrilha")) $("regTrilha").hidden = true;
+    if ($("regExigirEfeito")) $("regExigirEfeito").hidden = true;
+    regTerminouPintar(i); regPintarTempo(); regMaisPintar();
+    $("regTitulo").textContent = i.nome;
+    return;
+  }
   $("regRamosRot").textContent = t(regTipo === "revisado" ? "ed_reg_ramos_revisao" : "ed_reg_ramos_estudo");
   const cx = $("regRamos");
   cx.innerHTML = "";
@@ -3098,7 +3145,7 @@ function regRamosPintar(i, refazerMinutos) {
     st.textContent = r.pulado ? t("ed_ramo_pulado")
       : antes ? (marcado ? t("ed_reg_ramo_antes_marcado") + " · ≈ " + horasTexto(regRamosMinutosDe(r)) : t("ed_reg_ramo_indisp_rev"))
       : adiant ? (marcado ? t("ed_reg_ramo_adiant_marcado") + " · ≈ " + horasTexto(regRamosMinutosDe(r)) : t("ed_reg_ramo_ja_revisado"))
-      : el ? (marcado ? "≈ " + horasTexto(r.minutos) : "") : t(regTipo === "revisado" ? "ed_reg_ramo_indisp_rev" : "ed_reg_ramo_indisp_est");
+      : el ? (marcado ? "≈ " + horasTexto(r.minutos) : "") : t(regTipo === "revisado" ? "ed_reg_ramo_indisp_rev" : (r.visto ? "ed_reg_ramo_indisp_est" : "ed_ramo_herdado_curto"));
     lin.title = r.nome + " — " + t("ed_ramo_" + (r.pulado ? "pulado" : r.venceu ? "venceu" : r.revisado ? "revisado" : r.feito ? "feito" : "pend"))
       + " — " + t("ed_ramo_peso", { p: r.peso || 3 }) + (el ? " — ≈ " + horasTexto(r.minutos) : "") + (r.nota ? " — " + r.nota : "");
     lin.append(ck, nm, st);
@@ -3127,6 +3174,8 @@ function regRamosPintar(i, refazerMinutos) {
   if (refazerMinutos && n) regTempoPlanejado = min;
   regPintarTempo();
   regTrilhaPintar(i);
+  regTerminouPintar(i);
+  try { if (regAtual) regDifPintar(regAtual); } catch (e) {}
   regExigirPintar(i);
   regExigirEfeitoPintar(i);
   regMaisPintar();
@@ -3199,8 +3248,11 @@ function regTrilhaPintar(i) {
 function regExigirPintar(i) {
   const lin = $("regRamosExigirLin"), bt = $("btnRegExigirAjuda");
   if (!lin || !bt) return;
+  /* (19.266.0) a caixa sai: com a lista de checagem, quem diz se o tópico está estudado é a pergunta "Terminou o tópico?" */
+  lin.hidden = true;
+  bt.dataset.texto = "";
+  return;
   const estudo = regTipo !== "revisado";
-  lin.hidden = !estudo;
   if (!estudo) { bt.dataset.texto = ""; return; }
   /* o texto mora no balão do (?) — espaço é caro nesta janela —, e é montado aqui, a cada repintura */
   const aj = t("ed_reg_exigir_aj");
@@ -3233,7 +3285,8 @@ function regRamosParciais(i, escolha) {
   });
   return out;
 }
-function regExigirLigado() { return !!($("regRamosExigir") && $("regRamosExigir").checked); }
+/* (19.266.0) desligada: a lista de checagem não marca ramo como estudado — a pergunta "Terminou o tópico?" decide o tópico */
+function regExigirLigado() { return false; }
 function regExigirEfeitoPintar(i) {
   const el = $("regExigirEfeito");
   if (!el) return;
@@ -3255,6 +3308,7 @@ function regMaisPintar() {
 
 function regRamosIniciar(i) {
   regRamosSel = new Set(regRamosPadrao(i));
+  regTerminou = null;
   const ex = $("regRamosExigir");
   if (ex) { try { ex.checked = localStorage.getItem("eac_ramo_exigir") === "1"; } catch (e) { ex.checked = false; } }
   regRamosPintar(i, false);
@@ -3329,8 +3383,8 @@ function regTipoTrocar() {
 /* o que está sendo lançado nunca foi estudado? (os ramos marcados, quando há; senão o tópico) */
 function regAlvoNuncaEstudado() {
   if (!regAtual) return false;
-  const rs = (regAtual.ramos || []).filter((r) => regRamosSel && regRamosSel.has(r.id));
-  if (rs.length) return rs.some((r) => !r.feito && !regJaEstudei.has(r.id));
+  /* (19.266.0) tópico com ramos: nunca estudado = tópico não estudado e nenhum ramo visto */
+  if ((regAtual.ramos || []).length) return !regAtual.feito && !regAtual.ramos.some((r) => r.visto);
   return !regAtual.feito;
 }
 
@@ -3361,7 +3415,8 @@ function abrirRegistro(i, opc) {
   /* O TIPO (estudo × revisão) E A FORMA PADRÃO SEGUEM A SITUAÇÃO REAL — do ramo, quando aberto por um ramo. Era só
    * "já foi estudado?": a 2ª sessão no MESMO dia virava revisão, e o diário contava uma revisão que não houve. */
   const rEsc0 = opc && opc.ramo ? (i.ramos || []).find((x) => x.id === opc.ramo) : null;
-  regTipoSugerido = regTipoPadrao(rEsc0 || i, edIntervaloRevisao(0, edNivelDoFator(i.fator)));
+  /* (19.266.0) a revisão é do TÓPICO: o tipo segue o tópico, mesmo aberto por um ramo */
+  regTipoSugerido = regTipoPadrao(rEsc0 && !(i.ramos || []).length ? rEsc0 : i, edIntervaloRevisao(i.nRev || 0, edNivelDoFator(i.fator)));
   regTipo = regTipoSugerido.tipo;
   regJaEstudei = new Set();
   regAdiantar = new Set();
@@ -4198,7 +4253,7 @@ function regEspelhoPintar(i) {
     ck.onchange = () => { if (ck.checked) regEspelhoSel.add(regEspelhoChave(d)); else regEspelhoSel.delete(regEspelhoChave(d)); };
     const tx = document.createElement("span");
     tx.textContent = " " + t("ed_esp_lin", { e: d.editalNome || "—", t: d.disciplina + " › " + d.topico })
-      + (d.estadoAtual ? " · " + t("ed_esp_ja", { s: t("ed_ramo_" + (d.estadoAtual === "revisado" ? "revisado" : "feito")) }) : "");
+      + (d.estadoAtual ? " · " + t("ed_esp_ja", { s: t(d.estadoAtual === "revisado" ? "ed_ramo_revisado" : "ed_topico_estudado") }) : "");
     lin.append(ck, tx);
     cx.append(lin);
   });
@@ -4280,7 +4335,8 @@ function confirmarRegistro(estado) {
   if (item.ramos && item.ramos.length && estado) {
     const eleg = item.ramos.filter(regRamosElegivel);
     const escolha = eleg.filter((r) => regRamosSel.has(r.id)).map((r) => r.id);
-    if (eleg.length && !escolha.length) { try { uiAlert(t("ed_reg_ramos_nenhum")); } catch (e) {} return; }
+    /* (19.266.0) marcar ramo é opcional (a lista é de checagem); a resposta de "Terminou o tópico?" vai junto */
+    item.terminou = estado === "feito" ? (item.feito ? true : regTerminouValor(item)) : undefined;
     /* (v18.55.0) os marcados como "estudados antes, sem registro": passam a constar como estudados (sem tempo), e a revisão
      * desta sessão vale para eles também — o registro grava a marca de revisão por cima. O desfazer devolve a marca de antes
      * (nenhuma), como em qualquer registro. */
@@ -4346,7 +4402,9 @@ function confirmarRegistro(estado) {
     obs: String(($("regObs") || {}).value || "").trim() || null,
   }, linhas.length > 0);
   if (espSel.length) {
-    const ids = (edUltimasMudancasRamos || []).filter((x) => x.id !== "_topo").map((x) => x.id);
+    /* (19.266.0) o tópico ganhou a marca (terminou, ou revisão): o espelho leva a marca do TÓPICO; senão, os ramos vistos */
+    const topSet = (edUltimasMudancasRamos || []).some((x) => x.id === "_topo" && x.set);
+    const ids = topSet ? [] : (edUltimasMudancasRamos || []).filter((x) => x.id !== "_topo").map((x) => x.id);
     try { edEspelharRegistro(item, estado, espSel, ids); } catch (e) { try { reg("ERRO", "espelho falhou", (e && e.message) || ""); } catch (x) {} }
   }
   /* (19.255.0) os tópicos somados: cada um com a sua parte do tempo, o seu tipo e os seus ramos; "Como foi?" e as formas
@@ -4379,6 +4437,13 @@ function confirmarRegistro(estado) {
    * calado: dá a impressão de que sumiu, não de que foi guardado. A saída
    * animada mostra PARA ONDE ele foi. */
   edDespedir(item, estado, linhas);
+  /* (19.266.0) estudou parte e disse que ainda não terminou: o aviso diz que o tempo ficou e o tópico segue na fila */
+  if (item.terminou === false && estado === "feito") {
+    const at = (item.ramos || []).filter((r) => !r.pulado);
+    const v = at.filter((r) => r.visto || (item.ramosEscolhidos || []).indexOf(r.id) >= 0).length;
+    try { toastMsg(t("ed_reg_parcial_ok", { t: item.nome, f: v, n: at.length }), 4500); } catch (e) {}
+    try { reg("EDITAL-PROGRESSO", "estudo parcial do tópico (continua na fila)", item.nome + " · ramos vistos " + v + "/" + at.length); } catch (e) {}
+  }
   if (gid) {
     /* o desfazer de um registro conjunto desfaz o grupo inteiro — e o aviso diz isso */
     edUltimoRegistro.g = gid;
@@ -5101,8 +5166,9 @@ function dscPintarRamos(plano, nome) {
   const sel = $("dscRamosFiltro");
   if (sel) {
     sel.innerHTML = "";
-    [["todos", t("ed_dsc_ramos_f_todos", { n: p.total })], ["pendentes", t("ed_dsc_ramos_f_pend", { n: p.pendentes })],
-      ["revisar", t("ed_dsc_ramos_f_rev", { n: p.vencidos })]].concat(p.pulados ? [["pulados", t("ed_dsc_ramos_f_pul", { n: p.pulados })]] : []).forEach(([v, rot]) => {
+    /* (19.266.0) sem "a revisar": a revisão é do tópico, não de cada ramo */
+    if (dscRamosFiltro === "revisar") dscRamosFiltro = "todos";
+    [["todos", t("ed_dsc_ramos_f_todos", { n: p.total })], ["pendentes", t("ed_dsc_ramos_f_pend", { n: p.pendentes })]].concat(p.pulados ? [["pulados", t("ed_dsc_ramos_f_pul", { n: p.pulados })]] : []).forEach(([v, rot]) => {
       const o = document.createElement("option"); o.value = v; o.textContent = rot; sel.append(o);
     });
     sel.value = dscRamosFiltro;
@@ -5122,7 +5188,8 @@ function dscPintarRamos(plano, nome) {
     lin.className = "dsc-ramo-lin dsc-ramo-" + x.estado + (fraco ? " dsc-ramo-fraco" : "");
     const est = document.createElement("span");
     est.className = "ed-ramo ed-ramo-" + x.estado;
-    est.textContent = t("ed_ramo_" + x.estado);
+    /* (19.266.0) coberto pela marca do tópico não é "visto": diz que veio do tópico */
+    est.textContent = x.estado === "feito" && !x.ramo.visto ? t("ed_ramo_herdado_curto") : t("ed_ramo_" + x.estado);
     const tx = document.createElement("span");
     tx.className = "dsc-ramo-nome";
     tx.textContent = x.topico + " › " + x.ramo.nome;
@@ -5142,7 +5209,8 @@ function dscPintarRamos(plano, nome) {
     const bt = document.createElement("button");
     bt.type = "button";
     bt.className = "btn-min dsc-ramo-btn";
-    bt.textContent = t(x.ramo.feito ? "ed_dsc_ramo_revisar" : "ed_dsc_ramo_estudar");
+    /* (19.266.0) o registro é do tópico (com este ramo marcado); se é estudo ou revisão, o tópico diz */
+    bt.textContent = t("ed_dsc_ramo_estudar");
     bt.title = t("ed_dsc_ramo_btn_tip");
     bt.onclick = () => { $("dlgDisciplina").close(); abrirRegistro(x.item, { ramo: x.ramo.id }); };
     const tr = edTrilhaDoRamoUI(x.item, x.ramo, matPorTopico[x.item.chave] || (matPorTopico[x.item.chave] = edMaterialDosRamos(x.item)));
@@ -6768,6 +6836,9 @@ function edIniciar() {
   };
   /* REVISAR O QUE NUNCA FOI ESTUDADO pergunta antes: marcaria o tópico direto como revisado (✓✓). Só faz sentido
    * para quem estudou fora do app. Sem a pergunta, o caminho comum segue síncrono. */
+  /* (19.266.0) "Terminou o tópico?" */
+  if ($("btnRegTermSim")) $("btnRegTermSim").onclick = () => regTerminouEscolher(true);
+  if ($("btnRegTermNao")) $("btnRegTermNao").onclick = () => regTerminouEscolher(false);
   $("btnRegEstudo").onclick = async () => {
     /* (v18.58.0) sem tempo informado não grava: o planejado não é o estudado */
     if (!regTempoAtual()) {
@@ -7329,7 +7400,7 @@ async function edDarComoEstudadoAqui(o, disciplina, topico, aquiId, confirmar) {
   const inf = vkaInversoInfo(o, disciplina, topico, aquiId);
   if (!inf || !inf.estado || !inf.muda) return [];
   const conf = confirmar || uiConfirm;
-  if (!(await conf(t("vka_inverso_conf", { e: o.editalNome, t: o.topico, s: t("ed_ramo_" + (inf.estado === "revisado" ? "revisado" : "feito")), a: inf.AQUI.nome || "" })))) return [];
+  if (!(await conf(t("vka_inverso_conf", { e: o.editalNome, t: o.topico, s: t(inf.estado === "revisado" ? "ed_ramo_revisado" : "ed_topico_estudado"), a: inf.AQUI.nome || "" })))) return [];
   const hoje = hojeISO();
   const mud = edEspelharMarcas(inf.prog, inf.dest, inf.estado, inf.idsLa, hoje, o.editalId);
   if (!mud.length) return [];
