@@ -1376,7 +1376,7 @@ function edAchadosSelo() {
   if (n) b.setAttribute("data-n", String(n)); else b.removeAttribute("data-n");
 }
 
-const ED_ACH_FIXTXT = { numeracao: "ed_fix_numeracao", marcador: "ed_fix_marcador", unir: "ed_fix_rep", tirar_prompt: "ed_fix_prompt" };
+const ED_ACH_FIXTXT = { numeracao: "ed_fix_numeracao", marcador: "ed_fix_marcador", unir: "ed_fix_rep", tirar_prompt: "ed_fix_prompt", tirar_ramo_topico: "ed_fix_ramo_topico" };
 function edAchadosPintar() {
   const cx = $("edAchCx"), lista = $("edAchLista");
   if (!cx || !lista) return;

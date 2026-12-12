@@ -17,7 +17,7 @@
 const fs = require("fs");
 const path = require("path");
 const vm = require("vm");
-const { rodar } = require("./fumaca.js");
+const { rodar, emDias } = require("./fumaca.js");
 
 function carregarPuro() {
   const ctx = { console, hojeISO: () => "2026-12-05" };
@@ -130,7 +130,7 @@ async function testes() {
       ok(box && !box.hidden && /gc-vazio/.test(html(box)), "G9 edital aberto sem ficha: o guia aparece e diz o que falta");
 
       /* G10 gravar a ficha escreve a linha no texto, depois do cabeçalho, e a tela mostra banca e estilo */
-      api.gcGravarFicha({ banca: "Cebraspe", cargo: "Auditor Fiscal", vagas: "40", inscricoes: "2026-12-09", edital: "https://ex.com/edital.pdf" });
+      api.gcGravarFicha({ banca: "Cebraspe", cargo: "Auditor Fiscal", vagas: "40", inscricoes: emDias(3), edital: "https://ex.com/edital.pdf" });
       const L = api.$("editalTexto").value.split("\n");
       ok(L[0].indexOf("# SEFAZ AL") === 0 && /^# ficha \| banca: Cebraspe/.test(L[1]), "G10 a ficha vai para a 2ª linha do texto: " + JSON.stringify(L.slice(0, 2)));
       ok(e.texto.indexOf("# ficha |") >= 0, "G10a e fica gravada no edital aberto (edSalvar)");

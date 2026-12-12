@@ -402,9 +402,16 @@ function ramPedidoIA(ctx, atuais, opc) {
   } catch (e) {}
   let nq = 0;
   try { nq = typeof qsContarDoTopico === "function" ? qsContarDoTopico(ctx.chave) : 0; } catch (e) {}
+  /* (19.264.0) os outros tópicos da disciplina vão no pedido: a IA não cria ramo que já é tópico (o assunto em dobro) */
+  let outros = [];
+  try {
+    const d = (lerEdital(ed.texto || "").disciplinas || []).find((x) => edRamoId(x.nome) === edRamoId(ctx.disciplina));
+    outros = d ? d.topicos.map((x) => x.nome).filter((n) => edRamoId(n) !== edRamoId(ctx.topico)) : [];
+  } catch (e) { outros = []; }
   return t("ram_prompt_ia", {
     t: ctx.topico, d: ctx.disciplina, c: ed.nome || "—",
     atuais: (atuais || []).length ? atuais.join("; ") : t("ram_prompt_nenhum"),
+    outros: outros.length ? outros.slice(0, 40).join("; ") + (outros.length > 40 ? "…" : "") : t("ram_prompt_nenhum"),
     indice, dados: nq > 0 ? t("ram_prompt_dados", { n: nq }) + "\n" : "",
   });
 }
@@ -683,7 +690,7 @@ function ramMaterialDoTopico(chave, ramos) {
 let ramCtx = null, ramLinhas = [];
 
 const RAM_DICAS = {
-  btnRamLei: "ram_tip_lei", btnRamLeiVer: "ram_tip_lei_ver", btnRamLeiFixar: "ram_tip_lei_fixar", btnRamPesos: "ram_tip_pesos", btnRamIa: "ram_tip_ia", btnRamConferir: "ram_tip_conferir", btnRamMais: "ram_tip_mais", btnRamSalvar: "ram_tip_salvar", btnRamFechar: "ram_tip_fechar",
+  btnRamLei: "ram_tip_lei", btnRamLeiVer: "ram_tip_lei_ver", btnRamLeiFixar: "ram_tip_lei_fixar", btnRamPesos: "ram_tip_pesos", btnRamIa: "ram_tip_ia", btnRamConferir: "ram_tip_conferir", btnRamMais: "ram_tip_mais", btnRamEdital: "ram_tip_edital", btnRamSalvar: "ram_tip_salvar", btnRamFechar: "ram_tip_fechar",
   btnRamCorrigirIA: "ram_corr_btn_tip",
 };
 
@@ -698,11 +705,17 @@ function ramPintar() {
   const cx = $("ramLista");
   cx.innerHTML = "";
   if (!ramLinhas.length) cx.append(ramEl("p", "nota", t("ram_vazio")));
+  /* (19.264.0) quando o texto do tópico enumera as partes, o ramo fora dele leva a etiqueta (sem enumerar, todo ramo é
+   * detalhamento — a nota de origem diz isso uma vez, em vez de etiquetar tudo) */
+  const enumera = !!(ramCtx && ramPartesDoTopico(ramCtx.topico).length);
   ramLinhas.forEach((l, i) => {
     const lin = ramEl("div", "ram-linha");
     const nome = ramEl("input", "ram-nome"); nome.type = "text"; nome.value = l.nome; nome.maxLength = 80;
     nome.placeholder = t("ram_nome_ph"); nome.title = t("ram_tip_nome");
-    nome.oninput = () => { l.nome = nome.value; };
+    const tag = ramEl("span", "ram-fora-tag", t("ram_fora_tag")); tag.title = t("ram_fora_tip");
+    const pintaTag = () => { tag.hidden = !enumera || !String(l.nome || "").trim() || ramNoTextoDoTopico(l.nome, ramCtx.topico, ramCtx.disciplina); };
+    pintaTag();
+    nome.oninput = () => { l.nome = nome.value; pintaTag(); ramEditalPintar(); };
     const peso = ramEl("select", "ram-peso"); peso.title = t("ram_tip_peso");
     [["", t("ram_peso_igual")], ["1", "★ 1"], ["2", "★ 2"], ["3", "★ 3"], ["4", "★ 4"], ["5", "★ 5"]].forEach(([v, rot]) => {
       const o = document.createElement("option"); o.value = v; o.textContent = rot; peso.append(o);
@@ -718,9 +731,10 @@ function ramPintar() {
     desce.onclick = () => { ramMover(i, 1); };
     const fora = ramEl("button", "btn-min btn-min-perigo", "✕"); fora.type = "button"; fora.title = t("ram_tip_apagar");
     fora.onclick = () => { ramLinhas.splice(i, 1); ramPintar(); flashBotao($("btnRamMais")); };
-    lin.append(nome, peso, nota, sobe, desce, fora);
+    lin.append(nome, peso, nota, sobe, desce, fora, tag);
     cx.append(lin);
   });
+  try { ramEditalPintar(); } catch (e) {}
   ramAvisoApagar();
   ramPesosPintar();
   ramIaSemaforo();
@@ -786,14 +800,241 @@ function ramProblemas(texto, disciplina, topico, nomesAtuais) {
   if (d) d.topicos.forEach((tp) => {
     if (edRamoId(tp.nome) === edRamoId(topico)) return;
     atuais.forEach((a) => {
-      if (ramSemelhanca(a, tp.nome, true, ign) >= 0.8) por({ tipo: "nome_de_topico", ramo: a, topico: tp.nome });
+      if (ramSemelhanca(a, tp.nome, true, ign) >= 0.8 || ramEhTopico(a, tp.nome, true, ign)) por({ tipo: "nome_de_topico", ramo: a, topico: tp.nome });
       (tp.ramos || []).forEach((rm) => { if (ramSemelhanca(a, rm.nome, false, ign) >= RAM_PARECIDO) por({ tipo: "outro_topico", ramo: a, topico: tp.nome, outro: rm.nome }); });
     });
+  });
+  /* (19.264.0) e os tópicos das OUTRAS disciplinas (só nome com 2+ radicais: "Conceitos" cai em qualquer matéria) */
+  (r.disciplinas || []).forEach((od) => {
+    if (d && od === d) return;
+    (od.topicos || []).forEach((tp) => atuais.forEach((a) => {
+      if (ramEhTopico(a, tp.nome, false, null)) por({ tipo: "nome_de_topico_outra", ramo: a, topico: tp.nome, disciplina: od.nome });
+    }));
   });
   return out;
 }
 function ramProblemaTexto(p) {
-  return t("ram_prob_" + p.tipo, { r: p.ramo, o: p.outro || "", t: p.topico || "", n: p.n || 2 });
+  return t("ram_prob_" + p.tipo, { r: p.ramo, o: p.outro || "", t: p.topico || "", n: p.n || 2, d: p.disciplina || "" });
+}
+
+/* =====================================================================
+ * (19.264.0) RAMOS FIÉIS AO EDITAL
+ *
+ * O caso real (12/12): ramos criados pela IA fugiam do edital, e alguns eram OUTROS tópicos do próprio edital — o mesmo
+ * assunto contado duas vezes. Três defesas, todas sem IA:
+ *  · a lista pode nascer do TEXTO do tópico: o edital costuma enumerar as partes ("Modelo relacional e álgebra relacional,
+ *    Linguagem SQL - DDL e DML, Modelagem entidade-relacionamento (DER/MER)") — cada parte vira um ramo com as palavras
+ *    do edital (com dois-pontos, "Licitações: modalidades, fases", cada parte leva o começo: "Licitações: fases");
+ *  · ramo que é outro tópico do edital (de QUALQUER disciplina) não entra pela conferência; a revisão do plano aponta os
+ *    que já estão no texto e tira a linha "++" (os que têm estudo marcado ficam, e o aviso diz onde);
+ *  · quando o tópico enumera as partes, o ramo que não cita NADA do texto dele leva a etiqueta "fora do texto do edital".
+ * ===================================================================== */
+const RAM_EDITAL_MAX = 12;
+/* os radicais sem os números ("9.784/1999" não diz de que assunto se trata) e COM as siglas ("IBS", "SQL", "DER" — curtas
+ * demais para o radical comum, mas são elas que distinguem "Base de cálculo do IBS" de "Base de cálculo") */
+function ramRadicaisSemNumero(s) {
+  const r = ramRadicais(s);
+  r.forEach((w) => { if (/^\d+$/.test(w)) r.delete(w); });
+  (String(s || "").match(/\b[A-Z]{2,6}\b/g) || []).forEach((sg) => { if (!/^[IVXLC]+$/.test(sg)) r.add(sg.toLowerCase()); });
+  return r;
+}
+/* "Modelo relacional e álgebra relacional" → 2 partes; "Direitos e garantias" → 1 (cada lado precisa de 2+ radicais) */
+function ramDividirNoE(p) {
+  const pedacos = p.split(/\s+e\s+/i);
+  if (pedacos.length < 2) return [p];
+  const out = [];
+  let cur = pedacos[0];
+  for (let k = 1; k < pedacos.length; k++) {
+    const resto = pedacos.slice(k).join(" e ");
+    if (ramRadicaisSemNumero(cur).size >= 2 && ramRadicaisSemNumero(pedacos[k]).size >= 2 && ramRadicaisSemNumero(resto).size >= 2) {
+      out.push(cur); cur = pedacos[k];
+    } else cur += " e " + pedacos[k];
+  }
+  out.push(cur);
+  return out;
+}
+/* As partes que o próprio texto do tópico enumera (vírgula, ponto e vírgula, " e " entre dois assuntos), com as palavras
+ * do edital. Parêntese não é cortado; pedaço sem assunto ("6º e 7º", "de 21 de junho de 1993") volta para o vizinho;
+ * com dois-pontos ("Licitações: modalidades, fases"), cada parte leva o começo junto. Menos de 2 partes = [] (o
+ * tópico não se divide pelo texto). */
+function ramPartesDoTopico(nome) {
+  let s = String(nome || "").replace(/\s+/g, " ").trim();
+  if (!s) return [];
+  let cab = "";
+  const dp = s.search(/:(?!\d)/);
+  if (dp > 0 && dp < s.length - 1) { cab = s.slice(0, dp).trim(); s = s.slice(dp + 1).trim(); }
+  const pedacos = [];
+  let prof = 0, cur = "";
+  for (const ch of s) {
+    if (ch === "(" || ch === "[") prof++;
+    else if ((ch === ")" || ch === "]") && prof > 0) prof--;
+    if (prof === 0 && (ch === "," || ch === ";")) { pedacos.push(cur); cur = ""; continue; }
+    cur += ch;
+  }
+  pedacos.push(cur);
+  /* pedaço sem assunto: junta ao anterior; o 1º sem assunto ("Arts. 5º") espera e vai na frente do seguinte */
+  const juntos = [];
+  let espera = "";
+  pedacos.forEach((p) => {
+    const x = p.trim();
+    if (!x) return;
+    const semAssunto = !ramRadicaisSemNumero(x).size || /^de\s+\d/i.test(x);
+    if (semAssunto && juntos.length) juntos[juntos.length - 1] += ", " + x;
+    else if (semAssunto) espera += (espera ? ", " : "") + x;
+    else { juntos.push(espera ? espera + ", " + x : x); espera = ""; }
+  });
+  if (espera) { if (juntos.length) juntos[juntos.length - 1] += ", " + espera; else juntos.push(espera); }
+  const partes = [];
+  const vistos = new Set();
+  juntos.forEach((p) => ramDividirNoE(p).forEach((x) => {
+    let y = x.trim().replace(/^(e|ou)\s+/i, "").replace(/[\s.;:,]+$/, "").trim();
+    if (!y) return;
+    if (cab) y = cab + ": " + y;
+    y = y.charAt(0).toUpperCase() + y.slice(1);
+    const id = edRamoId(y);
+    if (!id || vistos.has(id)) return;
+    vistos.add(id);
+    partes.push(y);
+  }));
+  return partes.length >= 2 ? partes.slice(0, RAM_EDITAL_MAX) : [];
+}
+/* o ramo toca o texto do tópico? Basta UMA palavra de assunto em comum: "Fato gerador – hipótese de incidência" detalha a
+ * parte "Fato gerador" e está dentro; "Moratória", num tópico que só fala de "suspensão, extinção e exclusão", não cita
+ * nada do edital — é detalhamento de fora (útil ou não: a pessoa confere). As palavras do nome da DISCIPLINA não contam
+ * ("tributária" está em todo ramo de Direito Tributário). */
+function ramNoTextoDoTopico(ramo, topico, disciplina) {
+  const r = cqNormal(ramo), tp = cqNormal(topico);
+  if (!r) return true;
+  if (tp.indexOf(r) >= 0) return true;
+  const ign = disciplina ? ramRadicais(disciplina) : new Set();
+  const A = ramRadicaisSemNumero(ramo), B = ramRadicaisSemNumero(topico);
+  let toca = false;
+  A.forEach((w) => { if (B.has(w) && !ign.has(w)) toca = true; });
+  return toca;
+}
+/* O ramo É outro tópico? A regra prefere deixar passar a acusar à toa (o que ela acusa é barrado e tirado do plano):
+ *  · o mesmo nome (em outra disciplina, só com 2+ radicais: "Conceitos" cai em qualquer matéria);
+ *  · fora isso, os dois precisam de 2+ radicais ("Bem de família" ≠ "Direito de família") e:
+ *    - os radicais quase iguais (Jaccard ≥ 0,8): "LIVRO II — Do imposto seletivo" = "Imposto seletivo";
+ *    - só na MESMA disciplina, as contenções: o TÓPICO todo dentro do ramo, com no máximo 1 radical a mais ("Imposto
+ *      seletivo (IS)" = "Imposto seletivo"); ou o ramo todo dentro do tópico, que tem no máximo 2 radicais a mais
+ *      ("Extinção do crédito tributário" ⊂ "Suspensão, extinção e exclusão do crédito tributário"). Entre disciplinas
+ *      elas acusavam à toa ("Contratos administrativos" ⊂ "…atos CONTRA a ADMINIStração…"; "Conceitos fundamentais e
+ *      princípios" ⊃ "Princípios fundamentais").
+ * Na mesma disciplina os radicais do nome dela não contam (estão em tudo). A0, B0: radicais já calculados (opcional). */
+function ramEhTopico(ramo, topico, mesmaDisc, ign, A0, B0) {
+  if (edRamoId(ramo) === edRamoId(topico)) return mesmaDisc || ramRadicaisSemNumero(ramo).size >= 2;
+  const tira = (S) => { const o = new Set(S); if (mesmaDisc && ign) ign.forEach((w) => o.delete(w)); return o; };
+  const A = tira(A0 || ramRadicaisSemNumero(ramo)), B = tira(B0 || ramRadicaisSemNumero(topico));
+  if (A.size < 2 || B.size < 2) return false;
+  let c = 0;
+  A.forEach((w) => { if (B.has(w)) c++; });
+  if (c / (A.size + B.size - c) >= 0.8) return true;
+  if (!mesmaDisc) return false;
+  return (c === B.size && A.size - c <= 1) || (c === A.size && B.size - c <= 2);
+}
+/* o primeiro tópico do edital (fora o próprio) que o ramo repete: { topico, disciplina, mesma } ou null */
+function ramTopicoQueORamoRepete(lido, disciplina, topico, nomeRamo) {
+  const ds = (lido && lido.disciplinas) || [];
+  const A = ramRadicaisSemNumero(nomeRamo);
+  for (const d of ds) {
+    const mesma = edRamoId(d.nome) === edRamoId(disciplina);
+    const ign = mesma ? ramRadicais(d.nome) : null;
+    for (const tp of d.topicos || []) {
+      if (mesma && edRamoId(tp.nome) === edRamoId(topico)) continue;
+      /* o próprio tópico do ramo já é aquele (o assunto em duas disciplinas): o ramo é parte dele, não cópia */
+      if (ramEhTopico(topico, tp.nome, mesma, ign)) continue;
+      if (ramEhTopico(nomeRamo, tp.nome, mesma, ign, A, null)) return { topico: tp.nome, disciplina: d.nome, mesma };
+    }
+  }
+  return null;
+}
+/* todos os ramos do edital que repetem outro tópico: [{ ramo, linha, topicoDoRamo, disciplinaDoRamo, topico, disciplina,
+ * estudado }]. estudado: o ramo tem marca própria no progresso (chave "disciplina›tópico›#id"). */
+function ramRamosQueSaoTopicos(lido, progresso) {
+  const ds = (lido && lido.disciplinas) || [];
+  const tops = [];
+  ds.forEach((d) => (d.topicos || []).forEach((tp) => tops.push({ d, tp, B: ramRadicaisSemNumero(tp.nome) })));
+  const out = [];
+  ds.forEach((d) => {
+    const ign = ramRadicais(d.nome);
+    (d.topicos || []).forEach((tp) => (tp.ramos || []).forEach((rm) => {
+      const A = ramRadicaisSemNumero(rm.nome);
+      const achou = tops.find((o) => o.tp !== tp && !ramEhTopico(tp.nome, o.tp.nome, o.d === d, ign) && ramEhTopico(rm.nome, o.tp.nome, o.d === d, ign, A, o.B));
+      if (!achou) return;
+      const chave = (d.nome + "›" + tp.nome).toLowerCase() + "›#" + rm.id;
+      out.push({ ramo: rm.nome, id: rm.id, linha: rm.linha, topicoDoRamo: tp.nome, disciplinaDoRamo: d.nome,
+        topico: achou.tp.nome, disciplina: achou.d.nome, estudado: !!(progresso && progresso[chave]) });
+    }));
+  });
+  return out;
+}
+/* tira do texto as linhas "++" dos ramos que repetem outro tópico — só os SEM estudo marcado (o estudo não se perde) */
+function edTirarRamosTopico(raw, progresso) {
+  const texto = String(raw || "");
+  const prog = progresso !== undefined ? progresso : (typeof edProgresso !== "undefined" ? edProgresso : null);
+  let lido = null;
+  try { lido = lerEdital(texto); } catch (e) { return texto; }
+  const linhas = new Set(ramRamosQueSaoTopicos(lido, prog).filter((x) => !x.estudado && x.linha).map((x) => x.linha));
+  if (!linhas.size) return texto;
+  return texto.split("\n").filter((l, i) => !linhas.has(i + 1)).join("\n");
+}
+/* separa a lista que chega (da IA, da lei) em: fica / barrado (é outro tópico do edital) */
+function ramFiltrarOutrosTopicos(ctx, nomes) {
+  const ed = (typeof editais !== "undefined" ? editais : []).find((e) => ctx && e.id === ctx.editalId);
+  let lido = null;
+  try { lido = ed ? lerEdital(ed.texto || "") : null; } catch (e) { lido = null; }
+  const fica = [], barrados = [];
+  (nomes || []).forEach((x) => {
+    const nome = typeof x === "string" ? x : x.nome;
+    const rep = lido ? ramTopicoQueORamoRepete(lido, ctx.disciplina, ctx.topico, nome) : null;
+    if (rep) barrados.push({ nome, topico: rep.topico, disciplina: rep.disciplina, mesma: rep.mesma, item: x });
+    else fica.push(x);
+  });
+  return { fica, barrados };
+}
+function ramBarradosTexto(barrados) {
+  if (!barrados.length) return "";
+  const um = (b) => t(b.mesma ? "ram_barrado_um" : "ram_barrado_um_outra", { r: b.nome, t: b.topico, d: b.disciplina });
+  return t("ram_barrados", { n: barrados.length, l: barrados.slice(0, 4).map(um).join("; ") + (barrados.length > 4 ? "…" : "") });
+}
+/* o botão "Tirar do texto do edital": acrescenta as partes que ainda não estão na lista (nem algo parecido) */
+function ramProporDoEdital() {
+  if (!ramCtx) return null;
+  const partes = ramPartesDoTopico(ramCtx.topico);
+  if (!partes.length) { $("ramMsg").textContent = t("ram_edital_nada"); return { partes, novos: 0 }; }
+  const f = ramFiltrarOutrosTopicos(ramCtx, partes);
+  let novos = 0;
+  f.fica.forEach((p) => {
+    if (ramLinhas.some((l) => edRamoId(l.nome) === edRamoId(p) || ramSemelhanca(l.nome, p) >= RAM_PARECIDO)) return;
+    ramLinhas.push({ nome: p, peso: "", nota: "" }); novos++;
+  });
+  ramPintar();
+  const msg = t("ram_edital_ok", { n: novos, d: partes.length }) + (f.barrados.length ? " " + ramBarradosTexto(f.barrados) : "");
+  $("ramMsg").textContent = msg;
+  if (novos) toastMsg(t("ram_edital_toast", { n: novos }), 3000);
+  reg("RAMOS", "do texto do edital: " + novos + " novo(s) de " + partes.length + " parte(s)" + (f.barrados.length ? " · " + f.barrados.length + " barrado(s) (outro tópico)" : "") + " · " + ramCtx.topico);
+  return { partes, novos, barrados: f.barrados };
+}
+/* o botão e a nota de origem do editor: quantas partes o texto enumera; e, quando enumera, quantos ramos estão fora dele */
+function ramEditalPintar() {
+  if (!ramCtx) return;
+  const partes = ramPartesDoTopico(ramCtx.topico);
+  const b = $("btnRamEdital");
+  if (b) {
+    b.disabled = !partes.length;
+    b.textContent = partes.length ? t("ram_edital", { n: partes.length }) : t("ram_edital_sem");
+    b.title = t(partes.length ? "ram_tip_edital" : "ram_tip_edital_sem");
+  }
+  const nota = $("ramOrigem");
+  if (!nota) return;
+  const nomes = ramLinhas.map((l) => String(l.nome || "").trim()).filter(Boolean);
+  if (!nomes.length) { nota.hidden = true; nota.textContent = ""; return; }
+  nota.hidden = false;
+  if (!partes.length) { nota.className = "nota ram-origem"; nota.textContent = t("ram_origem_detalhe"); return; }
+  const fora = nomes.filter((n) => !ramNoTextoDoTopico(n, ramCtx.topico, ramCtx.disciplina)).length;
+  nota.className = "nota ram-origem" + (fora ? " fora" : " dentro");
+  nota.textContent = fora ? t("ram_origem_fora", { n: nomes.length, f: fora }) : t("ram_origem_dentro", { n: nomes.length });
 }
 /* o quadro dos problemas no editor (repintado a cada mudança da lista) */
 function ramProblemasPintar() {
@@ -979,7 +1220,7 @@ function ramLeiPintar() {
     pr.className = "ram-precisa " + (tem ? "ok" : "falta");
   }
   ramIaComLeiPintar();
-  dicasDosBotoes(Object.assign({}, RAM_DICAS, { btnRamLei: tem ? "ram_tip_lei" : "ram_tip_lei_sem" }));
+  dicasDosBotoes(Object.assign({}, RAM_DICAS, { btnRamLei: tem ? "ram_tip_lei" : "ram_tip_lei_sem", btnRamEdital: ramPartesDoTopico(ramCtx.topico).length ? "ram_tip_edital" : "ram_tip_edital_sem" }));
   const prev = $("ramLeiPrev");
   if (prev && !prev.hidden) ramLeiPintarPrevia();
 }
@@ -1044,12 +1285,15 @@ function ramProporDaLei() {
   if (!s.ramos.length) { $("ramMsg").textContent = t("ram_lei_nada"); return s; }
   const tem = new Set(ramLinhas.map((l) => edRamoId(l.nome)));
   let novos = 0;
-  s.ramos.forEach((r) => {
+  /* (19.264.0) título da lei que é outro tópico do edital não vira ramo */
+  const fl = ramFiltrarOutrosTopicos(ramCtx, s.ramos);
+  s.barrados = fl.barrados;
+  fl.fica.forEach((r) => {
     if (tem.has(edRamoId(r.nome))) return;
     ramLinhas.push({ nome: r.nome, peso: r.peso, nota: r.nota }); tem.add(edRamoId(r.nome)); novos++;
   });
   ramPintar();
-  $("ramMsg").textContent = t("ram_lei_ok", { n: novos, d: s.ramos.length }) + (s.cortou ? " " + t("ram_lei_cortou", { c: s.cortou }) : "");
+  $("ramMsg").textContent = t("ram_lei_ok", { n: novos, d: s.ramos.length }) + (s.cortou ? " " + t("ram_lei_cortou", { c: s.cortou }) : "") + (fl.barrados.length ? " " + ramBarradosTexto(fl.barrados) : "");
   s.novos = novos;
   return s;
 }
@@ -1103,6 +1347,8 @@ async function ramPedirIA() {
  * — quando ramos ATUAIS ficariam de fora da lista nova. Lista igual (nada novo) ou só com acréscimos: segue sem pergunta. */
 function ramCompararLista(texto) {
   const r = ramLerRespostaIA(texto);
+  /* (19.264.0) o que é outro tópico do edital não vai entrar: não conta como "novo" na pergunta */
+  if (ramCtx && r.ramos.length) r.ramos = ramFiltrarOutrosTopicos(ramCtx, r.ramos).fica;
   const atuais = ramLinhas.filter((l) => String(l.nome || "").trim());
   if (r.ehPedido || !r.ramos.length || !atuais.length) return { perguntar: false, r, atuais: atuais.length, novos: r.ramos.length, saem: 0 };
   const idsNovos = new Set(r.ramos.map((x) => edRamoId(x.nome)));
@@ -1133,6 +1379,15 @@ function ramConferirIA(modo) {
   const r = ramLerRespostaIA($("ramColar").value);
   if (r.ehPedido) { $("ramMsg").textContent = t("ram_ia_eh_pedido"); return r; }
   if (!r.ramos.length) { $("ramMsg").textContent = t("ram_ia_nada"); return r; }
+  /* (19.264.0) o ramo que é OUTRO tópico do edital não entra: o assunto seria estudado (e contado) duas vezes */
+  const filtro = ramFiltrarOutrosTopicos(ramCtx, r.ramos);
+  r.barrados = filtro.barrados;
+  if (filtro.barrados.length) {
+    r.ramos = filtro.fica;
+    reg("RAMOS", "conferência: " + filtro.barrados.length + " ramo(s) barrado(s) por serem outro tópico do edital · " + filtro.barrados.map((b) => b.nome + " = " + b.topico).join("; "));
+    if (!r.ramos.length) { $("ramMsg").textContent = ramBarradosTexto(filtro.barrados); return r; }
+  }
+  const barr = filtro.barrados.length ? " " + ramBarradosTexto(filtro.barrados) : "";
   /* SUBSTITUIR: fica só a lista nova; o ramo de mesmo nome leva o que era dele (id de origem, peso e nota se a lista não
    * trouxer); os que saem são apagados ao salvar — o editor avisa, e o salvar tem desfazer */
   if (modo === "substituir") {
@@ -1145,7 +1400,7 @@ function ramConferirIA(modo) {
       return lin;
     });
     ramPintar();
-    $("ramMsg").textContent = t("ram_lista_substituida", { n: ramLinhas.length, s: saem });
+    $("ramMsg").textContent = t("ram_lista_substituida", { n: ramLinhas.length, s: saem }) + barr;
     r.novos = r.ramos.length; r.jaExistiam = 0; r.substituiu = saem;
     return r;
   }
@@ -1157,7 +1412,7 @@ function ramConferirIA(modo) {
   });
   ramPintar();
   const avisos = r.avisos.filter((a) => /peso|ramo_repetido|ramo_sem_nome/.test(a)).length;
-  $("ramMsg").textContent = t("ram_ia_ok", { n: novos, j: ja, i: r.ignoradas, a: avisos }) + (r.cortou ? " " + t("ram_lei_cortou", { c: r.cortou }) : "");
+  $("ramMsg").textContent = t("ram_ia_ok", { n: novos, j: ja, i: r.ignoradas, a: avisos }) + (r.cortou ? " " + t("ram_lei_cortou", { c: r.cortou }) : "") + barr;
   r.novos = novos; r.jaExistiam = ja;
   return r;
 }
@@ -1169,11 +1424,15 @@ function ramIaEstado(texto, linhas) {
   if (r.ehPedido) return { est: "erro", msg: t("ram_ia_eh_pedido"), novos: 0 };
   if (!r.ramos.length) return { est: "atencao", msg: t("ram_ia_nada"), novos: 0 };
   const tem = new Set((linhas || []).map((l) => edRamoId(l.nome)));
+  /* (19.264.0) os que são outro tópico do edital não vão entrar: o semáforo já diz quantos */
+  const barr = ramCtx ? ramFiltrarOutrosTopicos(ramCtx, r.ramos).barrados : [];
+  const idsBarr = new Set(barr.map((b) => edRamoId(b.nome)));
+  const notaBarr = barr.length ? " " + t("ram_ia_sem_barrados", { b: barr.length }) : "";
   let novos = 0;
-  r.ramos.forEach((x) => { const id = edRamoId(x.nome); if (!tem.has(id)) { novos++; tem.add(id); } });
-  if (!novos) return { est: "atencao", msg: t("ram_ia_sem_nada_novo", { r: r.ramos.length }), novos: 0 };
-  return { est: "ok", novos,
-    msg: t("ram_ia_sem_ok", { r: r.ramos.length, n: novos, j: r.ramos.length - novos }) + (r.ignoradas ? " " + t("ram_ia_sem_ignoradas", { i: r.ignoradas }) : "") };
+  r.ramos.forEach((x) => { const id = edRamoId(x.nome); if (!tem.has(id) && !idsBarr.has(id)) { novos++; tem.add(id); } });
+  if (!novos) return { est: "atencao", msg: t("ram_ia_sem_nada_novo", { r: r.ramos.length }) + notaBarr, novos: 0 };
+  return { est: barr.length ? "atencao" : "ok", novos,
+    msg: t("ram_ia_sem_ok", { r: r.ramos.length, n: novos, j: r.ramos.length - novos - barr.length }) + notaBarr + (r.ignoradas ? " " + t("ram_ia_sem_ignoradas", { i: r.ignoradas }) : "") };
 }
 function ramIaSemaforo() {
   const sem = $("ramIaSem");
@@ -1217,6 +1476,7 @@ function ramSalvar() {
 if (typeof document !== "undefined" && $("btnRamSalvar")) {
   $("btnRamMais").onclick = ramAdicionar;
   $("btnRamLei").onclick = ramProporDaLei;
+  if ($("btnRamEdital")) $("btnRamEdital").onclick = ramProporDoEdital;
   if ($("ramLeiSel")) {
     $("ramLeiSel").onchange = () => ramLeiTrocar($("ramLeiSel").value);
     $("btnRamLeiVer").onclick = ramLeiVer;

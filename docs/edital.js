@@ -3214,12 +3214,14 @@ function diagnosticoPlano(r, plano) {
  * Puro: não grava nada, não traduz (itens novos trazem chave+params; os do diagnóstico já vêm com a frase).
  * ===================================================================== */
 const ED_ACHADO_QUEM = {
-  texto_e_o_prompt: "app", disciplina_repetida: "app", numeracao: "app", marcador: "app",
+  texto_e_o_prompt: "app", disciplina_repetida: "app", numeracao: "app", marcador: "app", ramo_e_topico: "app",
   pesos_iguais: "ia", sem_peso: "ia", sem_motivo: "ia", motivo_generico: "ia", colisao: "ia",
 };
-const ED_ACHADO_FIX = { texto_e_o_prompt: "tirar_prompt", disciplina_repetida: "unir", numeracao: "numeracao", marcador: "marcador" };
+const ED_ACHADO_FIX = { texto_e_o_prompt: "tirar_prompt", disciplina_repetida: "unir", numeracao: "numeracao", marcador: "marcador", ramo_e_topico: "tirar_ramo_topico" };
 const ED_FIXES = {
   numeracao: tirarNumeracaoEdital, marcador: normalizarMarcadores, unir: edUnirRepetidas, tirar_prompt: edTirarPrompt,
+  /* (19.264.0) ramo que repete outro tópico do edital (a função mora em ramos.js) */
+  tirar_ramo_topico: function edTirarRamosQueSaoTopicos(raw) { return typeof edTirarRamosTopico === "function" ? edTirarRamosTopico(raw) : raw; },
 };
 function edFixDe(id) { return ED_FIXES[id] || null; }
 
@@ -3242,6 +3244,17 @@ function edAchadosDeRevisao(raw, r, plano) {
     { params: { n: ign.length }, linha: ign[0].linha || null }));
   if (texto && temNumeracaoEdital(texto)) extra.push(marca({ id: "numeracao", grave: false, msg: null, chave: "ed_crit_numeracao" }));
   if (texto && temMarcadorTorto(texto)) extra.push(marca({ id: "marcador", grave: false, msg: null, chave: "ed_crit_marcador" }));
+  /* (19.264.0) ramo que repete OUTRO tópico do edital (o assunto estudado e contado duas vezes): o app tira a linha "++";
+   * o ramo com estudo marcado não é tirado sozinho — o aviso diz onde está, para a pessoa decidir no editor de ramos */
+  if (typeof ramRamosQueSaoTopicos === "function") {
+    let rt = [];
+    try { rt = ramRamosQueSaoTopicos(lido, typeof edProgresso !== "undefined" ? edProgresso : null); } catch (e) { rt = []; }
+    const sem = rt.filter((x) => !x.estudado), com = rt.filter((x) => x.estudado);
+    if (sem.length) extra.push(marca({ id: "ramo_e_topico", grave: false, msg: null, chave: "ed_crit_ramo_topico" },
+      { params: { n: sem.length, r: sem[0].ramo, t: sem[0].topico }, linha: sem[0].linha || null }));
+    if (com.length) extra.push(marca({ id: "ramo_e_topico_estudado", grave: false, msg: null, chave: "ed_crit_ramo_topico_est" },
+      { params: { n: com.length, r: com[0].ramo, t: com[0].topico, o: com[0].topicoDoRamo }, linha: com[0].linha || null }));
+  }
   const ordem = { app: 0, voce: 1, ia: 2 };
   return extra.concat(base).map((a, i) => ({ a, i }))
     .sort((x, y) => (Number(y.a.grave) - Number(x.a.grave)) || (ordem[x.a.quem] - ordem[y.a.quem]) || (x.i - y.i))

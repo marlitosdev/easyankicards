@@ -47,8 +47,9 @@ async function testes() {
       "C1b o ramo repetido no tópico aparece UMA vez como 'em outro tópico' (sem duplicar o aviso)");
     ok(!fora.some((p) => p.topico === "Receita pública"), "C1c ramo de OUTRA disciplina não conta (só os vizinhos da mesma disciplina)");
     ok(!ps.some((p) => p.ramo === "Constituição do crédito tributário" || p.ramo === "Garantias e privilégios do crédito"), "C1d ramos sãos não geram aviso: " + JSON.stringify(ps.map((p) => p.ramo)));
-    ok(!ps.some((p) => p.tipo === "nome_de_topico"),
-      "C1o ramo que CONTÉM o nome de um tópico vizinho ('Extinção do crédito tributário' ⊂ 'Suspensão, extinção e exclusão do crédito tributário') não é 'nome de tópico': " + JSON.stringify(ps.filter((p) => p.tipo === "nome_de_topico")));
+    /* (19.264.0) decisão nova: o ramo todo DENTRO do nome de um tópico vizinho É aquele assunto — estudado em dobro */
+    ok(ps.filter((p) => p.tipo === "nome_de_topico").map((p) => p.ramo).sort().join("|") === "Exclusão do crédito tributário|Extinção do crédito tributário",
+      "C1o ramo todo dentro do nome de um tópico vizinho ('Extinção do crédito tributário' ⊂ 'Suspensão, extinção e exclusão do crédito tributário') é 'nome de tópico': " + JSON.stringify(ps.filter((p) => p.tipo === "nome_de_topico")));
     const ED2 = ED.replace("++ Decadência e prescrição :: 5" + NL + "+ Lançamento", "++ Decadência e prescrição :: 5" + NL + "++ Decadência e prescrição :: 1" + NL + "+ Lançamento");
     const rc = a.ramProblemas(ED2, "Tributário", "Crédito tributário").find((p) => p.tipo === "repetido_texto");
     const rs = a.ramProblemas(ED2, "Tributário", "Suspensão, extinção e exclusão do crédito tributário").find((p) => p.tipo === "repetido_texto");
