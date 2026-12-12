@@ -832,6 +832,7 @@ function edEstadoDosRamos(i, marcaDe, hoje) {
     /* PULADO: a pessoa decidiu não estudar este ramo (não cai, já domina). Não é estudo — não gera crédito — mas sai da
      * lista do que falta, do tempo reservado e da conta de conclusão do tópico. */
     r.pulado = r.estado === "pulado";
+    r.dominio = (m && m.e === "feito" && m.dom) || null;
     r.nRev = edNRevDaMarca(m);
     r.venceu = r.feito && edRevisaoVenceu(r.estado, r.dias, r.nRev, edNivelDoFator(i.fator));
   });
@@ -844,6 +845,9 @@ function edEstadoDosRamos(i, marcaDe, hoje) {
   i.feito = ativos.length > 0 && ativos.every((r) => r.feito);
   i.revisado = ativos.length > 0 && ativos.every((r) => r.revisado);
   i.parcial = i.ramosFeitos > 0 && !i.feito;
+  /* (19.265.0) o domínio declarado é do TÓPICO (os ramos sem marca própria o herdam) */
+  i.dominio = (top && top.e === "feito" && top.dom) || null;
+  i.marcaTopico = top || null;
   i.estado = i.revisado ? "revisado" : (i.feito ? "feito" : null);
   /* a data que conta para a revisão: a do ramo estudado há MAIS tempo e ainda não revisado; sem data = vencido */
   const naoRev = i.ramos.filter((r) => r.feito && !r.revisado);
@@ -1503,6 +1507,8 @@ function montarPlanoBase(r, opcoes) {
     i.dias = m && m.d ? Math.floor((Date.now() - new Date(m.d + "T00:00:00")) / 86400000) : null;
     i.feito = i.estado === "feito" || i.estado === "revisado";
     i.revisado = i.estado === "revisado";
+    i.dominio = (m && m.e === "feito" && m.dom) || null;
+    i.marcaTopico = m || null;
     i.nRev = edNRevDaMarca(m);
     i.venceu = i.feito && edRevisaoVenceu(i.estado, i.dias, i.nRev, edNivelDoFator(i.fator));
   });
@@ -2280,12 +2286,77 @@ function edIntervaloRevisao(nRev, nivel) {
   return REV_PASSOS[Math.max(0, Math.min(REV_PASSOS.length - 1, k))];
 }
 function edRevisaoVenceu(estado, dias, nRev, nivel) {
-  if (estado === "feito") return dias === null || dias === undefined || dias >= edIntervaloRevisao(0, nivel);
+  /* (19.265.0) "feito" tem nRev 0 — menos o DOMÍNIO DECLARADO, que nasce com o espaçamento de quem já revisou (ED_DOM_NREV) */
+  if (estado === "feito") return dias === null || dias === undefined || dias >= edIntervaloRevisao(nRev || 0, nivel);
   if (estado === "revisado") return dias !== null && dias !== undefined && dias >= edIntervaloRevisao(nRev || 1, nivel);
   return false;
 }
-/* quantas revisões uma marca já tem: "revisado" sem n = 1 (o formato de antes desta versão) */
-function edNRevDaMarca(m) { return m && m.e === "revisado" ? Math.max(1, Number(m.n) || 1) : 0; }
+/* quantas revisões uma marca já tem: "revisado" sem n = 1 (o formato de antes desta versão). O domínio declarado vale
+ * ED_DOM_NREV: a primeira revisão dele vem em 60 dias (30 se o tópico é difícil), não em 3. */
+function edNRevDaMarca(m) {
+  if (m && m.e === "feito" && m.dom) return ED_DOM_NREV;
+  return m && m.e === "revisado" ? Math.max(1, Number(m.n) || 1) : 0;
+}
+
+/* =====================================================================
+ * (19.265.0) DOMÍNIO DECLARADO — "já sei este tópico", com o motivo
+ *
+ * Quem já tem base não precisa reestudar o que domina: declara, diz POR QUÊ, e o tópico sai da fila de estudo como
+ * coberto. Mas a autoavaliação é o ponto mais frágil de um método de estudo — a familiaridade engana — e o app existe
+ * para orientar com honestidade. Por isso:
+ *  · a marca é { e: "feito", d, dom: "previo" | "acertos" }: conta como estudado em todo o app, e nasce com o espaçamento
+ *    de quem já revisou (ED_DOM_NREV): volta para revisão em 60 dias, não some para sempre;
+ *  · o motivo "meus acertos recentes" só vale com BASE: amostra mínima e acerto no corte "seguro" do Domínio;
+ *  · se os acertos CAEM depois da declaração (amostra mínima, abaixo do corte de risco), o app avisa e oferece reabrir —
+ *    quem decide continua sendo a pessoa ("manter" cala o aviso até virem questões novas).
+ * Funções puras: recebem as tentativas já reunidas ({ q: data ISO, acertou, chute }) e os cortes.
+ * ===================================================================== */
+const ED_DOM_NREV = 3;
+const ED_DOM_MOTIVOS = ["previo", "acertos"];
+const ED_DOM_CORTES = { minQuestoes: 5, janela: 10, acertoRisco: 60, acertoSeguro: 75 };
+function edDomCortes(lim) {
+  const l = Object.assign({}, ED_DOM_CORTES);
+  if (lim) ["minQuestoes", "janela", "acertoRisco", "acertoSeguro"].forEach((k) => { if (Number(lim[k]) > 0) l[k] = Number(lim[k]); });
+  return l;
+}
+/* vale 1 o acerto, 1/4 o acerto no chute (o mesmo critério do Domínio) */
+function edDomValeAcerto(t) { return typeof qsValorAcerto === "function" ? qsValorAcerto(t) : (t && t.acertou ? (t.chute ? 0.25 : 1) : 0); }
+/* O que o app sabe do tópico na hora de declarar: as últimas tentativas (janela), o acerto e se ele dá BASE para o motivo
+ * "meus acertos recentes" (amostra mínima e acerto ≥ corte seguro). */
+function edDomEvidencia(tentativas, lim) {
+  const l = edDomCortes(lim);
+  const ord = (tentativas || []).filter((x) => x && typeof x.acertou === "boolean")
+    .map((x, k) => ({ x, k })).sort((a, b) => (String(a.x.q || "") < String(b.x.q || "") ? -1 : String(a.x.q || "") > String(b.x.q || "") ? 1 : a.k - b.k)).map((o) => o.x);
+  const rec = ord.slice(-l.janela);
+  const certas = rec.reduce((s, x) => s + edDomValeAcerto(x), 0);
+  const pct = rec.length ? Math.round((certas / rec.length) * 100) : null;
+  const valido = rec.length >= l.minQuestoes;
+  return { n: rec.length, certas: Math.round(certas * 100) / 100, pct, valido, base: valido && pct >= l.acertoSeguro,
+    total: ord.length, ultima: ord.length ? String(ord[ord.length - 1].q || "").slice(0, 10) : "", cortes: l };
+}
+/* A QUEDA depois da declaração: as tentativas feitas a partir do dia da marca (e depois do "manter", se houve) — com amostra
+ * mínima e acerto abaixo do corte de risco, devolve { n, certas, erradas, pct, ultima }; senão null. */
+function edDomQueda(tentativas, marca, lim) {
+  if (!marca || !marca.dom || !marca.d) return null;
+  const l = edDomCortes(lim);
+  const desde = String(marca.ok || marca.d);
+  const depois = (tentativas || []).filter((x) => x && typeof x.acertou === "boolean" && String(x.q || "") >= desde
+    && (!marca.ok || String(x.q || "") > String(marca.ok)));
+  if (depois.length < l.minQuestoes) return null;
+  const certas = depois.reduce((s, x) => s + edDomValeAcerto(x), 0);
+  const pct = Math.round((certas / depois.length) * 100);
+  if (pct >= l.acertoRisco) return null;
+  const ultima = depois.map((x) => String(x.q || "")).sort().pop();
+  return { n: depois.length, certas: Math.round(certas), erradas: depois.length - Math.round(certas), pct, ultima };
+}
+/* a marca de domínio declarado (pura): o motivo vale só se for um dos dois; "acertos" sem base vira "previo" */
+function edDomMarca(motivo, hoje, evidencia) {
+  let m = ED_DOM_MOTIVOS.indexOf(motivo) >= 0 ? motivo : "previo";
+  if (m === "acertos" && !(evidencia && evidencia.base)) m = "previo";
+  const out = { e: "feito", d: hoje, dom: m };
+  if (evidencia && evidencia.n) { out.dq = evidencia.n; out.dp = evidencia.pct; }
+  return out;
+}
 /* a marca nova de um registro: cada revisão soma 1 ao n (o 1 fica implícito, como nas marcas antigas) */
 function edMarcaNova(ant, estado, hoje) {
   if (estado !== "revisado") return { e: estado, d: hoje };
@@ -2335,7 +2406,7 @@ function edModoResolver(modos, diasProva) {
 }
 function edRevMuitoAtrasada(i) {
   if (!i.ehRevisao || i.dias === null || i.dias === undefined) return false;
-  return i.dias >= 2 * edIntervaloRevisao(i.revisado ? (i.nRev || 1) : 0, edNivelDoFator(i.fator));
+  return i.dias >= 2 * edIntervaloRevisao(i.revisado ? (i.nRev || 1) : (i.nRev || 0), edNivelDoFator(i.fator));
 }
 /* a lista de UMA disciplina (já na ordem de peso), reordenada pelo modo; cada item leva o modo (i.modoRitmo) */
 function edAplicarModo(lista, m) {

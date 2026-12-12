@@ -182,6 +182,8 @@ function hubPintarAgenda() {
   const box = document.getElementById("edAgendaTopo");
   if (!box) return;
   box.innerHTML = "";
+  /* (19.265.0) o aviso de queda do domínio declarado mora acima da agenda (de todos os editais, como ela) */
+  try { if (typeof edDomAlertaPintar === "function") edDomAlertaPintar(); } catch (e) {}
 
   let ativos = editais.filter((e) => edSituacao(e).grupo !== "encerrado");
 

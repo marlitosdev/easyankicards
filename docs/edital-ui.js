@@ -183,7 +183,10 @@ function edHistoricoTexto(h, nRev, totalMin) {
   const quando = h.dias === 0 ? t("ed_ult_hoje") : h.dias === 1 ? t("ed_ult_ontem") : h.dias !== null && h.dias !== undefined ? t("ed_ult_ha", { n: h.dias }) : "";
   const cauda = (formas ? t("ed_hist_com", { f: formas }) : "") + (quando ? " (" + quando + ")" : "");
   const ultima = partes[partes.length - 1];
-  if (ultima && ultima.d === h.ultD) ultima.txt += cauda;
+  /* (19.265.0) o último registro foi um DOMÍNIO DECLARADO, não estudo: a linha diz isso, sem "estudado com domínio declarado" */
+  const soDominio = (h.formas || []).length === 1 && h.formas[0] === "dominio";
+  if (soDominio && ultima && ultima.d === h.ultD) ultima.txt = t("ed_hist_dominio", { d: dm(h.ultD) }) + (quando ? " (" + quando + ")" : "");
+  else if (ultima && ultima.d === h.ultD) ultima.txt += cauda;
   else partes.push({ d: h.ultD, txt: t("ed_hist_sessao", { d: dm(h.ultD) }) + cauda });
   const txt = partes.map((p) => p.txt);
   if (totalMin > 0) txt.push(t("ed_hist_total", { t: horasTexto(totalMin) }));
@@ -1242,7 +1245,9 @@ function edForaDaTrilha(i) {
 }
 function anotarDiario(i, acao, detalhe) {
   edDiario.push({ d: hojeISO(), c: i.chave, n: i.nome, disc: i.disciplina,
-                  p: i.bruto, m: (detalhe && detalhe.minutos) || i.minutos,
+                  /* (19.265.0) o domínio declarado não é estudo: zero minutos (sem cair no tempo previsto do tópico) */
+                  p: i.bruto, m: detalhe && detalhe.dom ? 0 : ((detalhe && detalhe.minutos) || i.minutos),
+                  dom: (detalhe && detalhe.dom) || undefined,
                   f: (detalhe && detalhe.formas) || null,
                   hu: (detalhe && detalhe.humor) || null, a: acao,
                   q: (detalhe && detalhe.questoes) || null,
@@ -3414,6 +3419,13 @@ function abrirRegistro(i, opc) {
   if ($("regCorpo")) $("regCorpo").scrollTop = 0;
   regTrocaPintar();
   regRodapePintar();
+  /* (19.265.0) "já domino": só para um tópico ainda não coberto por domínio declarado */
+  if ($("btnRegDominio")) {
+    const bd = $("btnRegDominio");
+    bd.hidden = !!i.dominio;
+    bd.textContent = t("ed_reg_dominio"); bd.title = t("ed_reg_dominio_tip");
+    bd.onclick = () => edDomAbrir(regAtual);
+  }
   abrirModal("dlgRegistro");
 }
 /* o subtítulo não pode dizer "revisão" quando a sugestão é continuar o estudo (estudado há menos de REV_DIAS dias) */
@@ -4598,6 +4610,207 @@ function edMarcar(i, estado, detalhe, semRender) {
    * um hubRender() aqui também; tirei porque nenhum teste conseguia
    * distinguir as duas versões — e código que ninguém consegue mostrar
    * que faz diferença é código que vai apodrecer sem aviso. */
+}
+
+/* =====================================================================
+ * (19.265.0) "JÁ DOMINO ESTE TÓPICO" — a declaração, com o motivo e a evidência à vista
+ *
+ * A pessoa diz que já sabe e por quê ("estudei antes e estou confiante" · "meus acertos recentes"). O app mostra o que
+ * ele sabe do tópico ANTES de ela confirmar (último estudo, ramos, questões e acerto), só oferece o motivo dos acertos
+ * quando há base, e grava a marca { e: "feito", dom } no edital DONO do tópico: coberto, fora da fila de estudo, com a
+ * revisão em 60 dias. O diário guarda o registro (zero minutos, forma "domínio declarado"); o toast tem desfazer.
+ * Depois, o AVISO DE QUEDA (acima da agenda) junta todos os editais: domínio declarado e acertos abaixo do corte de risco
+ * desde então → reabrir para estudo ou manter (o manter cala o aviso até virem questões novas).
+ * ===================================================================== */
+let edDomDecItem = null, edDomDecEv = null, edDomAlertaUlt = "";
+/* as tentativas do tópico no banco de questões (o mesmo critério do contador do tópico: a chave, normalizada) */
+function edDomTentativas(disciplina, topico) {
+  if (typeof qsTodas !== "function") return [];
+  const chave = (String(disciplina || "") + "›" + String(topico || "")).toLowerCase();
+  const norm = typeof qsChaveNormal === "function" ? qsChaveNormal : (x) => String(x || "").toLowerCase();
+  const n = norm(chave);
+  const out = [];
+  (qsTodas() || []).forEach((q) => {
+    if (!q || !(q.chave === chave || norm(q.chave) === n)) return;
+    (q.tentativas || []).forEach((x) => { if (x) out.push({ q: x.q, acertou: !!x.acertou, chute: !!x.chute }); });
+  });
+  return out;
+}
+function edDomLimites() { try { return typeof domLimitesLer === "function" ? domLimitesLer() : null; } catch (e) { return null; } }
+function edDomData(iso) { const p = String(iso || "").slice(0, 10).split("-"); return p.length === 3 ? p[2] + "/" + p[1] : "?"; }
+/* o progresso do edital DONO do tópico (nem sempre o aberto) e como gravá-lo */
+function edDomDono(edId) {
+  const alvo = (typeof edAberto === "function") ? edAberto() : null;
+  if (!edId || (alvo && String(edId) === String(alvo.id))) return { prog: edProgresso, salvar: () => edSalvar(), aberto: true };
+  const dono = (typeof editais !== "undefined" ? editais : []).find((e) => String(e.id) === String(edId));
+  if (!dono) return null;
+  dono.progresso = dono.progresso || {};
+  return { prog: dono.progresso, salvar: () => { dono.tocado = new Date().toISOString(); if (typeof edSalvarLista === "function") edSalvarLista(); }, aberto: false };
+}
+function edDomRepintar() {
+  try { if (typeof edRender === "function" && typeof edAberto === "function" && edAberto()) edRender(); } catch (e) {}
+  try { if (typeof hubPintarAgenda === "function") hubPintarAgenda(); } catch (e) {}
+  try { edDomAlertaPintar(); } catch (e) {}
+}
+/* a janela: título, evidência, os dois motivos e o que vai acontecer */
+function edDomAbrir(i) {
+  if (!i || !i.chave) return false;
+  edDomDecItem = i;
+  const lim = edDomLimites();
+  const ev = edDomEvidencia(edDomTentativas(i.disciplina, i.nome), lim);
+  edDomDecEv = ev;
+  $("domDecTit").textContent = t("ed_dom_tit", { t: i.nome });
+  const ul = $("domDecEvid");
+  ul.innerHTML = "";
+  const li = (txt, cls) => { const e = document.createElement("li"); e.textContent = txt; if (cls) e.className = cls; ul.append(e); return e; };
+  const ult = (typeof edDiario !== "undefined" ? edDiario : []).filter((x) => x && x.c === i.chave && x.a !== "pendente").pop();
+  li(ult ? t("ed_dom_ev_estudo", { d: edDomData(ult.d) }) : t("ed_dom_ev_nunca"));
+  if (i.ramos && i.ramos.length) li(t("ed_dom_ev_ramos", { f: i.ramosFeitos || 0, n: (i.ramosTotal || i.ramos.length) - (i.ramosPulados || 0) }));
+  const c = ev.cortes;
+  if (!ev.n) li(t("ed_dom_ev_sem_q"), "dom-dec-neutro");
+  else if (!ev.valido) li(t("ed_dom_ev_q_pouco", { n: ev.n, pct: ev.pct, m: c.minQuestoes }), "dom-dec-neutro");
+  else li(t("ed_dom_ev_q", { n: ev.n, pct: ev.pct }), ev.base ? "dom-dec-ok" : ev.pct < c.acertoRisco ? "dom-dec-erro" : "dom-dec-atencao");
+  const contra = ev.valido && ev.pct < c.acertoRisco;
+  $("domDecContra").hidden = !contra;
+  if (contra) $("domDecContra").textContent = t("ed_dom_contra", { pct: ev.pct, r: c.acertoRisco });
+  $("domDecPrevio").checked = !ev.base;
+  $("domDecAcertos").checked = !!ev.base;
+  $("domDecAcertos").disabled = !ev.base;
+  $("domDecAcertosLin").className = "dom-dec-op" + (ev.base ? "" : " desligado");
+  $("domDecAcertosDica").textContent = ev.base ? t("ed_dom_m_acertos_ok", { n: ev.n, pct: ev.pct })
+    : t("ed_dom_m_acertos_sem", { m: c.minQuestoes, s: c.acertoSeguro });
+  const dias = edIntervaloRevisao(ED_DOM_NREV, edNivelDoFator(i.fator));
+  $("domDecEfeito").textContent = t("ed_dom_efeito", { d: dias, r: c.acertoRisco });
+  $("btnDomDecOk").onclick = () => edDomConfirmar();
+  $("btnDomDecFechar").onclick = () => { try { $("dlgDomDeclarar").close(); } catch (e) {} reg("EDITAL-DOMINIO", "janela fechada sem declarar: " + i.nome); };
+  reg("EDITAL-DOMINIO", "janela aberta: " + i.nome, (i.disciplina || "") + " · " + (ev.n ? ev.n + " questões, " + ev.pct + "%" : "sem questões") + (ev.base ? " · com base" : ""));
+  abrirModal("dlgDomDeclarar");
+  return ev;
+}
+function edDomConfirmar() {
+  const i = edDomDecItem;
+  if (!i) return null;
+  const motivo = $("domDecAcertos").checked && !$("domDecAcertos").disabled ? "acertos" : "previo";
+  const m = edDomDeclarar(i, motivo, edDomDecEv);
+  if (!m) return null;
+  try { $("dlgDomDeclarar").close(); } catch (e) {}
+  try { if ($("dlgRegistro").open) $("dlgRegistro").close(); } catch (e) {}
+  return m;
+}
+/* grava a declaração (o tópico inteiro; os ramos sem marca própria a herdam) */
+function edDomDeclarar(i, motivo, ev) {
+  const dono = edDomDono(i.edital);
+  if (!dono) { reg("ERRO", "domínio sem edital dono: " + i.nome, String(i.edital)); return null; }
+  const ant = dono.prog[i.chave] === undefined ? null : dono.prog[i.chave];
+  let difAnt = null;
+  try { difAnt = (difLer() || {})[difChave(i.disciplina, i.nome)] || null; } catch (e) {}
+  const marca = edDomMarca(motivo, hojeISO(), ev);
+  dono.prog[i.chave] = marca;
+  dono.salvar();
+  anotarDiario(i, "feito", { minutos: 0, formas: ["dominio"], dom: marca.dom });
+  try { difDefinir(i.disciplina, i.nome, "baixa", "declarada"); } catch (e) {}
+  reg("EDITAL-DOMINIO", "declarado (" + marca.dom + "): " + i.nome,
+    (i.disciplina || "") + (ev && ev.n ? " · " + ev.n + " questões, " + ev.pct + "%" : " · sem questões") + (ant ? " · marca anterior " + ant.e : ""));
+  const dias = edIntervaloRevisao(ED_DOM_NREV, edNivelDoFator(i.fator));
+  toastDesfazer(t("ed_dom_ok", { t: i.nome, d: dias }), () => edDomDesfazer(i, ant, difAnt));
+  edDomRepintar();
+  return marca;
+}
+function edDomDesfazer(i, ant, difAnt) {
+  const dono = edDomDono(i.edital);
+  if (!dono) return false;
+  if (ant) dono.prog[i.chave] = ant; else delete dono.prog[i.chave];
+  dono.salvar();
+  /* o registro do diário sai (era o último deste tópico com a marca de domínio) */
+  for (let k = edDiario.length - 1; k >= 0; k--) { if (edDiario[k] && edDiario[k].c === i.chave && edDiario[k].dom) { edDiario.splice(k, 1); break; } }
+  salvarDiario();
+  try { const m = difLer(); const k = difChave(i.disciplina, i.nome); if (difAnt) m[k] = difAnt; else delete m[k]; difSalvar(); } catch (e) {}
+  reg("EDITAL-DOMINIO", "desfeito: " + i.nome, i.disciplina || "");
+  toastMsg(t("ed_dom_desfeito", { t: i.nome }), 3000);
+  edDomRepintar();
+  return true;
+}
+/* OS AVISOS DE QUEDA, de todos os editais (a agenda também é de todos): domínio declarado + acertos abaixo do corte de
+ * risco desde a declaração. Os nomes vêm do texto do edital (a chave é minúscula). */
+function edDomAlertas() {
+  const lim = edDomLimites();
+  const aberto = (typeof edAberto === "function") ? edAberto() : null;
+  const out = [];
+  (typeof editais !== "undefined" ? editais : []).forEach((ed) => {
+    const prog = aberto && String(aberto.id) === String(ed.id) ? edProgresso : (ed.progresso || {});
+    const chaves = Object.keys(prog || {}).filter((k) => k.indexOf("›#") < 0 && prog[k] && prog[k].e === "feito" && prog[k].dom);
+    if (!chaves.length) return;
+    let nomes = {};
+    try { lerEdital(ed.texto || "").disciplinas.forEach((d) => d.topicos.forEach((tp) => { nomes[(d.nome + "›" + tp.nome).toLowerCase()] = { d: d.nome, t: tp.nome }; })); } catch (e) { nomes = {}; }
+    chaves.forEach((k) => {
+      const nm = nomes[k];
+      if (!nm) return;
+      const q = edDomQueda(edDomTentativas(nm.d, nm.t), prog[k], lim);
+      if (q) out.push({ edId: ed.id, edNome: ed.nome || "", chave: k, disciplina: nm.d, nome: nm.t, marca: prog[k], q });
+    });
+  });
+  return out;
+}
+function edDomAlertaPintar() {
+  const box = $("edDomAlerta");
+  if (!box) return [];
+  const lista = edDomAlertas();
+  box.innerHTML = "";
+  box.hidden = !lista.length;
+  const chave = lista.map((x) => x.chave + ":" + x.q.n).join("|");
+  if (chave !== edDomAlertaUlt) {
+    edDomAlertaUlt = chave;
+    if (lista.length) reg("EDITAL-DOMINIO", "queda de acertos depois do domínio declarado: " + lista.length, lista.map((x) => x.nome + " " + x.q.certas + "/" + x.q.n).join("; "));
+  }
+  if (!lista.length) return lista;
+  const tit = document.createElement("b");
+  tit.textContent = t("ed_dom_al_tit", { n: lista.length });
+  box.append(tit);
+  const varios = new Set(lista.map((x) => String(x.edId))).size > 1;
+  lista.slice(0, 5).forEach((x) => {
+    const lin = document.createElement("div");
+    lin.className = "ed-dom-al-lin";
+    const tx = document.createElement("span");
+    tx.textContent = t("ed_dom_queda", { t: x.nome, d: edDomData(x.marca.d), e: x.q.erradas, n: x.q.n, pct: x.q.pct }) + (varios && x.edNome ? " (" + x.edNome + ")" : "");
+    const ab = document.createElement("button");
+    ab.type = "button"; ab.className = "btn-min btn-min-ok"; ab.textContent = t("ed_dom_reabrir"); ab.title = t("ed_dom_reabrir_tip");
+    ab.onclick = () => edDomReabrir(x);
+    const mt = document.createElement("button");
+    mt.type = "button"; mt.className = "btn-min"; mt.textContent = t("ed_dom_manter"); mt.title = t("ed_dom_manter_tip");
+    mt.onclick = () => edDomManter(x);
+    lin.append(tx, ab, mt);
+    box.append(lin);
+  });
+  if (lista.length > 5) { const n = document.createElement("div"); n.className = "nota"; n.textContent = t("ed_dom_al_mais", { n: lista.length - 5 }); box.append(n); }
+  return lista;
+}
+/* reabrir: a marca de domínio sai (o tópico volta à fila de estudo; ramos com marca própria ficam como estão) */
+function edDomReabrir(x) {
+  const dono = edDomDono(x.edId);
+  if (!dono || !dono.prog[x.chave] || !dono.prog[x.chave].dom) return false;
+  delete dono.prog[x.chave];
+  dono.salvar();
+  try { const m = difLer(); const k = difChave(x.disciplina, x.nome); if (m[k] && m[k].n === "baixa") { delete m[k]; difSalvar(); } } catch (e) {}
+  if (typeof edDiario !== "undefined") {
+    edDiario.push({ d: hojeISO(), c: x.chave, n: x.nome, disc: x.disciplina, m: 0, a: "pendente", dom: "reaberto",
+      obs: t("ed_dom_diario_reaberto", { e: x.q.erradas, n: x.q.n }), cc: typeof concursoAtual === "function" ? concursoAtual().nome : undefined });
+    salvarDiario();
+  }
+  reg("EDITAL-DOMINIO", "reaberto para estudo: " + x.nome, x.disciplina + " · " + x.q.certas + "/" + x.q.n + " desde " + x.marca.d);
+  toastMsg(t("ed_dom_reaberto", { t: x.nome }), 4000);
+  edDomRepintar();
+  return true;
+}
+/* manter: o aviso se cala até chegarem tentativas DEPOIS da última que ele já mostrou */
+function edDomManter(x) {
+  const dono = edDomDono(x.edId);
+  if (!dono || !dono.prog[x.chave] || !dono.prog[x.chave].dom) return false;
+  dono.prog[x.chave] = Object.assign({}, dono.prog[x.chave], { ok: x.q.ultima });
+  dono.salvar();
+  reg("EDITAL-DOMINIO", "mantido apesar da queda: " + x.nome, x.disciplina + " · " + x.q.certas + "/" + x.q.n);
+  toastMsg(t("ed_dom_mantido", { t: x.nome }), 4000);
+  edDomRepintar();
+  return true;
 }
 
 /* Ritmo em vez de veredito. "121 ficam de fora" encerra o assunto; ritmo
@@ -6433,6 +6646,7 @@ function edRender() {
    * até dar a soma certa e o usuário só descobria a impossibilidade quando
    * já tinha perdido semanas seguindo um plano que não fechava. */
   edPintarRitmo(plano);
+  try { edDomAlertaPintar(); } catch (e) {}
 
   edSimular();
   completarDiario(plano.itens);

@@ -9493,6 +9493,28 @@ dialog.ui-modal.ed-colar-dlg{max-width:min(920px,96vw);width:min(920px,96vw);max
 .ram-origem.fora{color:var(--atencao)}
 .ram-fora-tag{grid-column:1 / -1;justify-self:start;font-size:var(--fs-1);font-weight:var(--peso-m);color:var(--atencao);border:1px solid var(--atencao);border-radius:var(--r-pilula);padding:0 var(--esp-2)}
 .ram-fora-tag[hidden]{display:none}
+/* (19.265.0) domínio declarado: o botão do registro, a janela (evidência e motivos) e o aviso de queda acima da agenda */
+.reg-dom-btn{margin-top:var(--esp-1);font-size:var(--fs-2)}
+.reg-dom-btn[hidden]{display:none}
+dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
+.dom-dec-sec{margin:var(--esp-2) 0}
+.dom-dec-evid{margin:var(--esp-1) 0 0 var(--esp-4);padding:0;font-size:var(--fs-3)}
+.dom-dec-evid li{margin:var(--esp-1) 0}
+.dom-dec-ok{color:var(--ok)}
+.dom-dec-erro{color:var(--erro)}
+.dom-dec-atencao{color:var(--atencao)}
+.dom-dec-neutro{color:var(--sutil)}
+.dom-dec-contra{color:var(--erro);font-size:var(--fs-3);margin:var(--esp-2) 0;padding:var(--esp-2) var(--esp-3);border:1px solid var(--erro);border-radius:var(--r-m);background:color-mix(in srgb,var(--erro) 8%,transparent)}
+.dom-dec-motivos{border:1px solid var(--borda);border-radius:var(--r-m);padding:var(--esp-2) var(--esp-3);margin:var(--esp-2) 0}
+.dom-dec-motivos legend{font-weight:var(--peso-m);padding:0 var(--esp-1)}
+.dom-dec-op{display:flex;gap:var(--esp-2);align-items:flex-start;padding:var(--esp-2) 0;cursor:pointer}
+.dom-dec-op .nota{display:block;margin-top:var(--esp-1)}
+.dom-dec-op.desligado{opacity:.55;cursor:not-allowed}
+.dom-dec-efeito{margin-top:var(--esp-2)}
+.ed-dom-alerta{margin:var(--esp-2) 0;padding:var(--esp-2) var(--esp-3);border:1px solid var(--atencao);border-left-width:4px;border-radius:var(--r-m);background:color-mix(in srgb,var(--atencao) 8%,transparent);font-size:var(--fs-3)}
+.ed-dom-alerta[hidden]{display:none}
+.ed-dom-al-lin{display:flex;flex-wrap:wrap;align-items:center;gap:var(--esp-2);margin-top:var(--esp-2)}
+.ed-dom-al-lin span{flex:1 1 240px}
 /* =====================================================================
  * (19.93.0) A ABA EDITAL LEGÍVEL — fase 1: a escala de letra e o tamanho dos botões
  * Medido com o ISS: 62% do texto tinha 11,5 px ou menos, em 11 tamanhos diferentes (9 a 16 px), e 67 dos 149
@@ -9554,7 +9576,7 @@ dialog.ui-modal.ed-colar-dlg{max-width:min(920px,96vw);width:min(920px,96vw);max
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.264.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.265.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>
@@ -10022,6 +10044,8 @@ dialog.ui-modal.ed-colar-dlg{max-width:min(920px,96vw);width:min(920px,96vw);max
        está aberto pela porta — o mesmo <dialog>, trazido para dentro da aba e aberto sem ser janela; a agenda, o plano
        e o diagnóstico saem de vista (data-porta na seção). ✕, Esc, uma aba ou a porta da trilha o devolvem. -->
   <div class="ed-porta-vista" id="edPortaVista" hidden></div>
+  <!-- (19.265.0) domínio declarado com acertos em queda: reabrir para estudo ou manter (todos os editais, como a agenda) -->
+  <div class="ed-dom-alerta" id="edDomAlerta" role="status" hidden></div>
   <div id="edAgendaTopo" class="ed-agenda-topo"></div>
 
   <!-- HUB: a lista de editais. É a tela inicial do modo. -->
@@ -10579,6 +10603,8 @@ dialog.ui-modal.ed-colar-dlg{max-width:min(920px,96vw);width:min(920px,96vw);max
   <div class="reg-corpo" id="regCorpo">
   <!-- (19.257.0) «trocar» o tópico (a mesma busca do «somar»): o que já foi preenchido fica; «voltar ao sugerido» desfaz -->
   <div class="reg-topico"><div class="reg-topico-cab"><b id="regTitulo"></b><button type="button" class="btn-link reg-trocar" id="btnRegTrocar" aria-expanded="false" data-i18n="ed_reg_trocar" data-i18n-title="ed_reg_trocar_tip"></button></div><div class="nota" id="regSub"></div>
+    <!-- (19.265.0) quem já sabe o tópico declara, com o motivo (abre a janela da evidência) -->
+    <button type="button" class="btn-link reg-dom-btn" id="btnRegDominio" data-i18n="ed_reg_dominio" data-i18n-title="ed_reg_dominio_tip"></button>
     <div class="reg-troca-info" id="regTrocaInfo" hidden><span class="nota reg-troca-txt" id="regTrocaTxt"></span><button type="button" class="btn-link reg-troca-voltar" id="btnRegVoltarSug" data-i18n="ed_reg_trocar_voltar"></button></div></div>
   <!-- (19.255.0) VÁRIOS TÓPICOS NUM REGISTRO: cada tópico somado vira um cartão (estudo/revisão decidido pelo app, um toque
        troca; os ramos a um toque; ✕ tira). O tempo é dito uma vez e repartido; "Como foi?" e "Como estudou" valem para todos. -->
@@ -10689,6 +10715,27 @@ dialog.ui-modal.ed-colar-dlg{max-width:min(920px,96vw);width:min(920px,96vw);max
     <span class="nota reg-rodape-resumo" id="regRodapeResumo" role="status" aria-live="polite"></span>
     <button class="btn btn-cinza" id="btnRegFechar" data-i18n="help_close"></button>
     <button class="btn btn-verde" id="btnRegEstudo" data-i18n="ed_reg_estudo"></button>
+  </div>
+</dialog>
+
+<!-- (19.265.0) "JÁ DOMINO ESTE TÓPICO": o que o app sabe do tópico e o motivo, antes de confirmar -->
+<dialog id="dlgDomDeclarar" class="ui-modal dom-dec-dlg">
+  <h3 id="domDecTit"></h3>
+  <p class="nota" data-i18n="ed_dom_ajuda"></p>
+  <div class="dom-dec-sec">
+    <b data-i18n="ed_dom_ev_tit"></b>
+    <ul id="domDecEvid" class="dom-dec-evid"></ul>
+    <p class="dom-dec-contra" id="domDecContra" role="alert" hidden></p>
+  </div>
+  <fieldset class="dom-dec-motivos">
+    <legend data-i18n="ed_dom_motivo_tit"></legend>
+    <label class="dom-dec-op" id="domDecPrevioLin"><input type="radio" name="domDecMotivo" id="domDecPrevio" value="previo"> <span><b data-i18n="ed_dom_m_previo"></b><span class="nota" data-i18n="ed_dom_m_previo_dica"></span></span></label>
+    <label class="dom-dec-op" id="domDecAcertosLin"><input type="radio" name="domDecMotivo" id="domDecAcertos" value="acertos"> <span><b data-i18n="ed_dom_m_acertos"></b><span class="nota" id="domDecAcertosDica"></span></span></label>
+  </fieldset>
+  <p class="nota dom-dec-efeito" id="domDecEfeito"></p>
+  <div class="dlg-rodape">
+    <button type="button" class="btn btn-cinza" id="btnDomDecFechar" data-i18n="cancel_btn"></button>
+    <button type="button" class="btn btn-verde" id="btnDomDecOk" data-i18n="ed_dom_ok_btn"></button>
   </div>
 </dialog>
 <dialog id="dlgMatColar" class="ui-modal">
