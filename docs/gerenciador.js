@@ -1009,9 +1009,122 @@ function gerModeloEditais(notas, vazias) {
   return { roots, virtuais };
 }
 
+/* =====================================================================
+ * (19.273.0) O RAMO NA BIBLIOTECA: além de quantos cartões, COMO eles estão
+ *
+ * Ao abrir os ramos de um tópico, cada ramo (e o geral do tópico) diz, na própria linha:
+ *  · a COBERTURA — a mesma faixa da tela Cobertura (sem cartão / pouco / ok / excesso), pelo peso do ramo;
+ *  · "🔁 N p/ revisar" — os cartões vencidos na agenda; tocar abre o estudo só com eles;
+ *  · "retém X%" — das últimas notas dos cartões do ramo, quantas foram "lembrei" (a mesma conta do Domínio; com
+ *    poucas respostas, mais apagado e a dica diz que o número ainda balança);
+ *  · "+N pelo artigo" — cartões do geral do tópico que citam artigos da faixa do ramo; tocar os liga a ele (com o
+ *    mesmo aviso, recibo e desfazer de soltar cartões no ramo). O app acha; a pessoa confirma.
+ * Só é calculado para o tópico com os ramos abertos (não pesa na árvore inteira).
+ * ===================================================================== */
+const gerRamCovMemo = { notas: null, porEd: new Map() };
+function gerRamCobertura(editalId) {
+  if (!editalId || typeof covDoEdital !== "function") return null;
+  if (gerRamCovMemo.notas !== gerNotas) { gerRamCovMemo.notas = gerNotas; gerRamCovMemo.porEd = new Map(); }
+  if (gerRamCovMemo.porEd.has(editalId)) return gerRamCovMemo.porEd.get(editalId);
+  let cov = null;
+  try {
+    const ed = (typeof editais !== "undefined" && Array.isArray(editais) ? editais : []).find((e) => e.id === editalId);
+    cov = ed ? covDoEdital(ed, gerNotas) : null;
+  } catch (e) { cov = null; }
+  gerRamCovMemo.porEd.set(editalId, cov);
+  return cov;
+}
+/* Map ramoId (ou RAM_GERAL) → { notas, devidas, novos, ret, faixa, cartoesCov, alvo, pelaLei } */
+function gerRamDados(tp) {
+  const out = new Map();
+  if (!tp || !tp.ramos) return out;
+  const conhecidos = tp.conhecidos || new Set(tp.ramos.map((r) => r.ramoId));
+  const vazio = () => ({ notas: [], devidas: [], novos: 0, regs: [], ret: null, faixa: "", cartoesCov: 0, alvo: 0, pelaLei: [] });
+  tp.ramos.forEach((r) => out.set(r.ramoId, vazio()));
+  out.set(RAM_GERAL, vazio());
+  const regs = typeof estcLerJSON === "function" ? estcLerJSON(ESTC_CH_REGS, {}) : {};
+  const agora = Date.now();
+  const ramosLei = tp.ramos.map((r) => ({ id: r.ramoId, nome: r.nome, nota: r.nota || "" }));
+  const temFaixa = typeof ramFaixasDoRamo === "function" && ramosLei.some((r) => ramFaixasDoRamo(r).length);
+  (gerNotas || []).forEach((n) => {
+    if (n.chave !== tp.chave) return;
+    const id = ramIdDoCartao(n.card);
+    const k = id && conhecidos.has(id) ? id : RAM_GERAL;
+    const d = out.get(k);
+    d.notas.push(n);
+    let devida = false;
+    try {
+      estcUnidades([{ nota: n, pos: 0 }]).forEach((u) => {
+        const r = regs[u.id];
+        if (!r) { d.novos++; return; }
+        d.regs.push(r);
+        if (r.due != null && r.due <= agora) devida = true;
+      });
+    } catch (e) {}
+    if (devida) d.devidas.push(n);
+    /* o cartão SEM etiqueta de ramo que cita artigo da faixa de um ramo: sugerido para ele */
+    if (!id && temFaixa) {
+      let p = null;
+      try { p = typeof ramRamoDoCartaoPorArtigo === "function" ? ramRamoDoCartaoPorArtigo(n.card, ramosLei, tp.chave) : null; } catch (e) { p = null; }
+      if (p && out.has(p.id)) out.get(p.id).pelaLei.push(n);
+    }
+  });
+  out.forEach((d) => { d.ret = typeof domRetencao === "function" ? domRetencao(d.regs) : null; });
+  const cov = tp.plano ? gerRamCobertura(tp.plano.editalId) : null;
+  if (cov) {
+    let tc = null;
+    (cov.disciplinas || []).forEach((dd) => (dd.topicos || []).forEach((x) => { if (!tc && x.chave === tp.chave) tc = x; }));
+    (tc ? tc.ramos || [] : []).forEach((f) => { const d = out.get(f.ramoId); if (d) { d.faixa = f.faixa; d.cartoesCov = f.cartoes; d.alvo = f.alvo; } });
+  }
+  return out;
+}
+/* os sinais na linha do ramo */
+function gerRamDadosEl(li, rm, d) {
+  if (!d) return;
+  const cx = gerEl("span", "ger-ram-dados");
+  const parar = (ev) => { try { if (ev && ev.stopPropagation) ev.stopPropagation(); if (ev && ev.preventDefault) ev.preventDefault(); } catch (e) {} };
+  if (d.faixa) {
+    const c = gerEl("span", "ger-ram-cov ger-ram-cov-" + d.faixa);
+    c.append(gerEl("span", "ger-ram-cov-ponto cov-f-" + d.faixa), gerEl("span", "", t("cov_f_" + d.faixa)));
+    c.title = t("ger_ram_cov_tip", { n: d.cartoesCov, a: d.alvo });
+    cx.append(c);
+  }
+  if (d.devidas.length) {
+    const b = gerEl("span", "ger-ram-dev", t("ger_ram_dev", { n: d.devidas.length }));
+    b.setAttribute("role", "button");
+    b.tabIndex = 0;
+    b.title = t("ger_ram_dev_tip", { n: d.devidas.length });
+    b.onclick = (ev) => {
+      parar(ev);
+      try { matReg("estudo", "biblioteca: revisar os vencidos de um ramo", rm.nome + " · " + d.devidas.length); } catch (e) {}
+      return typeof estcAbrirLista === "function" ? estcAbrirLista(d.devidas, { rotulo: rm.nome }) : false;
+    };
+    cx.append(b);
+  }
+  if (d.ret && d.ret.respostas) {
+    const p = Math.round(d.ret.pct);
+    const r = gerEl("span", "ger-ram-ret" + (d.ret.valido ? "" : " ger-ram-ret-fraca"), t("ger_ram_ret", { p }));
+    r.title = t(d.ret.valido ? "ger_ram_ret_tip" : "ger_ram_ret_tip_pouco", { p, n: d.ret.respostas, m: DOM.minRespostas });
+    cx.append(r);
+  }
+  if (d.pelaLei.length) {
+    const b = gerEl("span", "ger-ram-art", t("ger_ram_art", { n: d.pelaLei.length }));
+    b.setAttribute("role", "button");
+    b.tabIndex = 0;
+    b.title = t("ger_ram_art_tip", { n: d.pelaLei.length, f: (typeof ramFaixaTexto === "function" ? ramFaixaTexto(rm) : "") || rm.nota || "" });
+    b.onclick = (ev) => {
+      parar(ev);
+      try { matReg("cartoes", "biblioteca: ligar ao ramo os cartões que citam a faixa dele", rm.nome + " · " + d.pelaLei.length); } catch (e) {}
+      return gerConfirmarRamo(d.pelaLei, rm);
+    };
+    cx.append(b);
+  }
+  if (cx.children && cx.children.length) { li.className += " ger-ramo-com-dados"; li.append(cx); }
+}
+
 /* a linha de UM tópico (pasta): usada pelas duas visões */
 /* a linha de um RAMO do tópico (ou o "geral do tópico"): clicar lista os cartões dele; soltar cartões aqui os liga a ele */
-function gerLinhaRamo(cx, rm, concurso) {
+function gerLinhaRamo(cx, rm, concurso, dados) {
   const geral = rm.ramoId === RAM_GERAL;
   const peso = !geral && !rm.herdado ? " ★" + (rm.abs > 0 ? rm.abs + (rm.unidade === "p" ? "p" : "q") : rm.peso) : "";
   const ativo = !!gerPasta && gerPasta.chave === rm.chave && gerPasta.ramo === rm.ramoId;
@@ -1022,6 +1135,8 @@ function gerLinhaRamo(cx, rm, concurso) {
   li.ondragover = (ev) => gerSobreAlvo(ev, rm.chave, li, true);
   li.ondragleave = () => gerSaiuAlvo(li);
   li.ondrop = (ev) => gerSoltarRamo(ev, rm);
+  /* (19.273.0) cobertura, vencidos, retenção e os cartões que citam a faixa */
+  try { gerRamDadosEl(li, rm, dados); } catch (e) {}
   cx.append(li);
 }
 
@@ -1097,8 +1212,10 @@ function gerLinhaTopico(cx, tp, concurso) {
   }
   cx.append(li);
   if (ramosAbertos) {
-    tp.ramos.forEach((rm) => gerLinhaRamo(cx, rm, concurso));
-    if (tp.semRamo > 0) gerLinhaRamo(cx, { ramoId: RAM_GERAL, nome: t("ger_ramo_geral"), total: tp.semRamo, chave: tp.chave, concurso, conhecidos: tp.conhecidos, herdado: true });
+    let dados = null;
+    if (!exportando) { try { dados = gerRamDados(tp); } catch (e) { dados = null; } }
+    tp.ramos.forEach((rm) => gerLinhaRamo(cx, rm, concurso, dados && dados.get(rm.ramoId)));
+    if (tp.semRamo > 0) gerLinhaRamo(cx, { ramoId: RAM_GERAL, nome: t("ger_ramo_geral"), total: tp.semRamo, chave: tp.chave, concurso, conhecidos: tp.conhecidos, herdado: true }, concurso, dados && dados.get(RAM_GERAL));
   }
 }
 

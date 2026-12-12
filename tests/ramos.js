@@ -526,7 +526,7 @@ async function testes() {
     return { a, ed, k, chave: k("Licitações", "Lei 14.133") };
   };
   const linhas = (a, c) => achar(a.$("gerArvore"), (e) => cls(e, c));
-  const txtRamo = (e) => e.textContent.trim();
+  const txtRamo = (e) => { const d = e.querySelectorAll(".ger-ram-dados")[0]; return e.textContent.replace(d ? d.textContent : "", "").trim(); };
   const abrirTopicoLei = (a, ed) => {
     a.gerAbrir();
     const root = a.gerModeloEditais(a.gerNotasAtual(), []).roots.find((x) => x.nome === "ISS Caruaru Auditor");

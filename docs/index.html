@@ -9553,6 +9553,20 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
     .qs-pas-ram-acoes{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:var(--esp-1)}
     .qs-pas-ram-resolver,.qs-pas-ram-erradas,.qs-pas-ram-preparar,.qs-pas-ram-ler{white-space:nowrap}
     .qs-pas-ram-sem .qs-pas-ram-nome{color:var(--sutil);font-style:italic}
+    /* (19.273.0) a linha do ramo na Biblioteca de cartões: cobertura, vencidos, retenção e "+N pelo artigo" */
+    #gerArvore .ger-ramo.ger-ramo-com-dados{display:flex;flex-wrap:wrap;align-items:center;gap:var(--esp-1) var(--esp-2)}
+    .ger-ram-dados{display:inline-flex;flex-wrap:wrap;align-items:center;gap:var(--esp-1) var(--esp-2);font-weight:var(--peso-n)}
+    .ger-ram-cov{display:inline-flex;align-items:center;gap:var(--esp-1);color:var(--sutil)}
+    .ger-ram-cov-ponto{display:inline-block;width:var(--esp-2);height:var(--esp-2);border-radius:var(--r-pilula)}
+    .ger-ram-cov-vazio,.ger-ram-cov-pouco{color:var(--atencao)}
+    .ger-ram-cov-ok{color:var(--ok)}
+    .ger-ram-cov-excesso{color:var(--info)}
+    .ger-ram-dev,.ger-ram-art{padding:0 var(--esp-2);border:1px solid var(--borda);border-radius:var(--r-pilula);cursor:pointer;white-space:nowrap}
+    .ger-ram-dev{color:var(--acao);border-color:color-mix(in srgb,var(--acao) 45%,var(--borda))}
+    .ger-ram-art{color:var(--info);border-style:dashed}
+    .ger-ram-dev:hover,.ger-ram-dev:focus-visible,.ger-ram-art:hover,.ger-ram-art:focus-visible{background:color-mix(in srgb,var(--acao) 12%,transparent)}
+    .ger-ram-ret{color:var(--texto);white-space:nowrap}
+    .ger-ram-ret-fraca{color:var(--sutil)}
     @media (max-width:760px){
       .qs-pas-ram{margin-left:var(--esp-2);padding-left:var(--esp-2)}
       .qs-pas-ram-item{grid-template-columns:minmax(0,1fr)}
@@ -9618,7 +9632,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.272.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.273.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>
