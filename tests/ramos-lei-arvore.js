@@ -130,6 +130,11 @@ async function testes() {
     a.matFichaEscolher("da_sujeicao_passiva");
     const ir = a.$("matFichaLista").querySelectorAll(".mat-ficha-ir-arts")[0];
     ok(ir && /⚖ ler arts\. 8 a 14/.test(ir.textContent) && /este ramo: arts\. 8 a 14/.test(a.$("matFichaLista").textContent), "F1 na ficha, o ramo com faixa diz a faixa e tem '⚖ ler arts. 8 a 14'");
+    /* (19.273.1) a nota com a descrição junto: o botão mostra só a faixa (antes, a frase inteira estourava o botão) */
+    const longa = { nota: "Arts. 2º a 11. Conceito de operação com bens e serviços, momento da ocorrência do fato gerador e territorialidade" };
+    ok(a.ramFaixaTexto(longa) === "arts. 2 a 11" && a.ramPrimeiroArtigo(longa) === "2" && J(a.ramFaixasDoRamo(longa)) === J([{ de: 200, ate: 1100 }])
+      && a.ramFaixaTexto({ nota: "arts. 12 e 13" }) === "arts. 12 e 13" && a.ramFaixaTexto({ nota: "arts. 1 a 3; 58 a 62" }) === "arts. 1 a 3; 58 a 62" && a.ramFaixaTexto({ nota: "arts. 84 a 98-B" }) === "arts. 84 a 98-B",
+      "F2a a faixa é MONTADA dos números (a descrição da nota não entra no botão): " + a.ramFaixaTexto(longa));
     ok(a.ramPrimeiroArtigo({ nota: "arts. 8 a 14" }) === "8" && a.ramFaixaTexto({ nota: "arts. 8 a 14" }) === "arts. 8 a 14" && a.ramFaixaTexto({ nota: "pregão" }) === "", "F2 a faixa para mostrar e o 1º artigo dela");
     a.matFichaEscolher("");
     ok(!a.$("matFichaLista").querySelectorAll(".mat-ficha-ir-arts").length, "F3 no tópico inteiro, sem o botão do ramo");

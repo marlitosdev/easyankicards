@@ -436,7 +436,8 @@ function ramFaixasDoRamo(r) {
   const reTrecho = /\barts?\.?\s+([^()]*)/gi;
   let m;
   while ((m = reTrecho.exec(nota))) {
-    String(m[1]).split(/\s*[;,]\s*|\s+e\s+(?=\d)/).forEach((p) => {
+    /* (19.273.1) a faixa acaba no fim da frase: "Arts. 2º a 11. Conceito de operação…" — o resto é descrição, não artigo */
+    String(m[1]).split(/\.\s+(?=[A-ZÀ-Úa-zà-ú])/)[0].split(/\s*[;,]\s*|\s+e\s+(?=\d)/).forEach((p) => {
       const f = p.match(new RegExp("^(" + NUM + ")(?:\\s*(?:a|até|-|–)\\s*(" + NUM + "))?"));
       if (!f) return;
       const a = ramNumChave(f[1].replace(/\s+/g, "")), b = f[2] ? ramNumChave(f[2].replace(/\s+/g, "")) : a;
@@ -470,10 +471,19 @@ function ramRamoPorArtigos(nums, ramos) {
   return melhor && !empate ? { id: melhor.r.id, nome: melhor.r.nome, art: melhor.c.art } : null;
 }
 /* a faixa escrita na nota ("arts. 21 a 26"), para mostrar; e o 1º artigo dela, para abrir a lei ali */
+/* (19.273.1) o texto da faixa é MONTADO dos números lidos ("arts. 2 a 11"), nunca copiado da nota: a nota pode trazer
+ * a descrição do ramo junto ("Arts. 2º a 11. Conceito de operação…") e o botão ficava com a frase inteira */
+function ramChaveNum(k) {
+  const n = Math.floor(k / 100), l = k % 100;
+  return String(n) + (l ? "-" + String.fromCharCode(64 + l) : "");
+}
 function ramFaixaTexto(r) {
-  if (!ramFaixasDoRamo(r).length) return "";
-  const m = String((r && r.nota) || "").match(/\barts?\.?\s+[^()]*/i);
-  return m ? m[0].replace(/[\s;,.]+$/, "").trim() : "";
+  const fs = ramFaixasDoRamo(r);
+  if (!fs.length) return "";
+  if (fs.length === 1 && fs[0].de === fs[0].ate) return "art. " + ramChaveNum(fs[0].de);
+  /* só artigos soltos: "arts. 12 e 13", "arts. 1, 5 e 9"; com faixas: "arts. 1 a 3; 58 a 62" */
+  if (fs.every((f) => f.de === f.ate)) { const ns = fs.map((f) => ramChaveNum(f.de)); return "arts. " + ns.slice(0, -1).join(", ") + " e " + ns[ns.length - 1]; }
+  return "arts. " + fs.map((f) => (f.de === f.ate ? ramChaveNum(f.de) : ramChaveNum(f.de) + " a " + ramChaveNum(f.ate))).join("; ");
 }
 function ramPrimeiroArtigo(r) {
   const m = ramFaixaTexto(r).match(/\d{1,4}\s*[ºo°ª]?(?:\s*-\s*[A-Z](?![a-zà-ú]))?/);
