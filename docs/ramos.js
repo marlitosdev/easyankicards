@@ -813,6 +813,14 @@ function ramProblemas(texto, disciplina, topico, nomesAtuais) {
       (tp.ramos || []).forEach((rm) => { if (ramSemelhanca(a, rm.nome, false, ign) >= RAM_PARECIDO) por({ tipo: "outro_topico", ramo: a, topico: tp.nome, outro: rm.nome }); });
     });
   });
+  /* (19.270.0) O RAMO-GUARDA-CHUVA: uma divisão da lei ("LIVRO I", "TÍTULO II") numa lista que também divide por assunto —
+   * o assunto do "LIVRO I" é o dos outros ramos, e estudar os dois conta a mesma coisa duas vezes */
+  if (typeof edRamosGuardaChuva === "function") {
+    edRamosGuardaChuva(atuais.map((n) => ({ id: edRamoId(n), nome: n }))).forEach((id) => {
+      const nome = atuais.find((n) => edRamoId(n) === id);
+      if (nome) por({ tipo: "engloba", ramo: nome });
+    });
+  }
   /* (19.264.0) e os tópicos das OUTRAS disciplinas (só nome com 2+ radicais: "Conceitos" cai em qualquer matéria) */
   (r.disciplinas || []).forEach((od) => {
     if (d && od === d) return;

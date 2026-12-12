@@ -78,7 +78,9 @@ async function testes() {
     a.confirmarRegistroTeste("feito");
     ok(a.edProgressoAtual()[CH].e === "andamento" && /continua na fila: 1 de 3 ramos vistos/.test(a.$("toast").textContent), "L2e 'ainda não': grava o andamento e o aviso diz que o tópico segue na fila: " + a.$("toast").textContent);
     const res = (it) => { const acc = []; const v = (e) => { Array.from(e.children || []).forEach((f) => { if (/ed-ramos-resumo/.test(f.className || "")) acc.push(f); v(f); }); }; v(a.edRamosNaLinha(it)); return acc[0] ? acc[0].textContent.replace(/ [▾▴]$/, "") : ""; };
-    ok(res(item()) === a.t("ed_ramos_resumo", { f: 1, n: 3, p: item().sessaoNomes.join(", ") }), "L2f a linha da agenda conta os vistos e diz por onde seguir: " + res(item()));
+    /* (19.270.0) um nome só: o primeiro da ordem única */
+    const prox = item().ramos.find((r) => r.id === item().ramosOrdem[0]).nome;
+    ok(res(item()).indexOf(a.t("ed_ramos_siga", { f: 1, n: 3, p: prox })) === 0, "L2f a linha da agenda conta os vistos e diz por onde seguir: " + res(item()));
     const tudo = {}; ["modalidades", "fases", "contratos"].forEach((id) => { tudo[K(id)] = { e: "feito", d: diasAtras(1) }; }); tudo[CH] = { e: "andamento", d: diasAtras(1) };
     a.edProgressoPor(tudo);
     ok(res(item()) === a.t("ed_ramos_todos_vistos", { n: 3 }), "L2g todos vistos e 'ainda não': a linha diz que só falta dar o tópico por terminado: " + res(item()));

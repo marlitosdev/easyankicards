@@ -894,10 +894,52 @@ function edEstadoDosRamos(i, marcaDe, hoje) {
   return i;
 }
 
+/* (19.270.0) A ORDEM DOS RAMOS — uma regra só para a agenda ("por onde seguir"), o "▶ Estudar", o "Próximo ramo" da
+ * ficha e o registro. Com os ramos virando a lista de checagem do tópico (19.266.0), a ordem só por peso pulava pelo
+ * assunto ("LIVRO I", depois "Incidência"…) e cada tela tinha a sua. Agora, entre os ramos ainda não vistos:
+ *  1. o ramo em que você parou (o último escolhido na ficha do tópico, se ainda não foi visto);
+ *  2. os de ACERTO FRACO (questões ligadas ao ramo, com amostra mínima e acerto abaixo do corte);
+ *  3. o resto na ORDEM DO EDITAL (a sequência do assunto) — e, na RETA FINAL (até 21 dias da prova), pelo PESO: o que
+ *     mais cai primeiro;
+ *  4. o ramo-guarda-chuva (uma divisão da lei, "LIVRO I", numa lista que também divide por assunto) vai para o fim
+ *     enquanto houver ramo por assunto a ver: estudar os dois contaria o mesmo assunto duas vezes.
+ * opc = { parou (id), fracos (ids), reta (bool) }. Devolve { ordem (os ramos), motivo do 1º ("parou" | "fraco" | "reta"
+ * | "edital" | ""), reta, guarda (ids), fracos (ids) }. */
+const ED_RETA_DIAS = 21;
+const ED_RAMO_DIVISAO = /^(livro|t[íi]tulo|cap[íi]tulo|parte|se[çc][ãa]o|subse[çc][ãa]o)\s+([ivxlcdm]+|\d+|[úu]nic[ao])\b/i;
+function edRamoEhDivisao(nome) { return ED_RAMO_DIVISAO.test(String(nome || "").trim()); }
+/* os guarda-chuvas: divisões da lei numa lista que também tem ramos por assunto (só divisões = irmãs, nada a avisar) */
+function edRamosGuardaChuva(ramos) {
+  const rs = (ramos || []).filter((r) => r && !r.pulado && String(r.nome || "").trim());
+  const div = rs.filter((r) => edRamoEhDivisao(r.nome));
+  if (!div.length || div.length === rs.length) return [];
+  return div.map((r) => r.id);
+}
+function edOrdemDosRamos(i, opc) {
+  const o = opc || {};
+  const rs = (i && i.ramos) || [];
+  const pend = rs.filter((r) => !r.visto && !r.pulado);
+  const guarda = new Set(edRamosGuardaChuva(rs));
+  const temAssuntoPend = pend.some((r) => !guarda.has(r.id));
+  const fracos = new Set((o.fracos || []).filter((id) => rs.some((r) => r.id === id)));
+  const parou = o.parou && pend.some((r) => r.id === o.parou) ? o.parou : "";
+  const reta = !!o.reta;
+  const chave = (r) => [r.id === parou ? 0 : 1, fracos.has(r.id) ? 0 : 1, guarda.has(r.id) && temAssuntoPend ? 1 : 0];
+  const ordem = pend.map((r, k) => ({ r, k })).sort((a, b) => {
+    const A = chave(a.r), B = chave(b.r);
+    for (let j = 0; j < A.length; j++) if (A[j] !== B[j]) return A[j] - B[j];
+    if (reta) { const d = (Number(b.r.w) || 0) - (Number(a.r.w) || 0); if (d) return d; }
+    return (Number(a.r.linha) || 0) - (Number(b.r.linha) || 0) || a.k - b.k;
+  }).map((x) => x.r);
+  const p = ordem[0];
+  const motivo = !p ? "" : p.id === parou ? "parou" : fracos.has(p.id) ? "fraco" : reta ? "reta" : "edital";
+  return { ordem, motivo, reta, guarda: Array.from(guarda), fracos: Array.from(fracos) };
+}
+
 /* Tempo do tópico com ramos: a faixa vale para o tópico de UM ramo só; com N ramos o tempo cresce devagar
  * (× (1 + log2 N), de 5 em 5 min) e se reparte pelos pesos. A SESSÃO da vez leva os ramos pendentes mais
  * relevantes que cabem na faixa (pelo menos um); sem pendentes, a sessão é a revisão dos ramos estudados. */
-function edTempoDosRamos(i, faixaMin) {
+function edTempoDosRamos(i, faixaMin, opcOrdem) {
   const N = i.ramos.length;
   const arred = (x) => Math.max(5, Math.round(x / 5) * 5);
   const total = arred(faixaMin * (1 + Math.log2(N)));
@@ -907,7 +949,14 @@ function edTempoDosRamos(i, faixaMin) {
   /* (19.266.0) a lista de checagem: o tempo é do TÓPICO. Pendente, o plano reserva a parte dos ramos ainda não vistos (ou
    * um mínimo, se todos estão vistos e você disse que ainda não terminou); os "próximos" são só a sugestão de por onde
    * seguir. Estudado, a revisão é do tópico inteiro, como em qualquer tópico. */
-  const pend = i.feito ? [] : i.ramos.filter((r) => !r.visto && !r.pulado);
+  /* (19.270.0) a ordem única (edOrdemDosRamos): os "próximos" seguem ela */
+  const ord = edOrdemDosRamos(i, opcOrdem || i.ramosOpc || {});
+  i.ramosOrdem = ord.ordem.map((r) => r.id);
+  i.ramosMotivo = i.feito ? "" : ord.motivo;
+  i.ramosReta = ord.reta;
+  i.ramosGuarda = ord.guarda;
+  i.ramosFracos = ord.fracos;
+  const pend = i.feito ? [] : ord.ordem;
   let sessao = [], soma = 0;
   if (pend.length) {
     pend.forEach((r) => { if (!sessao.length || soma + r.minutos <= faixaMin) { sessao.push(r); soma += r.minutos; } });
@@ -1581,6 +1630,38 @@ function montarPlanoBase(r, opcoes) {
     todos.forEach((i) => { i.prioridade = Math.round((i.brutoOrdem / maxO) * 100); });
     todos.sort((a, b) => b.brutoOrdem - a.brutoOrdem || a.linha - b.linha);
   }
+  /* (19.270.0) A ORDEM DOS RAMOS precisa de três dados de fora: a reta final (dias até a prova), o acerto por ramo (as
+   * questões do tópico) e o ramo em que a pessoa parou (a ficha). Quem chama pode passar à mão (o teste); a tela não. */
+  const diasProvaR = s ? s.dias : null;
+  const retaR = o.retaRamos !== undefined ? !!o.retaRamos : (diasProvaR != null && diasProvaR >= 0 && diasProvaR <= ED_RETA_DIAS);
+  const normQ = (k) => String(typeof qsChaveNormal === "function" ? qsChaveNormal(k) : k || "").toLowerCase();
+  let bancoPorChave = null;
+  const bancoDe = (ch) => {
+    if (o.acertosRamos === null) return [];
+    if (!bancoPorChave) {
+      bancoPorChave = new Map();
+      ((typeof qsBanco !== "undefined" && qsBanco) || []).forEach((q) => {
+        if (!q || !q.chave || !(q.tentativas || []).length) return;
+        const k = normQ(q.chave);
+        if (!bancoPorChave.has(k)) bancoPorChave.set(k, []);
+        bancoPorChave.get(k).push(q);
+      });
+    }
+    return bancoPorChave.get(normQ(ch)) || [];
+  };
+  const chMat = (i) => { try { return typeof matChaveViva === "function" ? matChaveViva(i.disciplina, i.nome) : (typeof matChave === "function" ? matChave(i.disciplina, i.nome) : (i.disciplina + "›" + i.nome).toLowerCase()); } catch (e) { return (i.disciplina + "›" + i.nome).toLowerCase(); } };
+  const ramosOpcDe = (i) => {
+    const ch = chMat(i);
+    let fracos = [];
+    const ac = o.acertosRamos && o.acertosRamos[ch] ? o.acertosRamos[ch]
+      : (typeof ramAcertosDoTopico === "function" && o.acertosRamos !== null ? (() => { const bq = bancoDe(ch); return bq.length ? ramAcertosDoTopico(ch, i.ramos, bq) : {}; })() : {});
+    try { fracos = Object.keys(ac || {}).filter((id) => typeof ramAcertoFraco === "function" && ramAcertoFraco(ac[id])); } catch (e) { fracos = []; }
+    let parou = "";
+    try {
+      parou = o.ramoParou ? (o.ramoParou[ch] || "") : (typeof matFichaRamoLembrado === "function" ? (matFichaRamoLembrado(ch) || "") : "");
+    } catch (e) { parou = ""; }
+    return { parou, fracos, reta: retaR };
+  };
   /* PASSADA 2: faixa e tempo (o tempo dos ramos depende da faixa). */
   todos.forEach((i) => {
     const f = faixaDe(i.prioridade);
@@ -1588,7 +1669,10 @@ function montarPlanoBase(r, opcoes) {
     i.minutos = f.minutos;
     /* o TEMPO dos ramos vem da faixa do tópico INTEIRO (a de antes de descontar o que já foi estudado): o tempo de
      * um ramo não encolhe porque outros ficaram prontos; só a posição na fila muda */
-    if (i.ramos && i.ramos.length) edTempoDosRamos(i, faixaDe(i.prioridadeBase).minutos);
+    if (i.ramos && i.ramos.length) {
+      try { i.ramosOpc = ramosOpcDe(i); } catch (e) { i.ramosOpc = { reta: retaR }; }
+      edTempoDosRamos(i, faixaDe(i.prioridadeBase).minutos, i.ramosOpc);
+    }
   });
 
   /* Fatia de cada disciplina na prova: entra no motivo porque é o argumento

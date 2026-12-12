@@ -4280,9 +4280,14 @@ function matFichaOrdemRamos(x, ramos, edId) {
   const est = matFichaRamosEstado(x, ramos, edId);
   const vis = matFichaVistos(x, ramos, edId, typeof matFichaOpc !== "undefined" && matFichaOpc ? matFichaOpc.item : null);
   const ix = (nv) => { const i = typeof DOM_NIVEIS !== "undefined" ? DOM_NIVEIS.indexOf(nv) : -1; return i >= 0 ? i : (nv === "pulado" ? 99 : 2); };
-  /* (19.266.0) os ainda NÃO VISTOS primeiro; dentro de cada grupo, o domínio e o peso, como antes */
-  return (ramos || []).map((r, i) => ({ r, i, v: vis.has(r.id) ? 1 : 0, n: ix((est[r.id] || {}).nivel), p: Number(r.peso) || 0 }))
-    .sort((a, b) => (a.v - b.v) || (a.n - b.n) || (b.p - a.p) || (a.i - b.i)).map((o) => o.r);
+  /* (19.270.0) A ORDEM ÚNICA: com o item do plano à mão, os não vistos seguem a ordem dele (edOrdemDosRamos — a mesma do
+   * "por onde seguir" da agenda e do "▶ Estudar"); sem ela (tópico fora do plano), o domínio e o peso, como antes */
+  const it = typeof matFichaOpc !== "undefined" && matFichaOpc ? matFichaOpc.item : null;
+  const ordemIds = (it && Array.isArray(it.ramosOrdem)) ? it.ramosOrdem : null;
+  const pos = (r, i) => { if (!ordemIds) return i; const k = ordemIds.indexOf(r.id); return k >= 0 ? k : 500 + i; };
+  /* (19.266.0) os ainda NÃO VISTOS primeiro; os vistos depois, pelo domínio e o peso, como antes */
+  return (ramos || []).map((r, i) => ({ r, i, v: vis.has(r.id) ? 1 : 0, o: pos(r, i), n: ix((est[r.id] || {}).nivel), p: Number(r.peso) || 0 }))
+    .sort((a, b) => (a.v - b.v) || (a.v === 0 && ordemIds ? (a.o - b.o) : ((a.n - b.n) || (b.p - a.p) || (a.i - b.i)))).map((o) => o.r);
 }
 function matFichaProximoRamo(x, ramos, atual, edId, ciclo) {
   const ordem = matFichaOrdemRamos(x, ramos, edId);

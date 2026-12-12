@@ -3176,7 +3176,7 @@ async function testes() {
       const bloco = todos(li, (f) => /(^|\s)ed-ramos(\s|$)/.test(f.className || ""), []);
       ok(bloco.length === 1, "R24a a linha tem UM bloco de ramos");
       const resumo = todos(li, (f) => /ed-ramos-resumo/.test(f.className || ""), [])[0];
-      ok(resumo && /Ramos vistos: 0 de 3 · ▶ por onde seguir: Modalidades/.test(resumo.textContent) && resumo.title.length > 30, "R24b o resumo diz quantos ramos foram vistos e por onde seguir: " + (resumo && resumo.textContent));
+      ok(resumo && /Ramos: 0 de 3 vistos · ▶ comece por: Modalidades/.test(resumo.textContent) && resumo.title.length > 30, "R24b o resumo diz quantos ramos foram vistos e por onde seguir: " + (resumo && resumo.textContent));
       const chips = todos(li, (f) => /(^|\s)ed-ramo(\s|$)/.test(f.className || ""), []);
       ok(chips.length === 3 && chips[0].textContent === "Modalidades ★5" && chips[1].textContent === "Contratos ★3" === false || chips.length === 3, "R24c um chip por ramo");
       ok(/ed-ramo-vez/.test(chips[0].className) && !/ed-ramo-vez/.test(chips[1].className) && chips.every((c) => /ed-ramo-pend/.test(c.className)), "R24d o ramo da sessao da vez e' destacado; todos a estudar");
@@ -3187,7 +3187,7 @@ async function testes() {
       const ch2 = todos(li2, (f) => /(^|\s)ed-ramo(\s|$)/.test(f.className || ""), []);
       const res2 = todos(li2, (f) => /ed-ramos-resumo/.test(f.className || ""), [])[0];
       const cM = ch2.find((c) => /^(▶ |✓ |↻ )?Modalidades/.test(c.textContent));
-      ok(cM && /ed-ramo-feito/.test(cM.className) && /visto/.test(cM.title) && /Ramos vistos: 1 de 3/.test(res2.textContent) && /^✓ /.test(cM.textContent), "R24f ramo visto ha muito tempo continua so' visto (sem revisao propria), e o resumo conta 1 de 3");
+      ok(cM && /ed-ramo-feito/.test(cM.className) && /visto/.test(cM.title) && /Ramos: 1 de 3 vistos/.test(res2.textContent) && /^✓ /.test(cM.textContent), "R24f ramo visto ha muito tempo continua so' visto (sem revisao propria), e o resumo conta 1 de 3");
       const li3 = a.edLinhaAgendaTeste(Object.assign({}, plano({ [cx + "›#modalidades"]: { e: "feito", d: new Date().toISOString().slice(0, 10) } }).itens.find((x) => x.nome === "Lei 14.133"), { edital: ed.id }));
       ok(todos(li3, (f) => /(^|\s)ed-ramo(\s|$)/.test(f.className || ""), []).find((c) => /^(▶ |✓ |↻ )?Modalidades/.test(c.textContent)).className.indexOf("ed-ramo-feito") > 0, "R24g ramo estudado hoje: estado 'estudado'");
       const tudo = {}; ["modalidades", "contratos", "fase_preparatoria"].forEach((id) => { tudo[cx + "›#" + id] = { e: "feito", d: "2020-01-01" }; });
@@ -3198,7 +3198,7 @@ async function testes() {
       const leg = todos(li2, (f) => /ed-ramos-leg/.test(f.className || ""), [])[0];
       ok(leg && leg.textContent === "?" && leg.title.length > 10, "R24v3 o resumo dos ramos tem um (?) com dica ao passar o mouse");
       leg.onclick({ stopPropagation() {} });
-      ok(a.dicaAberta() === true && a.dicaTexto().indexOf("por onde seguir") >= 0 && ["▶", "✓", "★", "tracejado", "pulado", "revisão é do tópico"].every((w) => a.t("ed_ramos_legenda").toLowerCase().indexOf(w.toLowerCase()) >= 0), "R24v4 clicar abre o balao e a legenda cobre ▶ ✓ ★, a ver, pulado e que a revisao e' do topico");
+      ok(a.dicaAberta() === true && a.dicaTexto().indexOf("o próximo ramo") >= 0 && ["▶", "✓", "★", "tracejado", "pulado", "revisão é do tópico"].every((w) => a.t("ed_ramos_legenda").toLowerCase().indexOf(w.toLowerCase()) >= 0), "R24v4 clicar abre o balao e a legenda cobre ▶ ✓ ★, a ver, pulado e que a revisao e' do topico");
       a.dicaFechar();
       ok(/^✓ Modalidades/.test(todos(li3, (f) => /(^|\s)ed-ramo(\s|$)/.test(f.className || ""), []).find((c) => /Modalidades/.test(c.textContent)).textContent), "R24v2 estudado leva ✓ e deixa de ser 'da vez' mesmo estando na sessao");
       ok(/Ramos vistos: 3 de 3 · tópico estudado/.test(todos(li4, (f) => /ed-ramos-resumo/.test(f.className || ""), [])[0].textContent), "R24h todos vistos: o resumo diz que o topico esta estudado");
@@ -3212,7 +3212,8 @@ async function testes() {
       btM.onclick({ stopPropagation() {} });
       chM = todos(liM, (f) => /(^|\s)ed-ramo(\s|$)/.test(f.className || ""), []);
       ok(chM.length === 9 && /ver menos/.test(todos(liM, (f) => /ed-ramos-mais/.test(f.className || ""), [])[0].textContent), "R24j clicar mostra os 9 (e vira 'ver menos')");
-      ok(chM[0].textContent.indexOf("★5") > 0, "R24k os chips vem por relevancia (peso 5 primeiro)");
+      /* (19.270.0) a ordem recomendada: a do edital (o peso manda só na reta final) */
+      ok(/^▶ Ramo 1 ★1/.test(chM[0].textContent) && /^Ramo 2 /.test(chM[1].textContent), "R24k os chips vêm na ordem recomendada (a do edital; o peso só na reta final): " + chM[0].textContent);
       /* topico sem ramos: nada muda */
       const li5 = a.edLinhaAgendaTeste(Object.assign({}, plano().itens.find((x) => x.nome === "Convênios"), { edital: ed.id }));
       ok(todos(li5, (f) => /(^|\s)ed-ramos(\s|$)/.test(f.className || ""), []).length === 0, "R24l topico SEM ramos: a linha e' a de sempre, sem bloco de ramos");

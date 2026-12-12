@@ -90,6 +90,57 @@ function edTrilhaDoRamoUI(i, r, mat) {
 }
 
 const ED_RAMOS_LIM = 6;
+/* (19.270.0) O TEXTO DO INDICADOR, por estado do tópico:
+ *  · nada visto: "Ramos: 0 de 12 vistos · ▶ comece por: X"; em andamento: "4 de 12 vistos · ▶ siga por: X";
+ *  · o porquê do próximo, quando não é a ordem do edital: onde você parou, acerto baixo ou reta final;
+ *  · todos vistos sem "terminei": falta dizer que terminou; estudado: "tópico estudado", e na revisão os de acerto baixo. */
+function edRamosResumoTexto(i, nVis, nAt) {
+  const rs = i.ramos || [];
+  const nome = (id) => ((rs.find((r) => r.id === id) || {}).nome || "");
+  if (i.feito) {
+    const fr = (i.ramosFracos || []).map(nome).filter(Boolean);
+    return fr.length ? t("ed_ramos_rev_fracos", { f: nVis, n: nAt, p: fr[0], m: fr.length > 1 ? t("ed_ramos_e_mais", { n: fr.length - 1 }) : "" })
+      : t("ed_ramos_revisar", { f: nVis, n: nAt });
+  }
+  const prox = (i.ramosOrdem || [])[0] || (i.sessao || [])[0] || "";
+  if (!prox) return t("ed_ramos_todos_vistos", { n: nAt });
+  const base = t(nVis ? "ed_ramos_siga" : "ed_ramos_comece", { f: nVis, n: nAt, p: nome(prox) });
+  return i.ramosMotivo && i.ramosMotivo !== "edital" ? base + " · " + t("ed_ramos_mot_" + i.ramosMotivo) : base;
+}
+/* o tópico sem material nenhum (sem resumo, cartões nem questões): o "preparar o tópico" faz tudo de uma vez */
+function edTopicoSemMaterial(i) {
+  try {
+    const ch = typeof matChaveViva === "function" ? matChaveViva(i.disciplina, i.nome) : matChave(i.disciplina, i.nome);
+    const reg0 = (typeof matObter === "function" && matObter(ch)) || {};
+    const nC = typeof matContarCartoes === "function" ? matContarCartoes(ch) : 0;
+    const nQ = typeof qsContarDoTopico === "function" ? qsContarDoTopico(ch) : 0;
+    return !String(reg0.texto || "").trim() && !nC && !nQ;
+  } catch (e) { return false; }
+}
+function edRamosAcao(i) {
+  const edId = i.edital || (typeof editalAtual !== "undefined" ? editalAtual : "") || "";
+  const bt = (rot, dica, fn, cls) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "btn-min ed-ramos-acao" + (cls ? " " + cls : ""); b.textContent = rot; b.title = dica;
+    b.onclick = (ev) => { if (ev && ev.stopPropagation) ev.stopPropagation(); fn(); };
+    return b;
+  };
+  /* todos os ramos vistos e o tópico ainda "em andamento": o registro já sugere "Sim, terminei" */
+  if (!i.feito && !(i.ramosOrdem || []).length && (i.ramosAtivos || 0) > 0) {
+    return bt(t("ed_ramos_terminei"), t("ed_ramos_terminei_tip"), () => {
+      try { reg("EDITAL-PROGRESSO", "ramos: todos vistos → registrar 'terminei'", i.nome); } catch (e) {}
+      abrirRegistro(i);
+    }, "btn-min-ok");
+  }
+  if (!i.feito && edTopicoSemMaterial(i) && typeof edAbrirFicha === "function") {
+    return bt(t("ed_ramos_preparar"), t("ed_ramos_preparar_tip"), () => {
+      try { reg("PREPARAR", "aberto pela agenda (tópico sem material)", i.nome); } catch (e) {}
+      edAbrirFicha(i.disciplina, i.nome, { ramos: i.ramos || [], item: i, editalId: edId });
+      if (typeof prepAbrirDaFicha === "function") prepAbrirDaFicha();
+    });
+  }
+  return null;
+}
 const edRamosAbertos = new Set();
 function edRamosNaLinha(i) {
   const rs = i.ramos || [];
@@ -103,11 +154,13 @@ function edRamosNaLinha(i) {
   /* (19.266.0) a lista de checagem: quantos ramos vistos e por onde seguir; estudado, só a contagem */
   const nAt = i.ramosAtivos !== undefined ? i.ramosAtivos : rs.filter((r) => !r.pulado).length;
   const nVis = i.ramosVistos !== undefined ? i.ramosVistos : rs.filter((r) => r.feito).length;
-  const txtRes = i.feito ? t("ed_ramos_revisar", { f: nVis, n: nAt })
-    : (i.sessaoNomes || []).length ? t("ed_ramos_resumo", { f: nVis, n: nAt, p: (i.sessaoNomes || []).join(", ") })
-    : t("ed_ramos_todos_vistos", { n: nAt });
-  resumo.title = t("ed_ramos_tip") + " " + t("ed_ramos_abrir_tip");
+  /* (19.270.0) UM NOME SÓ: o próximo da ordem única (edOrdemDosRamos), com o porquê quando não é a ordem do edital */
+  const txtRes = edRamosResumoTexto(i, nVis, nAt);
+  resumo.title = t("ed_ramos_tip") + " " + t("ed_ramos_abrir_tip") + (i.ramosMotivo ? " " + t("ed_ramos_mot_tip_" + i.ramosMotivo) : "");
   cx.append(resumo);
+  /* (19.270.0) a AÇÃO do estado: todos vistos sem "terminei" → registrar; tópico sem material → preparar */
+  const acao = edRamosAcao(i);
+  if (acao) cx.append(acao);
   const det = document.createElement("div");
   det.className = "ed-ramos-det";
   cx.append(det);
@@ -134,14 +187,20 @@ function edRamosNaLinha(i) {
   const matRamos = edMaterialDosRamos(i);
   /* (19.266.0) o chip diz VISTO (marca própria) ou não; o tópico estudado não pinta os não vistos de verde */
   const estadoDe = (r) => (r.pulado ? "pulado" : r.visto ? "feito" : "pend");
+  /* (19.270.0) a lista na ORDEM RECOMENDADA: os não vistos na ordem única, depois os vistos, depois os pulados */
+  const ordemIds = i.ramosOrdem || [];
+  const posR = (r) => { const k = ordemIds.indexOf(r.id); return k >= 0 ? k : (r.pulado ? 2000 : 1000) + rs.indexOf(r); };
+  const rsOrd = rs.slice().sort((a, b) => posR(a) - posR(b));
+  const proxId = i.feito ? "" : (ordemIds[0] || "");
   const pintar = () => {
     chips.innerHTML = "";
-    rs.slice(0, aberto ? rs.length : ED_RAMOS_LIM).forEach((r) => {
+    rsOrd.slice(0, aberto ? rsOrd.length : ED_RAMOS_LIM).forEach((r) => {
       const c = document.createElement("span");
       const est = estadoDe(r);
       /* O ANEL AZUL É "DA VEZ" — o que a agenda propõe para ESTA sessão —, e não "marcado": quem o lia como "já estudado" via
        * dois ramos estudados onde nenhum tinha sido. O sinal agora tem forma (▶) e o estudado tem a sua (✓). */
-      const vez = (i.sessao || []).indexOf(r.id) >= 0 && !r.visto;
+      /* (19.270.0) ▶ só no PRÓXIMO (o primeiro da ordem única) */
+      const vez = r.id === proxId && !r.visto;
       c.className = "ed-ramo ed-ramo-" + est + (vez ? " ed-ramo-vez" : "");
       const marca = vez ? "▶ " : est === "feito" ? "✓ " : "";
       c.textContent = marca + (r.nome.length > 30 ? r.nome.slice(0, 29) + "…" : r.nome) + " ★" + (r.peso || 3);
@@ -931,7 +990,9 @@ function edLinhaTopico(i, semDisciplina) {
   est.type = "button";
   est.className = "btn-min btn-min-ok ed-estudar";
   est.textContent = t("ed_estudar_bt");
-  const vez = (i.ramos || []).find((x) => (i.sessao || []).indexOf(x.id) >= 0 && !x.feito && !x.revisado && !x.pulado);
+  /* (19.270.0) o ramo da vez é o PRIMEIRO da ordem única (a mesma do indicador e do "Próximo ramo" da ficha) */
+  const vezId = i.feito ? "" : ((i.ramosOrdem || [])[0] || (i.sessao || [])[0] || "");
+  const vez = vezId ? (i.ramos || []).find((x) => x.id === vezId && !x.visto && !x.pulado) : null;
   est.title = vez ? t("ed_estudar_bt_ramo_tip", { r: vez.nome }) : t("ed_estudar_bt_tip");
   est.onclick = (ev) => {
     if (ev && ev.stopPropagation) ev.stopPropagation();
