@@ -9535,6 +9535,28 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
 .ram-cam.ram-cam-primeiro{border-color:color-mix(in srgb,var(--acao) 45%,var(--borda))}
     /* (19.271.0) na ficha: "⚖ ler arts. 8 a 14" do ramo — a faixa não quebra no meio */
     .mat-ficha-ir-arts{white-space:nowrap}
+    /* (19.272.0) o assunto das pastas aberto em ramos */
+    .qs-pas-ass-nome .btn-link.qs-pas-ram-abrir{font-size:var(--fs-2);color:var(--acao);text-decoration:none;white-space:nowrap}
+    .qs-pas-ass-nome .btn-link.qs-pas-ram-abrir:hover,.qs-pas-ass-nome .btn-link.qs-pas-ram-abrir:focus-visible{text-decoration:underline}
+    .qs-pas-ram{display:flex;flex-direction:column;margin:0 0 var(--esp-2) var(--esp-5);padding:var(--esp-1) 0 var(--esp-1) var(--esp-3);
+      border-left:2px solid color-mix(in srgb,var(--acao) 35%,var(--borda))}
+    .qs-pas-ram-cab{margin:0 0 var(--esp-1);font-size:var(--fs-2);color:var(--sutil)}
+    .qs-pas-ram-item{display:grid;grid-template-columns:minmax(0,1fr) auto 120px auto;align-items:center;gap:var(--esp-1) var(--esp-3);
+      padding:var(--esp-1) 0;border-top:1px solid var(--borda)}
+    .qs-pas-ram-item .qs-pas-barra{min-width:0}
+    .qs-pas-ram-tit{display:flex;flex-direction:column;min-width:0}
+    .qs-pas-ram-nome{font-size:var(--fs-3);color:var(--texto);overflow-wrap:anywhere}
+    .qs-pas-ram-faixa{font-size:var(--fs-1);color:var(--sutil)}
+    .qs-pas-ram-dados{display:flex;gap:var(--esp-2);font-size:var(--fs-2);color:var(--sutil);white-space:nowrap}
+    .qs-pas-ram-cartoes{color:var(--sutil)}
+    .qs-pas-ram-inc{color:var(--atencao);font-weight:var(--peso-m)}
+    .qs-pas-ram-acoes{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:var(--esp-1)}
+    .qs-pas-ram-resolver,.qs-pas-ram-erradas,.qs-pas-ram-preparar,.qs-pas-ram-ler{white-space:nowrap}
+    .qs-pas-ram-sem .qs-pas-ram-nome{color:var(--sutil);font-style:italic}
+    @media (max-width:760px){
+      .qs-pas-ram{margin-left:var(--esp-2);padding-left:var(--esp-2)}
+      .qs-pas-ram-item{grid-template-columns:minmax(0,1fr)}
+    }
 /* =====================================================================
  * (19.93.0) A ABA EDITAL LEGÍVEL — fase 1: a escala de letra e o tamanho dos botões
  * Medido com o ISS: 62% do texto tinha 11,5 px ou menos, em 11 tamanhos diferentes (9 a 16 px), e 67 dos 149
@@ -9596,7 +9618,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.271.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.272.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>

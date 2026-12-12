@@ -4337,7 +4337,9 @@ function qsPasDiscDoEdital(e) {
   let r = {};
   try { r = (typeof lerEdital === "function" ? lerEdital(tx) : {}) || {}; } catch (er) { r = {}; }
   const disc = (r.disciplinas || []).map((d, i) => {
-    const topicos = (d.topicos || []).map((tp) => ({ nome: tp.nome, chave: qsChaveNormal((d.nome + "›" + tp.nome).toLowerCase()) }));
+    /* (19.272.0) os ramos do tópico vêm junto: é com eles que o assunto se abre em ramos */
+    const topicos = (d.topicos || []).map((tp) => ({ nome: tp.nome, chave: qsChaveNormal((d.nome + "›" + tp.nome).toLowerCase()),
+      ramos: (tp.ramos || []).filter((r) => r && r.id).map((r) => ({ id: r.id, nome: r.nome, peso: r.peso, nota: r.nota || "" })) }));
     return { nome: d.nome, peso: Number(d.peso) || 0, ordem: i, topicos, chaves: new Set(topicos.map((x) => x.chave)) };
   });
   qsPasCache.set(e.id, { texto: tx, disc });
@@ -4474,7 +4476,7 @@ function qsPasAssuntos(pasta, cad) {
   const porChave = new Map();
   const out = [];
   if (pasta.id !== "_sem" && Array.isArray(cad.topicos)) {
-    cad.topicos.forEach((tp, i) => { if (!porChave.has(tp.chave)) { const a = { nome: tp.nome, chave: tp.chave, ordem: i, qs: [] }; porChave.set(tp.chave, a); out.push(a); } });
+    cad.topicos.forEach((tp, i) => { if (!porChave.has(tp.chave)) { const a = { nome: tp.nome, chave: tp.chave, ordem: i, qs: [], ramos: tp.ramos || [] }; porChave.set(tp.chave, a); out.push(a); } });
     cad.qs.forEach((q) => { const a = porChave.get(qsChaveNormal(q.chave || "")); if (a) a.qs.push(q); });
   } else {
     cad.qs.forEach((q) => {
@@ -4510,6 +4512,151 @@ function qsPasCsv(pasta, cad, assuntos) {
     out.push([cel(pasta.nome), cel(cad.nome), cel(a.nome), es.total, es.res, es.cer, es.err, es.ined, es.pct == null ? "" : es.pct].join(";"));
   });
   return out.join("\n");
+}
+/* =====================================================================
+ * (19.272.0) O ASSUNTO ABERTO EM RAMOS — a árvore de assuntos do TEC, com os dados do próprio app
+ *
+ * O tópico que tem ramos no edital ganha "▸ N ramos": abre, debaixo dele, um ramo por linha com
+ *  · as questões do ramo (e quantas são DE PROVA: a origem traz o ano) e o acerto, com a mesma barra do caderno;
+ *  · os cartões do ramo (pela etiqueta do ramo ou, sem ela, pelo artigo citado);
+ *  · "cai X%": a parte das citações de prova da lei do tópico (questões de prova + marcas «caiu na prova») que está
+ *    na faixa de artigos do ramo — o "porcentagem da matéria" do TEC, contado com o que é seu;
+ *  · as ações do ramo: resolver, só erradas, ⚡ preparar (só este ramo) e ⚖ ler os artigos dele.
+ * A questão entra no ramo a que foi LIGADA ou, sem ligação, pelo ARTIGO que cita (na faixa do ramo). Sem nenhum dos
+ * dois, vai para "Sem ramo" — aqui não há palpite pelas palavras: a conta de um ramo precisa ser a das questões dele.
+ * ===================================================================== */
+const qsPasRamAbertos = new Set();
+function qsPasRamoDaQuestao(q, ramos) {
+  if (q && q.ramo && ramos.some((r) => r.id === q.ramo)) return { id: q.ramo, via: "ligada" };
+  try { const pa = typeof ramRamoDaQuestaoPorArtigo === "function" ? ramRamoDaQuestaoPorArtigo(q, ramos) : null; if (pa) return { id: pa.id, via: "artigo", art: pa.art }; } catch (e) {}
+  return null;
+}
+/* as contas dos ramos de um assunto: { linhas: [{ r, qs, prova, porArtigo, cartoes, inc, faixa }], sem: { qs, cartoes }, lei, incTotal, chaveMat } */
+function qsPasRamos(cad, a) {
+  const ramos = (a.ramos || []).filter((r) => r && r.id);
+  if (!ramos.length) return null;
+  const chaveMat = typeof matChaveViva === "function" ? matChaveViva(cad.nome, a.nome) : a.chave;
+  const linhas = ramos.map((r) => ({ r, qs: [], prova: 0, porArtigo: 0, cartoes: 0, inc: 0, faixa: typeof ramFaixaTexto === "function" ? ramFaixaTexto(r) : "" }));
+  const por = new Map(linhas.map((l) => [String(l.r.id).toLowerCase(), l]));
+  const sem = { qs: [], cartoes: 0 };
+  a.qs.forEach((q) => {
+    const x = qsPasRamoDaQuestao(q, ramos);
+    const l = x && por.get(String(x.id).toLowerCase());
+    if (l) { l.qs.push(q); if (x.via === "artigo") l.porArtigo++; } else sem.qs.push(q);
+  });
+  linhas.forEach((l) => { l.prova = l.qs.filter((q) => typeof qsEhDeProva === "function" && qsEhDeProva(q)).length; });
+  let cards = [];
+  try { const tx = typeof cqTexto === "function" ? cqTexto(chaveMat) : ""; cards = tx.trim() ? parseText(tx).cards || [] : []; } catch (e) { cards = []; }
+  cards.forEach((c) => {
+    let id = typeof ramIdDoCartao === "function" ? ramIdDoCartao(c) : "";
+    if (!id || !por.has(id)) {
+      let p = null;
+      try { p = typeof ramRamoDoCartaoPorArtigo === "function" ? ramRamoDoCartaoPorArtigo(c, ramos, chaveMat) : null; } catch (e) { p = null; }
+      id = p ? String(p.id).toLowerCase() : "";
+    }
+    const l = por.get(id);
+    if (l) l.cartoes++; else sem.cartoes++;
+  });
+  let lei = null;
+  try { lei = typeof leiDoTopicoAtual === "function" ? leiDoTopicoAtual(chaveMat) : null; } catch (e) { lei = null; }
+  let incTotal = 0;
+  if (lei && typeof ramIncidenciaDaLei === "function" && linhas.some((l) => ramFaixasDoRamo(l.r).length)) {
+    const inc = ramIncidenciaDaLei(lei.id) || {};
+    Object.keys(inc).forEach((num) => {
+      const k = ramNumChave(num);
+      if (k == null) return;
+      const l = linhas.find((x) => ramFaixasDoRamo(x.r).some((f) => k >= f.de && k <= f.ate));
+      if (l) { l.inc += inc[num]; incTotal += inc[num]; }
+    });
+  }
+  return { linhas, sem, lei, incTotal, chaveMat };
+}
+function qsPasRamBotao(cls, txt, tip, fn) {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "btn-min " + cls;
+  b.textContent = txt;
+  if (tip) b.title = tip;
+  b.onclick = (ev) => { try { if (ev && ev.preventDefault) ev.preventDefault(); } catch (e) {} return fn(); };
+  return b;
+}
+function qsPasRamosEl(pasta, cad, a) {
+  const d = qsPasRamos(cad, a);
+  const cx = document.createElement("div");
+  cx.className = "qs-pas-ram";
+  cx.setAttribute("data-chave", a.chave);
+  if (!d) return cx;
+  const ctx = { disciplina: cad.nome, topico: a.nome, chave: d.chaveMat };
+  const cab = document.createElement("p");
+  cab.className = "nota qs-pas-ram-cab";
+  cab.textContent = t("qs_pas_ram_cab") + (d.lei && d.incTotal ? " " + t("qs_pas_ram_cab_inc", { n: d.incTotal, l: d.lei.apelido || d.lei.nome }) : "");
+  cx.append(cab);
+  const linha = (l, semRamo) => {
+    const qs = semRamo ? d.sem.qs : l.qs;
+    const es = qsPasEstat(qs);
+    const row = document.createElement("div");
+    row.className = "qs-pas-ram-item" + (semRamo ? " qs-pas-ram-sem" : "");
+    row.setAttribute("data-ramo", semRamo ? "_sem" : l.r.id);
+    const tit = document.createElement("span");
+    tit.className = "qs-pas-ram-tit";
+    const nm = document.createElement("span");
+    nm.className = "qs-pas-ram-nome";
+    nm.textContent = semRamo ? t("qs_pas_ram_sem") : l.r.nome;
+    if (semRamo) nm.title = t("qs_pas_ram_sem_tip");
+    tit.append(nm);
+    if (!semRamo && l.faixa) {
+      const fx = document.createElement("span");
+      fx.className = "qs-pas-ram-faixa";
+      fx.textContent = l.faixa;
+      tit.append(fx);
+    }
+    const mt = document.createElement("span");
+    mt.className = "qs-pas-cad-meta";
+    mt.textContent = qsPasMeta(es) + (!semRamo && l.prova ? t("qs_pas_ram_prova", { p: l.prova }) : "");
+    const dados = document.createElement("span");
+    dados.className = "qs-pas-ram-dados";
+    const nCart = semRamo ? d.sem.cartoes : l.cartoes;
+    const ct = document.createElement("span");
+    ct.className = "qs-pas-ram-cartoes";
+    ct.textContent = t("qs_pas_ram_cartoes", { n: nCart });
+    ct.title = t("qs_pas_ram_cartoes_tip", { n: nCart });
+    dados.append(ct);
+    if (!semRamo && d.incTotal && l.faixa) {
+      const p = Math.round((l.inc / d.incTotal) * 100);
+      const ic = document.createElement("span");
+      ic.className = "qs-pas-ram-inc";
+      ic.textContent = t("qs_pas_ram_inc", { p });
+      ic.title = t("qs_pas_ram_inc_tip", { c: l.inc, t: d.incTotal, f: l.faixa });
+      dados.append(ic);
+    }
+    row.append(tit, mt, qsPasBarra(es), dados);
+    const ac = document.createElement("div");
+    ac.className = "qs-pas-ram-acoes";
+    const pseudo = { nome: cad.nome + " › " + a.nome + " › " + (semRamo ? t("qs_pas_ram_sem") : l.r.nome), qs };
+    if (qs.length) ac.append(qsPasRamBotao("btn-min-ok qs-pas-ram-resolver", t("qs_pas_ram_resolver", { n: es.ined || es.total }), t("qs_pas_ram_resolver_tip"), () => qsPasResolver(pasta, pseudo)));
+    if (es.rev) ac.append(qsPasRamBotao("qs-pas-ram-erradas", t("qs_pas_ram_erradas", { n: es.rev }), t("qs_pas_erradas_tip"), () => qsPasResolver(pasta, pseudo, "erradas")));
+    if (!semRamo) {
+      ac.append(qsPasRamBotao("qs-pas-ram-preparar", t("qs_pas_ram_preparar"), t("qs_pas_ram_preparar_tip", { r: l.r.nome }), () => qsPasRamPreparar(pasta, ctx, l.r)));
+      if (l.faixa && d.lei) ac.append(qsPasRamBotao("qs-pas-ram-ler", t("qs_pas_ram_ler", { f: l.faixa }), t("qs_pas_ram_ler_tip", { l: d.lei.apelido || d.lei.nome }), () => qsPasRamLer(ctx, l.r)));
+    }
+    if (ac.children && ac.children.length) row.append(ac);
+    cx.append(row);
+  };
+  d.linhas.forEach((l) => linha(l, false));
+  if (d.sem.qs.length || d.sem.cartoes) linha(null, true);
+  return cx;
+}
+/* ⚡ preparar só este ramo (o mesmo "preparar" da ficha, com a lista de ramos = este) */
+function qsPasRamPreparar(pasta, ctx, ramo) {
+  try { reg("QUESTOES", "pasta: preparar um ramo", ctx.topico + " › " + ramo.nome); } catch (e) {}
+  if (typeof prepAbrir !== "function") return false;
+  return prepAbrir({ disciplina: ctx.disciplina, topico: ctx.topico, chave: ctx.chave, editalId: pasta.id === "_sem" ? "" : pasta.id, ramos: [ramo] });
+}
+/* ⚖ ler os artigos do ramo: a lei do tópico, aberta no primeiro artigo da faixa */
+function qsPasRamLer(ctx, ramo) {
+  try { reg("QUESTOES", "pasta: ler os artigos do ramo", ctx.topico + " › " + ramo.nome); } catch (e) {}
+  if (typeof matFichaIrArtigos === "function") return matFichaIrArtigos(ctx, ramo);
+  return false;
 }
 function qsPasAssuntosEl(pasta, cad) {
   const kc = qsPasChaveCad(pasta, cad);
@@ -4563,11 +4710,31 @@ function qsPasAssuntosEl(pasta, cad) {
     const nm = document.createElement("span");
     nm.className = "qs-pas-ass-nome";
     nm.textContent = a.nome;
+    /* (19.272.0) o assunto com ramos se abre neles */
+    const kr = kc + "|" + a.chave;
+    const nRam = (a.ramos || []).length;
+    const ramAberto = nRam > 0 && qsPasRamAbertos.has(kr);
+    if (nRam) {
+      const br = document.createElement("button");
+      br.type = "button";
+      br.className = "btn-link qs-pas-ram-abrir";
+      br.setAttribute("aria-expanded", ramAberto ? "true" : "false");
+      br.textContent = t(ramAberto ? "qs_pas_ram_fechar" : "qs_pas_ram_abrir", { n: nRam });
+      br.title = t("qs_pas_ram_abrir_tip");
+      br.onclick = (ev) => {
+        try { if (ev && ev.preventDefault) ev.preventDefault(); } catch (e) {}
+        if (qsPasRamAbertos.has(kr)) qsPasRamAbertos.delete(kr); else qsPasRamAbertos.add(kr);
+        try { reg("QUESTOES", qsPasRamAbertos.has(kr) ? "assunto aberto em ramos" : "ramos do assunto fechados", pasta.nome + " › " + cad.nome + " › " + a.nome + " · " + nRam + " ramo(s)"); } catch (e) {}
+        qsUiPintarPastas();
+      };
+      nm.append(document.createTextNode(" "), br);
+    }
     const mt = document.createElement("span");
     mt.className = "qs-pas-cad-meta";
     mt.textContent = qsPasMeta(es);
     lin.append(c, nm, mt, qsPasBarra(es));
     lista.append(lin);
+    if (ramAberto) lista.append(qsPasRamosEl(pasta, cad, a));
   });
   cx.append(lista);
 
