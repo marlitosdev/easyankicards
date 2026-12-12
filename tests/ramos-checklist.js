@@ -123,6 +123,30 @@ async function testes() {
     ok(pR["x›y›#modalidades"] && !pR["x›y"], "L5a com ramos vistos e o tópico sem marca, o espelho leva só os ramos");
   }
 
+  /* ---- 6 (19.267.0): o Domínio lê o ramo como item da lista; a revisão é do tópico ---- */
+  {
+    const { api: a } = rodar();
+    const ent = (feitos) => {
+      const it = plano(a, feitos);
+      return { it, e: a.domEntradas({}, { itens: [it] }, [], [], {}).estudo };
+    };
+    const ck = a.matChaveViva("Direito", "Licitações");
+    const v1 = ent({ [CH]: { e: "feito", d: diasAtras(20) } });
+    const rm = v1.e[ck + "›#modalidades"], rf = v1.e[ck + "›#fases"];
+    ok(v1.it.venceu === true && rm && rm.venceu === true && rf.venceu === true && rm.estado === "estudado" && rm.herdado === true,
+      "L7 tópico com a revisão vencida: no Domínio, os ramos vencem junto (antes ficavam 'em dia' para sempre): " + JSON.stringify(rm));
+    const v2 = ent({ [K("modalidades")]: { e: "feito", d: diasAtras(100) } });
+    const m2 = v2.e[ck + "›#modalidades"], f2 = v2.e[ck + "›#fases"];
+    ok(m2.estado === "estudado" && m2.venceu === false && m2.herdado === false && f2.estado === "nunca",
+      "L7a ramo visto e tópico por terminar: o ramo conta como estudado, sem revisão própria; o não visto é 'nunca'");
+    const v3 = ent({ [K("modalidades")]: { e: "feito", d: diasAtras(100) }, [CH]: { e: "revisado", d: diasAtras(1), n: 1 } });
+    const m3 = v3.e[ck + "›#modalidades"];
+    ok(m3.estado === "revisado" && m3.dias === 1 && m3.venceu === false && m3.herdado === false,
+      "L7b com o tópico revisado, o ramo visto há 100 dias vale a revisão do tópico (dias 1, em dia): " + JSON.stringify(m3));
+    const pu = ent({ [K("contratos")]: { e: "pulado", d: diasAtras(1) }, [CH]: { e: "feito", d: diasAtras(1) } });
+    ok(pu.e[ck + "›#contratos"].pulado === true, "L7c o ramo pulado continua de fora no Domínio");
+  }
+
   /* ---- textos ---- */
   {
     const { api: a } = rodar();

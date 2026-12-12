@@ -229,17 +229,26 @@ function evvLinha(l, d, D) {
   let est = null;
   if (l.nivel && item) est = (item.ramos || []).find((x) => k === base + "›#" + String(x.id).toLowerCase() || evvNorm(item.chave + "›#" + x.id) === k) || null;
   else est = item;
-  const estado = !est ? "nunca" : est.pulado ? "pulado" : est.revisado ? "revisado" : est.feito ? "feito" : "nunca";
+  /* (19.267.0) o ramo é item da lista de checagem do tópico: visto (marca própria), coberto (o tópico foi dado por
+   * estudado sem ele) ou a ver; a revisão é só do tópico */
+  const ramo = !!l.nivel;
+  const estado = !est ? "nunca" : est.pulado ? "pulado"
+    : ramo ? (est.visto ? "feito" : item && item.feito ? "coberto" : "nunca")
+    : est.revisado ? "revisado" : est.feito ? "feito" : "nunca";
   const tent = l.nivel ? [] : (D.qs[k] || []);
   const ac = tent.length && typeof domAcerto === "function" ? domAcerto(tent) : null;
   const cart = !l.nivel && typeof matContarCartoes === "function" ? (() => { try { return matContarCartoes(matChaveViva(d.nome, l.texto)); } catch (e) { return 0; } })() : null;
-  return { l, d, item, ramoId: l.nivel ? String(l.chave).split("›#")[1] : "", estado, quando: est ? (est.quando || "") : "", venceu: !!(est && est.venceu),
+  const quando = !est || estado === "coberto" ? "" : (est.quando || "");
+  const vistos = !ramo && item && (item.ramos || []).length ? { f: item.ramosVistos || 0, n: item.ramosAtivos || 0 } : null;
+  return { l, d, item, ramoId: l.nivel ? String(l.chave).split("›#")[1] : "", estado, quando, venceu: !ramo && !!(est && est.venceu), vistos,
     n: tent.length, pct: ac && ac.historicoPct != null ? Math.round(ac.historicoPct) : null, cart, dom: D.dom[k] || (l.nivel ? D.dom[base] : "") || "" };
 }
 
 function evvPassa(x) {
   const f = evvFiltro.mostrar;
   if (f === "pend") return x.estado === "nunca";
+  /* (19.267.0) a revisão é do tópico: no filtro "revisão vencida", os ramos do tópico vencido vêm junto, para dar contexto */
+  if (f === "venc" && x.l.nivel) return !!(x.item && x.item.venceu) && x.estado !== "pulado";
   if (f === "venc") return x.venceu && x.estado !== "pulado";
   if (f === "fracos") return x.dom === "vermelho" || x.dom === "amarelo";
   return true;
@@ -249,28 +258,36 @@ function evvPassa(x) {
 async function evvMarcar(x, marcar) {
   const it = typeof edItemDoPlano === "function" ? edItemDoPlano(x.d.nome, x.l.nivel ? x.item && x.item.nome : x.l.texto) : x.item;
   if (!it) return false;
+  const comRamos = !!(it.ramos && it.ramos.length);
+  const P = typeof edProgresso !== "undefined" ? edProgresso : {};
   if (!marcar) {
-    const ok = await uiConfirm(t("vert_v_desmarcar", { t: x.l.texto }));
+    const ok = await uiConfirm(t(x.l.nivel ? "vert_v_desmarcar_ramo" : "vert_v_desmarcar", { t: x.l.texto }));
     if (!ok) { evvPintar(); return false; }
     if (x.l.nivel) {
-      /* a marca era do TÓPICO (as ramificações herdavam): as irmãs ficam com ela; só esta sai */
-      const P = typeof edProgresso !== "undefined" ? edProgresso : {};
-      const topo = P[it.chave];
-      if (topo) {
-        (it.ramos || []).forEach((rm) => { const kr = it.chave + "›#" + rm.id; if (String(rm.id) !== String(x.ramoId) && P[kr] === undefined) P[kr] = Object.assign({}, topo); });
-        delete P[it.chave];
-      }
+      /* (19.267.0) o ramo só deixa de estar visto: a marca do tópico não muda */
       delete P[it.chave + "›#" + x.ramoId];
       if (typeof edSalvar === "function") edSalvar();
+    } else if (comRamos) {
+      /* o tópico deixa de estar terminado; os ramos vistos ficam. Se a lista está toda vista, "ainda não terminei"
+       * fica guardado — sem isso, a lista completa daria o tópico por estudado de novo */
+      delete P[it.chave];
+      const at = (it.ramos || []).filter((r) => !r.pulado);
+      if (at.length && at.every((r) => r.visto)) P[it.chave] = { e: "andamento", d: typeof hojeISO === "function" ? hojeISO() : new Date().toISOString().slice(0, 10) };
+      if (typeof edSalvar === "function") edSalvar();
     } else edMarcar(it, null, { via: "verticalizado" }, true);
-  } else if (x.l.nivel) edMarcar(Object.assign({}, it, { ramosEscolhidos: [x.ramoId] }), "feito", { via: "verticalizado" }, true);
+  } else if (x.l.nivel) {
+    /* o ramo fica VISTO; terminar o tópico é você quem diz (na linha do tópico ou no registro) */
+    edMarcar(Object.assign({}, it, { ramosEscolhidos: [x.ramoId], terminou: false }), "feito", { via: "verticalizado" }, true);
+    const at = (it.ramos || []).filter((r) => !r.pulado);
+    const v = at.filter((r) => r.visto || String(r.id) === String(x.ramoId)).length;
+    if (!it.feito && at.length && v >= at.length && typeof toastMsg === "function") toastMsg(t("vert_v_todos_vistos", { t: it.nome }));
+  } else if (comRamos) edMarcar(Object.assign({}, it, { ramosEscolhidos: [], terminou: true }), "feito", { via: "verticalizado" }, true);
   else edMarcar(it, "feito", { via: "verticalizado" }, true);
   evvMudou = true;
-  try { reg("VERTICALIZADO", marcar ? "marcado estudado na versão viva" : "desmarcado na versão viva", x.l.texto.slice(0, 60)); } catch (e) {}
+  try { reg("VERTICALIZADO", marcar ? (x.l.nivel ? "ramo marcado visto na versão viva" : "marcado estudado na versão viva") : "desmarcado na versão viva", x.l.texto.slice(0, 60)); } catch (e) {}
   evvPintar();
   return true;
 }
-
 function evvDataCurta(iso) { const p = String(iso || "").slice(0, 10).split("-"); return p.length === 3 ? p[2] + "/" + p[1] : ""; }
 
 function evvPintar() {
@@ -353,17 +370,21 @@ function evvPintar() {
         const lb = gerEl("label", "evv-ck");
         const cb = document.createElement("input");
         cb.type = "checkbox"; cb.id = "evvCk_" + evvNorm(l.chave).replace(/[^a-z0-9]+/g, "_").slice(0, 80);
-        cb.checked = x.estado !== "nunca";
-        if (l.pai) { cb.disabled = true; lb.title = t("vert_v_ramos_tip"); }
-        else cb.onchange = () => evvMarcar(x, cb.checked);
+        cb.checked = x.estado !== "nunca" && x.estado !== "coberto";
+        cb.onchange = () => evvMarcar(x, cb.checked);
+        if (l.pai) lb.title = t("vert_v_ramos_tip");
+        else if (l.nivel) lb.title = t(x.estado === "coberto" ? "vert_v_ramo_coberto_tip" : "vert_v_ramo_tip");
         lb.append(cb);
-        if (x.quando && x.estado !== "nunca") lb.append(gerEl("span", "evv-data", evvDataCurta(x.quando)));
+        if (x.quando && x.estado !== "nunca" && x.estado !== "coberto") lb.append(gerEl("span", "evv-data", evvDataCurta(x.quando)));
+        if (x.estado === "coberto") lb.append(gerEl("span", "evv-data", t("vert_v_coberto")));
+        if (x.vistos && x.estado === "nunca" && x.vistos.f > 0) lb.append(gerEl("span", "evv-data evv-vistos", t("vert_v_vistos", { f: x.vistos.f, n: x.vistos.n })));
         te.append(lb);
       }
       tr.append(te);
       /* revisão */
       const tv = gerEl("td", "evv-k");
-      if (x.estado === "revisado") tv.append(gerEl("span", "evv-rev-ok", "✓ " + evvDataCurta(x.quando)));
+      if (l.nivel) { tv.textContent = ""; tv.title = t("vert_v_rev_do_topico"); }
+      else if (x.estado === "revisado") tv.append(gerEl("span", "evv-rev-ok", "✓ " + evvDataCurta(x.quando)));
       else if (x.estado === "feito" && x.venceu) tv.append(gerEl("span", "evv-rev-venc", t("vert_v_rev_venc")));
       else if (x.estado === "feito") tv.append(gerEl("span", "evv-rev-dia", t("vert_v_rev_ok")));
       else tv.textContent = "—";
@@ -392,8 +413,9 @@ function evvPintar() {
 function evvCsvTexto(v, linhas) {
   const q = (s) => { const x = String(s == null ? "" : s); return /[;"\n]/.test(x) ? '"' + x.replace(/"/g, '""') + '"' : x; };
   const cab = ["disciplina", "n", "conteudo", "estudado", "estudado_em", "revisao", "questoes", "acerto_pct", "cartoes", "dominio"];
-  const rot = (x) => x.estado === "revisado" ? "revisado" : x.estado === "feito" ? (x.venceu ? "vencida" : "em dia") : x.estado === "pulado" ? "pulado" : "";
-  const corpo = linhas.map((x) => [x.d.nome, x.l.num, x.l.texto, x.estado === "nunca" ? "não" : x.estado === "pulado" ? "pulado" : "sim", x.quando || "", rot(x),
+  /* (19.267.0) ramo: "sim" = visto, "pelo tópico" = coberto; a revisão é só do tópico */
+  const rot = (x) => x.l.nivel ? "" : x.estado === "revisado" ? "revisado" : x.estado === "feito" ? (x.venceu ? "vencida" : "em dia") : x.estado === "pulado" ? "pulado" : "";
+  const corpo = linhas.map((x) => [x.d.nome, x.l.num, x.l.texto, x.estado === "nunca" ? "não" : x.estado === "pulado" ? "pulado" : x.estado === "coberto" ? "pelo tópico" : "sim", x.quando || "", rot(x),
     x.n || "", x.pct == null ? "" : x.pct, x.cart == null ? "" : x.cart, x.dom || ""].map(q).join(";"));
   return "﻿" + [cab.join(";")].concat(corpo).join("\r\n");
 }

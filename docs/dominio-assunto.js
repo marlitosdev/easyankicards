@@ -247,8 +247,15 @@ function domEntradas(ed, plano, notas, banco, regs) {
     /* o plano já diz se a revisão (espaçada) venceu; o cálculo antigo fica só como reserva */
     const venceu = (x) => (typeof x.venceu === "boolean" ? x.venceu : x.feito && !x.revisado && (x.dias === null || x.dias === undefined || x.dias >= REV_DIAS));
     estudo[chave] = { estado: i.revisado ? "revisado" : (i.feito ? "estudado" : "nunca"), quando: i.quando || null, dias: i.dias === undefined ? null : i.dias, venceu: venceu(i) };
+    /* (19.267.0) ramo = item da lista de checagem: com o tópico estudado, o ramo vale o que o TÓPICO vale (a revisão
+     * é dele, e vencida pinta os ramos de amarelo); antes disso, o ramo visto conta como estudado, sem revisão própria */
     (i.ramos || []).forEach((r) => {
-      estudo[chave + "›#" + r.id] = { estado: r.revisado ? "revisado" : (r.feito ? "estudado" : "nunca"), quando: r.quando || null, dias: r.dias === undefined ? null : r.dias, venceu: venceu(r), pulado: !!r.pulado, herdado: !!r.marcaHerdada };
+      const e = i.feito
+        ? { estado: i.revisado ? "revisado" : "estudado", quando: i.quando || null, dias: i.dias === undefined ? null : i.dias, venceu: venceu(i), herdado: !r.visto }
+        : r.visto
+          ? { estado: "estudado", quando: r.quando || null, dias: r.dias === undefined ? null : r.dias, venceu: false, herdado: false }
+          : { estado: "nunca", quando: null, dias: null, venceu: false, herdado: false };
+      estudo[chave + "›#" + r.id] = Object.assign(e, { pulado: !!r.pulado });
     });
     try { const d = difDe(i.disciplina, i.nome); if (d && d.nivel) auto[chave] = { nivel: d.nivel, vencida: !!d.vencida, dias: d.dias }; } catch (e) {}
     /* autoavaliação por RAMO: guardada como um "tópico" de nome tópico›#ramo, só para o Domínio (não mexe na fila do plano) */

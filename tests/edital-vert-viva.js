@@ -56,23 +56,35 @@ async function testes() {
   ck("Crase").checked = true; await ck("Crase").onchange();
   ok(a.edProgressoAtual()[chave("Português", "Crase")] && a.edProgressoAtual()[chave("Português", "Crase")].e === "feito" && ck("Crase").checked === true && /Estudados 1 de 4/.test(tx(viva())),
     "EVV3 marcar 'estudado' grava no plano (edProgresso) e a linha volta marcada, com a data");
-  ok(ck("Orçamento").disabled === true && ck("PPA") && ck("PPA").disabled === false, "EVV4 o assunto com ramificações não se marca direto (as ramificações sim)");
+  /* (19.267.0) ramificação = item da lista de checagem do assunto: o assunto tem caixa própria (você diz quando terminou) */
+  ok(ck("Orçamento").disabled === false && ck("PPA") && ck("PPA").disabled === false, "EVV4 o assunto com ramificações tem caixa própria, e as ramificações também");
   ck("PPA").checked = true; await ck("PPA").onchange();
   const P = a.edProgressoAtual();
-  ok(P[chave("Direito Financeiro", "Orçamento") + "›#ppa"] && !P[chave("Direito Financeiro", "Orçamento") + "›#loa"] && ck("Orçamento").checked === false,
-    "EVV5 marcar uma ramificação marca só ela; o assunto continua aberto: " + JSON.stringify(Object.keys(P)));
-  ck("LOA").checked = true; await ck("LOA").onchange();
-  ok(ck("Orçamento").checked === true, "EVV6 com todas as ramificações, o assunto fica estudado");
-  /* a marca no TÓPICO (as ramificações herdam): desmarcar uma não leva as irmãs */
   const k0 = chave("Direito Financeiro", "Orçamento");
-  delete P[k0 + "›#ppa"]; delete P[k0 + "›#loa"]; P[k0] = { e: "feito", d: "2026-10-01" };
-  a.evvPintar();
-  ok(ck("PPA").checked && ck("LOA").checked, "EVV7-pre a marca do tópico aparece nas duas ramificações");
+  ok(P[k0 + "›#ppa"] && !P[k0 + "›#loa"] && ck("Orçamento").checked === false && /1\/2 vistas/.test(tx(ck("Orçamento").parentNode)),
+    "EVV5 marcar uma ramificação marca só ela (vista); o assunto continua aberto e conta 1/2 vistas: " + JSON.stringify(Object.keys(P)));
+  ok(achar(viva(), (e) => e.tagName === "TD" && e.title === a.t("vert_v_rev_do_topico")).length === 2, "EVV5b a coluna de revisão fica vazia nas ramificações (a revisão é do assunto)");
+  ck("LOA").checked = true; await ck("LOA").onchange();
+  ok(ck("Orçamento").checked === false && P[k0] && P[k0].e === "andamento" && /Quando terminar o assunto, marque a linha dele/.test(a.$("toast").textContent),
+    "EVV6 com todas as ramificações vistas, o assunto NÃO se dá por terminado sozinho: o aviso pede para marcar a linha dele: " + a.$("toast").textContent);
+  ck("Orçamento").checked = true; await ck("Orçamento").onchange();
+  ok(P[k0].e === "feito" && ck("Orçamento").checked === true && ck("PPA").checked && ck("LOA").checked, "EVV6b marcar a linha do assunto o dá por terminado; as ramificações seguem vistas");
+  /* desmarcar uma ramificação: só ela deixa de estar vista */
   ck("LOA").checked = false;
   await conduzir(a, ck("LOA").onchange(), true);
   const P2 = a.edProgressoAtual();
-  ok(!P2[k0] && P2[k0 + "›#ppa"] && P2[k0 + "›#ppa"].e === "feito" && !P2[k0 + "›#loa"] && ck("PPA").checked && !ck("LOA").checked,
-    "EVV7 desmarcar LOA (com confirmação) deixa o PPA marcado: " + JSON.stringify(P2));
+  ok(P2[k0] && P2[k0].e === "feito" && P2[k0 + "›#ppa"] && !P2[k0 + "›#loa"] && ck("Orçamento").checked && ck("PPA").checked && !ck("LOA").checked && /pelo assunto/.test(tx(ck("LOA").parentNode)),
+    "EVV7 desmarcar LOA (com confirmação) tira só a LOA; o assunto segue terminado e a LOA aparece coberta 'pelo assunto': " + JSON.stringify(P2));
+  /* desmarcar o assunto: os vistos ficam */
+  ck("Orçamento").checked = false;
+  await conduzir(a, ck("Orçamento").onchange(), true);
+  ok(!a.edProgressoAtual()[k0] && a.edProgressoAtual()[k0 + "›#ppa"] && ck("PPA").checked && !ck("Orçamento").checked,
+    "EVV7b desmarcar o assunto tira só a marca dele; a ramificação vista continua vista");
+  /* o assunto dado por estudado sem ramificações (marca antiga): elas aparecem cobertas, não marcadas */
+  delete P2[k0 + "›#ppa"]; P2[k0] = { e: "feito", d: "2026-10-01" };
+  a.evvPintar();
+  ok(ck("Orçamento").checked && !ck("PPA").checked && !ck("LOA").checked && /pelo assunto/.test(tx(ck("PPA").parentNode)), "EVV7c marca só do assunto: ramificações cobertas 'pelo assunto' (não vistas)");
+  delete P2[k0]; a.evvPintar();
 
   /* ---- questões e cartões ---- */
   a.qsTodas().push({ id: "qv1", tipo: "ce", enunciado: "x", gabarito: "C", comentario: "", disciplina: "Português", topico: "Crase",
