@@ -282,7 +282,7 @@ async function bancAlvoSalvar() {
   /* (19.142.0) O RAMO DE CADA CARTÃO: o da etiqueta, o do alvo, ou o sugerido pelo título e pelas palavras. Sem isso o
    * tópico ganhava os cartões e cada ramo continuava "nenhum ainda neste ramo" — na ficha e na agenda. */
   const ramos = typeof ramRamosDoTopico === "function" ? ramRamosDoTopico(bancAlvo.disciplina, bancAlvo.topico) : [];
-  const dist = ramos.length && typeof ramDistribuicao === "function" ? ramDistribuicao(r.cards, ramos, bancAlvo.ramo ? bancAlvo.ramo.id : "") : null;
+  const dist = ramos.length && typeof ramDistribuicao === "function" ? ramDistribuicao(r.cards, ramos, bancAlvo.ramo ? bancAlvo.ramo.id : "", (typeof matChave === "function" ? matChave(bancAlvo.disciplina, bancAlvo.topico) : "")) : null;
   const distTxt = dist ? ramDistribuicaoTexto(dist.resumo, t("ram_dist_geral")) : "";
   const onde = bancAlvo.disciplina + " › " + bancAlvo.topico;
   if (!(await uiConfirm((L0 ? t("clg_conf_salvar", { n: r.cards.length, k: L0.k + 1, t: onde }) : t("banc_alvo_conf", { n: r.cards.length, t: onde })) + (distTxt ? "\n\n" + t("banc_alvo_conf_ramos") + "\n" + distTxt : "")))) return;

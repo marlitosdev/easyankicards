@@ -314,15 +314,18 @@ async function testes() {
     };
     const T = (nome, arts) => ({ nome, arts });
     const s3 = api.ramSugerirDaLei(lei([T("DAS PARTES", ["1", "2", "3", "4"]), T("DOS ATOS", ["5"]), T("DO FIM", ["6", "7"])]));
-    ok(s3.ramos.length === 3 && s3.ramos[0].nome === "TÍTULO I — DAS PARTES" && s3.ramos[1].nome === "TÍTULO II — DOS ATOS" && s3.divisoes === 3 && s3.cortou === 0, "R25 lei com 3 titulos: um ramo por titulo, com o rotulo da lei: " + JSON.stringify(s3.ramos.map((r) => r.nome)));
+    ok(s3.ramos.length === 3 && s3.ramos[0].nome === "Das partes" && s3.ramos[1].nome === "Dos atos" && s3.divisoes === 3 && s3.cortou === 0, "R25 lei com 3 titulos: um ramo por titulo, com o NOME do assunto (19.271.0: sem 'TÍTULO I —', em letra de frase): " + JSON.stringify(s3.ramos.map((r) => r.nome)));
     ok(s3.ramos.map((r) => r.peso).join() === "5,1,3" && s3.ramos.map((r) => r.nota).join("|") === "arts. 1 a 4|art. 5|arts. 6 a 7", "R25a peso pelo tamanho (o maior = 5, minimo 1) e nota com os artigos: " + s3.ramos.map((r) => r.peso + "/" + r.nota));
     const dois = api.ramSugerirDaLei(lei([{ nome: "DAS PARTES", caps: [{ num: "I", nome: "Um", arts: ["1", "2"] }, { num: "II", nome: "Dois", arts: ["3"] }] }, { nome: "DO FIM", caps: [{ num: "I", nome: "Tres", arts: ["4", "5"] }] }]));
-    ok(dois.ramos.length === 3 && /^CAPÍTULO I — Um/.test(dois.ramos[0].nome) && dois.divisoes === 2, "R25b com menos de 3 titulos desce para os capitulos: " + JSON.stringify(dois.ramos.map((r) => r.nome)));
+    ok(dois.ramos.length === 3 && dois.ramos[0].nome === "Um" && dois.divisoes === 2, "R25b com menos de 3 titulos desce para os capitulos: " + JSON.stringify(dois.ramos.map((r) => r.nome)));
     const C2 = (n1, n2) => ({ nome: "T", caps: [{ num: "I", nome: "a", arts: [n1] }, { num: "II", nome: "b", arts: [n2] }] });
     const tres = api.ramSugerirDaLei(lei([C2("1", "2"), C2("3", "4"), C2("5", "6")]));
-    ok(tres.ramos.length === 3 && tres.ramos.every((r) => /^TÍTULO/.test(r.nome)), "R25b2 com 3 titulos ja basta: nao desce para os capitulos: " + JSON.stringify(tres.ramos.map((r) => r.nome)));
+    /* (19.271.0) o título GRANDE (mais de 15% dos artigos) se abre nos capítulos, mesmo havendo 3 títulos; nome repetido leva o de cima */
+    ok(tres.ramos.length === 6 && tres.ramos[0].nome === "a (T)", "R25b2 3 titulos grandes: descem para os capitulos (o guarda-chuva nao vira ramo): " + JSON.stringify(tres.ramos.map((r) => r.nome)));
+    const oito = api.ramSugerirDaLei(lei(Array.from({ length: 8 }, (x, i) => ({ nome: "T" + i, caps: [{ num: "I", nome: "c" + i, arts: [String(2 * i + 1)] }, { num: "II", nome: "d" + i, arts: [String(2 * i + 2)] }] }))));
+    ok(oito.ramos.length === 8 && oito.ramos[0].nome === "T0", "R25b2a titulos pequenos (ate 15% cada): ficam no nivel dos titulos: " + JSON.stringify(oito.ramos.map((r) => r.nome)));
     const misto = api.ramSugerirDaLei(lei([{ nome: "A", caps: [{ num: "I", nome: "cheio", arts: ["1", "2"] }, { num: "II", nome: "vazio", arts: [] }] }, T("B", ["3"])]));
-    ok(misto.ramos.length === 2 && /CAPÍTULO I — cheio/.test(misto.ramos[0].nome) && /TÍTULO II — B/.test(misto.ramos[1].nome), "R25b3 ao descer: capitulo vazio some e o titulo SEM capitulos fica como ramo: " + JSON.stringify(misto.ramos.map((r) => r.nome)));
+    ok(misto.ramos.length === 2 && misto.ramos[0].nome === "cheio" && misto.ramos[1].nome === "B", "R25b3 ao descer: capitulo vazio some e o titulo SEM capitulos fica como ramo: " + JSON.stringify(misto.ramos.map((r) => r.nome)));
     const desigual = api.ramSugerirDaLei(lei([T("PEQUENO", ["1"]), T("GRANDE", Array.from({ length: 30 }, (x, i) => String(i + 2))), T("MEDIO", ["40", "41", "42", "43", "44", "45", "46", "47", "48", "49", "50", "51", "52", "53", "54"])]));
     ok(desigual.ramos[0].peso === "1" && desigual.ramos[1].peso === "5", "R25b4 o peso nunca cai abaixo de 1 (divisao minuscula) nem passa de 5: " + desigual.ramos.map((r) => r.peso));
     const longo = api.ramSugerirDaLei(["LEI Nº 1", "TÍTULO I – " + "DAS PARTES E ATOS ".repeat(8).trim(), "Art. 1 Texto.", "TÍTULO II", "B", "Art. 2 Texto.", "TÍTULO III", "C", "Art. 3 Texto."].join("\n"));
@@ -331,7 +334,9 @@ async function testes() {
     ok(um.ramos.length === 1 && um.ramos[0].peso === "5", "R25c uma divisao so' sem filhos: um ramo");
     ok(api.ramSugerirDaLei("Art. 1 Texto.\nArt. 2 Texto.").ramos.length === 0 && api.ramSugerirDaLei("").ramos.length === 0 && api.ramSugerirDaLei(null).ramos.length === 0 && api.ramSugerirDaLei("   ").divisoes === 0, "R25d sem divisoes ou sem texto: nenhuma proposta (e sem quebrar)");
     const mtos = api.ramSugerirDaLei(lei(Array.from({ length: 25 }, (x, i) => T("D" + i, [String(i + 1)]))));
-    ok(mtos.ramos.length === 20 && mtos.cortou === 5 && mtos.divisoes === 25, "R25e mais de 20 divisoes: mostra 20 e diz quantas cortou: " + mtos.ramos.length + "/" + mtos.cortou);
+    /* (19.271.0) nada se perde: as que passam do teto vão para "Demais assuntos", com a faixa delas, no fim */
+    const ultimo = mtos.ramos[mtos.ramos.length - 1];
+    ok(mtos.ramos.length === 20 && mtos.cortou === 6 && mtos.juntou === 6 && mtos.divisoes === 25 && /^Demais assuntos \(6/.test(ultimo.nome) && ultimo.nota === "arts. 1 a 6", "R25e mais de 20 divisoes: 19 + 'Demais assuntos' com as faixas juntas: " + mtos.ramos.length + "/" + mtos.cortou + " · " + ultimo.nome + " · " + ultimo.nota);
     const rev = api.ramSugerirDaLei(lei([T("DAS PARTES", ["1"]), T("VAZIO", []), T("DOS ATOS", ["2"]), T("DO FIM", ["3"])]));
     ok(rev.ramos.length === 3 && !rev.ramos.some((r) => /VAZIO/.test(r.nome)), "R25f divisao sem artigo nao vira ramo");
   }
@@ -752,14 +757,14 @@ async function testes() {
       const antes = a.ramLinhasAtual().map((l) => l.nome).join("|");
       a.$("btnRamLei").onclick();
       const dep = a.ramLinhasAtual();
-      ok(dep.length === 6 && dep.slice(0, 3).map((l) => l.nome).join("|") === antes && dep[3].nome === "TÍTULO I — PARTES" && dep[3].peso === "5" && /arts\. 1 a 2/.test(dep[3].nota), "R26c acrescenta os ramos da lei DEPOIS dos que a pessoa ja tinha (nao apaga nada): " + dep.map((l) => l.nome));
+      ok(dep.length === 6 && dep.slice(0, 3).map((l) => l.nome).join("|") === antes && dep[3].nome === "Partes" && dep[3].peso === "5" && /arts\. 1 a 2/.test(dep[3].nota), "R26c acrescenta os ramos da lei DEPOIS dos que a pessoa ja tinha (nao apaga nada): " + dep.map((l) => l.nome));
       ok(a.$("ramLista").children.length === 6, "R26c2 a lista na tela foi repintada com os novos ramos: " + a.$("ramLista").children.length);
       ok(/3 ramo\(s\) novo/.test(a.$("ramMsg").textContent), "R26d diz quantos entraram: " + a.$("ramMsg").textContent);
       a.$("btnRamLei").onclick();
       ok(a.ramLinhasAtual().length === 6 && /0 ramo/.test(a.$("ramMsg").textContent), "R26e propor de novo nao duplica");
       const r = a.ramSalvar();
       const salvos = a.edRamosDoTopico(ed.texto, "Licitações", "Lei 14.133").map((x) => x.nome);
-      ok(r.ok && salvos.length === 6 && salvos[3] === "TÍTULO I — PARTES", "R26f salvar grava as propostas no edital: " + salvos);
+      ok(r.ok && salvos.length === 6 && salvos[3] === "Partes", "R26f salvar grava as propostas no edital: " + salvos);
     }
 
     {
@@ -769,7 +774,7 @@ async function testes() {
       a.matResumosAtual()[chave].leiTexto = muitos.join("\n");
       a.ramAbrirEditor({ editalId: ed.id, disciplina: "Licitações", topico: "Lei 14.133", chave });
       a.$("btnRamLei").onclick();
-      ok(a.ramLinhasAtual().length === 3 + 20 && /primeiros/.test(a.$("ramMsg").textContent) && /5/.test(a.$("ramMsg").textContent), "R26g lei com mais de 20 divisoes: entram 20 e a mensagem avisa do corte: " + a.$("ramMsg").textContent);
+      ok(a.ramLinhasAtual().length === 3 + 20 && /partes pequenas foram juntadas em «Demais assuntos»/.test(a.$("ramMsg").textContent), "R26g lei com mais de 20 divisoes: entram 20 (o resto em Demais assuntos) e a mensagem diz isso: " + a.$("ramMsg").textContent);
     }
 
     /* R28: pedir a IA e conferir a resposta no editor */
@@ -811,7 +816,7 @@ async function testes() {
       ok(rp.ehPedido === true && rp.ramos.length === 0 && a.ramLinhasAtual().length === nAntes && a.$("ramMsg").textContent === a.t("ram_ia_eh_pedido"), "R28e4 colar o proprio pedido como resposta: o app reconhece e nao cria ramo nenhum");
       await a.ramPedirIA();
       ok(a.$("ramPedidoTxt").hidden === true && a.$("ramIaMsg").textContent === a.t("ram_ia_copiado"), "R28e5 copiou de novo: a caixa do pedido some");
-      ok(/Índice da lei/.test(p2) && /TÍTULO I — PARTES \(arts\. 1 a 2\)/.test(p2), "R28e com lei carregada o pedido leva o indice dela (com os artigos): " + p2.slice(-200));
+      ok(/Índice da lei/.test(p2) && /- Partes \(arts\. 1 a 2\)/.test(p2), "R28e com lei carregada o pedido leva o indice dela (com os artigos): " + p2.slice(-200));
       /* conferir */
       const NL = String.fromCharCode(10);
       a.$("ramColar").value = ["Aqui vai:", "++ Modalidades :: 2 :: outra nota", "++ Sanções :: 4 :: arts. 155 a 163", "- Nulidades :: 3", "++ Erro :: muito"].join(NL);
@@ -1471,7 +1476,7 @@ async function testes() {
       ok(a.ramLeiEscolhida() === null && a.ramTextoDaLei(a.ramCtxAtual ? a.ramCtxAtual() : ctx) === "" && a.$("btnRamLei").disabled === true && a.ramPedidoIA(ctx, []).indexOf(a.t("ram_prompt_indice")) < 0 && a.ramLeiBloqueada() === false, "R42n2 escolher '(nenhuma)': sem indice, 'propor pela lei' desliga e o pedido a IA sai sem lei");
       a.ramLeiTrocar(cf.id);
       a.ramLeiVer();
-      ok(a.$("ramLeiPrev").hidden === false && /Constituição Federal": 7 artigo\(s\)/.test(a.$("ramLeiPrevCab").textContent) && /TÍTULO I — Dos Princípios Fundamentais/.test(a.$("ramLeiPrevCab").textContent) && /REPÚBLICA FEDERATIVA/.test(a.$("ramLeiPrevTexto").textContent), "R42o a previa mostra o que a lei e' (artigos, divisoes, o que o indice proporia) e o comeco do texto: " + a.$("ramLeiPrevCab").textContent);
+      ok(a.$("ramLeiPrev").hidden === false && /Constituição Federal": 7 artigo\(s\)/.test(a.$("ramLeiPrevCab").textContent) && /Dos Princípios Fundamentais/.test(a.$("ramLeiPrevCab").textContent) && /REPÚBLICA FEDERATIVA/.test(a.$("ramLeiPrevTexto").textContent), "R42o a previa mostra o que a lei e' (artigos, divisoes, o que o indice proporia) e o comeco do texto: " + a.$("ramLeiPrevCab").textContent);
       a.$("ramLeiMesmo").checked = true; a.$("ramLeiMesmo").onchange();
       ok(a.ramLeiBloqueada() === false, "R42p 'usar mesmo assim' destrava");
       const p2 = a.ramProporDaLei();
@@ -3277,7 +3282,7 @@ async function testes() {
     const dlg = html.slice(ini, html.indexOf("</dialog>", ini));
     const ids = [...dlg.matchAll(/<button[^>]*\bid="(\w+)"/g)].map((m) => m[1]);
     const { a, ed } = MT();
-    ok(ids.length === 11 && ids.every((id) => a.RAM_DICAS[id]) && Object.keys(a.RAM_DICAS).every((id) => dlg.indexOf('id="' + id + '"') >= 0), "R20 todo botao do editor de ramos tem explicacao");
+    ok(ids.length === 13 && ids.every((id) => a.RAM_DICAS[id]) && Object.keys(a.RAM_DICAS).every((id) => dlg.indexOf('id="' + id + '"') >= 0), "R20 todo botao do editor de ramos tem explicacao (19.271.0: + os dois redividir)");
     const chaves = Object.values(a.RAM_DICAS).concat(["ram_tip_nome", "ram_tip_peso", "ram_tip_nota", "ram_tip_sobe", "ram_tip_desce", "ram_tip_apagar", "ger_tip_ramos", "ger_tip_ramo", "ger_tip_ramo_geral", "ger_tip_seta_ramos"]);
     ok(chaves.every((kk) => i18n.split('"' + kk + '": ').length - 1 >= 2 && a.t(kk, { r: "X" }).length > 15), "R20a as explicacoes existem em portugues e ingles");
     a.gerAbrir(); abrirTopicoLei(a, ed);

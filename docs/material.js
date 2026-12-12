@@ -4382,6 +4382,16 @@ function matFichaEscolher(id) {
   matFichaFocarAtual();
 }
 function matFichaEscopoAtual() { return matFichaEscopo; }
+/* (19.271.0) abre a lei do tópico no 1º artigo da faixa do ramo */
+function matFichaIrArtigos(x, ramo) {
+  if (!x || !ramo) return false;
+  const num = typeof ramPrimeiroArtigo === "function" ? ramPrimeiroArtigo(ramo) : "";
+  let l = null;
+  try { l = typeof leiDoTopicoAtual === "function" ? leiDoTopicoAtual(x.chave) : null; } catch (e) { l = null; }
+  try { reg("MATERIAL", "ficha: ir aos artigos do ramo", (x.topico || "") + " › " + ramo.nome + " · " + (typeof ramFaixaTexto === "function" ? ramFaixaTexto(ramo) : "") + (l ? " · " + l.nome : " · sem lei")); } catch (e) {}
+  if (!l || !num) { leiAbrir(x.disciplina, x.topico); return false; }
+  return leiAbrirNoArtigo(x.disciplina, x.topico, l.id, num);
+}
 function matPintarFicha() {
   const dlg = $("dlgMatFicha");
   const x = matFichaAtual, o = matFichaOpc || {};
@@ -4614,9 +4624,14 @@ function matPintarFicha() {
   let sugL = [];
   try { sugL = !inf.temL && typeof lvSugestoesDoTopico === "function" ? lvSugestoesDoTopico(x.disciplina, x.topico, ramos) : []; } catch (e) { sugL = []; }
   const abrirLeiPorta = () => (typeof lvAbrirLeiDoTopico === "function" ? lvAbrirLeiDoTopico(x.disciplina, x.topico, { editalId: o.editalId, origem: "ficha" }) : leiAbrir(x.disciplina, x.topico));
+  /* (19.271.0) O RAMO COM FAIXA DE ARTIGOS (o que veio da árvore da lei): a linha diz a faixa e "⚖ ir aos arts." abre a lei
+   * do tópico já no primeiro artigo dele — estudar o ramo é ler aqueles artigos */
+  const faixaR = ramo && inf.temL && typeof ramFaixaTexto === "function" ? ramFaixaTexto(ramo) : "";
+  const botoesLei = inf.temL ? [botao(t("mat_ficha_abrir"), "btn-min mat-slot slot-lei", () => leiAbrir(x.disciplina, x.topico), t("mat_lei_ver_ajuda", { tp: x.topico }))] : null;
+  if (faixaR && botoesLei) botoesLei.unshift(botao(t("mat_ficha_ir_artigos", { f: faixaR }), "btn-min btn-min-ok mat-ficha-ir-arts", () => matFichaIrArtigos(x, ramo), t("mat_ficha_ir_artigos_tip", { f: faixaR, r: ramo.nome })));
   item("lei", t("mat_slot_lei"), inf.temL,
-    doTopico(inf.temL ? t("mat_ficha_lei_tem") : sugL.length ? t("lv_ficha_tem_na_bib", { l: sugL[0].lei.nome }) : t("mat_ficha_falta")),
-    inf.temL ? [botao(t("mat_ficha_abrir"), "btn-min mat-slot slot-lei", () => leiAbrir(x.disciplina, x.topico), t("mat_lei_ver_ajuda", { tp: x.topico }))]
+    doTopico(inf.temL ? t("mat_ficha_lei_tem") : sugL.length ? t("lv_ficha_tem_na_bib", { l: sugL[0].lei.nome }) : t("mat_ficha_falta")) + (faixaR ? " · " + t("mat_ficha_ramo_faixa", { f: faixaR }) : ""),
+    inf.temL ? botoesLei
       : sugL.length ? [botao(t("lv_ficha_ligar"), "btn-min btn-min-ok", () => lvLigarEAbrir(x.disciplina, x.topico, sugL[0].lei.id, "ficha"), t("lv_ficha_ligar_tip", { l: sugL[0].lei.nome, tp: x.topico })),
         botao(t("lv_ficha_outra"), "btn-min", abrirLeiPorta, t("lv_ficha_outra_tip"))]
       : [botao(t("mat_ficha_carregar"), "btn-min", abrirLeiPorta, t("mat_lei_criar_ajuda", { tp: x.topico }))]);

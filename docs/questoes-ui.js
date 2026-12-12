@@ -1455,7 +1455,14 @@ function qsUiPintarSessao() {
    * ("concurso · banca · disciplina · tópico"): o " · " do meio só fica escondido. */
   {
     const orig = [q.concurso, q.banca].filter(Boolean).join(" · ");
-    const ass = [q.disciplina, q.topico].filter(Boolean).join(" · ");
+    /* (19.271.0) o RAMO da questão: o ligado a ela; sem ligação, o da faixa que tem o artigo citado ("Sujeição passiva ·
+     * pelo art. 21") — o encaixe automático à vista, para conferir */
+    let rm = "";
+    if (q.ramoNome) rm = q.ramoNome;
+    else if (q.chave && typeof ramRamoDaQuestaoPorArtigo === "function") {
+      try { const pa = ramRamoDaQuestaoPorArtigo(q, qsUiRamosDoTopico(q.chave)); if (pa) rm = t("qs_de_ramo_art", { r: pa.nome, a: pa.art }); } catch (e) { rm = ""; }
+    }
+    const ass = [q.disciplina, q.topico].filter(Boolean).join(" · ") + (rm ? " › " + rm : "");
     if (orig) { const so = document.createElement("span"); so.className = "qs-de-orig"; so.textContent = orig; de.append(so); }
     if (orig && ass) { const sp = document.createElement("span"); sp.className = "qs-fmt-oc"; sp.textContent = " · "; de.append(sp); }
     if (ass) { const sa = document.createElement("span"); sa.className = "qs-de-ass"; sa.textContent = ass; de.append(sa); }

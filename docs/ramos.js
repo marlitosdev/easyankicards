@@ -277,34 +277,239 @@ function ramPintarRenomeacao() {
 }
 
 /* PROPOR RAMOS PELO ÍNDICE DA LEI (local, sem IA): as divisões da lei carregada no tópico (títulos, capítulos…)
- * viram ramos. Desce um nível enquanto houver menos de 3 divisões (uma lei com "Título único" seria um ramo só).
- * O peso proposto é o tamanho da divisão (artigos), de 1 a 5 — é só um ponto de partida: quem sabe o que mais cai é
- * a pessoa, que ajusta antes de salvar. Devolve { ramos:[{nome, peso, nota, total}], cortou, divisoes }. */
+ * viram ramos. Devolve { ramos:[{nome, peso, nota, total, inc}], cortou, divisoes, base, juntou }.
+ *
+ * (19.271.0) A ÁRVORE DA LEI, CORTADA NOS ASSUNTOS. Antes o corte parava assim que havia 3 divisões: na LC 214 isso dava
+ * "LIVRO I", "LIVRO II" e "LIVRO III" — o Livro I sozinho com 408 artigos, um ramo-guarda-chuva que não diz o que estudar.
+ * Agora a divisão GRANDE (mais de RAM_CORTE_TETO dos artigos da lei) se abre nas de dentro, até cada ramo ser um assunto
+ * ("Da Sujeição Passiva", "Dos Regimes Diferenciados"); os artigos soltos de uma divisão que se abriu viram um ramo
+ * próprio ("… — artigos gerais"); as partes MIÚDAS (menos de RAM_CORTE_MIN) se juntam em "Demais assuntos", com as
+ * faixas de artigos de cada uma; e o teto continua RAM_MAX_SUGESTAO.
+ * O NOME é o assunto da divisão, não o rótulo ("Da sujeição passiva", não "CAPÍTULO II — DA SUJEIÇÃO PASSIVA"); nome
+ * repetido ("Disposições gerais" em vários capítulos) leva o da divisão de cima entre parênteses.
+ * O PESO (1 a 5): com opc.incidencia ({ numDoArtigo: n }) e dados bastantes (RAM_INC_MIN), pelo quanto as SUAS questões
+ * de prova citam os artigos do ramo e pelas marcas "caiu em prova" (base "dados"); sem isso, pelo tamanho em artigos
+ * (base "tamanho"). Quem sabe o que mais cai continua sendo a pessoa, que ajusta antes de salvar.
+ * A NOTA é a faixa de artigos ("arts. 21 a 26"; no "Demais", "arts. 1 a 3; 58 a 62"): é por ela que o app encaixa no
+ * ramo a questão e o cartão que citam o artigo (ramRamoPorArtigos). */
 const RAM_MAX_SUGESTAO = 20;
-function ramSugerirDaLei(texto) {
-  if (typeof leiEstruturaLei !== "function" || !String(texto || "").trim()) return { ramos: [], cortou: 0, divisoes: 0 };
+const RAM_CORTE_TETO = 0.15;
+const RAM_CORTE_MIN = 0.02;
+const RAM_INC_MIN = 5;
+/* as siglas ficam em maiúsculas quando o nome da divisão vem todo em CAIXA ALTA */
+const RAM_SIGLAS = /^(IBS|CBS|IS|ICMS|ISS|ISSQN|IPI|IR|IRPF|IRPJ|CF|PIS|PASEP|COFINS|CIDE|IOF|ITR|ITCMD|IPVA|IPTU|ITBI|SAF|CGIBS|ZFM|UPF|RFB|LC|EC|ADCT|SUS|MEI|ME|EPP|CNPJ|CPF|NF|DF|UF|CTN|LRF|SIMPLES|II|IE)$/;
+const RAM_ROMANO = /^[IVXLCDM]+$/;
+function ramNomeDivisao(s) {
+  const x = String(s || "").replace(/\s+/g, " ").trim();
+  if (!x || /[a-zà-ú]/.test(x)) return x;
+  const peq = { de: 1, da: 1, do: 1, das: 1, dos: 1, e: 1, em: 1, na: 1, no: 1, nas: 1, nos: 1, a: 1, o: 1, as: 1, os: 1, para: 1, com: 1, ao: 1, aos: 1, "à": 1, "às": 1, sobre: 1, ou: 1, por: 1, pelo: 1, pela: 1 };
+  return x.split(" ").map((p, i) => {
+    const limpo = p.replace(/[^A-Za-zÀ-ú]/g, "");
+    if (RAM_SIGLAS.test(limpo) || (RAM_ROMANO.test(limpo) && limpo.length > 1)) return p;
+    const m = p.toLowerCase();
+    return i === 0 ? m.charAt(0).toUpperCase() + m.slice(1) : (peq[m] ? m : m);
+  }).join(" ");
+}
+/* "arts. 4 a 7" / "art. 10" / "arts. 1 a 3; 58 a 62": a faixa escrita a partir dos índices dos artigos */
+function ramNotaDeFaixas(faixas, artigos) {
+  const num = (i) => (artigos[i] ? artigos[i].num : "");
+  /* faixas encostadas (a 2ª começa no artigo seguinte ao fim da 1ª) viram uma só: "arts. 1 a 6", não "arts. 1; 2; 3…" */
+  const juntas = [];
+  (faixas || []).slice().sort((a, b) => a.de - b.de).forEach((f) => {
+    const u = juntas[juntas.length - 1];
+    if (u && f.de <= u.ate + 1) u.ate = Math.max(u.ate, f.ate); else juntas.push({ de: f.de, ate: f.ate });
+  });
+  const partes = juntas.map((f) => { const a = num(f.de), b = num(f.ate); return !a ? "" : (a === b ? a : a + " a " + b); }).filter(Boolean);
+  if (!partes.length) return "";
+  return (partes.length === 1 && partes[0].indexOf(" a ") < 0 ? "art. " : "arts. ") + partes.join("; ");
+}
+function ramSugerirDaLei(texto, opc) {
+  if (typeof leiEstruturaLei !== "function" || !String(texto || "").trim()) return { ramos: [], cortou: 0, divisoes: 0, base: "tamanho", juntou: 0 };
+  const o = opc || {};
   const est = leiEstruturaLei(String(texto));
-  let nivel = est.raiz.filter((n) => !n.virtual && n.total > 0);
-  const divisoes = nivel.length;
-  while (nivel.length < 3 && nivel.some((n) => n.filhos.some((f) => f.total > 0))) {
+  const topo = est.raiz.filter((n) => !n.virtual && n.total > 0);
+  const divisoes = topo.length;
+  const N = topo.reduce((s, n) => s + n.total, 0) || 1;
+  const com = (n) => (n.filhos || []).filter((f) => f.total > 0);
+  /* os artigos SOLTOS de uma divisão que se abre (antes das divisões de dentro) viram uma parte própria */
+  const proprio = (n) => ({ id: n.id + "#proprio", nome: n.nome, rotulo: n.rotulo, pai: n.pai, filhos: [], artigos: n.artigos.slice(),
+    de: n.artigos[0], ate: n.artigos[n.artigos.length - 1], total: n.artigos.length, proprio: true, de0: n });
+  let nivel = topo.slice();
+  for (let volta = 0; volta < 12; volta++) {
+    const poucas = nivel.length < 3;
+    let mudou = false;
     const prox = [];
     nivel.forEach((n) => {
-      const fs = n.filhos.filter((f) => f.total > 0);
-      if (fs.length) fs.forEach((f) => prox.push(f)); else prox.push(n);
+      const fs = com(n);
+      if (fs.length && (poucas || n.total / N > RAM_CORTE_TETO)) {
+        mudou = true;
+        if ((n.artigos || []).length) prox.push(proprio(n));
+        fs.forEach((f) => prox.push(f));
+      } else prox.push(n);
     });
     nivel = prox;
+    if (!mudou) break;
   }
-  const cortou = Math.max(0, nivel.length - RAM_MAX_SUGESTAO);
-  nivel = nivel.slice(0, RAM_MAX_SUGESTAO);
-  const maior = nivel.reduce((m, n) => Math.max(m, n.total), 0) || 1;
-  const num = (i) => (est.artigos[i] ? est.artigos[i].num : "");
-  const ramos = nivel.map((n) => {
-    const de = num(n.de), ate = num(n.ate);
-    const nome = String(n.rotulo || n.nome || "").replace(/\s+/g, " ").trim().slice(0, 70);
-    return { nome, peso: String(Math.max(1, Math.min(5, Math.round(5 * n.total / maior)))),
-      nota: de && ate ? (de === ate ? "art. " + de : "arts. " + de + " a " + ate) : "", total: n.total };
-  }).filter((r) => r.nome);
-  return { ramos, cortou, divisoes };
+  /* o peso: o quanto as suas questões de prova citam os artigos da parte (+ "caiu em prova"), ou o tamanho */
+  const inc = o.incidencia || null;
+  const incDe = (n) => {
+    if (!inc) return 0;
+    let s = 0;
+    const idx = n.proprio ? n.artigos : (() => { const l = []; for (let i = n.de; i >= 0 && i <= n.ate; i++) l.push(i); return l; })();
+    idx.forEach((i) => { const a = est.artigos[i]; if (a) s += Number(inc[a.num] || 0); });
+    return s;
+  };
+  nivel.forEach((n) => { n._inc = incDe(n); });
+  /* as miúdas viram "Demais assuntos" (uma miúda sozinha fica como está); o teto de ramos manda o resto para lá, menor primeiro */
+  let miudas = nivel.filter((n) => n.total / N < RAM_CORTE_MIN);
+  if (miudas.length < 2) miudas = [];
+  let fica = nivel.filter((n) => miudas.indexOf(n) < 0);
+  const vaga = () => RAM_MAX_SUGESTAO - (miudas.length ? 1 : 0);
+  let cortou = 0;
+  while (fica.length > vaga()) {
+    const menor = fica.slice().sort((a, b) => (a._inc - b._inc) || (a.total - b.total))[0];
+    fica = fica.filter((n) => n !== menor);
+    miudas.push(menor);
+    cortou++;
+  }
+  const totInc = nivel.reduce((s, n) => s + n._inc, 0);
+  const base = inc && totInc >= RAM_INC_MIN ? "dados" : "tamanho";
+  const valor = (x) => (base === "dados" ? x.inc : x.total);
+  const nomeDe = (n) => {
+    const nm = ramNomeDivisao(n.nome || "") || String(n.rotulo || "").replace(/\s+/g, " ").trim();
+    return n.proprio ? nm + " — " + t("ram_lei_gerais") : nm;
+  };
+  const ramos = fica.map((n) => ({ nome: nomeDe(n).slice(0, 70), nota: ramNotaDeFaixas([{ de: n.de, ate: n.ate }], est.artigos), total: n.total, inc: n._inc, de: n.de, pai: n.pai }))
+    .filter((r) => r.nome);
+  /* nome repetido: o da divisão de cima entre parênteses */
+  const vezes = {};
+  ramos.forEach((r) => { const k = edRamoId(r.nome); vezes[k] = (vezes[k] || 0) + 1; });
+  ramos.forEach((r) => {
+    if (vezes[edRamoId(r.nome)] < 2 || !r.pai || !est.nos[r.pai]) return;
+    const p = ramNomeDivisao(est.nos[r.pai].nome || "") || est.nos[r.pai].rotulo;
+    if (p) r.nome = (r.nome + " (" + p + ")").slice(0, 90);
+  });
+  if (miudas.length) {
+    const ord = miudas.slice().sort((a, b) => a.de - b.de);
+    ramos.push({ nome: t("ram_lei_demais", { n: ord.length }), nota: ramNotaDeFaixas(ord.map((n) => ({ de: n.de, ate: n.ate })), est.artigos),
+      total: ord.reduce((s, n) => s + n.total, 0), inc: ord.reduce((s, n) => s + n._inc, 0), de: ord[0].de, demais: true });
+  }
+  /* na ordem da lei; "Demais assuntos" sempre no fim */
+  ramos.sort((a, b) => (a.demais ? 1 : 0) - (b.demais ? 1 : 0) || a.de - b.de);
+  const maior = ramos.reduce((m, r) => Math.max(m, valor(r)), 0) || 1;
+  ramos.forEach((r) => { r.peso = String(Math.max(1, Math.min(5, Math.round(5 * valor(r) / maior)))); delete r.pai; });
+  return { ramos, cortou, divisoes, base, juntou: miudas.length };
+}
+
+/* (19.271.0) A INCIDÊNCIA PELOS SEUS DADOS, por artigo de uma lei: { numDoArtigo: n } — cada questão DE PROVA que cita o
+ * artigo conta 1 (qsEhDeProva: a origem traz o ano; a questão escrita pela IA mede o que a IA escreveu, não o que a banca
+ * cobrou) e cada marca "caiu em prova" no texto da lei conta 2 (a mesma régua do ranking da lei). */
+function ramIncidenciaDaLei(leiId) {
+  const out = {};
+  if (!leiId || leiId === "__topico") return out;
+  let banco = [];
+  try { banco = typeof qsTodas === "function" ? qsTodas() || [] : []; } catch (e) { banco = []; }
+  banco.forEach((q) => {
+    if (typeof qsEhDeProva === "function" && !qsEhDeProva(q)) return;
+    let arts = [];
+    try { arts = typeof qsArtigosDaQuestao === "function" ? qsArtigosDaQuestao(q) : []; } catch (e) { arts = []; }
+    arts.forEach((a) => { if (a.leiId === leiId) out[a.num] = (out[a.num] || 0) + 1; });
+  });
+  /* as marcas "caiu em prova" vêm do ranking da lei (o mesmo da Cobertura da lei) */
+  try { (typeof leiRanking === "function" ? leiRanking(leiId) || [] : []).forEach((r) => { if (r.prova) out[r.num] = (out[r.num] || 0) + 2 * r.prova; }); } catch (e) {}
+  return out;
+}
+
+/* (19.271.0) A FAIXA DE ARTIGOS DE UM RAMO, lida da nota ("arts. 4 a 7", "art. 10", "arts. 12 e 13", "arts. 1 a 3; 58 a 62",
+ * "arts. 84 a 98-B"): [{ de, ate }] em chaves comparáveis (o número × 100 + a letra: 98-B = 9802). Sem faixa: []. */
+function ramNumChave(num) {
+  const m = String(num || "").toUpperCase().replace(/\s+/g, "").match(/^(\d{1,4})[ºO°ª]?(?:-?([A-Z]))?$/);
+  if (!m) return null;
+  return Number(m[1]) * 100 + (m[2] ? m[2].charCodeAt(0) - 64 : 0);
+}
+const ramFaixasMemo = new Map();
+function ramFaixasDoRamo(r) {
+  const nota = String((r && r.nota) || "");
+  if (ramFaixasMemo.has(nota)) return ramFaixasMemo.get(nota);
+  const out = [];
+  const NUM = "\\d{1,4}\\s*[ºo°ª]?(?:\\s*-\\s*[A-Z](?![a-zà-ú]))?";
+  const reTrecho = /\barts?\.?\s+([^()]*)/gi;
+  let m;
+  while ((m = reTrecho.exec(nota))) {
+    String(m[1]).split(/\s*[;,]\s*|\s+e\s+(?=\d)/).forEach((p) => {
+      const f = p.match(new RegExp("^(" + NUM + ")(?:\\s*(?:a|até|-|–)\\s*(" + NUM + "))?"));
+      if (!f) return;
+      const a = ramNumChave(f[1].replace(/\s+/g, "")), b = f[2] ? ramNumChave(f[2].replace(/\s+/g, "")) : a;
+      if (a !== null && b !== null) out.push({ de: Math.min(a, b), ate: Math.max(a, b) });
+    });
+  }
+  ramFaixasMemo.set(nota, out);
+  return out;
+}
+/* o ramo dos artigos citados: o que tem MAIS artigos citados na faixa; empate ou nenhum = null.
+ * nums: os números dos artigos (como a lei os escreve). Devolve { id, nome, art } (art = o 1º citado na faixa). */
+function ramRamoPorArtigos(nums, ramos) {
+  const rs = (ramos || []).map((r) => ({ r, f: ramFaixasDoRamo(r) })).filter((x) => x.f.length);
+  if (!rs.length || !(nums || []).length) return null;
+  const conta = new Map();
+  (nums || []).forEach((n) => {
+    const k = ramNumChave(n);
+    if (k === null) return;
+    rs.forEach((x) => {
+      if (!x.f.some((f) => k >= f.de && k <= f.ate)) return;
+      const c = conta.get(x.r) || { n: 0, art: n };
+      c.n++;
+      conta.set(x.r, c);
+    });
+  });
+  let melhor = null, empate = false;
+  conta.forEach((c, r) => {
+    if (!melhor || c.n > melhor.c.n) { melhor = { r, c }; empate = false; }
+    else if (c.n === melhor.c.n) empate = true;
+  });
+  return melhor && !empate ? { id: melhor.r.id, nome: melhor.r.nome, art: melhor.c.art } : null;
+}
+/* a faixa escrita na nota ("arts. 21 a 26"), para mostrar; e o 1º artigo dela, para abrir a lei ali */
+function ramFaixaTexto(r) {
+  if (!ramFaixasDoRamo(r).length) return "";
+  const m = String((r && r.nota) || "").match(/\barts?\.?\s+[^()]*/i);
+  return m ? m[0].replace(/[\s;,.]+$/, "").trim() : "";
+}
+function ramPrimeiroArtigo(r) {
+  const m = ramFaixaTexto(r).match(/\d{1,4}\s*[ºo°ª]?(?:\s*-\s*[A-Z](?![a-zà-ú]))?/);
+  return m ? m[0].replace(/\s+/g, "") : "";
+}
+/* as leis do tópico (a preferida e as ligadas): só os artigos DELAS encaixam no ramo — o art. 4 do CTN não é o da LC 214 */
+function ramLeisIdsDoTopico(chave) {
+  const ids = new Set();
+  if (!chave) return ids;
+  try { const l = typeof leiDoTopicoAtual === "function" ? leiDoTopicoAtual(chave) : null; if (l) ids.add(l.id); } catch (e) {}
+  try { (typeof leisDoTopico === "function" ? leisDoTopico(chave) : []).forEach((l) => ids.add(l.id)); } catch (e) {}
+  return ids;
+}
+/* o ramo de uma QUESTÃO pelos artigos que ela cita (da lei do tópico): { id, nome, art, via: "artigo" } ou null */
+function ramRamoDaQuestaoPorArtigo(q, ramos) {
+  if (!q || !(ramos || []).some((r) => ramFaixasDoRamo(r).length)) return null;
+  const leis = ramLeisIdsDoTopico(q.chave);
+  if (!leis.size) return null;
+  let arts = [];
+  try { arts = typeof qsArtigosDaQuestao === "function" ? qsArtigosDaQuestao(q) : []; } catch (e) { arts = []; }
+  const r = ramRamoPorArtigos(arts.filter((a) => leis.has(a.leiId)).map((a) => a.numCru || a.num), ramos);
+  return r ? Object.assign(r, { via: "artigo" }) : null;
+}
+/* o ramo de um CARTÃO pelos artigos que ele cita (etiqueta do "virar cartões" ou citação no texto), da lei do tópico */
+function ramRamoDoCartaoPorArtigo(card, ramos, chave) {
+  if (!card || !chave || !(ramos || []).some((r) => ramFaixasDoRamo(r).length) || typeof covLeiArtigosDoCartao !== "function") return null;
+  const ids = ramLeisIdsDoTopico(chave);
+  if (!ids.size) return null;
+  let leis = [];
+  try { leis = leisLista(); } catch (e) { leis = []; }
+  const nums = [];
+  leis.filter((l) => ids.has(l.id)).forEach((l) => {
+    try { covLeiArtigosDoCartao({ card, chave }, l, leis).forEach((n) => nums.push(n)); } catch (e) {}
+  });
+  const r = ramRamoPorArtigos(nums, ramos);
+  return r ? Object.assign(r, { via: "artigo" }) : null;
 }
 
 /* ASSISTÊNCIA DE IA: o app monta o pedido (com o índice da lei e o que a pessoa já tem), a IA responde com linhas
@@ -543,6 +748,12 @@ function ramAcertosDoTopico(chave, ramos, banco) {
       if (out[q.ramo]) tent.forEach((tt) => { out[q.ramo].feitas++; out[q.ramo].certas += (typeof qsValorAcerto === "function" ? qsValorAcerto(tt) : (tt && tt.acertou ? 1 : 0)); });
       return;
     }
+    /* (19.271.0) Q1b — sem ramo ligado, o ARTIGO citado (na faixa de um ramo) decide antes das palavras */
+    const pa = ramRamoDaQuestaoPorArtigo(q, rs);
+    if (pa && out[pa.id]) {
+      tent.forEach((tt) => { out[pa.id].feitas++; out[pa.id].certas += (typeof qsValorAcerto === "function" ? qsValorAcerto(tt) : (tt && tt.acertou ? 1 : 0)); });
+      return;
+    }
     const d = ramRadicais([q.enunciado, q.comentario, (q.opcoes || []).join(" ")].join(" "));
     if (!d.size) return;
     rs.forEach((r, k) => {
@@ -653,6 +864,9 @@ function ramAbrirComLista(ctx, texto) {
  * perguntar do que chutar). É só sugestão: nada é ligado sem a pessoa confirmar. */
 function ramSugerirRamoDaQuestao(q, ramos) {
   if (!q) return null;
+  /* (19.271.0) o artigo citado, quando cai na faixa de um ramo, vem antes das palavras: { …, via: "artigo", art } */
+  const pa = ramRamoDaQuestaoPorArtigo(q, ramos);
+  if (pa) return pa;
   const d = ramRadicais([q.enunciado, q.comentario, (q.opcoes || []).join(" ")].join(" "));
   if (!d.size) return null;
   let melhor = null, empate = false;
@@ -701,6 +915,7 @@ let ramCtx = null, ramLinhas = [];
 const RAM_DICAS = {
   btnRamLei: "ram_tip_lei", btnRamLeiVer: "ram_tip_lei_ver", btnRamLeiFixar: "ram_tip_lei_fixar", btnRamPesos: "ram_tip_pesos", btnRamIa: "ram_tip_ia", btnRamConferir: "ram_tip_conferir", btnRamMais: "ram_tip_mais", btnRamEdital: "ram_tip_edital", btnRamSalvar: "ram_tip_salvar", btnRamFechar: "ram_tip_fechar",
   btnRamCorrigirIA: "ram_corr_btn_tip",
+  btnRamLeiRedividir: "ram_lei_redividir_tip", btnRamRedividirEngloba: "ram_lei_redividir_tip",
 };
 
 function ramEl(tag, cls, txt) {
@@ -748,6 +963,7 @@ function ramPintar() {
   ramPesosPintar();
   ramIaSemaforo();
   try { ramProblemasPintar(); } catch (e) {}
+  try { const rd = $("btnRamLeiRedividir"); if (rd) rd.hidden = !(ramLinhas.length && String(ramTextoDaLei(ramCtx) || "").trim()); } catch (e) {}
 }
 
 /* =====================================================================
@@ -1060,6 +1276,9 @@ function ramProblemasPintar() {
   const ed = (typeof editais !== "undefined" ? editais : []).find((e) => e.id === ramCtx.editalId);
   const ps = ed ? ramProblemas(ed.texto || "", ramCtx.disciplina, ramCtx.topico, ramLinhas.map((l) => l.nome)) : [];
   box.hidden = !ps.length;
+  /* (19.271.0) guarda-chuva com lei à mão: "redividir pela lei" ao lado do problema */
+  const rdE = $("btnRamRedividirEngloba");
+  if (rdE) rdE.hidden = !(ps.some((p) => p.tipo === "engloba") && String(ramTextoDaLei(ramCtx) || "").trim() && !ramLeiBloqueada());
   const lista = $("ramProblemasLista");
   if (lista) {
     lista.innerHTML = "";
@@ -1186,6 +1405,8 @@ function ramAbrirEditor(ctx) {
   ramPintar();
   ramLeiPintar();
   ramIaSemaforo();
+  /* (19.271.0) com lei que bate, o caminho da lei vem primeiro — e aberto quando não há ramos ou há guarda-chuva */
+  if (ramLeiPrimeiroPintar() && cam && (!ramLinhas.length || ramProblemasPintar().some((p) => p.tipo === "engloba"))) cam.open = true;
   abrirModal("dlgRamos");
   return true;
 }
@@ -1294,25 +1515,65 @@ function ramLeiFixar() {
   return true;
 }
 
-/* acrescenta (nunca substitui) os ramos propostos pela lei: o que a pessoa já tem fica como está */
-function ramProporDaLei() {
+/* acrescenta (nunca substitui) os ramos propostos pela lei: o que a pessoa já tem fica como está.
+ * (19.271.0) modo "redividir": a lista passa a ser a da árvore da lei — o ramo que já existia com o mesmo nome continua
+ * sendo ele (marcas, questões e cartões ficam), com a faixa e o peso novos; os que saem aparecem no aviso de antes de
+ * salvar (ramAvisoApagar), e nada é gravado antes do "Salvar". O peso vem das suas questões de prova quando há dados. */
+function ramProporDaLei(modo) {
   if (!ramCtx) return null;
   if (ramLeiBloqueada()) { $("ramMsg").textContent = t("ram_lei_bloqueada"); return { ramos: [], cortou: 0, divisoes: 0, bloqueada: true }; }
-  const s = ramSugerirDaLei(ramTextoDaLei(ramCtx));
+  let inc = {};
+  try {
+    const idLei = ramCtx.leiId || ((typeof leiDoTopicoAtual === "function" ? leiDoTopicoAtual(ramCtx.chave) : null) || {}).id || "";
+    inc = ramIncidenciaDaLei(idLei);
+  } catch (e) { inc = {}; }
+  const s = ramSugerirDaLei(ramTextoDaLei(ramCtx), { incidencia: inc });
   if (!s.ramos.length) { $("ramMsg").textContent = t("ram_lei_nada"); return s; }
-  const tem = new Set(ramLinhas.map((l) => edRamoId(l.nome)));
-  let novos = 0;
   /* (19.264.0) título da lei que é outro tópico do edital não vira ramo */
   const fl = ramFiltrarOutrosTopicos(ramCtx, s.ramos);
   s.barrados = fl.barrados;
-  fl.fica.forEach((r) => {
-    if (tem.has(edRamoId(r.nome))) return;
-    ramLinhas.push({ nome: r.nome, peso: r.peso, nota: r.nota }); tem.add(edRamoId(r.nome)); novos++;
-  });
+  const redividir = modo === "redividir" && ramLinhas.length > 0;
+  let novos = 0, mantidos = 0, saem = 0;
+  if (redividir) {
+    const antes = new Map(ramLinhas.map((l) => [edRamoId(l.nome), l]));
+    ramLinhas = fl.fica.map((r) => {
+      const v = antes.get(edRamoId(r.nome));
+      if (v) { mantidos++; antes.delete(edRamoId(r.nome)); return Object.assign({}, v, { peso: r.peso, nota: r.nota }); }
+      novos++;
+      return { nome: r.nome, peso: r.peso, nota: r.nota };
+    });
+    saem = antes.size;
+  } else {
+    const tem = new Set(ramLinhas.map((l) => edRamoId(l.nome)));
+    fl.fica.forEach((r) => {
+      if (tem.has(edRamoId(r.nome))) return;
+      ramLinhas.push({ nome: r.nome, peso: r.peso, nota: r.nota }); tem.add(edRamoId(r.nome)); novos++;
+    });
+  }
   ramPintar();
-  $("ramMsg").textContent = t("ram_lei_ok", { n: novos, d: s.ramos.length }) + (s.cortou ? " " + t("ram_lei_cortou", { c: s.cortou }) : "") + (fl.barrados.length ? " " + ramBarradosTexto(fl.barrados) : "");
-  s.novos = novos;
+  $("ramMsg").textContent = (redividir ? t("ram_lei_redividiu", { n: ramLinhas.length, m: mantidos, s: saem }) : t("ram_lei_ok", { n: novos, d: s.ramos.length }))
+    + " " + t(s.base === "dados" ? "ram_lei_base_dados" : "ram_lei_base_tamanho")
+    + (s.juntou ? " " + t("ram_lei_juntou", { n: s.juntou }) : "")
+    + (fl.barrados.length ? " " + ramBarradosTexto(fl.barrados) : "");
+  s.novos = novos; s.mantidos = mantidos; s.saem = saem; s.redividiu = redividir;
+  try { reg("RAMOS", redividir ? "ramos redivididos pela árvore da lei" : "ramos propostos pela árvore da lei", ramCtx.topico + " · " + ramLinhas.length + " ramos · peso: " + s.base + (s.juntou ? " · " + s.juntou + " juntadas em Demais" : "")); } catch (e) {}
   return s;
+}
+/* (19.271.0) o caminho da lei vem PRIMEIRO (e aberto) quando o tópico tem lei que bate com o nome; o "redividir" aparece
+ * com ramos na lista; no aviso de guarda-chuva, o mesmo "redividir" ao lado do problema */
+function ramLeiPrimeiroPintar() {
+  if (!ramCtx) return false;
+  const c = ramLeiEscolhida();
+  const tem = String(ramTextoDaLei(ramCtx) || "").trim().length > 0;
+  const primeiro = !!(c && c.combina !== false && tem);
+  const cam = $("ramCaminhos"), cl = $("ramCamLei"), ci = $("ramCamIa");
+  if (cam && cl && ci) {
+    try { if (primeiro) cam.insertBefore(cl, ci); else cam.insertBefore(ci, cl); } catch (e) {}
+    cl.classList.toggle("ram-cam-primeiro", primeiro);
+  }
+  const rd = $("btnRamLeiRedividir");
+  if (rd) rd.hidden = !(tem && ramLinhas.length);
+  return primeiro;
 }
 
 /* dá peso aos ramos SEM peso (igual) pelo que a pessoa já registrou; os que ela pesou ficam como estão */
@@ -1492,7 +1753,7 @@ function ramSalvar() {
 
 if (typeof document !== "undefined" && $("btnRamSalvar")) {
   $("btnRamMais").onclick = ramAdicionar;
-  $("btnRamLei").onclick = ramProporDaLei;
+  $("btnRamLei").onclick = () => ramProporDaLei();
   if ($("btnRamEdital")) $("btnRamEdital").onclick = ramProporDoEdital;
   if ($("ramLeiSel")) {
     $("ramLeiSel").onchange = () => ramLeiTrocar($("ramLeiSel").value);
@@ -1504,6 +1765,8 @@ if (typeof document !== "undefined" && $("btnRamSalvar")) {
   $("btnRamPesos").onclick = ramPesosDosRegistros;
   $("btnRamConferir").onclick = () => ramConferirComPergunta();
   if ($("btnRamCorrigirIA")) $("btnRamCorrigirIA").onclick = () => ramPedirCorrecaoIA();
+  if ($("btnRamLeiRedividir")) $("btnRamLeiRedividir").onclick = () => ramProporDaLei("redividir");
+  if ($("btnRamRedividirEngloba")) $("btnRamRedividirEngloba").onclick = () => ramProporDaLei("redividir");
   $("ramColar").oninput = ramIaSemaforo;
   $("btnRamSalvar").onclick = ramSalvar;
   $("btnRamFechar").onclick = () => $("dlgRamos").close();
@@ -1533,15 +1796,16 @@ function ramRamosDoTopico(disciplina, topico) {
     try { r = lerEdital(e.texto || ""); } catch (x) { r = null; }
     const d = ((r && r.disciplinas) || []).find((x) => cqNormal(x.nome) === dN);
     const tp = d && (d.topicos || []).find((x) => cqNormal(x.nome) === tN);
-    if (tp && (tp.ramos || []).length) return tp.ramos.map((x) => ({ id: x.id, nome: x.nome }));
+    if (tp && (tp.ramos || []).length) return tp.ramos.map((x) => ({ id: x.id, nome: x.nome, nota: x.nota || "" }));
   }
   return [];
 }
 
 /* o ramo sugerido para UM cartão: { id, nome, via: "titulo"|"palavras" } ou null */
-function ramSugerirRamoDoCartao(card, ramos) {
+function ramSugerirRamoDoCartao(card, ramos, chave) {
   const rs = (ramos || []).filter((r) => r && r.id && r.nome);
   if (!card || !rs.length) return null;
+  const pa0 = chave ? ramRamoDoCartaoPorArtigo(card, rs, chave) : null;
   /* 1. o título, do pedaço mais específico (o último) para o mais geral */
   const pedacos = String(card.titulo || "").split(/\s*[>›»]\s*/).map((p) => cqNormal(p)).filter((p) => p.length >= 5).reverse();
   for (const p of pedacos) {
@@ -1564,6 +1828,8 @@ function ramSugerirRamoDoCartao(card, ramos) {
       if (porPalavras.length === 1) return { id: porPalavras[0].id, nome: porPalavras[0].nome, via: "titulo" };
     }
   }
+  /* (19.271.0) 1b. o artigo que o cartão cobre (etiqueta do "virar cartões" ou citação), na faixa de um ramo */
+  if (pa0) return pa0;
   /* 2. as palavras do título, da pergunta e da resposta (as etiquetas ficam de fora: repetem o nome do tópico) */
   const d = ramRadicais([card.titulo, card.front, card.back].filter(Boolean).join(" "));
   if (!d.size) return null;
@@ -1581,12 +1847,12 @@ function ramSugerirRamoDoCartao(card, ramos) {
 }
 
 /* a distribuição de uma lista de cartões: [{ card, id }] (id "" = geral) e o resumo { nomeDoRamo: n } */
-function ramDistribuicao(cards, ramos, fixo) {
+function ramDistribuicao(cards, ramos, fixo, chave) {
   const itens = (cards || []).map((c) => {
     const ja = ramIdDoCartao(c);
     if (ja) return { card: c, id: ja, ja: true };
     if (fixo) return { card: c, id: fixo };
-    const s = ramSugerirRamoDoCartao(c, ramos);
+    const s = ramSugerirRamoDoCartao(c, ramos, chave);
     return { card: c, id: s ? s.id : "" };
   });
   const nomeDe = {};
@@ -1614,7 +1880,7 @@ async function ramDistribuirCartoes(chave, disciplina, topico, ramos, aoTerminar
   const sem = ramCartoesSemRamo(chave);
   const rs = ramos && ramos.length ? ramos : ramRamosDoTopico(disciplina, topico);
   if (!sem.length || !rs.length) return 0;
-  const dist = ramDistribuicao(sem, rs, "");
+  const dist = ramDistribuicao(sem, rs, "", chave);
   const comRamo = dist.itens.filter((x) => x.id);
   if (!comRamo.length) { await uiAlert(t("ram_dist_nada", { n: sem.length })); return 0; }
   if (!(await uiConfirm(t("ram_dist_conf", { n: comRamo.length, t: topico, lista: ramDistribuicaoTexto(dist.resumo, t("ram_dist_geral")) }), { ok: t("ram_dist_ok", { n: comRamo.length }) }))) return 0;

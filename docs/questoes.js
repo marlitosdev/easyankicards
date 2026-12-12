@@ -1377,6 +1377,15 @@ function qsNomeiaLei(depois, lei) {
   const cands = [lei.apelido, desc].map((x) => qsSemAcento(String(x || "")).replace(/\s+/g, " ").trim()).filter((x) => x.length >= 3);
   return cands.some((x) => (x.length <= 6 ? new RegExp("[^a-z0-9]" + x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "[^a-z0-9]").test(tx) : tx.indexOf(x) >= 0));
 }
+/* (19.271.0) QUESTÃO DE PROVA: a que traz na origem o ano da prova ("FGV/SEFAZ-AM/2022", "CEBRASPE - Auditor/2020") — a
+ * que veio do PDF da aula, do caderno ou de uma prova colada. A escrita pela IA ("FGV", no estilo da banca) conta no seu
+ * desempenho, mas não na incidência: ela mede o que a IA escreveu, não o que a banca cobrou. O campo "concurso" não
+ * entra (é o edital em que a questão foi encaixada, e o nome dele costuma ter o ano). */
+function qsEhDeProva(q) {
+  if (!q) return false;
+  if (q.prova === true) return true;
+  return /(^|[^\d])(19[89]\d|20[0-4]\d)([^\d]|$)/.test(String(q.banca || ""));
+}
 function qsArtigosDaQuestao(q) {
   if (!q || typeof leiCitacoesNoTexto !== "function" || typeof leiResolverCitacao !== "function") return [];
   const txt = [q.enunciado, q.comentario, q.gabarito].filter(Boolean).join(" \n ");

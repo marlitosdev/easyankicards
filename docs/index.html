@@ -9530,6 +9530,12 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
 /* (19.270.0) a ação do indicador de ramos na agenda: "Registrar: terminei" ou "⚡ preparar o tópico" */
 .ed-ramos-acao{font-size:var(--fs-2);padding:var(--esp-1) var(--esp-2)}
 /* =====================================================================
+ * (19.271.0) O CAMINHO DA LEI EM PRIMEIRO no editor de ramos (o tópico tem lei que bate com o nome)
+ * ===================================================================== */
+.ram-cam.ram-cam-primeiro{border-color:color-mix(in srgb,var(--acao) 45%,var(--borda))}
+    /* (19.271.0) na ficha: "⚖ ler arts. 8 a 14" do ramo — a faixa não quebra no meio */
+    .mat-ficha-ir-arts{white-space:nowrap}
+/* =====================================================================
  * (19.93.0) A ABA EDITAL LEGÍVEL — fase 1: a escala de letra e o tamanho dos botões
  * Medido com o ISS: 62% do texto tinha 11,5 px ou menos, em 11 tamanhos diferentes (9 a 16 px), e 67 dos 149
  * controles tinham menos de 24 px de altura (o "?" tinha 15). Agora, SÓ NESTA ABA, quatro tamanhos:
@@ -9590,7 +9596,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.270.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.271.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>
@@ -14300,6 +14306,8 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
     <ul id="ramProblemasLista"></ul>
     <div class="ram-acoes-lista">
       <button type="button" class="btn-min btn-min-ok" id="btnRamCorrigirIA" data-i18n="ram_corr_btn"></button>
+      <!-- (19.271.0) o guarda-chuva (LIVRO I) com lei à mão: redividir pela árvore da lei -->
+      <button type="button" class="btn-min" id="btnRamRedividirEngloba" data-i18n="ram_lei_redividir_eng" hidden></button>
     </div>
     <p class="nota ednovo-prompt-msg" id="ramProblemasMsg" role="status"></p>
   </div>
@@ -14349,7 +14357,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
         <label class="nota" id="ramLeiMesmoLinha" hidden><input type="checkbox" id="ramLeiMesmo"> <span data-i18n="ram_lei_mesmo"></span></label>
         <div id="ramLeiPrev" class="ram-lei-prev" hidden><p class="nota" id="ramLeiPrevCab"></p><pre id="ramLeiPrevTexto" class="ram-lei-texto"></pre></div>
       </div>
-      <div class="qm-bts"><button type="button" class="btn-min" id="btnRamLei" data-i18n="ram_lei"></button></div>
+      <div class="qm-bts"><button type="button" class="btn-min" id="btnRamLei" data-i18n="ram_lei"></button> <button type="button" class="btn-min" id="btnRamLeiRedividir" data-i18n="ram_lei_redividir" hidden></button></div>
     </div>
   </details>
   <div class="dlg-rodape">
