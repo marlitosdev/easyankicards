@@ -9520,6 +9520,13 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
 .mat-ficha-visto{flex:none;color:var(--ok);font-weight:var(--peso-f)}
 .btn-min.mat-ficha-esc.visto .mat-ficha-esc-nome{color:var(--sutil)}
 .btn-min.mat-ficha-esc.visto[aria-pressed="true"] .mat-ficha-esc-nome,.btn-min.mat-ficha-esc.visto[aria-pressed="true"] .mat-ficha-visto{color:inherit}
+/* (19.269.0) o "preparar o tópico" em destaque na ficha do tópico que ainda não tem material */
+.mat-ficha-prep.destaque{display:flex;flex-direction:column;align-items:flex-start;gap:var(--esp-1);padding:var(--esp-3) var(--esp-4);border:1px solid color-mix(in srgb,var(--acao) 45%,var(--borda));border-radius:var(--r-m);background:color-mix(in srgb,var(--acao) 8%,var(--panel))}
+.mat-ficha-prep-tit{margin:0;font-size:var(--fs-4);font-weight:var(--peso-f);color:var(--texto)}
+.mat-ficha-prep-txt{margin:0;max-width:72ch}
+.mat-ficha-prep.destaque #btnMatFichaPreparar{margin-top:var(--esp-1);font-size:var(--fs-4);padding:var(--esp-2) var(--esp-4)}
+.mat-ficha-um-por-vez{grid-column:1/-1;margin:0 0 var(--esp-1);font-size:var(--fs-2);color:var(--sutil)}
+.prep-aviso.prep-barrados{font-weight:var(--peso-m)}
 /* =====================================================================
  * (19.93.0) A ABA EDITAL LEGÍVEL — fase 1: a escala de letra e o tamanho dos botões
  * Medido com o ISS: 62% do texto tinha 11,5 px ou menos, em 11 tamanhos diferentes (9 a 16 px), e 67 dos 149
@@ -9581,7 +9588,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.268.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.269.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>
@@ -10475,7 +10482,10 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
   <!-- (v18.91.0) o próximo passo pelo Domínio dos assuntos -->
   <div id="matFichaPasso" class="dom-passo" role="status" hidden></div>
   <!-- (19.123.0) PREPARAR O TÓPICO: resumo, questões e cartões de todos os ramos num pedido só (preparar.js) -->
-  <div class="mat-ficha-prep">
+  <div class="mat-ficha-prep" id="matFichaPrep">
+    <!-- (19.269.0) no tópico sem material, o preparar vira o caminho principal: um título e o que ele faz -->
+    <p class="mat-ficha-prep-tit" id="matFichaPrepTit" hidden></p>
+    <p class="nota mat-ficha-prep-txt" id="matFichaPrepTxt" hidden></p>
     <button type="button" class="btn-min btn-min-ok" id="btnMatFichaPreparar" data-i18n="prep_btn" data-i18n-title="prep_btn_tip"></button>
   </div>
   <!-- (19.110.0) duas colunas: os ramos (com a cor e o que cada um tem) e o material do escolhido; cada uma rola sozinha -->

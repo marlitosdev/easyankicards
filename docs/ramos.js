@@ -393,6 +393,19 @@ function ramLeiResumo(texto) {
 
 const RAM_MAX_IA = 30;
 /* opc.semIndice: o pedido sai sem o índice da lei (a lei é opcional para a IA; nunca a impede de responder) */
+/* (19.269.0) OS OUTROS TÓPICOS DA DISCIPLINA, numa função só: o pedido do editor de ramos e o do "preparar o tópico" levam
+ * a mesma lista, para as duas regras ("nenhum ramo é outro tópico") não se separarem de novo */
+function ramOutrosTopicos(ctx) {
+  const ed = (typeof editais !== "undefined" ? editais : []).find((e) => ctx && e.id === ctx.editalId) || {};
+  try {
+    const d = (lerEdital(ed.texto || "").disciplinas || []).find((x) => edRamoId(x.nome) === edRamoId(ctx.disciplina));
+    return d ? d.topicos.map((x) => x.nome).filter((n) => edRamoId(n) !== edRamoId(ctx.topico)) : [];
+  } catch (e) { return []; }
+}
+function ramOutrosTexto(outros) {
+  const l = outros || [];
+  return l.length ? l.slice(0, 40).join("; ") + (l.length > 40 ? "…" : "") : t("ram_prompt_nenhum");
+}
 function ramPedidoIA(ctx, atuais, opc) {
   const ed = (typeof editais !== "undefined" ? editais : []).find((e) => e.id === ctx.editalId) || {};
   let indice = "";
@@ -403,15 +416,11 @@ function ramPedidoIA(ctx, atuais, opc) {
   let nq = 0;
   try { nq = typeof qsContarDoTopico === "function" ? qsContarDoTopico(ctx.chave) : 0; } catch (e) {}
   /* (19.264.0) os outros tópicos da disciplina vão no pedido: a IA não cria ramo que já é tópico (o assunto em dobro) */
-  let outros = [];
-  try {
-    const d = (lerEdital(ed.texto || "").disciplinas || []).find((x) => edRamoId(x.nome) === edRamoId(ctx.disciplina));
-    outros = d ? d.topicos.map((x) => x.nome).filter((n) => edRamoId(n) !== edRamoId(ctx.topico)) : [];
-  } catch (e) { outros = []; }
+  const outros = ramOutrosTopicos(ctx);
   return t("ram_prompt_ia", {
     t: ctx.topico, d: ctx.disciplina, c: ed.nome || "—",
     atuais: (atuais || []).length ? atuais.join("; ") : t("ram_prompt_nenhum"),
-    outros: outros.length ? outros.slice(0, 40).join("; ") + (outros.length > 40 ? "…" : "") : t("ram_prompt_nenhum"),
+    outros: ramOutrosTexto(outros),
     indice, dados: nq > 0 ? t("ram_prompt_dados", { n: nq }) + "\n" : "",
   });
 }

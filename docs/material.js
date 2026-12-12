@@ -4507,6 +4507,14 @@ function matPintarFicha() {
     box.append(it);
     return it;
   };
+  /* (19.269.0) TÓPICO SEM MATERIAL (sem resumo, cartões nem questões): o "preparar o tópico" vira o caminho principal, em
+   * destaque no alto, e os botões de baixo são a outra via — um material (ou um ramo) por vez, à mão */
+  let nQTop = 0;
+  try { nQTop = typeof qsContarDoTopico === "function" ? qsContarDoTopico(x.chave) : 0; } catch (e) { nQTop = 0; }
+  const vazioPrep = !inf.temR && !inf.nCart && !nQTop;
+  let destaquePrep = false;
+  try { destaquePrep = typeof prepPintarNaFicha === "function" && prepPintarNaFicha(x, ramos, ramo, vazioPrep); } catch (e) { destaquePrep = false; }
+  if (destaquePrep) box.append(Object.assign(document.createElement("p"), { className: "nota mat-ficha-um-por-vez", textContent: t(ramo ? "mat_ficha_um_por_vez_ramo" : "mat_ficha_um_por_vez", { r: ramo ? ramo.nome : "" }) }));
   const doTopico = (s) => (ramo ? s + " · " + t("mat_ficha_do_topico") : s);
   const ed = { disciplina: x.disciplina, nome: x.topico, chave: x.chave };
   /* 📄 resumo — do tópico (com as seções que tiver) ou SÓ a seção do ramo; ler e editar abrem o editor já no escopo */

@@ -65,7 +65,15 @@ function prepPedido(o) {
   if (ramos.length) {
     L.push(t("prep_p_ramos"));
     ramos.forEach((r) => L.push("- " + r.nome + (String(r.nota || "").trim() ? " — " + String(r.nota).trim() : "")));
-  } else L.push(t("prep_p_ramos_sugerir"));
+  } else if ((o.partesEdital || []).length) {
+    /* (19.269.0) O EDITAL JÁ ENUMERA AS PARTES: são elas os ramos, com as palavras dele (o "Tirar do texto do edital") */
+    L.push(t("prep_p_ramos_edital"));
+    o.partesEdital.forEach((p) => L.push("- " + p));
+  } else {
+    L.push(t("prep_p_ramos_sugerir"));
+    /* (19.269.0) as mesmas regras do pedido do editor de ramos: as palavras do edital e nenhum ramo que já é tópico */
+    L.push(t("prep_p_ramos_regras", { outros: typeof ramOutrosTexto === "function" ? ramOutrosTexto(o.outros) : (o.outros || []).join("; ") }));
+  }
   L.push("");
   L.push(t("prep_p_regras"));
   L.push("");
@@ -184,7 +192,7 @@ function prepLerResposta(txt, ctx, partes) {
   const p = partes || { resumo: true, questoes: true, cartoes: true };
   const s = String((typeof semInvisiveis === "function" ? semInvisiveis(txt) : txt) || "").replace(/\r\n?/g, "\n");
   const out = { vazio: !s.trim(), ehPedido: false, ramosNovos: [], resumo: null, questoes: { achados: [], ignoradas: [] },
-    cartoes: { cartoes: [], avisos: [], repetidos: 0 }, falta: [], cobertura: [], semBlocos: false };
+    cartoes: { cartoes: [], avisos: [], repetidos: 0 }, falta: [], cobertura: [], semBlocos: false, ramosBarrados: [] };
   if (out.vazio) return out;
   if (/RESPONDA SÓ COM OS BLOCOS|ANSWER ONLY WITH THE BLOCKS/.test(s)) { out.ehPedido = true; return out; }
   const b = {};
@@ -199,6 +207,10 @@ function prepLerResposta(txt, ctx, partes) {
     try { rl = ramLerRespostaIA(b.RAMOS); } catch (e) { rl = { ramos: [] }; }
     out.ramosNovos = (rl.ramos || []).map((r) => ({ id: edRamoId(r.nome), nome: r.nome, nota: r.nota || "", novo: true }))
       .filter((r, k, todos) => r.id && todos.findIndex((x) => x.id === r.id) === k);
+    /* (19.269.0) o ramo barrado não entra na lista: a questão, o cartão e a seção dele ficam no tópico em geral */
+    const fb = prepFiltrarRamosNovos(c, out.ramosNovos);
+    out.ramosNovos = fb.fica;
+    out.ramosBarrados = fb.barrados;
   }
   const ramos = existentes.concat(out.ramosNovos.map((r) => ({ id: r.id, nome: r.nome })));
 
@@ -288,12 +300,13 @@ function prepGravar(lido, ctx, opc) {
   const rec = { chave: c.chave, ramos: 0, resumo: null, questoes: null, cartoes: null };
   let ramos = (c.ramos || []).map((r) => ({ id: r.id, nome: r.nome }));
   /* 1. os ramos sugeridos viram ramos do tópico */
-  if (lido.ramosNovos.length && o.criarRamos !== false && c.editalId && typeof ramAplicar === "function") {
+  const novosOk = prepFiltrarRamosNovos(c, lido.ramosNovos).fica;
+  if (novosOk.length && o.criarRamos !== false && c.editalId && typeof ramAplicar === "function") {
     const linhas = (c.ramos || []).map((r) => ({ nome: r.nome, peso: r.herdado ? "" : (r.peso === undefined ? "" : String(r.peso)), nota: r.nota || "", idOrig: r.id }))
-      .concat(lido.ramosNovos.map((r) => ({ nome: r.nome, peso: "", nota: r.nota || "" })));
+      .concat(novosOk.map((r) => ({ nome: r.nome, peso: "", nota: r.nota || "" })));
     let res = null;
     try { res = ramAplicar({ editalId: c.editalId, disciplina: c.disciplina, topico: c.topico, chave: c.chave }, linhas); } catch (e) { res = null; }
-    if (res && res.ok) { rec.ramos = lido.ramosNovos.length; ramos = res.ramos.map((r) => ({ id: r.id, nome: r.nome })); }
+    if (res && res.ok) { rec.ramos = novosOk.length; ramos = res.ramos.map((r) => ({ id: r.id, nome: r.nome })); }
   }
   const idsValidos = new Set(ramos.map((r) => r.id));
   /* 2. o resumo: o que veio entra no FIM de cada parte (nada do que existe muda) */
@@ -438,10 +451,38 @@ function prepBase64(bytes) {
   for (let i = 0; i < bytes.length; i += N) s += String.fromCharCode.apply(null, bytes.subarray ? bytes.subarray(i, i + N) : bytes.slice(i, i + N));
   return typeof btoa === "function" ? btoa(s) : Buffer.from(s, "binary").toString("base64");
 }
+/* (19.269.0) O TÓPICO SEM RAMOS: as partes que o próprio edital enumera (sem as que já são outro tópico) e os outros
+ * tópicos da disciplina — o pedido usa as primeiras, ou proíbe os segundos */
+function prepRamosParaPedido(ctx) {
+  const out = { partes: [], outros: [], barrados: [] };
+  if (!ctx || (ctx.ramos || []).length) return out;
+  const c = { editalId: ctx.editalId, disciplina: ctx.disciplina, topico: ctx.topico };
+  try { out.outros = typeof ramOutrosTopicos === "function" ? ramOutrosTopicos(c) : []; } catch (e) { out.outros = []; }
+  let partes = [];
+  try { partes = typeof ramPartesDoTopico === "function" ? ramPartesDoTopico(ctx.topico) : []; } catch (e) { partes = []; }
+  if (partes.length && typeof ramFiltrarOutrosTopicos === "function") {
+    const f = ramFiltrarOutrosTopicos(c, partes);
+    partes = f.fica; out.barrados = f.barrados;
+  }
+  out.partes = partes.length >= 2 ? partes : [];
+  return out;
+}
+/* (19.269.0) A BARREIRA DA FASE 1 (19.264.0) nos ramos que a IA sugeriu: o que já é outro tópico do edital não vira ramo.
+ * Devolve { fica, barrados } — sem edital (ou sem a função), tudo fica. */
+function prepFiltrarRamosNovos(ctx, novos) {
+  const l = novos || [];
+  if (!l.length || !ctx || !ctx.editalId || typeof ramFiltrarOutrosTopicos !== "function") return { fica: l.slice(), barrados: [] };
+  let f = null;
+  try { f = ramFiltrarOutrosTopicos({ editalId: ctx.editalId, disciplina: ctx.disciplina, topico: ctx.topico }, l); } catch (e) { f = null; }
+  if (!f) return { fica: l.slice(), barrados: [] };
+  return { fica: f.fica, barrados: f.barrados.map((b) => ({ nome: b.nome, topico: b.topico, disciplina: b.disciplina, mesma: b.mesma })) };
+}
 function prepMontarPedido(direto, sufixo) {
   if (!prepCtx) return "";
   const f = prepFonteParaPedido(!!direto);
+  const semRamos = prepRamosParaPedido(prepCtx);
   return prepPedido({
+    partesEdital: semRamos.partes, outros: semRamos.outros,
     disciplina: prepCtx.disciplina, topico: prepCtx.topico, concurso: prepCtx.concurso,
     ramos: prepCtx.ramos, partes: prepPartes(), fonte: f.fonte, texto: f.texto, numerada: f.numerada, pdf: !!f.pdf,
     textoMax: direto ? PREP_TEXTO_MAX_DIRETO : 0, sufixo: sufixo || "",
@@ -484,6 +525,10 @@ function prepPintarConferencia() {
   if (n.avisos) chip(t("mc_chip_avisos", { a: n.avisos }), "mc-chip-av");
   cx.append(chips);
   if (l.semBlocos && !n.questoes) cx.append(prepEl("p", "prep-aviso", t("prep_c_sem_blocos")));
+  /* (19.269.0) os ramos que a IA sugeriu e que já são outro tópico do edital: ditos, com o motivo */
+  if ((l.ramosBarrados || []).length && typeof ramBarradosTexto === "function") {
+    cx.append(prepEl("p", "prep-aviso prep-barrados", ramBarradosTexto(l.ramosBarrados) + " " + t("prep_c_barrados_material")));
+  }
 
   /* a cobertura por ramo */
   const partes = prepPartes();
@@ -613,7 +658,8 @@ function prepConferir() {
   if (!prepCtx) return null;
   prepLido = prepLerResposta($("prepResposta").value, prepCtx, prepPartes());
   prepPintarConferencia();
-  try { if (!prepLido.vazio) { const n = prepContagem(prepLido); reg("PREPARAR", "resposta conferida", prepCtx.topico + " · " + n.questoes + " questão(ões) · " + n.cartoes + " cartão(ões) · " + n.resumo + " parte(s) de resumo · " + n.avisos + " aviso(s)"); } } catch (e) {}
+  try { if (!prepLido.vazio) { const n = prepContagem(prepLido); reg("PREPARAR", "resposta conferida", prepCtx.topico + " · " + n.questoes + " questão(ões) · " + n.cartoes + " cartão(ões) · " + n.resumo + " parte(s) de resumo · " + n.avisos + " aviso(s)"
+    + (prepLido.ramosBarrados.length ? " · " + prepLido.ramosBarrados.length + " ramo(s) barrado(s) (outro tópico): " + prepLido.ramosBarrados.map((b) => b.nome).join("; ") : "")); } } catch (e) {}
   return prepLido;
 }
 
@@ -681,7 +727,8 @@ async function prepAplicar() {
     rep: r.questoes && r.questoes.repetidas ? t("prep_gravado_rep", { n: r.questoes.repetidas }) : "" });
   $("prepMsg").hidden = false;
   if ($("btnPrepDesfazer")) $("btnPrepDesfazer").hidden = false;
-  /* os ramos podem ter mudado: o contexto acompanha */
+  /* os ramos podem ter mudado: o contexto acompanha (e a ficha, na volta, relê a lista) */
+  if (r.ramos) prepCriouRamos = true;
   try {
     if (r.ramos && prepCtx.editalId) {
       const ed = (typeof editais !== "undefined" ? editais : []).find((e) => e.id === prepCtx.editalId);
@@ -712,13 +759,63 @@ function prepAbrir(ctx) {
   try { reg("PREPARAR", "preparar tópico aberto", prepCtx.topico + " · " + prepCtx.ramos.length + " ramo(s)"); } catch (e) {}
   return true;
 }
+/* (19.269.0) A VOLTA À FICHA: quem abriu o "preparar" pela ficha volta a ela ao fechar — no mesmo ramo, com os números
+ * relidos (o que acabou de ser gravado aparece) e, se o preparar criou ramos, com a lista de ramos relida.
+ * prepVoltaFicha = { x (o tópico da ficha), opc (as opções dela, com o ramo escolhido) } */
+let prepVoltaFicha = null;
+let prepCriouRamos = false;
+function prepVoltarFicha() {
+  const v = prepVoltaFicha;
+  prepVoltaFicha = null;
+  if (!v || typeof matAbrirFicha !== "function") return null;
+  /* outra janela por cima (a chave do Gemini, por exemplo): a ficha não abre por baixo dela */
+  try {
+    if (typeof _modaisAbertos !== "undefined" && Array.from(_modaisAbertos).some((d) => d && d.open && d.id !== "dlgPreparar")) {
+      reg("PREPARAR", "fechado sem voltar à ficha: outra janela aberta", v.x.topico || "");
+      return null;
+    }
+  } catch (e) {}
+  const opc = Object.assign({}, v.opc);
+  /* ramos novos: a ficha relê a lista do plano (a que ela tinha é de antes) */
+  if (prepCriouRamos) { delete opc.ramos; delete opc.item; }
+  prepCriouRamos = false;
+  const reg0 = (typeof matObter === "function" && matObter(v.x.chave)) || {};
+  const dlg = matAbrirFicha(Object.assign({}, v.x, reg0, { chave: v.x.chave, disciplina: v.x.disciplina, topico: v.x.topico }), opc);
+  try { reg("PREPARAR", "de volta à ficha", (v.x.topico || "") + (opc.ramo ? " · no ramo " + opc.ramo : " · no tópico inteiro")); } catch (e) {}
+  return dlg;
+}
+/* (19.269.0) O "PREPARAR" NA FICHA: o botão diz o que cobre (o tópico inteiro, com quantos ramos) e, no tópico que ainda
+ * não tem material (sem resumo, cartões nem questões), vira o caminho principal, em destaque.
+ * Devolve true quando o tópico está sem material (a ficha diz, então, que os botões de baixo são "um por vez"). */
+function prepPintarNaFicha(x, ramos, ramo, vazio) {
+  const b = $("btnMatFichaPreparar");
+  if (!b) return false;
+  const n = (ramos || []).length;
+  b.textContent = n ? (n === 1 ? t("prep_btn_1") : t("prep_btn_n", { n })) : t("prep_btn_sem_ramos");
+  b.title = ramo ? t("prep_btn_tip_ramo", { n, r: ramo.nome }) : t(n ? "prep_btn_tip" : "prep_btn_tip_sem_ramos");
+  const box = $("matFichaPrep");
+  if (box) box.classList.toggle("destaque", !!vazio);
+  const tit = $("matFichaPrepTit"), txt = $("matFichaPrepTxt");
+  if (tit) { tit.hidden = !vazio; tit.textContent = vazio ? t("prep_ficha_vazio_tit") : ""; }
+  if (txt) { txt.hidden = !vazio; txt.textContent = vazio ? (n ? t("prep_ficha_vazio_txt", { n }) : t("prep_ficha_vazio_txt_sem")) : ""; }
+  return !!vazio;
+}
+
 /* da ficha do tópico (o "▶ Estudar"): o mesmo tópico, os mesmos ramos */
 function prepAbrirDaFicha() {
   if (typeof matFichaAtual === "undefined" || !matFichaAtual) return false;
   const x = matFichaAtual, o = (typeof matFichaOpc !== "undefined" && matFichaOpc) || {};
+  /* (19.269.0) anotado ANTES de fechar a ficha: ao fechar o preparar, ela volta neste ramo */
+  const esc = typeof matFichaEscopoAtual === "function" ? matFichaEscopoAtual() : "";
+  const opcV = Object.assign({}, o, { ramo: esc || "" });
+  delete opcV.aposRegistro;
+  prepVoltaFicha = null;
+  prepCriouRamos = false;
   try { if ($("dlgMatFicha") && $("dlgMatFicha").open) $("dlgMatFicha").close(); } catch (e) {}
-  return prepAbrir({ disciplina: x.disciplina, topico: x.topico, chave: x.chave, editalId: o.editalId || (typeof editalAtual !== "undefined" ? editalAtual : "") || "",
+  const ok = prepAbrir({ disciplina: x.disciplina, topico: x.topico, chave: x.chave, editalId: o.editalId || (typeof editalAtual !== "undefined" ? editalAtual : "") || "",
     ramos: o.ramos || [], concurso: x.concurso || "" });
+  if (ok) prepVoltaFicha = { x: Object.assign({}, x), opc: opcV };
+  return ok;
 }
 
 function prepIniciar() {
@@ -768,6 +865,9 @@ function prepIniciar() {
   });
   liga("btnPrepFechar", () => $("dlgPreparar").close());
   liga("btnPrepX", () => $("dlgPreparar").close());
+  /* (19.269.0) fechou (Fechar, ✕ ou Esc): volta à ficha de onde veio */
+  const dlgP = $("dlgPreparar");
+  if (!dlgP._prepVolta) { dlgP.addEventListener("close", () => { try { prepVoltarFicha(); } catch (e) {} }); dlgP._prepVolta = true; }
   if ($("prepResposta")) $("prepResposta").addEventListener("input", () => prepConferir());
   ["prepPResumo", "prepPQuestoes", "prepPCartoes"].forEach((id) => { if ($(id)) $(id).onchange = () => { if (prepLido) prepConferir(); }; });
 }
