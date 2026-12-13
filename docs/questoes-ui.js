@@ -4428,9 +4428,44 @@ function qsPasEstat(lista) {
   return { total, res, cer, err: res - cer, rev, ined: total - res, pct: res ? Math.round((cer / res) * 100) : null };
 }
 /* as pastas: [{ id, nome, cadernos: [{ nome, peso, ordem, qs }], qs, vazias: [nomes] }] */
+/* (19.276.0) A ORDEM DAS PASTAS POR EDITAL: primeiro as provas que vêm (a mais próxima em cima), depois os editais
+ * esperados (pré-edital, pela janela prevista; e os sem data), por último os que já passaram (o mais recente em cima).
+ * Antes era a ordem em que os editais foram criados. "Sem edital" continua no fim. */
+function qsPasSituacao(e, hoje) {
+  let s = null;
+  try { if (typeof edSituacao === "function") s = edSituacao(e, hoje); } catch (x) {}
+  let prev = false;
+  try { prev = typeof edEhPrevisto === "function" && edEhPrevisto(e); } catch (x) {}
+  if (s && s.grupo === "encerrado") return { grupo: 2, tipo: "passado", desde: s.desde || 0, chave: s.desde || 0 };
+  if (!prev && s && s.dias != null) return { grupo: 0, tipo: "prova", dias: s.dias, fase: s.fase || 1, chave: s.dias };
+  let data = "", janela = "";
+  if (prev) {
+    try {
+      const cfg = lerEdital((e && e.texto) || "").cfg || {};
+      data = typeof edDataPlanejada === "function" ? edDataPlanejada(cfg) : "";
+      janela = typeof edPrevistoTexto === "function" ? edPrevistoTexto(cfg.previsto) : "";
+    } catch (x) {}
+  }
+  return { grupo: 1, tipo: prev ? "esperado" : "sem_data", janela, chave: data || "9999-99" };
+}
+function qsPasOrdemEditais(lista, hoje) {
+  return (lista || []).map((e, i) => ({ e, i, s: qsPasSituacao(e, hoje) }))
+    .sort((a, b) => a.s.grupo - b.s.grupo
+      || (a.s.grupo === 1 ? String(a.s.chave).localeCompare(String(b.s.chave)) : a.s.chave - b.s.chave)
+      || a.i - b.i);
+}
+function qsPasSitTexto(s) {
+  if (!s) return "";
+  if (s.tipo === "prova") return s.dias === 0 ? t("qs_pas_sit_hoje") : t(s.fase === 2 ? "qs_pas_sit_fase2" : "qs_pas_sit_prova", { d: s.dias });
+  if (s.tipo === "esperado") return t("qs_pas_sit_esperado") + (s.janela ? ": " + s.janela : "");
+  if (s.tipo === "passado") return t("qs_pas_sit_passado", { d: s.desde });
+  return t("qs_pas_sit_sem_data");
+}
 function qsPasMontar() {
   const banco = qsTodas() || [];
-  const lista = (typeof editais !== "undefined" ? editais : []) || [];
+  const ordem = qsPasOrdemEditais((typeof editais !== "undefined" ? editais : []) || []);
+  const sitDe = new Map(ordem.map((x) => [x.e, x.s]));
+  const lista = ordem.map((x) => x.e);
   const vistas = new Set();
   const pastas = [];
   lista.forEach((e) => {
@@ -4446,7 +4481,7 @@ function qsPasMontar() {
       grupos[i].push(q); qsEd.push(q); vistas.add(q.id);
     });
     const cadernos = disc.map((d, i) => ({ nome: d.nome, peso: d.peso, ordem: d.ordem, qs: grupos[i], topicos: d.topicos })).filter((c) => c.qs.length);
-    pastas.push({ id: e.id, nome: e.nome || "—", cadernos, qs: qsEd,
+    pastas.push({ id: e.id, nome: e.nome || "—", sit: sitDe.get(e) || null, cadernos, qs: qsEd,
       vazias: disc.filter((d, i) => !grupos[i].length).map((d) => d.nome) });
   });
   const soltas = banco.filter((q) => !vistas.has(q.id));
@@ -5004,6 +5039,13 @@ function qsUiPintarPastas() {
     const mt = document.createElement("span");
     mt.className = "qs-pas-meta";
     mt.textContent = t("qs_pas_meta", { c: p.cadernos.length, n: es.total, r: es.res }) + (es.pct == null ? "" : t("qs_pas_pct", { p: es.pct }));
+    /* (19.276.0) por que a pasta está nesta posição: "prova em 20 dias", "esperado: mar/2027 – jun/2027", "prova passou" */
+    if (p.sit) {
+      const st = document.createElement("span");
+      st.className = "qs-pas-sit qs-pas-sit-" + p.sit.tipo;
+      st.textContent = qsPasSitTexto(p.sit);
+      nm.append(st);
+    }
     sm.append(nm, mt, qsPasBarra(es));
     d.append(sm);
     const lst = document.createElement("div");

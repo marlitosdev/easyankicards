@@ -175,6 +175,38 @@ async function testes() {
   pegaCad("Direito Tributário").querySelectorAll(".qs-pas-ass-abrir")[0].onclick();
   ok(pegaCad("Direito Tributário").querySelectorAll(".qs-pas-ass").length === 0, "P12a fechar não recolheu os assuntos");
 
+  /* ---- (19.276.0) O: a ordem das pastas — provas que vêm (mais próxima em cima), esperados, passados; "Sem edital" no fim ---- */
+  {
+    const { api: a } = rodar();
+    a.matIniciar(); a.qsUiIniciar();
+    const { emDias, diasAtras } = require("./fumaca.js");
+    const mk = (nome, cab, disc) => a.edCriar(nome, ["# " + nome + " | " + cab + " | horas: 10", "@ " + disc + " :: 5", "+ Tema :: 5"].join("\n"));
+    /* criados fora da ordem de propósito: passado, esperado, prova longe, prova perto, sem data */
+    mk("Passou Antigo", "prova: " + diasAtras(200), "Disc A");
+    mk("Esperado", "previsto: " + (ano + 1) + "-03.." + (ano + 1) + "-06", "Disc B");
+    mk("Prova Longe", "prova: " + emDias(120), "Disc C");
+    mk("Prova Perto", "prova: " + emDias(15), "Disc D");
+    mk("Passou Recente", "prova: " + diasAtras(10), "Disc E");
+    mk("Sem Data", "prova: ", "Disc F");
+    const Qd = (id, d) => ({ id, tipo: "ce", enunciado: "Q " + id, gabarito: "C", disciplina: d, topico: "Tema", chave: a.matChave(d, "Tema"), tentativas: [] });
+    a.qsBancoPor([Qd("a", "Disc A"), Qd("b", "Disc B"), Qd("c", "Disc C"), Qd("d", "Disc D"), Qd("e", "Disc E"), Qd("f", "Disc F"),
+      { id: "z", tipo: "ce", enunciado: "Solta", gabarito: "C", disciplina: "Outra", topico: "X", chave: "outra›x", tentativas: [] }]);
+    a.qsUiRender();
+    const pastas = a.$("qsPastas").querySelectorAll("details").filter((d) => /(^|\s)qs-pas(\s|$)/.test(cls(d)));
+    const nomes = pastas.map((d) => (d.querySelectorAll(".qs-pas-nome")[0] || {}).textContent || "");
+    const ordem = nomes.map((s) => s.replace(/^\S+\s/, "").split(/⏳|🔮|🏁|📅/u)[0].trim());
+    ok(ordem.join(" | ") === "Prova Perto | Prova Longe | Esperado | Sem Data | Passou Recente | Passou Antigo | Sem edital",
+      "O1 provas que vêm (a mais perto em cima), esperados, sem data, passados (o mais recente em cima), sem edital no fim: " + ordem.join(" | "));
+    ok(/prova em 15 dia/.test(nomes[0]) && /prova em 120 dia/.test(nomes[1]), "O2 a pasta diz quanto falta: " + nomes[0] + " / " + nomes[1]);
+    ok(/🔮 esperado: /.test(nomes[2]) && /📅 sem data de prova/.test(nomes[3]), "O3 o esperado com a janela; o sem data: " + nomes[2] + " / " + nomes[3]);
+    ok(/🏁 prova passou há 10 dia/.test(nomes[4]) && /há 200 dia/.test(nomes[5]), "O4 o que passou diz há quanto: " + nomes[4]);
+    ok(!/⏳|🔮|🏁|📅/.test(nomes[6]), "O5 'Sem edital' sem etiqueta");
+    ok(pastas[0].open === true, "O6 sem nada guardado, abre a pasta da prova mais próxima");
+    ["qs_pas_sit_prova", "qs_pas_sit_fase2", "qs_pas_sit_hoje", "qs_pas_sit_esperado", "qs_pas_sit_sem_data", "qs_pas_sit_passado"]
+      .forEach((k) => ["pt", "en"].forEach((lg) => { a.setLanguage(lg); ok(a.t(k) !== k, "O7 falta " + k + " em " + lg); }));
+    a.setLanguage("pt");
+  }
+
   return Object.assign(falhas, { quantas: n });
 }
 

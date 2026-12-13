@@ -1124,6 +1124,12 @@ dialog.li-dlg{width:min(720px,96vw);max-width:min(720px,96vw)}
 dialog.qs-bizu-dlg{width:min(820px,96vw);max-height:88vh}
 .qs-bizu-escopo{margin:0 0 var(--esp-2)}
 /* (19.275.0) o fim da página da lista: quantas aparecem e "mostrar mais" */
+/* (19.276.0) a situação do edital na pasta de questões: por que ela está nesta posição */
+.qs-pas-sit{display:inline-block;margin-left:var(--esp-2);font-size:var(--fs-1);font-weight:var(--peso-n);padding:0 var(--esp-2);border-radius:var(--r-pilula);vertical-align:middle;white-space:nowrap}
+.qs-pas-sit-prova{background:color-mix(in srgb,var(--acao) 16%,transparent);color:var(--texto)}
+.qs-pas-sit-esperado{background:color-mix(in srgb,var(--info) 16%,transparent);color:var(--texto)}
+.qs-pas-sit-sem_data{background:color-mix(in srgb,var(--sutil) 16%,transparent);color:var(--sutil)}
+.qs-pas-sit-passado{background:color-mix(in srgb,var(--sutil) 12%,transparent);color:var(--sutil)}
 .qs-lista-mais{display:flex;flex-wrap:wrap;gap:var(--esp-2);align-items:center;justify-content:center;padding:var(--esp-3) 0}
 .qs-bizu-cab{display:flex;flex-wrap:wrap;gap:var(--esp-2);align-items:center;justify-content:space-between;margin-bottom:var(--esp-2)}
 .qs-bizu-tit{font-weight:var(--peso-m);margin-top:var(--esp-2)}
@@ -9649,7 +9655,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.275.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.276.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>
