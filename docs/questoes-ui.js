@@ -3885,6 +3885,9 @@ function qsUiPintarRamos() {
  * suas dicas das questões do caderno (dentro dos filtros de edital, disciplina e tópico), para ler na véspera.
  * ===================================================================== */
 let qsUiBizuAberto = false;
+/* (19.275.0) de onde vêm as dicas do bizu: null = os filtros da aba (edital, disciplina, tópico); { edital } = todo o
+ * caderno daquele edital (a véspera da Revisão 360 abre assim, sem mexer nos filtros da aba) */
+let qsUiBizuEscopo = null;
 function qsUiPintarCaderno() {
   const cx = $("qsCaderno");
   if (!cx) return 0;
@@ -3896,57 +3899,104 @@ function qsUiPintarCaderno() {
     b.setAttribute("aria-pressed", qsUiFiltro.caderno ? "true" : "false");
     if (b.classList) b.classList.toggle("on", !!qsUiFiltro.caderno);
   }
-  const grupos = qsBizu(qsUiBizuBase());
-  const nd = grupos.reduce((a, g) => a + g.itens.length, 0);
+  const nd = qsBizu(qsUiBizuBase()).reduce((a, g) => a + g.itens.length, 0);
   const bb = $("btnQsBizu");
-  if (bb) { bb.hidden = !nd; bb.textContent = t(qsUiBizuAberto ? "qs_bizu_fechar" : "qs_bizu_btn", { n: nd }); }
-  const box = $("qsBizu");
-  if (box) {
-    box.hidden = !(qsUiBizuAberto && nd);
-    box.innerHTML = "";
-    if (qsUiBizuAberto && nd) {
-      const cab = document.createElement("div");
-      cab.className = "qs-bizu-cab";
-      const tt = document.createElement("span"); tt.className = "nota"; tt.textContent = t("qs_bizu_ajuda", { n: nd });
-      const cp = document.createElement("button"); cp.type = "button"; cp.className = "btn-min"; cp.id = "btnQsBizuCopiar";
-      cp.textContent = t("qs_bizu_copiar");
-      cp.onclick = async () => { const txt = qsBizuTexto(grupos); try { await navigator.clipboard.writeText(txt); toastMsg(t("qs_bizu_copiado"), 2500); } catch (e) { try { uiAlert(txt); } catch (x) {} } };
-      cab.append(tt, cp);
-      box.append(cab);
-      grupos.forEach((g) => {
-        const gr = document.createElement("div"); gr.className = "qs-bizu-grupo";
-        const h = document.createElement("div"); h.className = "qs-bizu-tit"; h.textContent = g.disciplina + (g.topico ? " — " + g.topico : "");
-        gr.append(h);
-        /* (19.274.0) uma linha por questão — a frase que importa da dica; a dica inteira (formatada, como na questão)
-         * e o enunciado abrem ao tocar. Antes a dica inteira ia crua: "**", "###", "$$" e sem quebra de linha. */
-        g.itens.forEach((x) => {
-          const resumo = x.resumo || x.dica;
-          const inteira = resumo !== x.dica;
-          const li = document.createElement(inteira ? "details" : "div");
-          li.className = "qs-bizu-item" + (inteira ? " qs-bizu-abre" : "");
-          li.setAttribute("data-id", x.id);
-          const lin = document.createElement(inteira ? "summary" : "div");
-          lin.className = "qs-bizu-linha";
-          lin.textContent = "• " + resumo;
-          lin.title = x.enunciado;
-          li.append(lin);
-          if (inteira) {
-            const corpo = document.createElement("div");
-            corpo.className = "qs-bizu-corpo";
-            if (x.enunciado) { const en = document.createElement("div"); en.className = "nota qs-bizu-enun"; en.textContent = t("qs_bizu_enun", { e: x.enunciado + (x.enunciado.length >= 140 ? "…" : "") }); corpo.append(en); }
-            corpo.append(qsUiCaixaDica(x.dica));
-            li.append(corpo);
-          }
-          gr.append(li);
-        });
-        box.append(gr);
-      });
-    }
-  }
+  if (bb) { bb.hidden = !nd; bb.textContent = t("qs_bizu_btn", { n: nd }); }
+  /* a janela aberta acompanha (tirou uma questão do caderno, gravou uma dica…) */
+  if (qsUiBizuAberto) qsUiBizuPintar();
   return n;
 }
-/* o bizu segue os filtros de edital, disciplina e tópico já escolhidos, sempre sobre o caderno */
-function qsUiBizuBase() {
+/* (19.275.0) O BIZU NUMA JANELA. Era uma caixa no alto da aba: com 48 dicas empurrava as pastas, os filtros e a lista
+ * para longe. Agora abre por cima, com a rolagem só dela, e diz de onde vêm as dicas (antes só na dica do botão). */
+function qsUiBizuPintar() {
+  const box = $("qsBizu");
+  if (!box) return 0;
+  const grupos = qsBizu(qsUiBizuBase(qsUiBizuEscopo));
+  const nd = grupos.reduce((a, g) => a + g.itens.length, 0);
+  if ($("qsBizuTit")) $("qsBizuTit").textContent = t("qs_bizu_dlg_tit", { n: nd });
+  if ($("qsBizuEscopo")) $("qsBizuEscopo").textContent = qsUiBizuEscopoTexto(qsUiBizuEscopo);
+  box.hidden = false;
+  box.innerHTML = "";
+  if (!nd) {
+    const p = document.createElement("p"); p.className = "esq-vazio"; p.textContent = t("qs_bizu_vazio");
+    box.append(p);
+    return 0;
+  }
+  const cab = document.createElement("div");
+  cab.className = "qs-bizu-cab";
+  const tt = document.createElement("span"); tt.className = "nota"; tt.textContent = t("qs_bizu_ajuda", { n: nd });
+  const cp = document.createElement("button"); cp.type = "button"; cp.className = "btn-min"; cp.id = "btnQsBizuCopiar";
+  cp.textContent = t("qs_bizu_copiar");
+  cp.onclick = async () => { const txt = qsBizuTexto(grupos); try { await navigator.clipboard.writeText(txt); toastMsg(t("qs_bizu_copiado"), 2500); } catch (e) { try { uiAlert(txt); } catch (x) {} } };
+  cab.append(tt, cp);
+  box.append(cab);
+  grupos.forEach((g) => {
+    const gr = document.createElement("div"); gr.className = "qs-bizu-grupo";
+    const h = document.createElement("div"); h.className = "qs-bizu-tit"; h.textContent = g.disciplina + (g.topico ? " — " + g.topico : "");
+    gr.append(h);
+    /* (19.274.0) uma linha por questão — a frase que importa da dica; a dica inteira (formatada, como na questão)
+     * e o enunciado abrem ao tocar. Antes a dica inteira ia crua: "**", "###", "$$" e sem quebra de linha. */
+    g.itens.forEach((x) => {
+      const resumo = x.resumo || x.dica;
+      const inteira = resumo !== x.dica;
+      const li = document.createElement(inteira ? "details" : "div");
+      li.className = "qs-bizu-item" + (inteira ? " qs-bizu-abre" : "");
+      li.setAttribute("data-id", x.id);
+      const lin = document.createElement(inteira ? "summary" : "div");
+      lin.className = "qs-bizu-linha";
+      lin.textContent = "• " + resumo;
+      lin.title = x.enunciado;
+      li.append(lin);
+      if (inteira) {
+        const corpo = document.createElement("div");
+        corpo.className = "qs-bizu-corpo";
+        if (x.enunciado) { const en = document.createElement("div"); en.className = "nota qs-bizu-enun"; en.textContent = t("qs_bizu_enun", { e: x.enunciado + (x.enunciado.length >= 140 ? "…" : "") }); corpo.append(en); }
+        corpo.append(qsUiCaixaDica(x.dica));
+        li.append(corpo);
+      }
+      gr.append(li);
+    });
+    box.append(gr);
+  });
+  return nd;
+}
+/* "caderno · TCE-PE · Direito Financeiro · todos os tópicos" */
+function qsUiBizuEscopoTexto(escopo) {
+  const nomeEd = (id) => { const e = (typeof editais !== "undefined" ? editais : []).filter((x) => String(x.id) === String(id))[0]; return e ? (e.nome || "") : ""; };
+  const partes = [t("qs_bizu_de_caderno")];
+  if (escopo && escopo.edital) { const nm = nomeEd(escopo.edital); if (nm) partes.push(nm); partes.push(t("qs_bizu_de_todas")); return partes.join(" · "); }
+  if (qsUiFiltro.edital) { const nm = nomeEd(qsUiFiltro.edital); if (nm) partes.push(nm); }
+  partes.push(qsUiFiltro.disciplina || t("qs_bizu_de_todas"));
+  if (qsUiFiltro.chave) partes.push(String(qsUiFiltro.chave).split("›").pop().trim() || qsUiFiltro.chave);
+  else if (qsUiFiltro.disciplina) partes.push(t("qs_bizu_de_topicos"));
+  return partes.join(" · ");
+}
+function qsUiBizuAbrir(escopo) {
+  qsUiBizuEscopo = escopo && escopo.edital ? { edital: escopo.edital } : null;
+  const nd = qsBizu(qsUiBizuBase(qsUiBizuEscopo)).reduce((a, g) => a + g.itens.length, 0);
+  try { reg("QUESTOES", "bizu aberto", (qsUiBizuEscopo ? "edital " + qsUiBizuEscopo.edital : "filtros da aba") + " · " + nd + " dica(s)"); } catch (e) {}
+  if (!nd) { try { toastMsg(t("qs_bizu_vazio"), 3500); } catch (e) {} return 0; }
+  qsUiBizuAberto = true;
+  qsUiBizuPintar();
+  const dlg = $("dlgQsBizu");
+  if (dlg) { try { if (typeof abrirModal === "function") abrirModal(dlg); else if (dlg.showModal) dlg.showModal(); } catch (e) {} }
+  return nd;
+}
+function qsUiBizuFechar() {
+  qsUiBizuAberto = false;
+  const dlg = $("dlgQsBizu");
+  try { if (dlg && dlg.open && dlg.close) dlg.close(); } catch (e) {}
+  return false;
+}
+/* o bizu segue os filtros de edital, disciplina e tópico já escolhidos, sempre sobre o caderno; com { edital }, todo o
+ * caderno daquele edital */
+function qsUiBizuBase(escopo) {
+  if (escopo && escopo.edital) {
+    const ks = [];
+    try { qsUiTopicosDoEdital(escopo.edital).forEach((g) => g.itens.forEach((it) => ks.push(qsChaveNormal(it.chave)))); } catch (e) {}
+    if (!ks.length) return [];
+    return qsFiltrar({ caderno: true, chaves: ks });
+  }
   const f = Object.assign({}, qsUiFiltro, { caderno: true, soErradas: false, soIneditas: false, busca: "", lote: "", banca: "", tipo: "" });
   if (f.edital && !f.chave) {
     const ks = [];
@@ -3964,7 +4014,7 @@ function qsUiCadernoAbrir() {
   qsUiRender();
   return qsUiFiltro.caderno;
 }
-function qsUiBizuAlternar() { qsUiBizuAberto = !qsUiBizuAberto; qsUiPintarCaderno(); return qsUiBizuAberto; }
+function qsUiBizuAlternar() { return qsUiBizuAberto ? qsUiBizuFechar() : qsUiBizuAbrir(null) > 0; }
 
 function qsUiListaFiltrada() {
   const filtro = Object.assign({}, qsUiFiltro);
@@ -4975,6 +5025,18 @@ function qsUiPintarPastas() {
   });
 }
 
+/* (19.275.0) A LISTA EM PÁGINAS. Desenhava até 200 questões de uma vez, sem avisar do corte: a página ficava imensa
+ * e a barra de rolagem virava um fio, com os filtros ali do lado. Agora 20, e "mostrar mais 20" no fim; trocar
+ * qualquer filtro volta para as 20 primeiras. "Responder as N" continua valendo para todas as filtradas. */
+const QS_LISTA_PASSO = 20;
+let qsUiListaVer = QS_LISTA_PASSO;
+let qsUiListaAssin = "";
+function qsUiListaMais() {
+  qsUiListaVer += QS_LISTA_PASSO;
+  try { reg("QUESTOES", "lista: mostrar mais", "agora " + qsUiListaVer); } catch (e) {}
+  qsUiRender();
+  return qsUiListaVer;
+}
 function qsUiRender() {
   const box = $("qsLista");
   if (!box) return;
@@ -4993,6 +5055,7 @@ function qsUiRender() {
   /* o filtro de edital vira um CONJUNTO DE CHAVES aqui, não lá dentro:
    * o banco de questões não precisa saber o que é um edital */
   const lista = qsUiListaFiltrada();
+  { const assin = JSON.stringify(qsUiFiltro); if (assin !== qsUiListaAssin) { qsUiListaAssin = assin; qsUiListaVer = QS_LISTA_PASSO; } }
   qsUiPintarLoteAcoes(lista);
   try { qsUiPintarCaderno(); } catch (e) {}
   const d = qsDesempenho(lista);
@@ -5028,7 +5091,7 @@ function qsUiRender() {
     }
     return;
   }
-  lista.slice(0, 200).forEach((q) => {
+  lista.slice(0, qsUiListaVer).forEach((q) => {
     const li = document.createElement("div");
     li.className = "qs-item";
     const cab = document.createElement("div");
@@ -5165,6 +5228,19 @@ function qsUiRender() {
     if (li._hist) li.append(li._hist);
     box.append(li);
   });
+  /* o fim da página: quantas aparecem, quantas faltam, e o botão para as próximas */
+  if (lista.length > qsUiListaVer) {
+    const pe = document.createElement("div");
+    pe.className = "qs-lista-mais";
+    const nt = document.createElement("span"); nt.className = "nota";
+    nt.textContent = t("qs_lista_mostrando", { n: qsUiListaVer, tot: lista.length });
+    const bm = document.createElement("button");
+    bm.type = "button"; bm.className = "btn btn-cinza"; bm.id = "btnQsListaMais";
+    bm.textContent = t("qs_lista_mais", { n: Math.min(QS_LISTA_PASSO, lista.length - qsUiListaVer), f: lista.length - qsUiListaVer });
+    bm.onclick = () => qsUiListaMais();
+    pe.append(nt, bm);
+    box.append(pe);
+  }
 }
 
 /* =====================================================================
@@ -5772,7 +5848,11 @@ function qsUiIniciar() {
   });
   /* (19.172.0) o caderno de erros e chutes e o bizu, no alto da aba */
   if ($("btnQsCaderno")) $("btnQsCaderno").onclick = () => qsUiCadernoAbrir();
-  if ($("btnQsBizu")) $("btnQsBizu").onclick = () => qsUiBizuAlternar();
+  if ($("btnQsBizu")) $("btnQsBizu").onclick = () => qsUiBizuAbrir(null);
+  /* (19.275.0) a janela do bizu: fechar por ✖, pelo botão ou pelo Esc deixa o estado em dia */
+  if ($("btnQsBizuX")) $("btnQsBizuX").onclick = () => qsUiBizuFechar();
+  if ($("btnQsBizuFechar")) $("btnQsBizuFechar").onclick = () => qsUiBizuFechar();
+  if ($("dlgQsBizu") && $("dlgQsBizu").addEventListener) $("dlgQsBizu").addEventListener("close", () => { qsUiBizuAberto = false; });
   if ($("qsBusca")) $("qsBusca").oninput = () => qsUiLerFiltros();
   if ($("btnQsLimparFiltros")) $("btnQsLimparFiltros").onclick = () => qsUiLimparFiltros();
   if ($("btnQsDesfazer")) $("btnQsDesfazer").onclick = () => qsUiDesfazer();

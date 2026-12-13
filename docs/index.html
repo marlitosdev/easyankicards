@@ -1119,7 +1119,12 @@ dialog.li-dlg{width:min(720px,96vw);max-width:min(720px,96vw)}
 /* (19.172.0) o caderno de erros e chutes e o bizu */
 .qs-caderno{display:flex;flex-wrap:wrap;align-items:flex-start;gap:var(--esp-2);margin:var(--esp-2) 0}
 #btnQsCaderno.on{background:var(--acao);border-color:var(--acao);color:#fff}
-.qs-bizu{flex:1 1 100%;border:1px solid var(--borda);border-radius:var(--r-m);padding:var(--esp-2) var(--esp-3)}
+.qs-bizu{flex:1 1 100%}
+/* (19.275.0) o bizu numa janela: larga para ler, a rolagem só dentro dela */
+dialog.qs-bizu-dlg{width:min(820px,96vw);max-height:88vh}
+.qs-bizu-escopo{margin:0 0 var(--esp-2)}
+/* (19.275.0) o fim da página da lista: quantas aparecem e "mostrar mais" */
+.qs-lista-mais{display:flex;flex-wrap:wrap;gap:var(--esp-2);align-items:center;justify-content:center;padding:var(--esp-3) 0}
 .qs-bizu-cab{display:flex;flex-wrap:wrap;gap:var(--esp-2);align-items:center;justify-content:space-between;margin-bottom:var(--esp-2)}
 .qs-bizu-tit{font-weight:var(--peso-m);margin-top:var(--esp-2)}
 .qs-bizu-item{padding-left:var(--esp-2);font-size:var(--fs-3);overflow-wrap:anywhere}
@@ -9644,7 +9649,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.274.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.275.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>
@@ -9949,7 +9954,6 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
   <div class="qs-caderno" id="qsCaderno" hidden>
     <button type="button" class="btn-min" id="btnQsCaderno" aria-pressed="false" data-i18n-title="qs_cad_btn_tip"></button>
     <button type="button" class="btn-min" id="btnQsBizu" hidden data-i18n-title="qs_bizu_tip"></button>
-    <div class="qs-bizu" id="qsBizu" hidden></div>
   </div>
   <div id="qsDesfazer" class="qs-desfazer" hidden>
     <span id="qsDesfazerTxt"></span>
@@ -13166,6 +13170,18 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
 </dialog>
 
 <!-- (v18.56.0) mover a questão para outro tópico -->
+<!-- (19.275.0) O BIZU numa janela: as suas dicas das questões do caderno, uma linha por questão (questoes-ui.js) -->
+<dialog id="dlgQsBizu" class="ui-modal diag-modal qs-bizu-dlg">
+  <div class="vka-cab">
+    <h3 id="qsBizuTit"></h3>
+    <button type="button" class="dlg-x" id="btnQsBizuX" data-i18n-title="help_close">✖</button>
+  </div>
+  <p class="nota qs-bizu-escopo" id="qsBizuEscopo"></p>
+  <div class="qs-bizu" id="qsBizu"></div>
+  <div class="dlg-rodape">
+    <button type="button" class="btn btn-cinza" id="btnQsBizuFechar" data-i18n="qs_bizu_fechar_dlg"></button>
+  </div>
+</dialog>
 <dialog id="dlgQsMover" class="ui-modal diag-modal">
   <div class="vka-cab">
     <h3 data-i18n="qs_mover_tit"></h3>

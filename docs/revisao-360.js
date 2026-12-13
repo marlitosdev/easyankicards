@@ -510,8 +510,9 @@ function rvPintar() {
   vs.append(vh, vp);
   const bBizu = document.createElement("button"); bBizu.type = "button"; bBizu.className = "btn-min"; bBizu.id = "btnRvBizu"; bBizu.textContent = t("rv_vespera_bizu");
   bBizu.onclick = () => {
-    const dlg = document.getElementById("dlgRv360"); if (dlg && dlg.open && dlg.close) dlg.close();
-    try { if (typeof qsUiCadernoAbrir === "function") { if (!(typeof qsUiFiltro !== "undefined" && qsUiFiltro.caderno)) qsUiCadernoAbrir(); if (typeof qsUiBizuAberto !== "undefined" && !qsUiBizuAberto) qsUiBizuAlternar(); } } catch (x) {}
+    /* a Revisão 360 fica aberta embaixo: fechar o bizu volta para o plano */
+    /* (19.275.0) abre a janela do bizu com todo o caderno do edital deste plano, sem mexer nos filtros da aba Questões */
+    try { if (typeof qsUiBizuAbrir === "function") qsUiBizuAbrir({ edital: p.edital }); } catch (x) {}
   };
   vs.append(bBizu);
   /* (19.178.0) na véspera, o mapa de cada tópico do plano: o esqueleto do assunto, sem reler o resumo inteiro */
