@@ -207,6 +207,62 @@ async function testes() {
     a.setLanguage("pt");
   }
 
+  /* ---- (19.277.0) F: os filtros na ordem da prova — edital em grupos, disciplina pelo edital mais próximo, atalho ---- */
+  {
+    const { api: a } = rodar();
+    a.matIniciar(); a.qsUiIniciar();
+    const { emDias, diasAtras } = require("./fumaca.js");
+    const mk = (nome, cab, discs) => a.edCriar(nome, ["# " + nome + " | " + cab + " | horas: 10"]
+      .concat(...discs.map((d) => ["@ " + d + " :: 5", "+ Tema :: 5"])).join("\n"));
+    mk("Passou", "prova: " + diasAtras(30), ["Disc A"]);
+    mk("Esperado", "previsto: " + (ano + 1) + "-03.." + (ano + 1) + "-06", ["Disc B"]);
+    const longe = mk("Prova Longe", "prova: " + emDias(120), ["Disc C", "Comum"]);
+    const perto = mk("Prova Perto", "prova: " + emDias(15), ["Disc D", "Comum"]);
+    const Qd = (id, d) => ({ id, tipo: "ce", enunciado: "Q " + id, gabarito: "C", disciplina: d, topico: "Tema", chave: a.matChave(d, "Tema"), tentativas: [] });
+    a.qsBancoPor([Qd("a", "Disc A"), Qd("b", "Disc B"), Qd("c", "Disc C"), Qd("d", "Disc D"), Qd("m", "Comum"), Qd("m2", "Comum"),
+      { id: "z", tipo: "ce", enunciado: "Solta", gabarito: "C", disciplina: "Outra", topico: "X", chave: "outra›x", tentativas: [] }]);
+    a.qsUiRender();
+    const filhos = (el) => Array.from((el && el.children) || []);
+    const grupos = (id) => filhos(a.$(id)).filter((c) => String(c.tagName || "").toUpperCase() === "OPTGROUP");
+    const opts = (g) => filhos(g).map((o) => o.textContent);
+
+    const ge = grupos("qsFEdital");
+    ok(ge.map((g) => g.label).join(" | ") === "⏳ Provas que vêm | 🔮 Esperados e sem data | 🏁 Já passaram",
+      "F1 o edital em grupos, na ordem da prova: " + ge.map((g) => g.label).join(" | "));
+    ok(ge[0] && opts(ge[0])[0] === "Prova Perto · 15 dia(s) (3)" && /^Prova Longe · 120 dia\(s\)/.test(opts(ge[0])[1] || ""),
+      "F2 a mais próxima em cima, com quanto falta: " + (ge[0] ? opts(ge[0]).join(" / ") : "-"));
+    ok(ge[2] && /^Passou · há 30 dia\(s\)/.test(opts(ge[2])[0] || ""), "F3 a que passou diz há quanto: " + (ge[2] ? opts(ge[2])[0] : "-"));
+
+    const gd = grupos("qsFDisc");
+    ok(gd.length === 5 && /^Prova Perto · ⏳ prova em 15 dia/.test(gd[0].label) && gd[4].label === "Outras (fora dos editais)",
+      "F4 a disciplina agrupada pelo edital mais próximo, 'Outras' no fim: " + gd.map((g) => g.label).join(" | "));
+    ok(gd[0] && opts(gd[0]).join(" / ") === "Comum (2) / Disc D (1)", "F5 a disciplina de dois editais fica no mais próximo: " + (gd[0] ? opts(gd[0]).join(" / ") : "-"));
+    ok(gd[1] && opts(gd[1]).join(" / ") === "Disc C (1)", "F5b o edital seguinte só com o que é dele");
+
+    const gt = grupos("qsFTopico");
+    ok(gt.slice(0, 3).map((g) => g.label).join(" | ") === "Comum | Disc D | Disc C" && gt[gt.length - 1].label === "Outra",
+      "F6 o tópico, sem edital, segue a mesma ordem: " + gt.map((g) => g.label).join(" | "));
+
+    const bf = a.$("btnQsFocoProx");
+    ok(bf.hidden === false && bf.textContent === "⏳ Focar no mais próximo: Prova Perto (15 dia(s))", "F7 o atalho aparece com o edital e quanto falta: " + bf.textContent);
+    a.qsUiFiltroAtual().disciplina = "Disc A";
+    a.qsUiRender();
+    ok(a.$("btnQsFocoProx").hidden === false, "F7b com a disciplina de outro edital escolhida, o atalho continua lá");
+    bf.onclick();
+    const fl = a.qsUiFiltroAtual();
+    ok(fl.edital === (perto.id || perto) && fl.disciplina === "", "F8 o atalho escolhe o edital e zera a disciplina de antes: " + JSON.stringify(fl));
+    ok(a.$("btnQsFocoProx").hidden === true, "F9 com o edital já escolhido, o atalho some");
+    ok(a.$("qsFEdital").value === (perto.id || perto), "F9b o filtro Edital mostra o escolhido");
+    ok(grupos("qsFDisc").length === 0 && opts(a.$("qsFDisc")).join(" / ") === "todas as disciplinas / Comum (2) / Disc D (1)",
+      "F10 um edital escolhido: a disciplina vira lista simples, só dele: " + opts(a.$("qsFDisc")).join(" / "));
+    ok(a.$("qsLista").querySelectorAll(".qs-item").length === 3, "F11 a lista fica com as 3 do edital mais próximo");
+    void longe;
+    ["qs_f_grp_prova", "qs_f_grp_espera", "qs_f_grp_passou", "qs_f_grp_outras", "qs_f_curta_dias", "qs_f_curta_hoje", "qs_f_curta_fase2",
+     "qs_f_curta_esperado", "qs_f_curta_sem", "qs_f_curta_passou", "qs_f_foco", "qs_f_foco_tip", "qs_f_foco_ok", "qs_f_foco_nenhum"]
+      .forEach((k) => ["pt", "en"].forEach((lg) => { a.setLanguage(lg); ok(a.t(k) !== k, "F12 falta " + k + " em " + lg); }));
+    a.setLanguage("pt");
+  }
+
   return Object.assign(falhas, { quantas: n });
 }
 

@@ -4084,10 +4084,79 @@ function qsUiOpcoesContadas(id, contagem, rotTodos, atual, rotulo) {
   s.value = atual || "";
 }
 
+/* =====================================================================
+ * (19.277.0) OS FILTROS NA ORDEM DA PROVA
+ * Edital, disciplina e tópico vinham na ordem de criação ou alfabética: a disciplina do edital de daqui a 20 dias
+ * ficava no meio das de editais que já passaram. Agora a mesma ordem das pastas (qsPasOrdemEditais): provas que vêm
+ * (a mais próxima em cima), esperados e sem data, já passados. Um <select> nativo não aceita cor nem etiqueta dentro
+ * da opção (no celular abre o seletor do sistema), então o indicador vai em <optgroup> com título e no texto.
+ * ===================================================================== */
+const QS_F_GRUPO = ["qs_f_grp_prova", "qs_f_grp_espera", "qs_f_grp_passou"];
+function qsUiEditaisOrdem() { return qsPasOrdemEditais((typeof editais !== "undefined" ? editais : []) || []); }
+/* "20 dia(s)", "prova hoje", "2ª fase em 20 dia(s)", "mar/2027 – jun/2027", "sem data", "há 40 dia(s)" */
+function qsUiSitCurta(s) {
+  if (!s) return "";
+  if (s.tipo === "prova") return s.dias === 0 ? t("qs_f_curta_hoje") : t(s.fase === 2 ? "qs_f_curta_fase2" : "qs_f_curta_dias", { d: s.dias });
+  if (s.tipo === "esperado") return s.janela || t("qs_f_curta_esperado");
+  if (s.tipo === "passado") return t("qs_f_curta_passou", { d: s.desde });
+  return t("qs_f_curta_sem");
+}
+/* chave do tópico → posição do edital MAIS PRÓXIMO que a tem (o primeiro na ordem) */
+function qsUiChaveEdital(ordem) {
+  const m = new Map();
+  (ordem || []).forEach((x, r) => {
+    let disc = [];
+    try { disc = qsPasDiscDoEdital(x.e); } catch (e) {}
+    disc.forEach((d) => d.chaves.forEach((k) => { if (!m.has(k)) m.set(k, r); }));
+  });
+  return m;
+}
+/* disciplina → posição do edital mais próximo em que ela tem questão (nas questões da base) */
+function qsUiDiscRank(base, ordem) {
+  const mapa = qsUiChaveEdital(ordem);
+  const rank = {};
+  (base || []).forEach((q) => {
+    const d = String(q.disciplina || "").trim();
+    if (!d) return;
+    const r = mapa.get(qsChaveNormal(q.chave || ""));
+    if (r != null && (rank[d] == null || r < rank[d])) rank[d] = r;
+  });
+  return rank;
+}
+/* o edital com prova à frente mais próxima que tem questão — o alvo do atalho "Focar no mais próximo" */
+function qsUiEditalMaisProximo(ordem, conta) {
+  return (ordem || []).filter((x) => x.s.grupo === 0 && (conta[x.e.id] || 0) > 0)[0] || null;
+}
+/* quantas questões de cada edital, sem os filtros que o atalho zera (edital, disciplina, tópico, ramo): uma
+ * disciplina de outro edital já escolhida não pode esconder o atalho — é justo quando ele mais serve */
+function qsUiContaFoco(ordem) {
+  const base = qsUiBaseSem(["edital", "chave", "ramo", "disciplina"]);
+  const conta = {};
+  (ordem || []).forEach((x) => {
+    const ks = {};
+    qsUiTopicosDoEdital(x.e.id).forEach((g) => g.itens.forEach((it) => { ks[qsChaveNormal(it.chave)] = 1; }));
+    conta[x.e.id] = base.filter((q) => ks[qsChaveNormal(q.chave || "")]).length;
+  });
+  return conta;
+}
+function qsUiFocoProximo() {
+  const ordem = qsUiEditaisOrdem();
+  const conta = qsUiContaFoco(ordem);
+  const alvo = qsUiEditalMaisProximo(ordem, conta);
+  if (!alvo) { try { toast("qs_f_foco_nenhum"); } catch (e) {} return ""; }
+  /* disciplina e tópico de antes podem não existir neste edital: zerados, para não cair numa lista vazia */
+  Object.assign(qsUiFiltro, { edital: alvo.e.id, disciplina: "", chave: "", ramo: "" });
+  try { reg("QUESTOES", "filtro: focar no edital mais próximo", (alvo.e.nome || "") + " · " + qsUiSitCurta(alvo.s)); } catch (e) {}
+  qsUiRender();
+  try { toastMsg(t("qs_f_foco_ok", { e: alvo.e.nome || "—", s: qsUiSitCurta(alvo.s), n: conta[alvo.e.id] }), 2600); } catch (e) {}
+  return alvo.e.id;
+}
+
 function qsUiPintarEditais() {
   const sel = $("qsFEdital");
   if (!sel) return;
-  const lista = (typeof editais !== "undefined" ? editais : []) || [];
+  const ordem = qsUiEditaisOrdem();
+  const lista = ordem.map((x) => x.e);
   /* quantas questões de cada edital, dentro dos outros filtros (menos tópico e ramo, que dependem do edital) */
   const base = qsUiBaseSem(["edital", "chave", "ramo"]);
   const conta = {};
@@ -4100,16 +4169,36 @@ function qsUiPintarEditais() {
   const o0 = document.createElement("option");
   o0.value = ""; o0.textContent = t("qs_todos_editais");
   sel.append(o0);
-  lista.forEach((e) => {
+  /* (19.277.0) em grupos com título — provas que vêm, esperados, já passaram — e quanto falta no texto */
+  let og = null, gAtual = -1;
+  ordem.forEach((x) => {
+    const e = x.e;
+    if (x.s.grupo !== gAtual) {
+      gAtual = x.s.grupo;
+      og = document.createElement("optgroup");
+      og.label = t(QS_F_GRUPO[gAtual] || QS_F_GRUPO[1]);
+      sel.append(og);
+    }
     const o = document.createElement("option");
     o.value = e.id;
-    o.textContent = e.nome + " (" + (conta[e.id] || 0) + ")";
+    o.textContent = e.nome + " · " + qsUiSitCurta(x.s) + " (" + (conta[e.id] || 0) + ")";
     if (e.id === qsUiFiltro.edital) o.selected = true;
-    sel.append(o);
+    og.append(o);
   });
+  sel.value = qsUiFiltro.edital || "";
   /* com um edital só (ou nenhum), escolher entre "todos" e "ele" não muda nada */
   sel.hidden = lista.length < 2;
   if ($("qsCampoEdital")) $("qsCampoEdital").hidden = sel.hidden;
+  /* (19.277.0) o atalho acima dos filtros: um toque e fica só o edital da prova mais próxima */
+  const bf = $("btnQsFocoProx");
+  if (bf) {
+    const alvo = qsUiEditalMaisProximo(ordem, qsUiContaFoco(ordem));
+    bf.hidden = !alvo || lista.length < 2 || qsUiFiltro.edital === alvo.e.id;
+    if (alvo) {
+      bf.textContent = t("qs_f_foco", { e: alvo.e.nome || "—", s: qsUiSitCurta(alvo.s) });
+      bf.title = t("qs_f_foco_tip");
+    }
+  }
 }
 
 function qsUiPintarTopicos() {
@@ -4153,7 +4242,10 @@ function qsUiPintarTopicos() {
       if (!porDisc.has(d)) porDisc.set(d, []);
       porDisc.get(d).push({ chave: q.chave, nome: String(q.topico || "").trim() || q.chave });
     });
-    grupos = [...porDisc.entries()].sort((a, b) => a[0].localeCompare(b[0]))
+    /* (19.277.0) as disciplinas do edital de prova mais próxima primeiro; sem edital, no fim; empate, alfabética */
+    const rk = qsUiDiscRank(base, qsUiEditaisOrdem());
+    const rkDe = (d) => (rk[d] == null ? 1e9 : rk[d]);
+    grupos = [...porDisc.entries()].sort((a, b) => rkDe(a[0]) - rkDe(b[0]) || a[0].localeCompare(b[0]))
       .map(([d, its]) => ({ grupo: d, itens: its.sort((a, b) => a.nome.localeCompare(b.nome)) }));
   }
   let algumTopico = false;
@@ -4180,9 +4272,53 @@ function qsUiPintarTopicos() {
   if ($("qsCampoTopico")) $("qsCampoTopico").hidden = sel.hidden;
 }
 
+/* (19.277.0) A DISCIPLINA AGRUPADA PELO EDITAL MAIS PRÓXIMO em que ela tem questão: "⏳ TCE-PE · prova em 20 dias",
+ * depois o seguinte, e "Outras" para as que não caem em edital nenhum. Um grupo só (um edital escolhido, por
+ * exemplo) dispensa o título: vira a lista simples de antes. */
+function qsUiPintarDisc() {
+  const s = $("qsFDisc");
+  if (!s) return;
+  const base = qsUiBaseSem(["disciplina"]);
+  const conta = qsUiContarPor(base, "disciplina");
+  const ordem = qsUiEditaisOrdem();
+  const rank = qsUiDiscRank(base, ordem);
+  const atual = qsUiFiltro.disciplina;
+  const vals = Object.keys(conta);
+  if (atual && vals.indexOf(atual) < 0) vals.push(atual);
+  const grupos = new Map();
+  vals.forEach((v) => {
+    const r = rank[v] == null ? -1 : rank[v];
+    if (!grupos.has(r)) grupos.set(r, []);
+    grupos.get(r).push(v);
+  });
+  const chaves = [...grupos.keys()].sort((a, b) => (a < 0 ? 1e9 : a) - (b < 0 ? 1e9 : b));
+  const comTitulo = chaves.length > 1;
+  s.innerHTML = "";
+  const o0 = document.createElement("option");
+  o0.value = ""; o0.textContent = t("qs_todas_disc");
+  s.append(o0);
+  chaves.forEach((r) => {
+    let alvo = s;
+    if (comTitulo) {
+      alvo = document.createElement("optgroup");
+      const x = ordem[r];
+      alvo.label = r < 0 || !x ? t("qs_f_grp_outras") : (x.e.nome || "—") + " · " + qsPasSitTexto(x.s);
+      s.append(alvo);
+    }
+    grupos.get(r).sort((a, b) => String(a).localeCompare(String(b), "pt")).forEach((v) => {
+      const o = document.createElement("option");
+      o.value = v;
+      o.textContent = v + " (" + (conta[v] || 0) + ")";
+      if (v === atual) o.selected = true;
+      alvo.append(o);
+    });
+  });
+  s.value = atual || "";
+}
+
 /* disciplina, banca e tipo: as opções com quantas têm dentro dos outros filtros */
 function qsUiPintarFacetas() {
-  qsUiOpcoesContadas("qsFDisc", qsUiContarPor(qsUiBaseSem(["disciplina"]), "disciplina"), t("qs_todas_disc"), qsUiFiltro.disciplina);
+  qsUiPintarDisc();
   qsUiOpcoesContadas("qsFBanca", qsUiContarPor(qsUiBaseSem(["banca"]), "banca"), t("qs_todas_bancas"), qsUiFiltro.banca);
   if ($("qsCampoBanca")) $("qsCampoBanca").hidden = !qsBancas().length;
   const st = $("qsFTipo");
@@ -5897,6 +6033,7 @@ function qsUiIniciar() {
   if ($("dlgQsBizu") && $("dlgQsBizu").addEventListener) $("dlgQsBizu").addEventListener("close", () => { qsUiBizuAberto = false; });
   if ($("qsBusca")) $("qsBusca").oninput = () => qsUiLerFiltros();
   if ($("btnQsLimparFiltros")) $("btnQsLimparFiltros").onclick = () => qsUiLimparFiltros();
+  if ($("btnQsFocoProx")) $("btnQsFocoProx").onclick = () => qsUiFocoProximo();
   if ($("btnQsDesfazer")) $("btnQsDesfazer").onclick = () => qsUiDesfazer();
   if ($("btnQsCriarDaSessao")) {
     $("btnQsCriarDaSessao").onclick = () => {

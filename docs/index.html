@@ -1124,6 +1124,8 @@ dialog.li-dlg{width:min(720px,96vw);max-width:min(720px,96vw)}
 dialog.qs-bizu-dlg{width:min(820px,96vw);max-height:88vh}
 .qs-bizu-escopo{margin:0 0 var(--esp-2)}
 /* (19.275.0) o fim da página da lista: quantas aparecem e "mostrar mais" */
+/* (19.277.0) o atalho para o edital da prova mais próxima, acima dos filtros */
+.qs-foco-prox{width:100%;text-align:left;white-space:normal;border-color:color-mix(in srgb,var(--acao) 45%,var(--borda));background:color-mix(in srgb,var(--acao) 10%,var(--campo))}
 /* (19.276.0) a situação do edital na pasta de questões: por que ela está nesta posição */
 .qs-pas-sit{display:inline-block;margin-left:var(--esp-2);font-size:var(--fs-1);font-weight:var(--peso-n);padding:0 var(--esp-2);border-radius:var(--r-pilula);vertical-align:middle;white-space:nowrap}
 .qs-pas-sit-prova{background:color-mix(in srgb,var(--acao) 16%,transparent);color:var(--texto)}
@@ -3867,7 +3869,7 @@ dialog.ep-dlg[open]{width:min(760px,96vw);max-height:94vh}
 .qs-bib-res .qs-barra{margin:0;padding:8px 0;border-bottom:1px solid var(--borda)}
 .qs-resumo{flex:1 1 200px;font-size:13px;color:var(--sutil)}
 .qs-vazio-limpar{margin-top:8px}
-@media (max-width:760px){.qs-bib{grid-template-columns:minmax(0,1fr)}.qs-bib-filtros{position:static;display:grid;grid-template-columns:1fr 1fr}.qs-bib-ftit,.qs-situacao{grid-column:1/-1}}
+@media (max-width:760px){.qs-bib{grid-template-columns:minmax(0,1fr)}.qs-bib-filtros{position:static;display:grid;grid-template-columns:1fr 1fr}.qs-bib-ftit,.qs-situacao,.qs-foco-prox{grid-column:1/-1}}
 .qs-filtros{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));
   gap:6px;margin:8px 0}
 .qs-filtros select{width:100%}
@@ -9655,7 +9657,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.276.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.277.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>
@@ -9979,6 +9981,8 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
         <span id="qsFiltrosTit" data-i18n="qs_f_tit"></span>
         <button type="button" class="btn-link" id="btnQsLimparFiltros" data-i18n="qs_f_limpar" hidden></button>
       </div>
+      <!-- (19.277.0) um toque: só o edital da prova mais próxima (qsUiFocoProximo) -->
+      <button type="button" class="btn-min qs-foco-prox" id="btnQsFocoProx" hidden></button>
       <label class="qs-campo" id="qsCampoEdital"><span class="qs-campo-rot" data-i18n="qs_f_edital"></span>
         <select id="qsFEdital" data-i18n-title="qs_f_edital_tip"></select></label>
       <label class="qs-campo" id="qsCampoDisc"><span class="qs-campo-rot" data-i18n="qs_f_disc"></span>
