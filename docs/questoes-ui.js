@@ -3827,7 +3827,7 @@ function qsUiHistRefazer(id) {
   }
   Object.keys(h.filtro).forEach((k) => { qsUiFiltro[k] = h.filtro[k]; });
   qsUiRender();
-  qsUiResponderAbrir(qsUiListaFiltrada(), h.origem || "aba", h.escopo || "");
+  qsUiResponderAbrir(qsUiBlocoDe(qsUiListaFiltrada()), h.origem || "aba", h.escopo || "");
   return true;
 }
 
@@ -4501,6 +4501,112 @@ function qsUiLimparFiltros() {
   qsUiFiltrosNaTela();
   qsUiRender();
 }
+/* =====================================================================
+ * (19.278.0) A SITUAÇÃO COMO UMA ESCOLHA SÓ
+ * Eram três caixas independentes, e "só inéditas" + "só as que errei" davam zero (inédita nunca foi errada).
+ * Agora quatro botões, um aceso por vez: todas · inéditas · errei na última · caderno de erros. As caixas
+ * continuam no HTML, escondidas, guardando o estado que o resto do app já lê.
+ * ===================================================================== */
+const QS_SIT = [["", "qs_sit_todas"], ["ineditas", "qs_sit_ineditas"], ["erradas", "qs_sit_erradas"], ["caderno", "qs_sit_caderno"]];
+function qsUiSituacao() {
+  const f = qsUiFiltro || {};
+  return f.caderno ? "caderno" : f.soErradas ? "erradas" : f.soIneditas ? "ineditas" : "";
+}
+function qsUiSitFlags(v) { return { soIneditas: v === "ineditas", soErradas: v === "erradas", caderno: v === "caderno" }; }
+/* quantas cada opção daria, dentro dos outros filtros */
+function qsUiSitContas() {
+  const salvo = qsUiFiltro;
+  const out = {};
+  try {
+    QS_SIT.forEach(([v]) => { qsUiFiltro = Object.assign({}, salvo, qsUiSitFlags(v)); out[v] = qsUiListaFiltrada().length; });
+  } finally { qsUiFiltro = salvo; }
+  return out;
+}
+function qsUiSituacaoEscolher(v) {
+  const val = QS_SIT.some(([x]) => x === v) ? v : "";
+  Object.assign(qsUiFiltro, qsUiSitFlags(val));
+  try { reg("QUESTOES", "filtro: situação", val || "todas"); } catch (e) {}
+  qsUiFiltrosNaTela();
+  qsUiRender();
+  return val;
+}
+function qsUiPintarSituacao() {
+  const box = $("qsSitSeg");
+  if (!box) return;
+  const atual = qsUiSituacao();
+  const c = qsUiSitContas();
+  box.innerHTML = "";
+  QS_SIT.forEach(([v, ch]) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "btn-min";
+    b.setAttribute("data-sit", v || "todas");
+    b.setAttribute("aria-pressed", v === atual ? "true" : "false");
+    b.textContent = t(ch, { n: c[v] || 0 });
+    b.title = t(ch + "_tip");
+    b.onclick = () => qsUiSituacaoEscolher(v);
+    box.append(b);
+  });
+}
+
+/* =====================================================================
+ * (19.278.0) RESPONDER EM BLOCOS
+ * "Responder as 642" propunha uma rodada que ninguém faz de uma vez. Agora um bloco (20 por padrão; 10, 50 ou
+ * todas no seletor ao lado, guardado), escolhido pelo app: primeiro as que você errou ou chutou da última vez,
+ * depois as inéditas, depois as que acertou — as de acerto mais antigo antes.
+ * ===================================================================== */
+const QS_BLOCO_TAM = "eac_qs_bloco_tam";
+function qsUiBlocoTam() {
+  let v = 20;
+  try { const x = localStorage.getItem(QS_BLOCO_TAM); if (x != null && x !== "") v = Number(x); } catch (e) {}
+  return [0, 10, 20, 50].indexOf(v) >= 0 ? v : 20;
+}
+function qsUiBlocoTamGravar(v) {
+  const n = [0, 10, 20, 50].indexOf(Number(v)) >= 0 ? Number(v) : 20;
+  try { localStorage.setItem(QS_BLOCO_TAM, String(n)); } catch (e) {}
+  try { reg("QUESTOES", "bloco: tamanho", n ? String(n) : "todas"); } catch (e) {}
+  qsUiRender();
+  return n;
+}
+/* 0 = errou/chutou da última vez · 1 = inédita · 2 = acertou; dentro de cada, a resposta mais antiga primeiro */
+function qsUiBlocoDe(lista, tam) {
+  const n = tam == null ? qsUiBlocoTam() : tam;
+  const l = (lista || []).slice();
+  if (!n || l.length <= n) return l;
+  const peso = (q) => {
+    const ts = q.tentativas || [];
+    if (!ts.length) return [1, ""];
+    const u = ts[ts.length - 1];
+    let rev = !u.acertou;
+    try { rev = rev || qsPedeRevisao(u); } catch (e) {}
+    return [rev ? 0 : 2, String(u.q || "")];
+  };
+  return l.map((q, i) => ({ q, i, p: peso(q) }))
+    .sort((a, b) => a.p[0] - b.p[0] || a.p[1].localeCompare(b.p[1]) || a.i - b.i)
+    .slice(0, n).map((x) => x.q);
+}
+
+/* =====================================================================
+ * (19.278.0) OS FILTROS RECOLHIDOS NO CELULAR
+ * No celular os filtros tomavam uma tela inteira antes da primeira questão. Agora ficam fechados atrás de
+ * "Filtros (2 ativos)"; o atalho do edital mais próximo continua à vista. No computador nada muda (CSS).
+ * ===================================================================== */
+let qsUiFiltrosMobAberto = false;
+function qsUiFiltrosMobPintar(ativos) {
+  const b = $("btnQsFiltrosMob");
+  const box = $("qsBibFiltros");
+  if (box && box.classList) box.classList.toggle("qs-f-aberto", !!qsUiFiltrosMobAberto);
+  if (!b) return;
+  b.setAttribute("aria-expanded", qsUiFiltrosMobAberto ? "true" : "false");
+  b.textContent = qsUiFiltrosMobAberto ? t("qs_f_mob_fechar")
+    : (ativos ? t("qs_f_mob_abrir_n", { n: ativos }) : t("qs_f_mob_abrir"));
+}
+function qsUiFiltrosMobAlternar() {
+  qsUiFiltrosMobAberto = !qsUiFiltrosMobAberto;
+  qsUiFiltrosMobPintar(qsUiPintarChips());
+  return qsUiFiltrosMobAberto;
+}
+
 /* os campos que não são redesenhados pelo render (caixas e busca) acompanham o filtro */
 function qsUiFiltrosNaTela() {
   if ($("qsFIneditas")) $("qsFIneditas").checked = !!qsUiFiltro.soIneditas;
@@ -5229,6 +5335,8 @@ function qsUiRender() {
   const indCartoes = qsCartoesIndice();
   qsUiPintarFacetas();
   const ativos = qsUiPintarChips();
+  try { qsUiPintarSituacao(); } catch (e) {}
+  try { qsUiFiltrosMobPintar(ativos); } catch (e) {}
 
   /* o filtro de edital vira um CONJUNTO DE CHAVES aqui, não lá dentro:
    * o banco de questões não precisa saber o que é um edital */
@@ -5243,7 +5351,14 @@ function qsUiRender() {
         f: d.feitas, pct: d.pct === null ? "—" : d.pct + "%" })
     : t("qs_vazio_curto");
   $("btnQsResponderTudo").disabled = !lista.length;
-  $("btnQsResponderTudo").textContent = t("qs_responder_n", { n: lista.length });
+  { /* (19.278.0) um bloco, não a lista inteira */
+    const tam = qsUiBlocoTam();
+    $("btnQsResponderTudo").textContent = tam && lista.length > tam
+      ? t("qs_responder_bloco", { n: tam, tot: lista.length }) : t("qs_responder_n", { n: lista.length });
+    if ($("qsBlocoTam")) { $("qsBlocoTam").value = String(tam); $("qsBlocoTam").hidden = lista.length <= 10; }
+  }
+  /* (19.278.0) "como criar?" é ajuda de quem ainda não tem questão: com o banco cheio, sai da barra */
+  if ($("btnQsCriarDaAba")) $("btnQsCriarDaAba").hidden = qsTodas().length > 0;
   /* o assistente "ligar aos ramos": com um tópico de ramos escolhido e questões dele ainda sem ramo */
   const bLig = $("btnQsLigarRamos");
   if (bLig) {
@@ -6004,9 +6119,15 @@ function qsUiIniciar() {
     };
   }
   if ($("btnQsResponderTudo")) {
-    $("btnQsResponderTudo").onclick = () => qsUiResponderAbrir(qsUiListaFiltrada(),
-      "aba", "aba:" + JSON.stringify(qsUiFiltro));
+    $("btnQsResponderTudo").onclick = () => {
+      const tudo = qsUiListaFiltrada();
+      const bloco = qsUiBlocoDe(tudo);
+      try { reg("QUESTOES", "bloco: começar", bloco.length + " de " + tudo.length); } catch (e) {}
+      return qsUiResponderAbrir(bloco, "aba", "aba:" + JSON.stringify(qsUiFiltro));
+    };
   }
+  if ($("qsBlocoTam")) $("qsBlocoTam").onchange = () => qsUiBlocoTamGravar($("qsBlocoTam").value);
+  if ($("btnQsFiltrosMob")) $("btnQsFiltrosMob").onclick = () => qsUiFiltrosMobAlternar();
   if ($("btnQsHistLimpar")) {
     $("btnQsHistLimpar").onclick = async () => {
       const n = qhTodos().length;

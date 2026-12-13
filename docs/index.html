@@ -1124,6 +1124,17 @@ dialog.li-dlg{width:min(720px,96vw);max-width:min(720px,96vw)}
 dialog.qs-bizu-dlg{width:min(820px,96vw);max-height:88vh}
 .qs-bizu-escopo{margin:0 0 var(--esp-2)}
 /* (19.275.0) o fim da página da lista: quantas aparecem e "mostrar mais" */
+/* (19.278.0) a situação como uma escolha só (2×2), o tamanho do bloco e os filtros recolhidos no celular */
+.qs-sit-seg{display:grid;grid-template-columns:1fr 1fr;gap:var(--esp-1)}
+.qs-sit-seg .btn-min{width:100%;white-space:normal;text-align:center;line-height:1.25}
+.qs-sit-seg .btn-min[aria-pressed="true"]{background:color-mix(in srgb,var(--acao) 22%,var(--campo));border-color:var(--acao);color:var(--texto);font-weight:var(--peso-f)}
+.qs-bloco-tam{width:auto;flex:0 0 auto}
+.qs-f-mob{display:none}
+@media (max-width:760px){
+  .qs-f-mob{display:inline-flex}
+  #qsFiltrosTit{display:none}
+  .qs-bib-filtros:not(.qs-f-aberto) > :not(.qs-bib-ftit):not(.qs-foco-prox){display:none}
+}
 /* (19.277.0) o atalho para o edital da prova mais próxima, acima dos filtros */
 .qs-foco-prox{width:100%;text-align:left;white-space:normal;border-color:color-mix(in srgb,var(--acao) 45%,var(--borda));background:color-mix(in srgb,var(--acao) 10%,var(--campo))}
 /* (19.276.0) a situação do edital na pasta de questões: por que ela está nesta posição */
@@ -9657,7 +9668,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.277.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.278.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>
@@ -9976,9 +9987,11 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
   <!-- (19.252.0) AS PASTAS DO EDITAL: uma por edital, um caderno por disciplina, com o que falta e o acerto (qsUiPintarPastas) -->
   <div id="qsPastas" class="qs-pastas" hidden></div>
   <div class="qs-bib">
-    <aside class="qs-bib-filtros" aria-labelledby="qsFiltrosTit">
+    <aside class="qs-bib-filtros" id="qsBibFiltros" aria-labelledby="qsFiltrosTit">
       <div class="qs-bib-ftit">
         <span id="qsFiltrosTit" data-i18n="qs_f_tit"></span>
+        <!-- (19.278.0) no celular os filtros ficam recolhidos: este botão abre e fecha (qsUiFiltrosMobAlternar) -->
+        <button type="button" class="btn-min qs-f-mob" id="btnQsFiltrosMob" aria-expanded="false" aria-controls="qsBibFiltros"></button>
         <button type="button" class="btn-link" id="btnQsLimparFiltros" data-i18n="qs_f_limpar" hidden></button>
       </div>
       <!-- (19.277.0) um toque: só o edital da prova mais próxima (qsUiFocoProximo) -->
@@ -10004,9 +10017,12 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
         <select id="qsFLote" data-i18n-title="qs_f_lote_tip"></select></label>
       <fieldset class="qs-campo qs-situacao">
         <legend class="qs-campo-rot" data-i18n="qs_f_situacao"></legend>
-        <label class="qs-chk" title="Só as que você nunca respondeu."><input type="checkbox" id="qsFIneditas"><span data-i18n="qs_so_ineditas"></span></label>
-        <label class="qs-chk" title="Só aquelas em que você errou da última vez — é onde o estudo rende mais."><input type="checkbox" id="qsFErradas"><span data-i18n="qs_so_erradas"></span></label>
-        <label class="qs-chk" data-i18n-title="qs_so_caderno_tip"><input type="checkbox" id="qsFCaderno"><span data-i18n="qs_so_caderno"></span></label>
+        <!-- (19.278.0) UMA escolha só: "inéditas" e "errei" juntas davam zero. As caixas abaixo ficam escondidas,
+             guardando o estado que o resto do app já lê (qsUiLerFiltros); os botões são o que se toca. -->
+        <div class="qs-sit-seg" id="qsSitSeg" role="group"></div>
+        <label class="qs-chk" hidden title="Só as que você nunca respondeu."><input type="checkbox" id="qsFIneditas"><span data-i18n="qs_so_ineditas"></span></label>
+        <label class="qs-chk" hidden title="Só aquelas em que você errou da última vez — é onde o estudo rende mais."><input type="checkbox" id="qsFErradas"><span data-i18n="qs_so_erradas"></span></label>
+        <label class="qs-chk" hidden data-i18n-title="qs_so_caderno_tip"><input type="checkbox" id="qsFCaderno"><span data-i18n="qs_so_caderno"></span></label>
       </fieldset>
     </aside>
     <div class="qs-bib-res">
@@ -10016,8 +10032,12 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
       <div class="qs-lote-acoes" id="qsLoteAcoes" hidden></div>
       <div class="qs-barra">
         <span class="qs-resumo" id="qsResumo"></span>
-        <button class="btn btn-verde" id="btnQsResponderTudo"
-          title="Responde, em sequência, todas as questões que passaram no filtro."></button>
+        <button class="btn btn-verde" id="btnQsResponderTudo" data-i18n-title="qs_bloco_tip"></button>
+        <!-- (19.278.0) o tamanho do bloco: 20 por padrão, guardado -->
+        <select id="qsBlocoTam" class="qs-bloco-tam" data-i18n-title="qs_bloco_tam_tip">
+          <option value="10">10</option><option value="20">20</option><option value="50">50</option>
+          <option value="0" data-i18n="qs_bloco_todas"></option>
+        </select>
         <button class="btn btn-roxo" id="btnQsLigarRamos" hidden data-i18n-title="qs_ligar_btn_tip"></button>
         <button class="btn-min" id="btnQsCriarDaAba" data-i18n="qs_como_criar"
           title="Explica onde se criam questões."></button>

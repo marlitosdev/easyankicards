@@ -14,6 +14,11 @@
  *  B2 o botão do caderno só diz "ver como bizu (N)" — fechar é na janela; fechar deixa o estado em dia;
  *  B3 pela véspera da Revisão 360, a janela abre com todo o caderno do edital, sem mexer nos filtros da aba;
  *  B4 sem dica nenhuma no escopo, não abre janela vazia: avisa.
+ * (19.278.0)
+ *  S  a situação é UMA escolha (todas · inéditas · errei na última · caderno), com quantas cada uma dá;
+ *  R  "Responder 20 (de N)": o bloco que o app escolhe (erradas/chutes, inéditas, acertadas mais antigas), tamanho guardado;
+ *  C  "como criar?" só com o banco vazio;
+ *  M  no celular, os filtros recolhidos atrás de "Filtros (N ativos)".
  * ===================================================================== */
 const { rodar } = require("./fumaca.js");
 
@@ -86,6 +91,76 @@ async function testes() {
     const n3 = api.qsUiBizuAbrir({ edital: "nao-existe" });
     ok(n3 === 0 && !api.qsUiBizuAbertoAgora() && !api.$("dlgQsBizu").open, "B4 sem dica, não abre janela vazia");
     ["qs_bizu_dlg_tit", "qs_bizu_fechar_dlg", "qs_bizu_vazio", "qs_bizu_de_caderno", "qs_bizu_de_todas", "qs_bizu_de_topicos", "qs_lista_mostrando", "qs_lista_mais"]
+      .forEach((k) => ["pt", "en"].forEach((lg) => { api.setLanguage(lg); ok(api.t(k) !== k, "falta " + k + " em " + lg); }));
+    api.setLanguage("pt");
+  }
+  /* ---------------- (19.278.0) S, R, C, M ---------------- */
+  {
+    const { api } = rodar();
+    api.matIniciar(); api.qsUiIniciar();
+    const qs = [];
+    for (let i = 1; i <= 45; i++) {
+      /* 1–5 erradas da última vez; 6–15 acertadas (a 6 a mais antiga); 16–45 inéditas */
+      const ts = i <= 5 ? [T(10 + i, false)] : i <= 15 ? [T(i, true)] : [];
+      qs.push({ id: "s" + i, tipo: "ce", enunciado: "Situação " + i, gabarito: "C", disciplina: "Disc", topico: "Tema", chave: "disc›tema", tentativas: ts });
+    }
+    api.qsBancoPor(qs);
+    api.qsUiRender();
+    const seg = () => api.$("qsSitSeg").querySelectorAll("button");
+    const txt = () => seg().map((b) => b.textContent).join(" | ");
+    const aceso = () => seg().filter((b) => b.getAttribute("aria-pressed") === "true").map((b) => b.getAttribute("data-sit")).join(",");
+    ok(txt() === "todas (45) | inéditas (30) | errei na última (5) | caderno de erros (5)", "S1 quatro opções com quantas dá cada uma: " + txt());
+    ok(aceso() === "todas", "S2 começa em 'todas', uma acesa só: " + aceso());
+    seg()[1].onclick();
+    ok(aceso() === "ineditas" && api.$("qsFIneditas").checked && api.qsUiFiltroAtual().soIneditas && api.qsUiListaFiltrada().length === 30, "S3 'inéditas' filtra e marca o estado escondido");
+    seg()[2].onclick();
+    const f = api.qsUiFiltroAtual();
+    ok(aceso() === "erradas" && f.soErradas && !f.soIneditas && !f.caderno && api.qsUiListaFiltrada().length === 5, "S4 'errei' desliga 'inéditas' (as duas juntas davam zero): " + JSON.stringify(f));
+    api.qsUiCadernoAbrir();
+    ok(aceso() === "caderno" && !api.qsUiFiltroAtual().soErradas, "S5 o botão do caderno no alto acende a mesma opção");
+    api.qsUiSituacaoEscolher("");
+    ok(aceso() === "todas" && api.qsUiListaFiltrada().length === 45, "S6 'todas' tira o filtro");
+
+    ok(api.qsUiBlocoTam() === 20 && api.$("btnQsResponderTudo").textContent === "Responder 20 (de 45)", "R1 o botão propõe um bloco de 20: " + api.$("btnQsResponderTudo").textContent);
+    const bl = api.qsUiBlocoDe(api.qsUiListaFiltrada());
+    ok(bl.length === 20 && bl.slice(0, 5).every((q) => Number(q.id.slice(1)) <= 5), "R2 primeiro as erradas da última vez: " + bl.slice(0, 6).map((q) => q.id).join(","));
+    ok(bl.slice(5).every((q) => Number(q.id.slice(1)) >= 16), "R3 depois as inéditas (as acertadas ficam para depois)");
+    const bl50 = api.qsUiBlocoDe(api.qsUiListaFiltrada(), 40);
+    ok(bl50[35] && bl50[35].id === "s6", "R4 das acertadas, a mais antiga primeiro: " + (bl50[35] || {}).id);
+    await api.$("btnQsResponderTudo").onclick();
+    ok(api.$("dlgQsResponder").open && api.qsSessaoAtual().fila.length === 20, "R5 o botão abre uma rodada com 20: " + (api.qsSessaoAtual() || {fila: []}).fila.length);
+    api.$("dlgQsResponder").close();
+    api.$("qsBlocoTam").value = "10";
+    api.$("qsBlocoTam").onchange();
+    ok(api.qsUiBlocoTam() === 10 && api.$("btnQsResponderTudo").textContent === "Responder 10 (de 45)", "R6 o tamanho escolhido fica guardado e vale no botão");
+    api.$("qsBlocoTam").value = "0";
+    api.$("qsBlocoTam").onchange();
+    ok(api.$("btnQsResponderTudo").textContent === "Responder as 45" && api.qsUiBlocoDe(api.qsUiListaFiltrada()).length === 45, "R7 'todas' volta ao jeito antigo");
+    api.qsUiBlocoTamGravar(20);
+    api.qsUiSituacaoEscolher("erradas");
+    ok(api.$("btnQsResponderTudo").textContent === "Responder as 5", "R8 com menos que o bloco, responde todas: " + api.$("btnQsResponderTudo").textContent);
+    api.qsUiSituacaoEscolher("");
+
+    ok(api.$("btnQsCriarDaAba").hidden === true, "C1 com questões no banco, 'como criar?' sai da barra");
+    api.qsBancoPor([]);
+    api.qsUiRender();
+    ok(api.$("btnQsCriarDaAba").hidden === false, "C2 com o banco vazio, 'como criar?' aparece");
+    api.qsBancoPor(qs);
+    api.qsUiRender();
+
+    const bm = api.$("btnQsFiltrosMob");
+    const cls = () => String(api.$("qsBibFiltros").className || "");
+    ok(bm.textContent === "⚙ Filtros ▸" && !/qs-f-aberto/.test(cls()) && bm.getAttribute("aria-expanded") === "false", "M1 recolhido, sem filtro ativo: " + bm.textContent);
+    api.qsUiSituacaoEscolher("ineditas");
+    ok(api.$("btnQsFiltrosMob").textContent === "⚙ Filtros (1 ativo(s)) ▸", "M2 diz quantos filtros estão ligados: " + api.$("btnQsFiltrosMob").textContent);
+    bm.onclick();
+    ok(/qs-f-aberto/.test(cls()) && bm.textContent === "⚙ Esconder filtros ▾" && bm.getAttribute("aria-expanded") === "true", "M3 abre e diz como fechar");
+    api.qsUiRender();
+    ok(/qs-f-aberto/.test(cls()), "M4 continua aberto depois de redesenhar (trocar um filtro não fecha)");
+    bm.onclick();
+    ok(!/qs-f-aberto/.test(cls()), "M5 fecha");
+    ["qs_sit_todas", "qs_sit_ineditas", "qs_sit_erradas", "qs_sit_caderno", "qs_sit_todas_tip", "qs_sit_ineditas_tip", "qs_sit_erradas_tip", "qs_sit_caderno_tip",
+     "qs_responder_bloco", "qs_bloco_tip", "qs_bloco_tam_tip", "qs_bloco_todas", "qs_f_mob_abrir", "qs_f_mob_abrir_n", "qs_f_mob_fechar"]
       .forEach((k) => ["pt", "en"].forEach((lg) => { api.setLanguage(lg); ok(api.t(k) !== k, "falta " + k + " em " + lg); }));
     api.setLanguage("pt");
   }
