@@ -1124,11 +1124,26 @@ dialog.li-dlg{width:min(720px,96vw);max-width:min(720px,96vw)}
 dialog.qs-bizu-dlg{width:min(820px,96vw);max-height:88vh}
 .qs-bizu-escopo{margin:0 0 var(--esp-2)}
 /* (19.275.0) o fim da página da lista: quantas aparecem e "mostrar mais" */
+/* (19.279.0) o bloco pela metade acima da lista, e o histórico numa janela */
+.qs-retomar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--esp-2);padding:var(--esp-2) var(--esp-3);margin:0 0 var(--esp-2);border:1px solid color-mix(in srgb,var(--atencao) 55%,var(--borda));border-radius:var(--r-m);background:color-mix(in srgb,var(--atencao) 10%,var(--panel))}
+.qs-retomar-txt{flex:1 1 220px;min-width:0;font-size:var(--fs-2);color:var(--texto)}
+.qs-retomar-txt b{font-weight:var(--peso-f)}
+.qs-hist-link{white-space:nowrap}
+dialog.qs-hist-dlg{width:min(720px,96vw);max-height:88vh}
+dialog.qs-hist-dlg .qs-hist-lista{max-height:none;margin:0}
+.qs-hist-semana{margin:0 0 var(--esp-2)}
+.qs-hist-grupo{font-size:var(--fs-1);font-weight:var(--peso-f);color:var(--sutil);text-transform:uppercase;letter-spacing:.4px;margin:var(--esp-3) 0 var(--esp-1)}
+.qs-hist-grupo:first-child{margin-top:0}
+.qs-hist-barra{height:4px;border-radius:var(--r-pilula);background:color-mix(in srgb,var(--erro) 35%,transparent);overflow:hidden;margin-top:var(--esp-1)}
+.qs-hist-barra > span{display:block;height:100%;background:var(--ok)}
+.qs-hist-mais{display:flex;flex-wrap:wrap;gap:var(--esp-2);align-items:center;justify-content:center;padding:var(--esp-3) 0 0}
+@media (max-width:520px){dialog.qs-hist-dlg .qs-hist-cab{flex-wrap:wrap}dialog.qs-hist-dlg .qs-hist-rot{flex:1 1 100%;white-space:normal}dialog.qs-hist-dlg .qs-hist-acoes{margin-left:auto}}
 /* (19.278.0) a situação como uma escolha só (2×2), o tamanho do bloco e os filtros recolhidos no celular */
 .qs-sit-seg{display:grid;grid-template-columns:1fr 1fr;gap:var(--esp-1)}
 .qs-sit-seg .btn-min{width:100%;white-space:normal;text-align:center;line-height:1.25}
 .qs-sit-seg .btn-min[aria-pressed="true"]{background:color-mix(in srgb,var(--acao) 22%,var(--campo));border-color:var(--acao);color:var(--texto);font-weight:var(--peso-f)}
 .qs-bloco-tam{width:auto;flex:0 0 auto}
+.qs-bloco-grupo{display:inline-flex;align-items:center;gap:var(--esp-1);flex:0 0 auto}
 .qs-f-mob{display:none}
 @media (max-width:760px){
   .qs-f-mob{display:inline-flex}
@@ -9668,7 +9683,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.278.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.279.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>
@@ -10032,29 +10047,24 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
       <div class="qs-lote-acoes" id="qsLoteAcoes" hidden></div>
       <div class="qs-barra">
         <span class="qs-resumo" id="qsResumo"></span>
+        <!-- (19.279.0) os blocos que você já fez, numa janela -->
+        <button type="button" class="btn-link qs-hist-link" id="btnQsHistAbrir" hidden data-i18n-title="qs_hist_link_tip"></button>
+        <!-- (19.279.0) o botão e o tamanho do bloco quebram de linha JUNTOS (o seletor descia sozinho) -->
+        <span class="qs-bloco-grupo">
         <button class="btn btn-verde" id="btnQsResponderTudo" data-i18n-title="qs_bloco_tip"></button>
         <!-- (19.278.0) o tamanho do bloco: 20 por padrão, guardado -->
         <select id="qsBlocoTam" class="qs-bloco-tam" data-i18n-title="qs_bloco_tam_tip">
           <option value="10">10</option><option value="20">20</option><option value="50">50</option>
           <option value="0" data-i18n="qs_bloco_todas"></option>
         </select>
+        </span>
         <button class="btn btn-roxo" id="btnQsLigarRamos" hidden data-i18n-title="qs_ligar_btn_tip"></button>
         <button class="btn-min" id="btnQsCriarDaAba" data-i18n="qs_como_criar"
           title="Explica onde se criam questões."></button>
       </div>
-      <!-- HISTÓRICO DOS BLOCOS. Fica recolhido: é consulta, não é o gesto
-           do dia. Aberto, mostra o que foi feito e permite refazer o mesmo
-           recorte — que é o que distingue um histórico de um placar. -->
-      <details id="qsHist" class="qs-hist">
-        <summary><span data-i18n="qs_hist_titulo"></span>
-          <span class="nota" id="qsHistResumo"></span></summary>
-        <div id="qsHistLista" class="qs-hist-lista"></div>
-        <div class="qs-hist-rodape">
-          <button class="btn-min btn-min-perigo" id="btnQsHistLimpar"
-            data-i18n="qs_hist_limpar"
-            title="Apaga o histórico dos blocos. As questões e o seu desempenho em cada uma não são tocados."></button>
-        </div>
-      </details>
+      <!-- (19.279.0) O BLOCO PELA METADE, no lugar da ação: "⏸ Você parou em X: 12 de 20 · continuar".
+           O histórico saiu daqui (ficava entre o botão e a lista) e virou a janela dlgQsHist. -->
+      <div id="qsRetomar" class="qs-retomar" hidden></div>
       <div id="qsLista" class="qs-lista-aba"></div>
     </div>
   </div>
@@ -13201,6 +13211,21 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
 
 <!-- (v18.56.0) mover a questão para outro tópico -->
 <!-- (19.275.0) O BIZU numa janela: as suas dicas das questões do caderno, uma linha por questão (questoes-ui.js) -->
+<!-- (19.279.0) OS BLOCOS QUE VOCÊ JÁ FEZ: por data (hoje, ontem, últimos 7 dias, antes), 20 por vez, com
+     continuar (os interrompidos) e refazer (o mesmo filtro). Abre pelo "ver blocos" ao lado do resumo. -->
+<dialog id="dlgQsHist" class="ui-modal diag-modal qs-hist-dlg" aria-labelledby="qsHistTit">
+  <div class="vka-cab">
+    <h3 id="qsHistTit" data-i18n="qs_hist_dlg_tit"></h3>
+    <button type="button" class="dlg-x" id="btnQsHistX" data-i18n-title="help_close">✕</button>
+  </div>
+  <p class="nota qs-hist-semana" id="qsHistResumo"></p>
+  <div id="qsHistLista" class="qs-hist-lista"></div>
+  <div class="dlg-rodape">
+    <button class="btn-min btn-min-perigo" id="btnQsHistLimpar" data-i18n="qs_hist_limpar"
+      title="Apaga o histórico dos blocos. As questões e o seu desempenho em cada uma não são tocados."></button>
+    <button type="button" class="btn btn-cinza" id="btnQsHistFechar" data-i18n="qs_bizu_fechar_dlg"></button>
+  </div>
+</dialog>
 <dialog id="dlgQsBizu" class="ui-modal diag-modal qs-bizu-dlg">
   <div class="vka-cab">
     <h3 id="qsBizuTit"></h3>

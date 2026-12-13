@@ -19,6 +19,10 @@
  *  R  "Responder 20 (de N)": o bloco que o app escolhe (erradas/chutes, inéditas, acertadas mais antigas), tamanho guardado;
  *  C  "como criar?" só com o banco vazio;
  *  M  no celular, os filtros recolhidos atrás de "Filtros (N ativos)".
+ * (19.279.0)
+ *  H  o bloco pela metade vira uma faixa "⏸ Você parou … ▶ continuar" acima da lista (✕ esconde); o histórico sai do
+ *     meio da tela e abre numa janela pelo "📋 ver blocos (N)", por data (Hoje, Ontem, Nos últimos 7 dias, Antes),
+ *     20 por vez, com a barrinha do acerto, "continuar" nos interrompidos e "refazer (mesmo filtro)".
  * ===================================================================== */
 const { rodar } = require("./fumaca.js");
 
@@ -161,6 +165,67 @@ async function testes() {
     ok(!/qs-f-aberto/.test(cls()), "M5 fecha");
     ["qs_sit_todas", "qs_sit_ineditas", "qs_sit_erradas", "qs_sit_caderno", "qs_sit_todas_tip", "qs_sit_ineditas_tip", "qs_sit_erradas_tip", "qs_sit_caderno_tip",
      "qs_responder_bloco", "qs_bloco_tip", "qs_bloco_tam_tip", "qs_bloco_todas", "qs_f_mob_abrir", "qs_f_mob_abrir_n", "qs_f_mob_fechar"]
+      .forEach((k) => ["pt", "en"].forEach((lg) => { api.setLanguage(lg); ok(api.t(k) !== k, "falta " + k + " em " + lg); }));
+    api.setLanguage("pt");
+  }
+  /* ---------------- (19.279.0) H: o bloco pela metade e o histórico numa janela ---------------- */
+  {
+    const { api } = rodar();
+    api.matIniciar(); api.qsUiIniciar();
+    const qs = [];
+    for (let i = 1; i <= 5; i++) qs.push({ id: "h" + i, tipo: "ce", enunciado: "Bloco " + i, gabarito: "C", disciplina: "Disc", topico: "Tema", chave: "disc›tema", tentativas: [] });
+    api.qsBancoPor(qs);
+    api.qsUiRender();
+    ok(api.$("btnQsHistAbrir").hidden === true && api.$("qsRetomar").hidden === true, "H1 sem bloco: sem link e sem faixa");
+
+    api.qsSessaoIniciar(qs, { escopo: "aba:x" });
+    api.qhIniciar(qs, { origem: "aba", escopo: "aba:x", filtro: {} });
+    api.qsResponder("C");
+    api.qhAtualizar(api.qsPlacar(), {});
+    api.qsUiRender();
+    const fx = api.$("qsRetomar");
+    ok(fx.hidden === false && /Você parou/.test(fx.textContent) && /1 de 5/.test(fx.textContent) && /hoje/.test(fx.textContent),
+      "H2 a faixa diz onde você parou: " + fx.textContent);
+    ok(api.$("btnQsHistAbrir").hidden === false && api.$("btnQsHistAbrir").textContent === "📋 ver blocos (1)", "H3 o link ao lado do resumo: " + api.$("btnQsHistAbrir").textContent);
+    fx.querySelectorAll("button")[0].onclick();
+    const reg1 = api.registroTexto();
+    ok(/bloco: continuar/.test(reg1) && /rodada retomavel encontrada/.test(reg1), "H4 'continuar' reabre as mesmas questões");
+    ok(api.$("dlgQsResponder").open === true && api.qsPlacar().feitas === 1 && api.qsPlacar().total === 5 && /sem perguntar de novo/.test(reg1),
+      "H4b de onde parou, sem perguntar de novo 'continuar ou recomeçar?' (quem tocou em continuar já escolheu)");
+    api.$("dlgQsResponder").close();
+    fx.querySelectorAll("button")[1].onclick();
+    ok(api.$("qsRetomar").hidden === true, "H5 o ✕ esconde a faixa");
+    api.qsUiRender();
+    ok(api.$("qsRetomar").hidden === true && !!api.qhTodos()[0], "H5b continua escondida depois de redesenhar, e o bloco continua no histórico");
+
+    /* 30 blocos antigos: 1 de ontem, 3 da semana, 26 de antes */
+    const dias = [1, 3, 4, 5].concat(Array.from({ length: 26 }, (_, i) => 10 + i));
+    dias.forEach((d) => {
+      const it = api.qhIniciar([qs[0]], { origem: "aba", filtro: {} });
+      it.q = new Date(Date.now() - d * 86400000).toISOString();
+      it.fim = it.q;
+      api.qhGravar();   /* qhIniciar relê o gravado: sem gravar aqui, a data mudada se perderia */
+    });
+    api.$("btnQsHistAbrir").onclick();
+    ok(api.$("dlgQsHist").open === true, "H6 'ver blocos' abre a janela");
+    const lst = api.$("qsHistLista");
+    const grupos = lst.querySelectorAll(".qs-hist-grupo").map((g) => g.textContent);
+    ok(grupos.join(" | ") === "Hoje | Ontem | Nos últimos 7 dias | Antes", "H7 por data, sem repetir título: " + grupos.join(" | "));
+    ok(lst.querySelectorAll(".qs-hist-item").length === 20 && /mostrar mais 11 \(faltam 11\)/.test((api.$("btnQsHistMais") || {}).textContent || ""),
+      "H8 20 por vez: " + lst.querySelectorAll(".qs-hist-item").length + " · " + ((api.$("btnQsHistMais") || {}).textContent || "-"));
+    const primeiro = lst.querySelectorAll(".qs-hist-item")[0];
+    const bts = primeiro.querySelectorAll("button").map((b) => b.textContent);
+    ok(bts[0] === "▶ continuar" && bts.indexOf("↻ refazer (mesmo filtro)") >= 0, "H9 o interrompido tem 'continuar' e 'refazer': " + bts.join(" / "));
+    const barra = primeiro.querySelectorAll(".qs-hist-barra")[0];
+    ok(barra && barra.querySelectorAll("span")[0].style.width === "100%", "H10 a barrinha do acerto");
+    api.$("btnQsHistMais").onclick();
+    ok(api.$("qsHistLista").querySelectorAll(".qs-hist-item").length === 31 && api.$("qsHistLista").querySelectorAll(".qs-hist-mais").length === 0, "H11 'mostrar mais' traz o resto e some");
+    api.$("btnQsHistFechar").onclick();
+    ok(api.$("dlgQsHist").open === false, "H12 'Fechar' fecha a janela");
+    { const html = require("fs").readFileSync(require("path").join(__dirname, "..", "docs", "index.html"), "utf8");
+      ok(!/<details id="qsHist"/.test(html) && /<dialog id="dlgQsHist"/.test(html) && /id="qsRetomar"/.test(html), "H13 o <details> do histórico saiu do meio da tela; a janela e a faixa existem"); }
+    ["qs_hist_dlg_tit", "qs_hist_link", "qs_hist_link_tip", "qs_hist_g_hoje", "qs_hist_g_ontem", "qs_hist_g_semana", "qs_hist_g_antes", "qs_hist_barra",
+     "qs_hist_sem_questoes", "qs_retomar_parou", "qs_retomar_txt", "qs_retomar_btn", "qs_retomar_tip", "qs_retomar_ocultar", "qs_hist_refazer_ajuda"]
       .forEach((k) => ["pt", "en"].forEach((lg) => { api.setLanguage(lg); ok(api.t(k) !== k, "falta " + k + " em " + lg); }));
     api.setLanguage("pt");
   }

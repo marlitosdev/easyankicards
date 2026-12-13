@@ -1041,7 +1041,12 @@ function qsUiDesfazer() {
  * novo, inclusive as já respondidas. Agora a sessão é guardada, e ao
  * reabrir o MESMO escopo a pessoa escolhe — nunca se decide por ela, que
  * é o que faria perder o que já tinha sido feito. */
+/* (19.279.0) quem toca em "▶ continuar" (a faixa do bloco pela metade, ou a janela dos blocos) já escolheu: a
+ * pergunta "continuar ou recomeçar?" seria a mesma decisão duas vezes. Vale só para a próxima abertura. */
+let qsUiContinuarJa = false;
 async function qsUiResponderAbrir(lista, deOnde, escopo) {
+  const continuarJa = qsUiContinuarJa;
+  qsUiContinuarJa = false;
   if (!lista || !lista.length) { uiAlert(t("qs_nenhuma_para_responder")); return; }
   qsUiVoltarPara = deOnde || null;
   const esc = escopo || ("de:" + (deOnde || "aba"));
@@ -1136,7 +1141,10 @@ async function qsUiResponderAbrir(lista, deOnde, escopo) {
       try { const b = qhDaRodada(retomavel.comecou); if (b) qhMarcar(b.id, "descartada"); } catch (e) {}
     } else {
       let r;
-      for (;;) {
+      if (continuarJa) {
+        r = "continuar";
+        try { reg("QUESTOES", "continuar pedido pela faixa/janela: sem perguntar de novo", dados.f + "/" + dados.n); } catch (e) {}
+      } else for (;;) {
         r = await uiEscolha(t("qs_retomar_perg", dados) + "\n\n" + t("qs_retomar_efeitos", dados), [
           { valor: "continuar", rot: t("qs_retomar_sim"), classe: "btn-verde" },
           { valor: "recomecar", rot: t("qs_retomar_nao"), classe: "btn-perigo" },
@@ -3723,6 +3731,100 @@ function qsUiTopicosDoEdital(id) {
  * você foi, e o caminho para REFAZER. A terceira é a que separa um
  * histórico de um placar — sem ela, a lista é só um museu de números.
  * ================================================================== */
+/* (19.279.0) O HISTÓRICO NUMA JANELA. Ficava num <details> entre o botão "Responder" e a lista: consulta no meio do
+ * caminho entre a ação e o resultado, e aberto empurrava a lista para baixo. Agora a janela dlgQsHist, aberta pelo
+ * "ver blocos (N)" ao lado do resumo; dentro, por data (hoje, ontem, últimos 7 dias, antes), 20 por vez. O bloco
+ * pela metade sobe para uma faixa acima da lista (qsUiRetomarPintar) — é a informação mais útil e ficava escondida. */
+const QS_HIST_PASSO = 20;
+let qsUiHistVer = QS_HIST_PASSO;
+function qsUiDiaLocal(d) {
+  const x = d instanceof Date ? d : new Date(d);
+  if (isNaN(x)) return "";
+  return x.getFullYear() + "-" + String(x.getMonth() + 1).padStart(2, "0") + "-" + String(x.getDate()).padStart(2, "0");
+}
+function qsUiHistGrupo(h, agora) {
+  const a = agora ? new Date(agora) : new Date();
+  const dia = qsUiDiaLocal(h.q);
+  if (dia === qsUiDiaLocal(a)) return "hoje";
+  const ontem = new Date(a); ontem.setDate(ontem.getDate() - 1);
+  if (dia === qsUiDiaLocal(ontem)) return "ontem";
+  const sem = new Date(a); sem.setDate(sem.getDate() - 7);
+  return dia >= qsUiDiaLocal(sem) ? "semana" : "antes";
+}
+/* o bloco interrompido mais recente que ainda dá para continuar (últimos 7 dias, com questão viva) */
+function qsUiBlocoInterrompido() {
+  let l = [];
+  try { qhCarregar(); l = qhTodos() || []; } catch (e) { return null; }
+  const corte = Date.now() - 7 * 86400000;
+  const vivas = new Set((qsTodas() || []).map((q) => q.id));
+  return l.filter((h) => !h.fim && !h.registrada && !h.descartada && !h.semFaixa
+      && (h.feitas || 0) > 0 && h.feitas < h.total && new Date(h.q).getTime() >= corte
+      && (h.ids || []).some((id) => vivas.has(id)))
+    .sort((a, b) => String(b.q).localeCompare(String(a.q)))[0] || null;
+}
+function qsUiHistContinuar(id) {
+  const h = (qhTodos() || []).filter((x) => x.id === id)[0];
+  if (!h) return false;
+  const porId = new Map((qsTodas() || []).map((q) => [q.id, q]));
+  const lista = (h.ids || []).map((x) => porId.get(x)).filter(Boolean);
+  if (!lista.length) { uiAlert(t("qs_hist_sem_questoes")); return false; }
+  try { reg("QUESTOES", "bloco: continuar", (h.rotulo || "") + " · " + h.feitas + "/" + h.total); } catch (e) {}
+  qsUiHistFechar();
+  qsUiContinuarJa = true;
+  qsUiResponderAbrir(lista, h.origem || "aba", h.escopo || ("de:" + (h.origem || "aba")));
+  return true;
+}
+function qsUiRetomarPintar() {
+  const box = $("qsRetomar");
+  if (!box) return null;
+  const h = qsUiBlocoInterrompido();
+  box.innerHTML = "";
+  box.hidden = !h;
+  if (!h) return null;
+  const txt = document.createElement("span");
+  txt.className = "qs-retomar-txt";
+  const b = document.createElement("b");
+  b.textContent = t("qs_retomar_parou");
+  const det = document.createElement("span");
+  txt.append(b, " ", det);
+  det.textContent = t("qs_retomar_txt", { r: h.rotulo || t("qs_todas_disc"), f: h.feitas, tot: h.total,
+    d: qsUiDiaLocal(h.q) === qsUiDiaLocal(new Date()) ? t("qs_hist_hoje") : qsUiDiaLocal(h.q) });
+  const bc = document.createElement("button");
+  bc.type = "button";
+  bc.className = "btn btn-verde btn-p";
+  bc.id = "btnQsRetomar";
+  bc.textContent = t("qs_retomar_btn");
+  bc.title = t("qs_retomar_tip");
+  bc.onclick = () => qsUiHistContinuar(h.id);
+  const bx = document.createElement("button");
+  bx.type = "button";
+  bx.className = "btn-min";
+  bx.textContent = "✕";
+  bx.title = t("qs_retomar_ocultar");
+  bx.setAttribute("aria-label", bx.title);
+  bx.onclick = () => {
+    try { qhMarcar(h.id, "semFaixa"); reg("QUESTOES", "bloco: aviso de continuar escondido", h.rotulo || ""); } catch (e) {}
+    qsUiRetomarPintar();
+  };
+  box.append(txt, bc, bx);
+  return h;
+}
+function qsUiHistAbrir() {
+  qsUiHistVer = QS_HIST_PASSO;
+  qsUiHistRender();
+  try { reg("QUESTOES", "histórico de blocos aberto", String((qhTodos() || []).length)); } catch (e) {}
+  if ($("dlgQsHist")) abrirModal($("dlgQsHist"));
+  return true;
+}
+function qsUiHistFechar() {
+  const d = $("dlgQsHist");
+  if (d && d.open) d.close();
+}
+function qsUiHistMais() {
+  qsUiHistVer += QS_HIST_PASSO;
+  qsUiHistRender();
+  return qsUiHistVer;
+}
 function qsUiHistRender() {
   const box = $("qsHistLista");
   if (!box) return;
@@ -3737,6 +3839,10 @@ function qsUiHistRender() {
           pct: r.pct === null ? "—" : r.pct + "%" })
       : t("qs_hist_resumo_zero");
   }
+  /* (19.279.0) o "ver blocos (N)" ao lado do resumo e a faixa do bloco pela metade */
+  const bl = $("btnQsHistAbrir");
+  if (bl) { bl.hidden = !todos.length; bl.textContent = t("qs_hist_link", { n: todos.length }); }
+  try { qsUiRetomarPintar(); } catch (e) {}
 
   box.innerHTML = "";
   if (!todos.length) {
@@ -3748,7 +3854,20 @@ function qsUiHistRender() {
     return;
   }
 
-  todos.slice(0, 40).forEach((h) => {
+  const agora = new Date();
+  let grupoAtual = "";
+  /* do mais recente para o mais antigo: os títulos de período não se repetem */
+  const ordenados = todos.slice().sort((a, b) => String(b.q || "").localeCompare(String(a.q || "")));
+  ordenados.slice(0, qsUiHistVer).forEach((h) => {
+    /* (19.279.0) o título do período quando ele muda: Hoje, Ontem, Nos últimos 7 dias, Antes */
+    const g = qsUiHistGrupo(h, agora);
+    if (g !== grupoAtual) {
+      grupoAtual = g;
+      const gt = document.createElement("div");
+      gt.className = "qs-hist-grupo";
+      gt.textContent = t("qs_hist_g_" + g);
+      box.append(gt);
+    }
     const li = document.createElement("div");
     /* INTERROMPIDO NÃO É ERRO — é informação, e a mais útil: diz onde o
      * estudo emperra. Por isso tem estado próprio, em cor de atenção.
@@ -3759,7 +3878,7 @@ function qsUiHistRender() {
     const interrompido = aberto && h.feitas > 0;
     li.className = "qs-hist-item" + (interrompido ? " qs-hist-aberto" : "");
 
-    /* LINHA 1: de que foi, e as duas ações — sempre juntas, porque o
+    /* LINHA 1: de que foi, e as ações — sempre juntas, porque o
      * rótulo cede (trunca, no CSS) o espaço que os botões precisam. */
     const cab = document.createElement("div");
     cab.className = "qs-hist-cab";
@@ -3774,12 +3893,22 @@ function qsUiHistRender() {
 
     const acoes = document.createElement("span");
     acoes.className = "qs-hist-acoes";
+    /* (19.279.0) o interrompido ganha "continuar": as mesmas questões, de onde parou */
+    if (interrompido && !h.registrada && !h.descartada) {
+      const bCo = document.createElement("button");
+      bCo.type = "button";
+      bCo.className = "btn-min btn-verde";
+      bCo.textContent = t("qs_retomar_btn");
+      bCo.title = t("qs_retomar_tip");
+      bCo.onclick = () => qsUiHistContinuar(h.id);
+      acoes.append(bCo);
+    }
     const bRe = document.createElement("button");
     bRe.type = "button";
     bRe.className = "btn-min";
     bRe.textContent = t("qs_hist_refazer");
     bRe.title = t("qs_hist_refazer_ajuda");
-    bRe.onclick = () => qsUiHistRefazer(h.id);
+    bRe.onclick = () => { qsUiHistFechar(); qsUiHistRefazer(h.id); };
     const bDel = document.createElement("button");
     bDel.type = "button";
     bDel.className = "btn-min btn-min-perigo";
@@ -3808,8 +3937,36 @@ function qsUiHistRender() {
     }
 
     li.append(cab, meta);
+    /* (19.279.0) a barrinha do acerto (verde = certas, o resto = erradas) */
+    if (h.feitas && h.pct !== null) {
+      const br = document.createElement("div");
+      br.className = "qs-hist-barra";
+      br.setAttribute("role", "img");
+      br.setAttribute("aria-label", t("qs_hist_barra", { pct: h.pct }));
+      const fill = document.createElement("span");
+      fill.style.width = Math.max(0, Math.min(100, h.pct)) + "%";
+      br.append(fill);
+      li.append(br);
+    }
     box.append(li);
   });
+  /* (19.279.0) 20 por vez */
+  if (todos.length > qsUiHistVer) {
+    const falta = todos.length - qsUiHistVer;
+    const m = document.createElement("div");
+    m.className = "qs-hist-mais";
+    const nt = document.createElement("span");
+    nt.className = "nota";
+    nt.textContent = t("qs_lista_mostrando", { n: qsUiHistVer, tot: todos.length });
+    const bm = document.createElement("button");
+    bm.type = "button";
+    bm.id = "btnQsHistMais";
+    bm.className = "btn btn-cinza";
+    bm.textContent = t("qs_lista_mais", { n: Math.min(QS_HIST_PASSO, falta), f: falta });
+    bm.onclick = () => qsUiHistMais();
+    m.append(nt, bm);
+    box.append(m);
+  }
 }
 
 /* REFAZER = reconstruir o mesmo recorte, não repetir as mesmas questões
@@ -6128,6 +6285,10 @@ function qsUiIniciar() {
   }
   if ($("qsBlocoTam")) $("qsBlocoTam").onchange = () => qsUiBlocoTamGravar($("qsBlocoTam").value);
   if ($("btnQsFiltrosMob")) $("btnQsFiltrosMob").onclick = () => qsUiFiltrosMobAlternar();
+  /* (19.279.0) a janela dos blocos */
+  if ($("btnQsHistAbrir")) $("btnQsHistAbrir").onclick = () => qsUiHistAbrir();
+  if ($("btnQsHistX")) $("btnQsHistX").onclick = () => qsUiHistFechar();
+  if ($("btnQsHistFechar")) $("btnQsHistFechar").onclick = () => qsUiHistFechar();
   if ($("btnQsHistLimpar")) {
     $("btnQsHistLimpar").onclick = async () => {
       const n = qhTodos().length;
