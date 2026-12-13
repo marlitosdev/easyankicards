@@ -3917,8 +3917,26 @@ function qsUiPintarCaderno() {
         const gr = document.createElement("div"); gr.className = "qs-bizu-grupo";
         const h = document.createElement("div"); h.className = "qs-bizu-tit"; h.textContent = g.disciplina + (g.topico ? " — " + g.topico : "");
         gr.append(h);
+        /* (19.274.0) uma linha por questão — a frase que importa da dica; a dica inteira (formatada, como na questão)
+         * e o enunciado abrem ao tocar. Antes a dica inteira ia crua: "**", "###", "$$" e sem quebra de linha. */
         g.itens.forEach((x) => {
-          const li = document.createElement("div"); li.className = "qs-bizu-item"; li.textContent = "• " + x.dica; li.title = x.enunciado;
+          const resumo = x.resumo || x.dica;
+          const inteira = resumo !== x.dica;
+          const li = document.createElement(inteira ? "details" : "div");
+          li.className = "qs-bizu-item" + (inteira ? " qs-bizu-abre" : "");
+          li.setAttribute("data-id", x.id);
+          const lin = document.createElement(inteira ? "summary" : "div");
+          lin.className = "qs-bizu-linha";
+          lin.textContent = "• " + resumo;
+          lin.title = x.enunciado;
+          li.append(lin);
+          if (inteira) {
+            const corpo = document.createElement("div");
+            corpo.className = "qs-bizu-corpo";
+            if (x.enunciado) { const en = document.createElement("div"); en.className = "nota qs-bizu-enun"; en.textContent = t("qs_bizu_enun", { e: x.enunciado + (x.enunciado.length >= 140 ? "…" : "") }); corpo.append(en); }
+            corpo.append(qsUiCaixaDica(x.dica));
+            li.append(corpo);
+          }
           gr.append(li);
         });
         box.append(gr);

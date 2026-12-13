@@ -1122,7 +1122,18 @@ dialog.li-dlg{width:min(720px,96vw);max-width:min(720px,96vw)}
 .qs-bizu{flex:1 1 100%;border:1px solid var(--borda);border-radius:var(--r-m);padding:var(--esp-2) var(--esp-3)}
 .qs-bizu-cab{display:flex;flex-wrap:wrap;gap:var(--esp-2);align-items:center;justify-content:space-between;margin-bottom:var(--esp-2)}
 .qs-bizu-tit{font-weight:var(--peso-m);margin-top:var(--esp-2)}
-.qs-bizu-item{padding-left:var(--esp-2);font-size:var(--fs-3)}
+.qs-bizu-item{padding-left:var(--esp-2);font-size:var(--fs-3);overflow-wrap:anywhere}
+/* (19.274.0) uma linha por questão; a dica inteira abre embaixo */
+.qs-bizu-linha{padding:var(--esp-1) 0;line-height:1.45}
+.qs-bizu-abre>summary{cursor:pointer;list-style:none;border-radius:var(--r-p)}
+.qs-bizu-abre>summary::-webkit-details-marker{display:none}
+.qs-bizu-abre>summary:hover{background:color-mix(in srgb,var(--acao) 8%,transparent)}
+.qs-bizu-abre>summary::after{content:" ▸";color:var(--sutil)}
+.qs-bizu-abre[open]>summary{font-weight:var(--peso-m)}
+.qs-bizu-abre[open]>summary::after{content:" ▾"}
+.qs-bizu-corpo{margin:var(--esp-1) 0 var(--esp-3) var(--esp-2)}
+.qs-bizu-enun{margin-bottom:var(--esp-2)}
+.qs-bizu-corpo .qs-minha-dica{line-height:1.6}
 .qs-cad-saiu{color:var(--ok);font-size:var(--fs-2)}
 .qs-cad-entrou{color:var(--atencao);font-size:var(--fs-2)}
 #matLeitura.mat-so-grifos{color:var(--sutil)}
@@ -9633,7 +9644,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.273.1</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.274.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>

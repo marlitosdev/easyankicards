@@ -1341,13 +1341,66 @@ function qsBizu(lista) {
     if (!dica) return;
     const k = (q.disciplina || "") + "›" + (q.topico || "");
     if (!grupos.has(k)) grupos.set(k, { disciplina: q.disciplina || "", topico: q.topico || "", itens: [] });
-    grupos.get(k).itens.push({ id: q.id, dica, enunciado: String(q.enunciado || "").replace(/\s+/g, " ").slice(0, 140) });
+    grupos.get(k).itens.push({ id: q.id, dica, resumo: qsBizuResumo(dica), enunciado: String(q.enunciado || "").replace(/\s+/g, " ").slice(0, 140) });
   });
   return Array.from(grupos.values()).sort((a, b) => a.disciplina.localeCompare(b.disciplina) || a.topico.localeCompare(b.topico));
 }
 function qsBizuTexto(grupos) {
   const NL = String.fromCharCode(10);
-  return (grupos || []).map((g) => [g.disciplina + (g.topico ? " — " + g.topico : "")].concat(g.itens.map((x) => "• " + x.dica)).join(NL)).join(NL + NL);
+  return (grupos || []).map((g) => [g.disciplina + (g.topico ? " — " + g.topico : "")].concat(g.itens.map((x) => "• " + (x.resumo || x.dica))).join(NL)).join(NL + NL);
+}
+/* (19.274.0) A LINHA DO BIZU. Muita "dica" é o comentário inteiro que a IA devolveu (títulos, negrito, listas, fórmulas,
+ * a oferta de simulado no fim) — no bizu isso virava um paredão de texto cru. O bizu é para ler na véspera: uma linha
+ * por questão. Ordem: a linha marcada como "Dica:" / "Bizu:" / "Macete:"; depois "Ponto de prova" / "Pegadinha";
+ * sem marca, a primeira frase que diz alguma coisa (pula "A alternativa B está correta.", "Gabarito: Errado",
+ * "Análise da Questão"). A dica curta, escrita por você, sai inteira. */
+const QS_BIZU_MAX = 240;
+function qsBizuLinhaLimpa(l) {
+  return String(l || "").replace(/\{\{c\d+::([\s\S]*?)\}\}/g, (m, x) => x.split("::")[0])
+    .replace(/<[^>]+>/g, " ").replace(/\*\*|__|==[!?§*~@]?|`/g, "").replace(/\$\$?|\\[\[\]()]/g, "")
+    .replace(/\[(?:[\w-]+\.)+[a-z]{2,}\]/gi, "").replace(/^\s*#+\s*/, "").replace(/^\s*>\s*/, "")
+    .replace(/^\s*(?:[•*\-–]|\d+[.)])\s+/, "").replace(/^[\u{1F300}-\u{1FAFF}\u2600-\u27BF]\uFE0F?\s*/u, "")
+    .replace(/\s+/g, " ").trim();
+}
+function qsBizuCorta(s) {
+  s = String(s || "").trim();
+  if (s.length <= QS_BIZU_MAX) return s;
+  const c = s.slice(0, QS_BIZU_MAX);
+  const fim = c.lastIndexOf(" ");
+  return (fim > QS_BIZU_MAX * 0.6 ? c.slice(0, fim) : c).replace(/[\s,;:.—-]+$/, "") + "…";
+}
+function qsBizuResumo(dica) {
+  const NL = String.fromCharCode(10);
+  const linhas = String(dica || "").replace(/\r/g, "").split(NL).map(qsBizuLinhaLimpa).filter((l) => l && !/^[-—_=*]{3,}$/.test(l));
+  if (!linhas.length) return "";
+  if (linhas.length === 1 && linhas[0].length <= QS_BIZU_MAX) return linhas[0];
+  /* uma marca na própria linha ("Dica: …") ou sozinha, com o texto na linha de baixo */
+  const marca = (re) => {
+    for (let i = 0; i < linhas.length; i++) {
+      const m = linhas[i].match(re);
+      if (!m) continue;
+      const resto = String(m[1] || "").trim();
+      if (resto.length >= 15) return resto;
+      if (!resto && linhas[i + 1] && linhas[i + 1].length >= 15) return linhas[i + 1];
+    }
+    return "";
+  };
+  const achou = marca(/^(?:dica|bizu|macete)\b[^:]{0,20}:\s*(.*)$/i)
+    || marca(/^(?:dica|bizu|macete)\s*$/i)
+    || marca(/^(?:ponto de prova|ponto[- ]chave|alerta de prova|pegadinha[^:]{0,40}|resumo para memoriza\w*)\s*:?\s*(.*)$/i);
+  if (achou) return qsBizuCorta(achou);
+  /* sem marca: a primeira frase com conteúdo */
+  const vazia = /^(?:o\s+)?gabarito\b|^(?:a|esta)\s+(?:alternativa|assertiva|quest[ãa]o)\b.{0,40}\best[áa]\s+(?:\w+\s+)?(?:correta|incorreta|certa|errada|certo|errado)\b|^o\s+item\s+est[áa]|^an[áa]lise\b|^coment[áa]rio\b|^identificad[oa]\b|^fundamenta[çc][ãa]o\b|^por que\b|^aqui est[áa]|^veja\b|^resposta\b|^(?:certo|errado|correta|incorreta)\b/i;
+  for (const l of linhas) {
+    /* título solto ("O Princípio da Não Afetação", "Análise das Alternativas"): curto e sem ponto final */
+    if (l.length < 90 && !/[.!?:;…]["”»)]?$/.test(l)) continue;
+    const frases = l.split(/(?<=[.!?])\s+(?=[A-ZÀ-Ú"“(])/);
+    for (const f of frases) {
+      if (f.length < 40 || vazia.test(f) || /[?]$/.test(f)) continue;
+      return qsBizuCorta(f);
+    }
+  }
+  return qsBizuCorta(linhas[0]);
 }
 
 /* =====================================================================

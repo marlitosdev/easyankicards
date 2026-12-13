@@ -78,6 +78,35 @@ async function testes() {
     ok(!est("e1").dentro && !api.$("qsLista").querySelectorAll("button").some((b) => b.id === "btnQsCadTirar_e1"), "C11 tirar pela lista");
     api.qsUiBizuAlternar();
     ok(!api.$("qsBizu").hidden && /Imunidade/.test(api.$("qsBizu").textContent) && !/Prazo/.test(api.$("qsBizu").textContent), "C12 o bizu aberto, só do que está no caderno: " + api.$("qsBizu").textContent.slice(0, 160));
+    /* (19.274.0) a dica que é o comentário inteiro da IA: no bizu, uma linha; a inteira, formatada, abre ao tocar */
+    {
+      const LONGA = ["• A alternativa **B** está correta.", "", "### Análise da Questão", "",
+        "A questão cobra o **art. 207 do CTN**: a dispensa da prova de quitação opera independentemente de disposição legal permissiva.[planalto.gov]", "",
+        "1. **Primeiro ponto:** texto longo de explicação que não precisa ir para o bizu porque é detalhe.", "",
+        "$$Valor = 160.000 \\times 0{,}40$$", "", "📊 Quer fazer um simulado rápido de 3 questões?"].join(NL);
+      const r1 = api.qsBizuResumo(LONGA);
+      ok(/^A questão cobra o art\. 207 do CTN: a dispensa/.test(r1) && !/\*\*|\[planalto|#|\$/.test(r1), "C12b sem marca: a primeira frase que diz algo, limpa: " + r1);
+      const r2 = api.qsBizuResumo("• O **gabarito está certo** (letra C). O fundamento decorre do art. 85." + NL + NL + "Na alternativa A, o erro é tal." + NL + NL + "**Dica:** Ímpares são devedoras; pares, credoras.");
+      ok(r2 === "Ímpares são devedoras; pares, credoras.", "C12c a linha marcada como Dica ganha: " + r2);
+      const r3 = api.qsBizuResumo("Ponto de prova" + NL + NL + "Guarde a expressão-chave: independentemente de lei.");
+      ok(r3 === "Guarde a expressão-chave: independentemente de lei.", "C12d a marca sozinha numa linha leva a de baixo: " + r3);
+      ok(api.qsBizuResumo("Imunidade não é isenção.") === "Imunidade não é isenção.", "C12e a dica curta sai inteira");
+      const r4 = api.qsBizuResumo("Análise" + NL + "x ".repeat(400));
+      ok(r4.length <= 241 && /…$/.test(r4), "C12f a linha nunca passa do limite: " + r4.length);
+      api.qsGravarDica("u1", LONGA);
+      api.qsUiPintarCaderno();
+      const box = api.$("qsBizu");
+      const it = box.querySelectorAll(".qs-bizu-item")[0];
+      const lin = it && it.querySelectorAll(".qs-bizu-linha")[0];
+      ok(it && it.tagName === "DETAILS" && lin && lin.tagName === "SUMMARY" && lin.textContent === "• " + r1, "C12g a linha do bizu é o resumo, e abre: " + (lin && lin.textContent));
+      const corpo = it && it.querySelectorAll(".qs-bizu-corpo")[0];
+      const dc = corpo && corpo.querySelectorAll(".qs-minha-dica")[0];
+      ok(dc && !/\*\*/.test(dc.innerHTML) && /<strong>|<b>/.test(dc.innerHTML), "C12h dentro, a dica inteira formatada (negrito vira negrito): " + (dc && dc.innerHTML.slice(0, 120)));
+      ok(corpo && /Questão: Errou e acertou uma vez/.test(corpo.textContent), "C12i e o enunciado junto: " + (corpo && corpo.textContent.slice(0, 80)));
+      ok(!/\*\*/.test(api.qsBizuTexto(api.qsBizu(api.qsFiltrar({ caderno: true })))) && api.qsBizuTexto(api.qsBizu(api.qsFiltrar({ caderno: true }))).indexOf(r1) >= 0, "C12j o copiar leva as linhas, não o paredão");
+      ["qs_bizu_enun"].forEach((k) => ["pt", "en"].forEach((lg) => { api.setLanguage(lg); ok(api.t(k) !== k, "C12k falta " + k + " em " + lg); }));
+      api.setLanguage("pt");
+    }
     api.qsUiCadernoAbrir();
     ok(!api.qsUiFiltroAtual().caderno, "C13 o mesmo atalho desliga");
     /* o gabarito */
