@@ -10617,7 +10617,15 @@ const UI = {
   "mat_marcas_limpas": "marcas removidas",
   "mat_salvar_estado": "Salvar estado",
   "mat_estado_salvo": "salvo às {d}",
-  "mat_ver_cards": "{n}: material e {c} cartões guardados"
+  "mat_ver_cards": "{n}: material e {c} cartões guardados",
+  "eac_confirmar": "Um agente quer usar o comando \"{c}\".\n\n{r}\n\nAntes de aplicar, o app guarda uma cópia de como está agora. Aplicar?",
+  "eac_nao_confirmado": "a pessoa não confirmou",
+  "eac_motivo_copia": "antes do comando {c}",
+  "eac_sem_copia": "não deu para guardar a cópia de antes, então nada foi mudado ({e})",
+  "eac_sem_cartoes": "o texto não formou nenhum cartão (use Frente :: Verso, um por linha)",
+  "eac_sem_questoes": "o texto não formou nenhuma questão no formato do app",
+  "eac_qs_carregando": "o banco de questões ainda está carregando (ou falhou ao carregar); tente de novo em instantes",
+  "eac_qs_todas_repetidas": "as {n} questões já estão no banco, neste tópico; nada a gravar"
  },
  "en": {
   "qs_hist_titulo": "Blocks you have done",
@@ -20416,7 +20424,15 @@ const UI = {
   "mat_marcas_limpas": "marks removed",
   "mat_salvar_estado": "Save state",
   "mat_estado_salvo": "saved at {d}",
-  "mat_ver_cards": "{n}: material and {c} saved cards"
+  "mat_ver_cards": "{n}: material and {c} saved cards",
+  "eac_confirmar": "An agent wants to use the command \"{c}\".\n\n{r}\n\nBefore applying, the app keeps a copy of how things are now. Apply?",
+  "eac_nao_confirmado": "the person did not confirm",
+  "eac_motivo_copia": "before the command {c}",
+  "eac_sem_copia": "could not keep the before copy, so nothing was changed ({e})",
+  "eac_sem_cartoes": "the text did not make any card (use Front :: Back, one per line)",
+  "eac_sem_questoes": "the text did not make any question in the app's format",
+  "eac_qs_carregando": "the question bank is still loading (or failed to load); try again in a moment",
+  "eac_qs_todas_repetidas": "all {n} questions are already in the bank, in this topic; nothing to save"
  }
 };
 const PARSER_MSG = {

@@ -29,7 +29,7 @@
  *     automática de que todo $("id") existe no index.html.
  */
 
-const VERSAO = "19.279.0";
+const VERSAO = "19.280.0";
 const $ = (id) => document.getElementById(id);
 let ultimoResult = null;
 let previewTimer = null;
@@ -3630,40 +3630,37 @@ $("btnPromptCopiar").onclick = async () => {
 
 /* ------------------- colar mais texto / desfazer -------------------- */
 
+/* (19.280.0) ACRESCENTAR TEXTO AO FIM DA BANCADA — o verbo que antes só existia dentro do clique em "Colar mais".
+ * Sai daqui para que a tela E o comando cartoes.anexar (comandos.js) façam exatamente a mesma coisa: junta com uma linha
+ * em branco, guarda o que havia para o "Desfazer colagem", registra, redesenha a prévia e salva. Devolve
+ * { linha, inicio, fim }: a linha onde o texto novo começa e o trecho dele no editor (para quem quiser selecionar). */
+function bancadaAnexar(novo) {
+  const ed = $("editor");
+  const limpo = String(novo || "").replace(/^\s+/, "");
+  colagemAnterior = { texto: ed.value };
+  const tinha = ed.value.replace(/\s+$/, "");
+  const juntado = tinha ? tinha + "\n\n" + limpo : limpo;
+  ed.value = juntado;
+  const linha = tinha ? tinha.split("\n").length + 2 : 1;
+  $("btnDesfazerColagem").disabled = false;
+  reg("COLAR-EDITOR", "texto colado no editor", colagemAnterior.texto.length + " -> " + ed.value.length + " caracteres");
+  preview();
+  autoSalvar();
+  return { linha, inicio: juntado.length - limpo.length, fim: juntado.length };
+}
+
 async function colarMaisTexto() {
   let novo = "";
   try { novo = await navigator.clipboard.readText(); }
   catch (e) { uiAlert(t("paste_denied")); return; }
   if (!novo || !novo.trim()) { uiAlert(t("paste_empty")); return; }
-
-  const ed = $("editor");
-  colagemAnterior = { texto: ed.value };   // guarda para o "desfazer"
-  const tinha = ed.value.replace(/\s+$/, "");
-  // insere ao final (ou no início se estava vazio), com linha em branco
-  // de separação para não colar no meio de um cartão existente
-  const juntado = tinha ? tinha + "\n\n" + novo.replace(/^\s+/, "") : novo.replace(/^\s+/, "");
-  ed.value = juntado;
-
-  // 1ª linha do trecho novo (para rolar até lá e brilhar)
-  linhaNovaColada = tinha ? tinha.split("\n").length + 2 : 1;
-  $("btnDesfazerColagem").disabled = false;
-  reg("COLAR-EDITOR", "texto colado no editor",
-      (colagemAnterior ? colagemAnterior.texto.length : 0) + " -> "
-      + $("editor").value.length + " caracteres");
-  preview();
+  const r = bancadaAnexar(novo);
+  linhaNovaColada = r.linha;
   irParaLinha(linhaNovaColada);
-  ed.setSelectionRange(  // posiciona o cursor no início do novo texto
-    juntado.length - novo.replace(/^\s+/, "").length,
-    juntado.length - novo.replace(/^\s+/, "").length);
+  $("editor").setSelectionRange(r.inicio, r.inicio);
   toast("toast_pasted");
-  // remove o brilho depois da animação, mas mantém o realce durante ela
   setTimeout(() => { linhaNovaColada = null; }, 2400);
-  /* A COLAGEM QUE O AVISO "COLE AQUI" ESTAVA PEDINDO ACABOU DE ACONTECER —
-   * o convite (e o pulso do botão) somem, porque já foram atendidos. */
-  if (typeof genPendente !== "undefined" && genPendente) {
-    genPendente = false;
-    if (typeof pintarAvisoGeracaoPendente === "function") pintarAvisoGeracaoPendente();
-  }
+  if (typeof genPendente !== "undefined" && genPendente) { genPendente = false; if (typeof pintarAvisoGeracaoPendente === "function") pintarAvisoGeracaoPendente(); }
 }
 
 /* UM "DESFAZER" PARA TODA AÇÃO QUE TROCA O TEXTO DE UMA VEZ  (19.141.0)

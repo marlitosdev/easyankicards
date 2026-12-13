@@ -6,6 +6,8 @@ Transforma texto no formato `Frente :: Verso` em baralhos prontos para o Anki, e
 
 > EasyAnkiCards turns plain text into ready-to-import Anki decks (.apkg/.txt). PWA — runs in the browser, installable on Android/iPhone, works offline. UI in Portuguese and English. Try it: https://marlitosdev.github.io/easyankicards/
 
+> **Para agentes de IA**: o app tem comandos próprios (`window.eac`, em `docs/comandos.js`) e um guia em [AGENTS.md](AGENTS.md).
+
 ## Formato do texto
 
 Um cartão por linha; linha em branco separa cartões; `#` comenta.
