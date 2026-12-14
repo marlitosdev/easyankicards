@@ -242,6 +242,75 @@ async function testes() {
        + JSON.stringify(r));
   }
 
+  /* ================================================================
+   * E8 / E9 (19.281.0): A MARCA VELHA DEPOIS DE UM RESTAURO
+   *
+   * O CASO REAL (14/12/2026): restaurado o backup do celular no PC, o
+   * edital aberto e o texto da bancada vieram do arquivo (Receita), mas
+   * a marca "de quem é a bancada" é deste aparelho e não vai no backup —
+   * continuou apontando para o edital aberto antes. Toda gravação da
+   * Receita foi recusada como "de outro edital", com o mesmo nome dos
+   * dois lados.
+   * ============================================================== */
+  {
+    const { api } = rodar();
+    const { tce, iss } = montar(api);
+    api.hubAbrirEdital(iss.id);
+    /* O estado depois do restauro: aberto = TCE, bancada = o texto do
+     * TCE, marca = o ISS (o que estava aberto antes, neste aparelho). */
+    api.edAbrir(tce.id);
+    api.$("editalTexto").value = api.editaisLista().filter((x) => x.id === tce.id)[0].texto;
+    api.edMarcarDonoDoTexto(iss.id);
+
+    const r = api.edPodeGravarNo(api.editaisLista().filter((x) => x.id === tce.id)[0], api.$("editalTexto").value);
+    ok(r.ok === true,
+       "E8 o texto IGUAL ao do edital aberto foi recusado por causa da marca velha: " + JSON.stringify(r));
+    ok(api.edDonoDoTexto() === String(tce.id),
+       "E8a a marca velha não passou a ser do edital aberto: " + api.edDonoDoTexto());
+    /* e a edição seguinte grava normalmente */
+    api.$("editalTexto").value = TCE + "\n+ Precatórios :: 3 :: pq";
+    api.edSalvar();
+    ok(/Precatórios/.test(api.editaisLista().filter((x) => x.id === tce.id)[0].texto || ""),
+       "E8b depois da marca corrigida, editar o plano continuou sem gravar");
+    ok(/marca da bancada corrigida/.test(api.registroTexto ? api.registroTexto() : ""),
+       "E8c a correção da marca não ficou no registro");
+
+    /* TEXTO DIFERENTE continua recusado: a cura não abre a trava. */
+    api.edMarcarDonoDoTexto(iss.id);
+    const r2 = api.edPodeGravarNo(api.editaisLista().filter((x) => x.id === tce.id)[0],
+      "@ Outra coisa :: 5\n+ Sem cabecalho :: 5 :: pq");
+    ok(r2.ok === false && r2.motivo === "outro-dono",
+       "E8d um texto diferente passou pela trava com a marca de outro: " + JSON.stringify(r2));
+  }
+
+  /* ---- E9: restaurar acerta a marca pelo que veio no arquivo ---- */
+  {
+    const { api } = rodar();
+    const { tce, iss } = montar(api);
+    api.hubAbrirEdital(tce.id);
+    const bk = api.montarBackup();       /* o arquivo: aberto = TCE */
+    api.hubAbrirEdital(iss.id);           /* neste aparelho, depois: ISS */
+    ok(api.edDonoDoTexto() === String(iss.id), "E9-pre a marca não ficou no ISS antes do restauro");
+
+    api.restaurarBackup(bk);
+    ok(api.edDonoDoTexto() === String(tce.id),
+       "E9 depois do restauro, a marca continuou no edital que estava aberto antes: " + api.edDonoDoTexto());
+    ok(/marca da bancada: do edital aberto/.test(api.registroTexto ? api.registroTexto() : ""),
+       "E9a o restauro não registrou de quem ficou a bancada");
+
+    /* um arquivo em que a bancada NÃO é do edital aberto: a trava segue fechada */
+    const bk2 = JSON.parse(JSON.stringify(bk));
+    bk2.dados.edital.eac_edital_texto = "@ Rascunho solto :: 5\n+ Sem dono :: 5 :: pq";
+    api.restaurarBackup(bk2);
+    ok(api.edDonoDoTexto() === "restauro-sem-par",
+       "E9b com a bancada que não é do edital aberto, a marca não ficou travando: " + api.edDonoDoTexto());
+
+    /* backup sem as chaves do edital não mexe na marca */
+    api.edMarcarDonoDoTexto(iss.id);
+    ok(api.bkAcertarDonoDaBancada(["eac_tema"]) === "" && api.edDonoDoTexto() === String(iss.id),
+       "E9c um restauro sem o edital mexeu na marca da bancada");
+  }
+
   return Object.assign(falhas, { quantas: n });
 }
 

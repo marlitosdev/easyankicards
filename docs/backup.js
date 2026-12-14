@@ -491,9 +491,38 @@ function restaurarBackup(bk, opc) {
       throw bkErro("conferir", k, ok);
     }
   }
+  /* (19.281.0) a marca de quem é o texto da bancada acompanha o que veio do arquivo */
+  try { bkAcertarDonoDaBancada(aplicar.map(([k]) => k)); } catch (e) {}
   /* (19.227.0) um backup de antes guarda números de artigo como "8O-A": passam ao número de hoje ("8-A") */
   try { if (typeof leisMigrarNumOrdinal === "function") leisMigrarNumOrdinal(); } catch (e) {}
   return aplicar.length;
+}
+
+/* (19.281.0) A MARCA DO DONO DA BANCADA DEPOIS DO RESTAURO.
+ * "eac_edital_texto_de" diz de qual edital é o texto da bancada; é deste aparelho e não vai no arquivo. O restauro traz o
+ * edital aberto e o texto da bancada do arquivo — e a marca ficava apontando para o edital que estava aberto ANTES, aqui.
+ * A trava do editais.js (edPodeGravarNo) passava a recusar toda gravação do edital aberto como "de outro edital" (visto
+ * em 14/12/2026, com o mesmo nome dos dois lados). Agora: se o texto que veio é o do edital aberto que veio (igual, ou o
+ * cabeçalho dá o nome dele), a marca passa a ser dele. Se não combinam, a marca vira "restauro-sem-par": a trava segue
+ * recusando (gravar um texto que não é do edital aberto é o estrago que ela existe para impedir) até a pessoa abrir um
+ * edital, que recarrega o texto dele e marca de novo. Devolve o que fez, para o registro e os testes. */
+function bkAcertarDonoDaBancada(chaves) {
+  const veio = Array.isArray(chaves) ? chaves : [];
+  if (veio.indexOf("eac_edital_atual") < 0 && veio.indexOf("eac_edital_texto") < 0) return "";
+  const CH = typeof ED_DONO_CHAVE !== "undefined" ? ED_DONO_CHAVE : "eac_edital_texto_de";
+  const id = bkLer("eac_edital_atual") || "";
+  const txt = bkLer("eac_edital_texto") || "";
+  let lista = [];
+  try { lista = JSON.parse(bkLer("eac_editais") || "[]"); } catch (e) { lista = []; }
+  const e = Array.isArray(lista) ? lista.filter((x) => x && String(x.id) === String(id))[0] : null;
+  let cab = "";
+  try { cab = typeof edConcursoDoTexto === "function" ? edConcursoDoTexto(txt) : ""; } catch (x) {}
+  const mesmo = (a, b) => (typeof edMesmoNome === "function" ? edMesmoNome(a, b) : String(a) === String(b));
+  const par = !!e && (txt === String(e.texto || "") || (!!cab && mesmo(cab, e.nome)));
+  const marca = par ? String(e.id) : "restauro-sem-par";
+  try { localStorage.setItem(CH, marca); } catch (x) {}
+  try { reg("BACKUP", par ? "marca da bancada: do edital aberto que veio no arquivo" : "marca da bancada: o texto que veio não é do edital aberto que veio (gravar fica travado até abrir um edital)", (e ? (e.nome || e.id) : "sem edital aberto")); } catch (x) {}
+  return marca;
 }
 
 /* =====================================================================

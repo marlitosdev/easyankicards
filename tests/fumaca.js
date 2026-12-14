@@ -1060,7 +1060,7 @@ function rodar(opc) {
     vkModoAtual: () => vkModo,
     /* triagem semântica: o cálculo, a chave e a tela */
     gruposBackup: BK_CHAVES,
-    edSalvar, edPodeGravarNo, edDonoDoTexto, edMarcarDonoDoTexto,
+    edSalvar, edPodeGravarNo, edDonoDoTexto, edMarcarDonoDoTexto, bkAcertarDonoDaBancada,
     edConcursoDoTexto, edMesmoNome,
     RT_NIVEIS, rtNivel, rtMascarar, rtTudo, rtTexto, rtLinha,
     rtContarPorNivel, rtDoRegistroGeral, rtDoMaterial, rtDaGeracao,

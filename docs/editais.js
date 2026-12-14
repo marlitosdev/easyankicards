@@ -406,7 +406,18 @@ function edPodeGravarNo(alvo, texto) {
    *    só existe depois que alguém abriu um edital de verdade. */
   const dono = edDonoDoTexto();
   if (dono && String(dono) !== String(alvo.id)) {
-    return { ok: false, motivo: "outro-dono" };
+    /* (19.281.0) A MARCA VELHA NÃO PODE TRAVAR O PRÓPRIO EDITAL. A marca é deste aparelho e não vai no backup: depois
+     * de restaurar, o edital aberto e o texto da bancada vêm do arquivo, e a marca continua apontando para o que estava
+     * aberto antes. Visto em 14/12/2026: toda gravação da Receita recusada como "de outro edital", com o mesmo nome
+     * dos dois lados. Se o texto da bancada é IGUAL ao guardado no edital aberto, o par existe — a marca é que está
+     * errada: passa a ser deste edital. Texto diferente continua recusado (E5b). */
+    const txt = String(texto || "");
+    if (txt.trim() && txt === String(alvo.texto || "")) {
+      edMarcarDonoDoTexto(alvo.id);
+      try { reg("EDITAL", "marca da bancada corrigida: o texto é o mesmo do edital aberto", "marca antiga: " + dono + " · aberto: " + (alvo.nome || alvo.id)); } catch (e) {}
+    } else {
+      return { ok: false, motivo: "outro-dono" };
+    }
   }
 
   /* 2. O CABEÇALHO NOMEIA UM EDITAL QUE JÁ EXISTE NA LISTA.
