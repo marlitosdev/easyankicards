@@ -320,6 +320,50 @@ async function testes() {
     api.bkaPrazoDefinir(() => null, () => {});
   }
 
+  /* (19.282.0) O RELATÓRIO TRAZ O QUE DEU ERRADO NOS ÚLTIMOS 7 DIAS.
+   * O caso real (14/12/2026): o relatório colado dizia "tudo certo" e o defeito — o edital com cada gravação
+   * recusada depois de um restauro — só aparecia no registro de eventos. */
+  {
+    const { api } = rodar();
+    const agora = Date.parse("2026-12-14T23:30:00Z");
+    const ev = (iso, tipo, msg, extra, n) => ({ d: iso.slice(0, 10), h: iso.slice(11, 19), tipo, msg, extra, v: "19.280.0", n });
+    const evs = [
+      ev("2026-12-07T20:00:00Z", "EDITAL", "gravacao recusada (outro-dono)", "velho"),          /* mais de 7 dias: fora */
+      ev("2026-12-09T10:00:00Z", "BACKUP", "restauro recusado", "eac_editais · ontem"),          /* 5 dias: entra */
+      ev("2026-12-14T23:22:06Z", "BACKUP", "restaurado", "61 chaves"),
+      ev("2026-12-14T23:22:14Z", "EDITAL", "gravacao recusada (outro-dono)", "bancada: Receita · aberto: Receita"),
+      ev("2026-12-14T23:22:17Z", "EDITAL", "gravacao recusada (outro-dono)", "bancada: Receita · aberto: Receita"),
+      ev("2026-12-14T23:22:19Z", "MODO", "modo edital"),                                     /* rotina: fora */
+      ev("2026-12-14T23:28:55Z", "BACKUP", "relatório do backup copiado", "30 tentativa(s)"),  /* o próprio relatório: fora */
+      ev("2026-12-14T23:29:00Z", "ERRO", "TypeError: x is undefined", "app.js:10", 3),
+    ];
+    const L = api.bkaAvisosRecentes(agora, evs);
+    const txt = L.join("\n");
+    ok(/últimos 7 dias \(4, o mais novo primeiro\)/.test(L[0]), "R1 o título não conta 4 avisos: " + L[0]);
+    ok(/restauro recusado · eac_editais · ontem/.test(L[L.length - 1]), "R1b o aviso de 5 dias atrás não entrou (ou não é o último): " + L[L.length - 1]);
+    ok(/\[ERRO\] TypeError: x is undefined ×3/.test(L[1]), "R2 o mais novo não vem primeiro, ou o ×n do registro se perdeu: " + L[1]);
+    ok(/\[EDITAL\] gravacao recusada \(outro-dono\) ×2 · bancada: Receita/.test(txt), "R3 a recusa repetida não virou uma linha ×2: " + txt);
+    ok(/\[BACKUP\] restaurado · 61 chaves/.test(txt), "R4 o restauro não aparece: " + txt);
+    ok(!/velho/.test(txt) && !/modo edital/.test(txt) && !/relatório do backup copiado/.test(txt),
+      "R5 entrou evento de mais de 7 dias, de rotina ou o próprio relatório: " + txt);
+    ok(/^avisos do app nos últimos 7 dias: nenhum$/.test(api.bkaAvisosRecentes(agora, evs.filter((e) => e.tipo === "MODO")).join("")), "R6 sem aviso, a linha não diz 'nenhum'");
+    /* e pelo caminho real: o reg de agora entra no relatório */
+    api.reg("EDITAL", "gravacao recusada (outro-dono)", "bancada: X · aberto: X");
+    const rel = api.bkaRelatorio();
+    ok(/avisos do app nos últimos 7 dias \(\d+/.test(rel) && /gravacao recusada \(outro-dono\)/.test(rel), "R7 o relatório não traz a recusa registrada agora");
+    ok(rel.indexOf("avisos do app") < rel.indexOf("tentativas ("), "R8 os avisos não vêm antes das tentativas");
+  }
+  /* (19.282.0) A RECUSA SOBREVIVE À ROTAÇÃO DO REGISTRO: 600 eventos de rotina depois, ela continua lá */
+  {
+    const { api } = rodar();
+    api.reg("EDITAL", "gravacao recusada (outro-dono)", "bancada: X · aberto: X");
+    api.reg("BACKUP", "restaurado", "61 chaves");
+    for (let i = 0; i < 700; i++) api.reg("MODO", "modo edital " + i);
+    const txt = api.registroTexto();
+    ok(/gravacao recusada \(outro-dono\)/.test(txt), "R9 a gravação recusada foi descartada pela rotação do registro");
+    ok(/\] restaurado/.test(txt) || /restaurado/.test(txt), "R9a o restauro foi descartado pela rotação do registro");
+    ok(!/modo edital 0\b/.test(txt), "R9b a rotação parou de descartar a rotina");
+  }
   falhas.quantas = n;
   return falhas;
 }

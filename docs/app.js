@@ -29,7 +29,7 @@
  *     automática de que todo $("id") existe no index.html.
  */
 
-const VERSAO = "19.281.0";
+const VERSAO = "19.282.0";
 const $ = (id) => document.getElementById(id);
 let ultimoResult = null;
 let previewTimer = null;
@@ -150,6 +150,10 @@ try {
 /* Eventos raros valem mais que rotina: seis "[INICIO]" seguidos nao podem
  * empurrar para fora um "[ERRO]" de tres dias atras. Estes ficam. */
 const REG_FIXOS = ["ERRO", "BLOQUEIO", "APAGAR", "RESTAURAR", "TEXTO", "INTEGRIDADE"];
+/* (19.282.0) TAMBÉM FICAM, de qualquer tipo: o que foi RECUSADO ou FALHOU, e os restauros. Em 14/12/2026 a pista de um
+ * defeito foi "[EDITAL] gravacao recusada" — e EDITAL é um tipo comum, que a rotação descarta junto com a rotina. */
+const REG_FIXO_MSG = /recusad|falhou|restaurad|restauro/i;
+function regEhFixo(r) { return !!r && (REG_FIXOS.includes(r.tipo) || REG_FIXO_MSG.test(String(r.msg || ""))); }
 
 /* Com o PWA e o navegador abertos ao mesmo tempo, os eventos das duas
  * execucoes se intercalam no mesmo registro. Quatro caracteres bastam
@@ -158,11 +162,11 @@ const SESSAO = Math.random().toString(36).slice(2, 6);
 
 function podarRegistro() {
   if (registro.length <= REG_MAX) return;
-  const fixos = registro.filter((r) => REG_FIXOS.includes(r.tipo));
-  const comuns = registro.filter((r) => !REG_FIXOS.includes(r.tipo));
+  const fixos = registro.filter(regEhFixo);
+  const comuns = registro.filter((r) => !regEhFixo(r));
   const sobra = Math.max(0, REG_MAX - fixos.length);
   const mantidos = new Set(comuns.slice(-sobra));
-  registro = registro.filter((r) => REG_FIXOS.includes(r.tipo) || mantidos.has(r));
+  registro = registro.filter((r) => regEhFixo(r) || mantidos.has(r));
   /* se ate' os fixos estourarem, ai' sim o mais antigo sai */
   if (registro.length > REG_MAX) registro = registro.slice(-REG_MAX);
 }

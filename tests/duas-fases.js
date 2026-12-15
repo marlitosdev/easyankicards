@@ -205,7 +205,12 @@ async function testes() {
   {
     const { api } = rodar();
     api.matIniciar(); api.edIniciar(); api.edCarregarLista();
-    api.edCriar("SEFAZ-AL", EDITAL);
+    /* (19.282.0) A AGENDA LÊ O DIA DE HOJE DE VERDADE. Com as datas fixas do EDITAL (1ª fase em 13/12/2026), a partir de
+     * 14/12/2026 "hoje" já estava na 2ª fase e o F5c falhava sem defeito nenhum no app. As duas provas passam a ficar a
+     * 30 e a 70 dias de hoje: o teste diz a mesma coisa em qualquer dia. */
+    const emDias = (n) => { const d = new Date(); d.setDate(d.getDate() + n);
+      return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+    api.edCriar("SEFAZ-AL", EDITAL.replace("2026-12-13", emDias(30)).replace("2027-01-24", emDias(70)));
     api.hubPintarAgenda();
 
     const txt = api.$("edAgendaTopo").textContent || "";

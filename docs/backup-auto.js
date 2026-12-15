@@ -291,10 +291,52 @@ function bkaRelatorio(opc) {
     } else if (o.onde === null) L.push("onde: não deu para ler a última cópia boa na pasta");
   }
   if (est.travado) L.push("travado: há backup mais novo de " + (est.travado.aparelho || "?"));
+  /* (19.282.0) os avisos do app nos últimos 7 dias, para o que for colado já trazer o que deu errado */
+  bkaAvisosRecentes().forEach((x) => L.push(x));
   const ts = bkaTentativas();
   L.push("tentativas (" + ts.length + ", a mais nova primeiro):");
   ts.forEach((x) => L.push("  " + bkaTentLinha(x)));
   return L.join("\n");
+}
+/* =====================================================================
+ * (19.282.0) O QUE DEU ERRADO NOS ÚLTIMOS 7 DIAS, DENTRO DO RELATÓRIO
+ *
+ * Em 14/12/2026, depois de restaurar um backup, o edital passou a ter cada gravação recusada. O aviso apareceu uma vez
+ * e sumiu; o relatório do backup colado na conversa dizia "tudo certo" — e estava: o defeito estava em outro lugar. A
+ * resposta estava no registro de eventos, que só se via abrindo o diagnóstico (ou lendo o registro que vai dentro do
+ * arquivo). Agora o relatório traz, dos últimos 7 dias (o erro de um dia costuma ser contado no outro), os eventos que dizem que algo não saiu como pedido: erros, travas,
+ * gravações recusadas, restauros (feitos e recusados), a conferência de integridade. Repetidos viram uma linha "×n".
+ * Até 15 linhas, a mais nova primeiro. Devolve as linhas prontas (vazio se não houve nada). */
+const BKA_AVISO_DIAS = 7;
+const BKA_AVISO_TIPOS = ["ERRO", "BLOQUEIO", "INTEGRIDADE", "RESTAURAR"];
+const BKA_AVISO_RE = /recusad|falhou|falha|erro|restaur|marca da bancada|não ficou|travad/i;
+function bkaAvisosRecentes(agoraMs, eventos) {
+  const lista = Array.isArray(eventos) ? eventos : (typeof registro !== "undefined" && Array.isArray(registro) ? registro : []);
+  const agora = typeof agoraMs === "number" ? agoraMs : Date.now();
+  const p2 = (n) => String(n).padStart(2, "0");
+  const grupos = [];
+  const porChave = {};
+  lista.forEach((r) => {
+    if (!r || !r.d || !r.h) return;
+    const ms = new Date(r.d + "T" + r.h + "Z").getTime();
+    if (isNaN(ms) || agora - ms > BKA_AVISO_DIAS * 24 * 3600 * 1000 || ms - agora > 60000) return;
+    if (BKA_AVISO_TIPOS.indexOf(r.tipo) < 0 && !BKA_AVISO_RE.test(String(r.msg || ""))) return;
+    if (r.tipo === "BACKUP" && /^relatório do backup copiado/.test(String(r.msg || ""))) return;
+    const extra = r.extra === undefined || r.extra === null ? "" : (typeof r.extra === "string" ? r.extra : JSON.stringify(r.extra));
+    const chave = r.tipo + "|" + r.msg + "|" + extra;
+    const n = r.n || 1;
+    if (porChave[chave]) { porChave[chave].n += n; porChave[chave].ult = ms; return; }
+    const g = { ms, ult: ms, n, tipo: r.tipo, msg: String(r.msg || ""), extra: extra.slice(0, 160), v: r.v || "" };
+    porChave[chave] = g;
+    grupos.push(g);
+  });
+  if (!grupos.length) return ["avisos do app nos últimos " + BKA_AVISO_DIAS + " dias: nenhum"];
+  const hora = (ms) => { const d = new Date(ms); return p2(d.getDate()) + "/" + p2(d.getMonth() + 1) + " " + p2(d.getHours()) + ":" + p2(d.getMinutes()) + ":" + p2(d.getSeconds()); };
+  const ord = grupos.sort((a, b) => b.ult - a.ult);
+  const L = ["avisos do app nos últimos " + BKA_AVISO_DIAS + " dias (" + ord.length + (ord.length > 15 ? ", os 15 mais novos" : "") + ", o mais novo primeiro):"];
+  ord.slice(0, 15).forEach((g) => L.push("  " + hora(g.ult) + " · [" + g.tipo + "] " + g.msg + (g.n > 1 ? " ×" + g.n : "")
+    + (g.extra ? " · " + g.extra : "") + (g.v ? " · v" + g.v : "")));
+  return L;
 }
 async function bkaCopiarRelatorio() {
   /* pausado: lê a última cópia boa para dizer em qual edital foi (com prazo — a pasta pode não responder) */
