@@ -1124,6 +1124,28 @@ dialog.li-dlg{width:min(720px,96vw);max-width:min(720px,96vw)}
 dialog.qs-bizu-dlg{width:min(820px,96vw);max-height:88vh}
 .qs-bizu-escopo{margin:0 0 var(--esp-2)}
 /* (19.275.0) o fim da página da lista: quantas aparecem e "mostrar mais" */
+/* (19.283.0) a conferência do restauro: de onde/quando, a situação, o que muda de verdade, e o último restauro no painel */
+.bk-conf-de{display:flex;flex-direction:column;gap:var(--esp-1)}
+.bk-conf-origem{font-weight:var(--peso-f);color:var(--texto)}
+.bk-conf-arq{font-size:var(--fs-1);color:var(--sutil);overflow-wrap:anywhere}
+.bk-conf-idade{font-size:var(--fs-2);color:var(--texto)}
+.bk-conf-idade.bk-velho{color:var(--atencao);font-weight:var(--peso-m)}
+.bk-aviso.igual{background:color-mix(in srgb,var(--sutil) 14%,var(--campo));border-color:var(--borda)}
+.bk-aviso.troca{background:color-mix(in srgb,var(--atencao) 14%,var(--campo));border-color:var(--atencao)}
+.bk-conf-muda{display:flex;flex-direction:column;gap:var(--esp-1);margin:var(--esp-2) 0;padding:var(--esp-2) var(--esp-3);border:1px solid var(--borda);border-radius:var(--r-m);background:var(--campo)}
+.bk-conf-muda-tit{font-weight:var(--peso-f);font-size:var(--fs-2)}
+.bk-conf-muda ul{margin:0;padding-left:var(--esp-4);display:flex;flex-direction:column;gap:var(--esp-1);font-size:var(--fs-2)}
+.bk-conf-muda li.bk-conf-sai{color:var(--erro);font-weight:var(--peso-m)}
+.bk-conf-muda li.bk-conf-entra{color:var(--ok)}
+.bk-conf-muda li.bk-conf-aberto{color:var(--info)}
+.bk-conf-muda li.bk-conf-ed{color:var(--texto)}
+.bk-conf-muda li.bk-conf-partes,.bk-conf-muda li.bk-conf-ajustes{color:var(--sutil)}
+.bk-conf-iguais{display:block;margin:var(--esp-1) 0 0}
+.bk-conf-copia{margin:var(--esp-2) 0 0;font-size:var(--fs-2);color:var(--sutil)}
+.bk-restauro{display:flex;flex-wrap:wrap;align-items:center;gap:var(--esp-2);padding:var(--esp-2) var(--esp-3);margin:0 0 var(--esp-1);border-radius:var(--r-m);border:1px solid var(--borda);font-size:var(--fs-2)}
+.bk-restauro.ok{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 10%,var(--campo))}
+.bk-restauro.falhou{border-color:var(--erro);background:color-mix(in srgb,var(--erro) 10%,var(--campo))}
+.bk-restauro-txt{flex:1 1 220px;min-width:0}
 /* (19.279.0) o bloco pela metade acima da lista, e o histórico numa janela */
 .qs-retomar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--esp-2);padding:var(--esp-2) var(--esp-3);margin:0 0 var(--esp-2);border:1px solid color-mix(in srgb,var(--atencao) 55%,var(--borda));border-radius:var(--r-m);background:color-mix(in srgb,var(--atencao) 10%,var(--panel))}
 .qs-retomar-txt{flex:1 1 220px;min-width:0;font-size:var(--fs-2);color:var(--texto)}
@@ -9683,7 +9705,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.282.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.283.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>
@@ -15177,6 +15199,9 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
     <div class="bk-sit-ultimo nota" id="bkUltimo"></div>
     <button type="button" class="btn btn-verde bk-sit-acao" id="btnBkSitAcao" hidden></button>
   </div>
+  <!-- (19.283.0) O ÚLTIMO RESTAURO, logo abaixo da situação: o que entrou e a volta (ou, recusado, o motivo e o relatório).
+       Fica por 7 dias — o aviso de antes de recarregar sumia, e com ele a resposta a "o que eu restaurei?". -->
+  <div class="bk-restauro" id="bkRestauro" role="status" hidden></div>
   <!-- (v19.17.0) BACKUP AUTOMÁTICO NUMA PASTA — pintado por bkaPintar (backup-auto.js) conforme o estado -->
   <div class="bk-passo bka-bloco" id="bkaBloco">
     <b data-i18n="bka_tit"></b>
@@ -15217,15 +15242,26 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
 <dialog id="dlgBkConf" class="ui-modal diag-modal">
   <h3 data-i18n="bk_conf_tit"></h3>
   <p class="nota" data-i18n="bk_conf_ajuda"></p>
-  <div class="ed-diario-res" id="bkConfArquivo"></div>
+  <!-- (19.283.0) DE ONDE E DE QUANDO: o aparelho que gerou o arquivo, a hora, e se ele é mais novo ou mais antigo que o
+       que está no app — a pergunta que decide se restaurar faz sentido. Depois, a situação (igual, traz mais, troca
+       conteúdo, apaga coisas), o que muda de verdade edital por edital, a tabela só com o que muda, e o lembrete da
+       cópia de antes, sempre. -->
+  <div class="ed-diario-res bk-conf-de">
+    <div class="bk-conf-origem" id="bkConfOrigem"></div>
+    <div class="bk-conf-arq" id="bkConfArquivo"></div>
+    <div class="bk-conf-idade" id="bkConfIdade"></div>
+  </div>
   <div class="bk-aviso" id="bkConfAviso"></div>
-  <table class="ed-tab bk-tab">
+  <div class="bk-conf-muda" id="bkConfMuda" hidden></div>
+  <table class="ed-tab bk-tab" id="bkConfTab">
     <thead><tr>
       <th data-i18n="bk_col_o_que"></th><th data-i18n="bk_col_agora"></th>
       <th data-i18n="bk_col_backup"></th><th data-i18n="bk_col_dif"></th>
     </tr></thead>
     <tbody id="bkConfTabela"></tbody>
   </table>
+  <button type="button" class="btn-link bk-conf-iguais" id="btnBkConfIguais" hidden></button>
+  <p class="nota bk-conf-copia" id="bkConfCopia" data-i18n="bk_conf_copia"></p>
   <div class="dlg-rodape">
     <button class="btn btn-verde" id="btnBkConfAplicar" data-i18n="bk_conf_aplicar"></button>
     <button class="btn btn-cinza" id="btnBkConfCancelar" data-i18n="bk_conf_cancelar"></button>

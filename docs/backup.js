@@ -324,6 +324,127 @@ function compararBackup(bk) {
     perdeAlgo: linhas.some((l) => l.perde) };
 }
 
+/* =====================================================================
+ * (19.283.0) A CONFERÊNCIA DIZ O QUE MUDA DE VERDADE, NÃO SÓ QUANTOS
+ *
+ * Em 14/12/2026 a tela comparava só contagens. O backup do PC de 13/12 trazia o edital da Receita ANTES de ser
+ * reescrito — e a única pista era "tópicos do edital: perde 148". Um edital reescrito com o mesmo número de tópicos
+ * aparecia como "sem mudança" em tudo; e um arquivo idêntico ao app dizia "contém tudo que o app tem agora, ou mais".
+ * Agora, além das contagens: de onde e de quando o arquivo é (e se é mais novo ou mais antigo que o que está aqui), em
+ * qual das quatro situações ele cai (igual, traz mais, troca conteúdo, apaga coisas) e, edital por edital, o que muda.
+ * ===================================================================== */
+
+/* de onde veio o arquivo, pelo nome: { tipo: "auto"|"manual"|"antes", aparelho, celular, deste } */
+function bkOrigemDoArquivo(nome) {
+  const n = String(nome || "");
+  const m = typeof bkaLerNome === "function" ? bkaLerNome(n) : null;
+  if (m) {
+    let meu = "";
+    try { meu = typeof bkaAparelho === "function" ? String(bkaAparelho()) : ""; } catch (e) { meu = ""; }
+    const slug = (x) => (typeof bkaSlug === "function" ? bkaSlug(x) : String(x || "").toLowerCase());
+    return { tipo: "auto", aparelho: m.aparelho, celular: /^(celular|tablet)/.test(m.aparelho), deste: !!meu && slug(meu) === m.aparelho };
+  }
+  if (/antes-de-restaurar|antes do restauro|^cópia de antes|before restor|pre-restore/i.test(n)) return { tipo: "antes", aparelho: "", celular: false, deste: true };
+  return { tipo: "manual", aparelho: "", celular: false, deste: false };
+}
+
+/* a última vez que os DADOS foram mexidos: o "tocado" mais novo dos editais e dos resumos ("" se não houver) */
+function bkUltimaMudanca(dados) {
+  const d = dados || {};
+  let max = "";
+  const olha = (v) => { if (typeof v === "string" && v > max) max = v; };
+  const ler = (g, k, vazio) => { try { return JSON.parse(((d[g] || {})[k]) || vazio); } catch (e) { return JSON.parse(vazio); } };
+  const eds = ler("edital", "eac_editais", "[]");
+  (Array.isArray(eds) ? eds : []).forEach((e) => { if (e) { olha(e.tocado); olha(e.criado); } });
+  const rs = ler("material", "eac_resumos", "{}");
+  Object.keys(rs || {}).forEach((k) => olha(rs[k] && rs[k].tocado));
+  return max;
+}
+
+/* o mesmo conteúdo escrito em outra ordem não é diferença (versões diferentes do app gravam as chaves em outra ordem) */
+function bkCanonico(v) {
+  if (v == null) return "";
+  const s = String(v);
+  let o;
+  try { o = JSON.parse(s); } catch (e) { return s; }
+  const ord = (x) => {
+    if (Array.isArray(x)) return x.map(ord);
+    if (x && typeof x === "object") { const r = {}; Object.keys(x).sort().forEach((k) => { r[k] = ord(x[k]); }); return r; }
+    return x;
+  };
+  return JSON.stringify(ord(o));
+}
+
+/* o nome de cada parte para a pessoa; o que não está aqui conta como "ajustes e preferências" */
+const BK_PARTES = {
+  eac_texto: "cartões na bancada", eac_recortes: "cartões na bandeja", eac_resumos: "resumos e cartões dos tópicos",
+  eac_questoes: "questões", eac_figuras: "figuras das questões", eac_edital_diario: "diário de estudos",
+  eac_leis: "leis", eac_decisoes: "decisões na lei seca", eac_juris: "julgados", eac_tinta: "marcas do lápis",
+  eac_disc_redacoes: "redações da discursiva", eac_disc_propostas: "propostas da discursiva",
+};
+/* as chaves do edital aberto e da bancada são contadas edital por edital (bkMudancasDeConteudo.editais) */
+const BK_PARTES_DO_EDITAL = ["eac_editais", "eac_edital_texto", "eac_edital_progresso", "eac_edital_atual", "eac_edital_texto_de"];
+
+function bkLinhasDoTexto(s) { return String(s || "").split("\n").filter((l) => l.trim()).length; }
+function bkTopicosDoTexto(s) { return (String(s || "").match(/^\s*\+/gm) || []).length; }
+
+/* o que o arquivo TROCA, comparado com o app agora:
+ * { igual, partes:[{chave, rotulo}], ajustes:n, editais:[{id, nome, tipo, ...}], aberto:{agora, depois, muda} } */
+function bkMudancasDeConteudo(bk, atual) {
+  const dele = (bk && bk.dados) || {};
+  const meu = (atual && atual.dados) || (typeof montarBackup === "function" ? montarBackup().dados : {}) || {};
+  const partes = [];
+  let ajustes = 0, difEdital = false;
+  Object.keys(BK_CHAVES).forEach((g) => {
+    const a = dele[g] || {}, b = meu[g] || {};
+    BK_CHAVES[g].forEach((k) => {
+      if (!Object.prototype.hasOwnProperty.call(a, k)) return;   /* o arquivo não traz: o restauro não mexe */
+      const va = a[k] == null ? "" : String(a[k]), vb = b[k] == null ? "" : String(b[k]);
+      if (va === vb || bkCanonico(va) === bkCanonico(vb)) return;
+      if (BK_PARTES_DO_EDITAL.indexOf(k) >= 0) { difEdital = true; return; }
+      if (BK_PARTES[k]) partes.push({ chave: k, rotulo: BK_PARTES[k] });
+      else ajustes++;
+    });
+  });
+  const lista = (d) => { try { const L = JSON.parse(((d.edital || {}).eac_editais) || "[]"); return Array.isArray(L) ? L.filter(Boolean) : []; } catch (e) { return []; } };
+  const A = lista(meu), B = lista(dele);
+  const marc = (e) => Object.keys((e && e.progresso) || {}).length;
+  const editais = [];
+  if ((dele.edital || {}).eac_editais !== undefined) {
+    A.forEach((a) => {
+      const b = B.filter((x) => String(x.id) === String(a.id))[0];
+      if (!b) { editais.push({ id: a.id, nome: a.nome || a.id, tipo: "sai", topicos: bkTopicosDoTexto(a.texto), marcados: marc(a) }); return; }
+      const it = { id: a.id, nome: b.nome || a.nome || a.id, tipo: "muda", mudou: [] };
+      if (String(a.texto || "") !== String(b.texto || "")) {
+        it.mudou.push("plano");
+        it.linhas = [bkLinhasDoTexto(a.texto), bkLinhasDoTexto(b.texto)];
+        it.topicos = [bkTopicosDoTexto(a.texto), bkTopicosDoTexto(b.texto)];
+      }
+      if (marc(a) !== marc(b)) { it.mudou.push("marcas"); it.marcados = [marc(a), marc(b)]; }
+      if (String(a.nome || "") !== String(b.nome || "")) { it.mudou.push("nome"); it.nomes = [a.nome || "", b.nome || ""]; }
+      if (it.mudou.length) editais.push(it);
+    });
+    B.forEach((b) => {
+      if (!A.some((a) => String(a.id) === String(b.id)))
+        editais.push({ id: b.id, nome: b.nome || b.id, tipo: "entra", topicos: bkTopicosDoTexto(b.texto), marcados: marc(b) });
+    });
+  }
+  const nomeDe = (L, id) => { const e = L.filter((x) => String(x.id) === String(id))[0]; return e ? (e.nome || e.id) : ""; };
+  const idAgora = (meu.edital || {}).eac_edital_atual || "", idDepois = (dele.edital || {}).eac_edital_atual;
+  const aberto = { agora: nomeDe(A, idAgora), depois: idDepois === undefined ? nomeDe(A, idAgora) : nomeDe(B, idDepois),
+    muda: idDepois !== undefined && String(idDepois || "") !== String(idAgora || "") };
+  return { igual: !partes.length && !ajustes && !difEdital, partes, ajustes, editais, aberto };
+}
+
+/* a situação da conferência: "perde" (algo encolhe), "ganha" (algo cresce, nada encolhe), "troca" (mesmos números,
+ * conteúdo diferente) ou "igual" (restaurar não muda nada) */
+function bkSituacaoDoRestauro(cmp, mud) {
+  if (cmp && cmp.perdeAlgo) return "perde";
+  if (cmp && cmp.linhas && cmp.linhas.some((l) => l.ganha)) return "ganha";
+  if (mud && mud.igual) return "igual";
+  return "troca";
+}
+
 function validarBackup(obj) {
   if (!obj || typeof obj !== "object") return "arquivo não é um backup";
   if (obj.app !== "EasyAnkiCards") return "este arquivo não é do EasyAnkiCards";

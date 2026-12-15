@@ -447,6 +447,149 @@ async function testes() {
        "D13 falta o verde legivel no tema claro");
   }
 
+  /* =================================================================
+   * C (19.283.0): A CONFERÊNCIA DIZ O QUE MUDA DE VERDADE
+   *
+   * O caso real (14/12/2026): o backup do PC de 13/12 trazia o edital
+   * da Receita antes de ser reescrito, e a tela só tinha contagens. Um
+   * edital reescrito com o mesmo número de tópicos aparecia "sem
+   * mudança", e um arquivo idêntico dizia "contém tudo ou mais".
+   * ================================================================= */
+  const TCE = "# TCE-PE Auditor | horas: 20\n@ Direito Financeiro :: 5\n+ Leis Orçamentárias :: 5\n+ Restos a pagar :: 4";
+  const ISS = "# ISS Caruaru | horas: 20\n@ Tributário :: 5\n+ Crédito tributário :: 5";
+  const montarEd = () => {
+    const r = rodar();
+    r.api.bkAntesLojaDefinir({ ler: async () => r.antes || [], gravar: async (L) => { r.antes = L; } });
+    r.api.edIniciar();
+    const tce = r.api.edCriar("TCE-PE Auditor", TCE);
+    const iss = r.api.edCriar("ISS Caruaru", ISS);
+    r.api.hubAbrirEdital(tce.id);
+    return Object.assign(r, { tce, iss });
+  };
+  const envelhecer = (bk, iso) => {
+    const L = JSON.parse(bk.dados.edital.eac_editais);
+    L.forEach((e) => { e.tocado = iso; e.criado = iso; });
+    bk.dados.edital.eac_editais = JSON.stringify(L);
+    return bk;
+  };
+  const abrir = (api, nome, bk) => api.bkLerArquivo({ name: nome, text: async () => JSON.stringify(bk) });
+
+  /* ---- C1–C4: arquivo IGUAL ao app ---- */
+  {
+    const { api } = montarEd();
+    const bk = api.montarBackup();
+    await abrir(api, "easyankicards-auto-celular-1d3-20261213.json.gz", bk);
+    ok(/^📱 Backup automático do aparelho «celular-1d3»/.test(api.$("bkConfOrigem").textContent || ""),
+       "C1 a origem não diz que veio do celular: " + api.$("bkConfOrigem").textContent);
+    ok(/igual/.test(api.$("bkConfAviso").className) && /IGUAL/.test(api.$("bkConfAviso").textContent || ""),
+       "C2 o arquivo idêntico não é dito igual: " + api.$("bkConfAviso").className + " · " + api.$("bkConfAviso").textContent);
+    ok(api.$("btnBkConfAplicar").textContent === "Restaurar mesmo assim" && /btn-cinza/.test(api.$("btnBkConfAplicar").className),
+       "C3 com tudo igual, o botão continua convidando a restaurar: " + api.$("btnBkConfAplicar").textContent);
+    ok(api.$("bkConfTab").hidden === true && api.$("btnBkConfIguais").hidden === false && /✓ \d+ itens iguais/.test(api.$("btnBkConfIguais").textContent),
+       "C4 as linhas iguais não ficaram recolhidas atrás do link: " + api.$("btnBkConfIguais").textContent);
+    ok(Array.from(api.$("bkConfTabela").children).length > 0 && Array.from(api.$("bkConfTabela").children).every((r) => r.hidden === true),
+       "C4d as linhas iguais continuam à mostra com a tabela recolhida");
+    api.$("btnBkConfIguais").onclick();
+    const vis = Array.from(api.$("bkConfTabela").children).filter((r) => !r.hidden).length;
+    ok(vis > 0 && api.$("bkConfTab").hidden === false && /esconder/.test(api.$("btnBkConfIguais").textContent),
+       "C4a 'ver todos' não mostrou as linhas iguais: " + vis);
+    ok(api.$("bkConfMuda").hidden === true, "C4b com tudo igual, apareceu 'o que muda'");
+    ok(/cópia completa do que tem agora/.test(api.$("bkConfCopia").textContent || "") || /bk_conf_copia/.test(require("fs").readFileSync(require("path").join(__dirname, "..", "docs", "index.html"), "utf8")),
+       "C4c falta o lembrete da cópia de antes");
+    api.$("dlgBkConf").close();
+  }
+
+  /* ---- C5–C8: mesmo número de tópicos, plano reescrito; backup mais antigo ---- */
+  {
+    const { api, tce, iss } = montarEd();
+    const bk = envelhecer(api.montarBackup(), "2026-12-01T10:00:00.000Z");
+    /* depois do backup: o TCE reescrito (mesmos 2 tópicos, outros nomes) e outro edital aberto */
+    api.$("editalTexto").value = TCE.replace("Leis Orçamentárias", "LOA e LDO").replace("Restos a pagar", "Precatórios");
+    api.edSalvar();
+    api.hubAbrirEdital(iss.id);
+    await abrir(api, "easyankicards-auto-pc-gc2-20261213.json.gz", bk);
+    ok(/troca/.test(api.$("bkConfAviso").className),
+       "C5 mesmos números com o plano reescrito não viram 'troca conteúdo': " + api.$("bkConfAviso").className + " · " + api.$("bkConfAviso").textContent);
+    const muda = api.$("bkConfMuda").textContent || "";
+    ok(api.$("bkConfMuda").hidden === false && /📋 TCE-PE Auditor — plano: 4 → 4 linhas, 2 → 2 tópicos/.test(muda),
+       "C6 'o que muda' não diz qual edital e como: " + muda);
+    ok(/O edital aberto passa a ser: TCE-PE Auditor/.test(muda), "C7 não avisa que o edital aberto muda: " + muda);
+    ok(/MAIS ANTIGO/.test(api.$("bkConfIdade").textContent || "") && /bk-velho/.test(api.$("bkConfIdade").className),
+       "C8 o backup mais antigo que o app não é avisado: " + api.$("bkConfIdade").textContent);
+    ok(/^💻 Backup automático do aparelho «pc-gc2»/.test(api.$("bkConfOrigem").textContent || ""), "C8a a origem do PC");
+    api.$("dlgBkConf").close();
+  }
+
+  /* ---- C9: um edital que sai e um que entra ---- */
+  {
+    const { api } = montarEd();
+    const bk = api.montarBackup();
+    api.edCriar("SEFAZ Novo", "# SEFAZ Novo | horas: 10\n@ D :: 5\n+ A :: 5\n+ B :: 4\n+ C :: 3");
+    const L = JSON.parse(bk.dados.edital.eac_editais);
+    L.push({ id: "eddobackup", nome: "Só no backup", texto: "# Só no backup\n@ X :: 5\n+ Y :: 5", progresso: {} });
+    bk.dados.edital.eac_editais = JSON.stringify(L);
+    const m = api.bkMudancasDeConteudo(bk);
+    const sai = m.editais.filter((e) => e.tipo === "sai")[0], entra = m.editais.filter((e) => e.tipo === "entra")[0];
+    ok(sai && sai.nome === "SEFAZ Novo" && sai.topicos === 3, "C9 o edital que só existe no app não aparece como 'sai': " + JSON.stringify(sai));
+    ok(entra && entra.nome === "Só no backup" && entra.topicos === 1, "C9a o edital que só existe no backup não aparece como 'entra': " + JSON.stringify(entra));
+    await abrir(api, "meu-backup.json", bk);
+    ok(/SEFAZ Novo: SAI do app \(3 tópicos, 0 marcados\)/.test(api.$("bkConfMuda").textContent || "") && /^💾 Backup salvo à mão/.test(api.$("bkConfOrigem").textContent || ""),
+       "C9b a tela não diz o edital que sai, ou a origem manual: " + api.$("bkConfMuda").textContent);
+    api.$("dlgBkConf").close();
+  }
+
+  /* ---- C10: ordem diferente das chaves não é diferença ---- */
+  {
+    const { api } = montarEd();
+    const bk = api.montarBackup();
+    const L = JSON.parse(bk.dados.edital.eac_editais).map((e) => { const o = {}; Object.keys(e).reverse().forEach((k) => { o[k] = e[k]; }); return o; });
+    bk.dados.edital.eac_editais = JSON.stringify(L);
+    ok(api.bkMudancasDeConteudo(bk).igual === true, "C10 o mesmo conteúdo com as chaves em outra ordem contou como diferente");
+  }
+
+  /* ---- C11–C14: o último restauro fica no painel ---- */
+  {
+    const { api } = montarEd();
+    const bk = api.montarBackup();
+    api.$("editalTexto").value = TCE + "\n+ Precatórios :: 3";
+    api.edSalvar();
+    await abrir(api, "easyankicards-auto-celular-1d3-20261213.json.gz", bk);
+    await conduzir(api, api.bkConfirmarRestauro());
+    const o = api.bkRestauroLer();
+    ok(o && o.ok === true && /celular-1d3/.test(o.origem || "") && o.aberto === "TCE-PE Auditor",
+       "C11 o restauro não ficou guardado com a origem e o edital aberto: " + JSON.stringify(o));
+    const txt = api.bkPintarRestauro();
+    ok(api.$("bkRestauro").hidden === false && /^✓ Último restauro, hoje/.test(txt) && /edital aberto: TCE-PE Auditor/.test(txt),
+       "C12 o painel não mostra o último restauro: " + txt);
+    ok(/btn-min/.test(api.$("bkRestauro").innerHTML || "") || api.$("bkRestauro").children.length >= 2, "C12a sem o botão de voltar");
+    ok(api.bkRestauroAoAbrir() === true && api.bkRestauroAoAbrir() === false, "C13 o aviso da abertura não sai uma vez só");
+    /* recusado: o motivo fica, com o relatório */
+    api.loja.setItem("eac_bk_restauro", JSON.stringify({ quando: new Date().toISOString(), ok: false, motivo: "o navegador recusou gravar «eac_editais»" }));
+    const t2 = api.bkPintarRestauro();
+    ok(/^✗ Restauro recusado, hoje.*recusou gravar «eac_editais»\. Nada foi trocado\./.test(t2) && /falhou/.test(api.$("bkRestauro").className),
+       "C14 a recusa não ficou no painel com o motivo: " + t2);
+    /* com mais de 7 dias, some */
+    api.loja.setItem("eac_bk_restauro", JSON.stringify({ quando: diasAtras(8), ok: true, origem: "x" }));
+    ok(api.bkPintarRestauro() === "" && api.$("bkRestauro").hidden === true, "C14a o restauro de 8 dias atrás continua no painel");
+  }
+
+  /* ---- C15: o último restauro não vai no backup ---- */
+  {
+    const { api } = rodar();
+    api.loja.setItem("eac_bk_restauro", JSON.stringify({ quando: new Date().toISOString(), ok: true }));
+    ok(!/eac_bk_restauro/.test(JSON.stringify(api.montarBackup())), "C15 o último restauro (deste aparelho) foi para dentro do backup");
+  }
+
+  /* ---- C16: as frases nas duas línguas ---- */
+  {
+    const { api } = rodar();
+    ["bk_conf_igual", "bk_conf_troca", "bk_conf_aplicar_igual", "bk_conf_or_auto", "bk_conf_or_manual", "bk_conf_or_antes", "bk_conf_idade",
+     "bk_conf_mais_velho", "bk_conf_muda_tit", "bk_conf_ed_plano", "bk_conf_ed_sai", "bk_conf_ed_entra", "bk_conf_aberto", "bk_conf_iguais",
+     "bk_conf_copia", "bk_rest_ok", "bk_rest_falhou", "bk_rest_voltar", "bk_rest_relatorio", "bk_rest_sem_copia", "bk_rest_toast"].forEach((k) =>
+      ["pt", "en"].forEach((lg) => { api.setLanguage(lg); ok(api.t(k) && api.t(k) !== k, "C16 falta " + k + " em " + lg); }));
+    api.setLanguage("pt");
+  }
+
   return Object.assign(falhas, { quantas: n });
 }
 

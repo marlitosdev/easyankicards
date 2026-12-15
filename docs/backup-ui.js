@@ -10,6 +10,8 @@
 let bkPendente = null;      /* backup carregado, à espera de confirmação */
 let bkPendenteExato = null; /* voltar a uma cópia de antes do restauro: as chaves que ela conhecia (restauro exato) */
 let bkPendenteNome = "";   /* o nome do arquivo (ou da cópia) — vai no motivo da cópia de antes do restauro */
+let bkPendenteInfo = null; /* (19.283.0) o que a conferência mostrou: origem, edital aberto depois — vai para o "último restauro" */
+const BK_RESTAURO_CHAVE = "eac_bk_restauro";   /* (19.283.0) o último restauro DESTE aparelho; não vai no backup */
 let bkPasta = null;         /* handle da pasta escolhida (File System Access) */
 
 function bkMarcarSalvo(onde, nome) {
@@ -336,10 +338,152 @@ function bkMostrarConferencia(nomeArq) {
     tb.append(tr);
   });
 
+  /* (19.283.0) de onde e de quando, a situação, o que muda de verdade, as linhas iguais recolhidas */
+  let mud = null;
+  try { mud = bkMudancasDeConteudo(bkPendente); } catch (e) { mud = null; try { reg("BACKUP", "conferência: não deu para comparar o conteúdo", (e && e.message) || ""); } catch (x) {} }
+  const sit = bkSituacaoDoRestauro(cmp, mud);
+  const origem = bkConfOrigemTexto(nomeArq);
+  bkConfPintarDeOnde(origem, mud);
   const av = $("bkConfAviso");
-  av.className = "bk-aviso " + (cmp.perdeAlgo ? "grave" : "ok");
-  av.textContent = cmp.perdeAlgo ? t("bk_conf_perde") : t("bk_conf_seguro");
+  av.className = "bk-aviso " + ({ perde: "grave", ganha: "ok", troca: "troca", igual: "igual" })[sit];
+  av.textContent = t(({ perde: "bk_conf_perde", ganha: "bk_conf_seguro", troca: "bk_conf_troca", igual: "bk_conf_igual" })[sit]);
+  bkConfPintarMuda(mud);
+  bkConfPintarIguais(cmp, false);
+  const bt = $("btnBkConfAplicar");
+  if (bt) {
+    bt.textContent = t(sit === "igual" ? "bk_conf_aplicar_igual" : "bk_conf_aplicar");
+    bt.className = "btn " + (sit === "igual" ? "btn-cinza" : "btn-verde");
+  }
+  bkPendenteInfo = { origem, situacao: sit, aberto: mud && mud.aberto ? mud.aberto.depois : "", gerado: bkPendente.gerado || "" };
+  try { reg("BACKUP", "conferência aberta", sit + " · " + origem + (mud ? " · " + mud.editais.length + " edital(is) mudam, " + mud.partes.length + " parte(s), " + mud.ajustes + " ajuste(s)" : "")); } catch (e) {}
   abrirModal("dlgBkConf");
+}
+
+/* (19.283.0) "📱 Backup automático do aparelho «celular-1d3»" — a hora vai ao lado, na tela (bkConfPintarDeOnde) */
+function bkConfOrigemTexto(nomeArq) {
+  const o = bkOrigemDoArquivo(nomeArq);
+  let txt = o.tipo === "auto" ? t("bk_conf_or_auto", { i: o.celular ? "📱" : "💻", a: o.aparelho, e: o.deste ? t("bk_conf_or_este") : "" })
+    : o.tipo === "antes" ? t("bk_conf_or_antes") : t("bk_conf_or_manual");
+  return txt;
+}
+function bkConfPintarDeOnde(origem, mud) {
+  if ($("bkConfOrigem")) $("bkConfOrigem").textContent = origem
+    + (bkPendente && bkPendente.gerado ? " · " + t("bk_conf_gerado", { q: bkQuandoCurto(bkPendente.gerado) }) : "");
+  const id = $("bkConfIdade");
+  if (!id) return "";
+  let b = "", a = "";
+  try { b = bkUltimaMudanca(bkPendente.dados); a = bkUltimaMudanca(montarBackup().dados); } catch (e) {}
+  id.className = "bk-conf-idade";
+  if (!a || !b) { id.textContent = ""; id.hidden = true; return ""; }
+  id.hidden = false;
+  const qb = bkQuandoCurto(b), qa = bkQuandoCurto(a);
+  const mesmo = Math.abs(new Date(a).getTime() - new Date(b).getTime()) < 60000;
+  const veredito = mesmo ? t("bk_conf_mesma_hora") : b < a ? t("bk_conf_mais_velho", { b: qb }) : t("bk_conf_mais_novo");
+  if (!mesmo && b < a && !(mud && mud.igual)) id.className = "bk-conf-idade bk-velho";
+  id.textContent = t("bk_conf_idade", { b: qb, a: qa }) + " — " + veredito;
+  return id.textContent;
+}
+function bkConfPintarMuda(mud) {
+  const cx = $("bkConfMuda");
+  if (!cx) return 0;
+  cx.textContent = "";
+  const itens = [];
+  const li = (txt, cls) => { const x = document.createElement("li"); x.textContent = txt; if (cls) x.className = cls; itens.push(x); };
+  if (mud) {
+    mud.editais.forEach((e) => {
+      if (e.tipo === "sai") return li(t("bk_conf_ed_sai", { e: e.nome, t: e.topicos, m: e.marcados }), "bk-conf-sai");
+      if (e.tipo === "entra") return li(t("bk_conf_ed_entra", { e: e.nome, t: e.topicos }), "bk-conf-entra");
+      const p = [];
+      if (e.linhas) p.push(t("bk_conf_ed_plano", { la: e.linhas[0], lb: e.linhas[1], ta: e.topicos[0], tb: e.topicos[1] }));
+      if (e.marcados) p.push(t("bk_conf_ed_marcas", { a: e.marcados[0], b: e.marcados[1] }));
+      if (e.nomes) p.push(t("bk_conf_ed_nome", { a: e.nomes[0], b: e.nomes[1] }));
+      li("📋 " + e.nome + " — " + p.join(" · "), "bk-conf-ed");
+    });
+    if (mud.aberto && mud.aberto.muda && mud.aberto.depois) li(t("bk_conf_aberto", { e: mud.aberto.depois }), "bk-conf-aberto");
+    if (mud.partes.length) li(t("bk_conf_partes", { l: mud.partes.map((x) => x.rotulo).join(", ") }), "bk-conf-partes");
+    if (mud.ajustes) li(t("bk_conf_ajustes", { n: mud.ajustes }), "bk-conf-ajustes");
+  }
+  cx.hidden = !itens.length;
+  if (!itens.length) return 0;
+  const tit = document.createElement("div");
+  tit.className = "bk-conf-muda-tit";
+  tit.textContent = t("bk_conf_muda_tit");
+  const ul = document.createElement("ul");
+  itens.forEach((x) => ul.append(x));
+  cx.append(tit, ul);
+  return itens.length;
+}
+/* as linhas "sem mudança" ficam recolhidas atrás de um link — o que muda aparece sem rolar */
+function bkConfPintarIguais(cmp, mostrar) {
+  const linhas = Array.from(($("bkConfTabela") || {}).children || []);
+  const iguais = linhas.filter((r) => /\bbk-igual\b/.test(r.className || ""));
+  iguais.forEach((r) => { r.hidden = !mostrar; });
+  /* tudo igual e recolhido: a tabela some (sobraria só o cabeçalho) */
+  if ($("bkConfTab")) $("bkConfTab").hidden = !mostrar && iguais.length === linhas.length;
+  const b = $("btnBkConfIguais");
+  if (b) {
+    b.hidden = !iguais.length;
+    b.textContent = mostrar ? t("bk_conf_iguais_esconder") : t("bk_conf_iguais", { n: iguais.length });
+    b.onclick = () => bkConfPintarIguais(cmp, !mostrar);
+  }
+  return iguais.length;
+}
+
+/* (19.283.0) O ÚLTIMO RESTAURO FICA NO PAINEL. Antes só havia o aviso "vai recarregar", e depois nada dizia o que entrou.
+ * Guardado neste aparelho (não vai no backup); aparece por 7 dias, logo abaixo da situação, com a volta. */
+function bkRestauroGravar(o) {
+  try { localStorage.setItem(BK_RESTAURO_CHAVE, JSON.stringify(Object.assign({ quando: new Date().toISOString() }, o))); } catch (e) {}
+}
+function bkRestauroLer() {
+  try { const o = JSON.parse(localStorage.getItem(BK_RESTAURO_CHAVE) || "null"); return o && typeof o === "object" && o.quando ? o : null; } catch (e) { return null; }
+}
+function bkPintarRestauro() {
+  const cx = $("bkRestauro");
+  if (!cx) return "";
+  const o = bkRestauroLer();
+  const vivo = o && !o.oculto && (Date.now() - new Date(o.quando).getTime()) < 7 * 24 * 3600 * 1000;
+  cx.textContent = "";
+  cx.hidden = !vivo;
+  if (!vivo) return "";
+  cx.className = "bk-restauro " + (o.ok ? "ok" : "falhou");
+  const txt = document.createElement("span");
+  txt.className = "bk-restauro-txt";
+  txt.textContent = o.ok
+    ? t("bk_rest_ok", { q: bkQuandoCurto(o.quando), o: o.origem || o.arquivo || "?", g: o.gerado ? bkQuandoCurto(o.gerado) : "?", e: o.aberto ? t("bk_rest_ok_aberto", { e: o.aberto }) : "" })
+    : t("bk_rest_falhou", { q: bkQuandoCurto(o.quando), m: o.motivo || "?" });
+  cx.append(txt);
+  const bt = document.createElement("button");
+  bt.type = "button";
+  bt.className = "btn-min " + (o.ok ? "btn-min-ok" : "");
+  if (o.ok) {
+    bt.id = "btnBkRestVoltar";
+    bt.textContent = t("bk_rest_voltar"); bt.title = t("bk_rest_voltar_tip");
+    bt.onclick = async () => {
+      const L = await bkAntesLer();
+      if (!L.length) { uiAlert(t("bk_rest_sem_copia")); return; }
+      reg("BACKUP", "voltar ao estado de antes do último restauro", L[0].motivo || "");
+      bkVoltarACopia(L[0]);
+    };
+  } else {
+    bt.id = "btnBkRestRelatorio";
+    bt.textContent = t("bk_rest_relatorio");
+    bt.onclick = () => { if (typeof bkaCopiarRelatorio === "function") bkaCopiarRelatorio(); };
+  }
+  const x = document.createElement("button");
+  x.type = "button"; x.className = "btn-min"; x.id = "btnBkRestOcultar";
+  x.textContent = t("bk_rest_ocultar");
+  x.onclick = () => { bkRestauroGravar(Object.assign({}, o, { oculto: true, quando: o.quando })); bkPintarRestauro(); };
+  cx.append(bt, x);
+  return txt.textContent;
+}
+/* na abertura logo depois de restaurar: um aviso rápido com o que entrou (uma vez) */
+function bkRestauroAoAbrir() {
+  const o = bkRestauroLer();
+  if (!o || !o.ok || o.avisado) return false;
+  if (Date.now() - new Date(o.quando).getTime() > 10 * 60 * 1000) return false;
+  bkRestauroGravar(Object.assign({}, o, { avisado: true, quando: o.quando }));
+  try { toastMsg(t("bk_rest_toast", { o: o.origem || o.arquivo || "?", g: o.gerado ? bkQuandoCurto(o.gerado) : "?" }), 6000); } catch (e) {}
+  return true;
 }
 
 async function bkConfirmarRestauro() {
@@ -370,6 +514,8 @@ async function bkConfirmarRestauro() {
       localStorage.setItem("eac_backup_onde", "arquivo");
     } catch (x) {}
     reg("BACKUP", "restaurado", n + " chaves, de " + (gerado || "?"));
+    bkRestauroGravar({ ok: true, arquivo: bkPendenteNome, origem: (bkPendenteInfo && bkPendenteInfo.origem) || "", gerado: gerado || "",
+      aberto: (bkPendenteInfo && bkPendenteInfo.aberto) || "" });
     bkPendente = null;
     bkPendenteExato = null;
     $("dlgBkConf").close();
@@ -382,6 +528,7 @@ async function bkConfirmarRestauro() {
     /* tudo-ou-nada (restaurarBackup): o normal é ter desfeito tudo; se nem o desfazer deu certo, a pessoa precisa
      * saber que o app ficou misturado — e onde está a volta */
     reg("BACKUP", "restauro recusado", ((e && e.chave) || "") + " · " + ((e && e.message) || ""));
+    bkRestauroGravar({ ok: false, arquivo: bkPendenteNome, motivo: (e && e.message) || "?", parcial: !!(e && e.desfeito === false) });
     try { bkPintarPainel(); } catch (x) {}
     uiAlert(t(e && e.desfeito === false ? "bk_erro_restaurar_parcial" : "bk_erro_restaurar", { e: (e && e.message) || "?" }));
   }
@@ -544,6 +691,7 @@ function bkPintarPainel() {
       di: r.diario, re: r.resumos });
   }
   bkPintarUltimo();
+  try { bkPintarRestauro(); } catch (e) {}
   bkPintarHistorico();
   bkPintarAntes().catch(() => {});
   try { if (typeof bkaPintar === "function") bkaPintar(); } catch (e) {}
@@ -678,4 +826,5 @@ function bkIniciar() {
   $("btnBkConfCancelar").onclick = () => { bkPendente = null; bkPendenteExato = null; $("dlgBkConf").close(); };
   dicaLigar("btnSeloAjuda", "bk_selo_ajuda");
   atualizarSeloBase();
+  try { bkRestauroAoAbrir(); } catch (e) {}
 }
