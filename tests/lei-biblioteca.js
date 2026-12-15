@@ -215,7 +215,9 @@ async function testes() {
     ok(/10 artigo/.test(txt(c4320)) && /ligada a 2 tópico/.test(txt(c4320)) && lida && /parei no art\. 4/.test(lida.title) && /chamada de: LORC/.test(txt(c4320)),
        "B4a o cartao nao diz artigos, onde e' usada, onde parei e a sigla: " + txt(c4320).slice(0, 300));
     const cctm = cards.filter((c) => /015/.test(txt(c)))[0];
-    ok(/1 anexo/.test(txt(cctm)) && /cidade\/órgão: Caruaru/.test(txt(cctm)), "B4b anexo e cidade no cartao");
+    /* (19.285.0) a cidade virou o selo "onde vale" ao lado do nome */
+    const selo = achar(cctm, (c) => /lb-lugar-municipal/.test(c.className || ""))[0];
+    ok(/1 anexo/.test(txt(cctm)) && selo && /Caruaru/.test(selo.textContent) && /Vale em: Caruaru/.test(selo.title), "B4b anexo e cidade no cartao: " + (selo ? selo.textContent : "sem selo"));
     const clivre = cards.filter((c) => /8\.666/.test(txt(c)))[0];
     ok(/sem vínculo com nenhum tópico/.test(txt(clivre)), "B4c a lei sem vinculo nao avisa: " + txt(clivre).slice(0, 200));
     ok(a.$("leiBibResumo").textContent.indexOf("1 sem vínculo") >= 0, "B4d o resumo nao conta as leis sem vinculo: " + a.$("leiBibResumo").textContent);

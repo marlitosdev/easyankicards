@@ -1162,6 +1162,17 @@ dialog.qs-bizu-dlg{width:min(820px,96vw);max-height:88vh}
 .lei-cham-nova{display:flex;gap:var(--esp-2);align-items:center}
 .lei-cham-nova input{flex:1;min-width:0}
 
+/* (19.285.0) "onde vale esta lei": esfera em botões, estado, cidade e órgão; o selo do lugar na biblioteca */
+.lei-lugar{display:flex;flex-direction:column;gap:var(--esp-2);margin:0 0 var(--esp-2)}
+.lei-lugar-esferas.lei-proc-sug .pas-chip.mat-ligado{border-color:var(--atencao);box-shadow:0 0 0 1px var(--atencao)}
+.lei-lugar-campos{display:flex;flex-wrap:wrap;gap:var(--esp-2)}
+.lei-lugar-campos select,.lei-lugar-campos input{flex:1 1 160px;min-width:0}
+.lei-lugar-campos .lei-proc-sug{border-color:var(--atencao);box-shadow:0 0 0 1px var(--atencao)}
+.lei-lugar-det{margin:0;font-size:var(--fs-2);color:var(--sutil)}
+.lb-lugar{display:inline-block;margin-left:var(--esp-2);padding:0 var(--esp-2);border:1px solid var(--borda);border-radius:var(--r-pilula);
+  font-size:var(--fs-1);font-weight:var(--peso-m);color:var(--sutil);vertical-align:middle;white-space:nowrap}
+.lb-lugar-estadual{border-color:color-mix(in srgb,var(--info) 50%,var(--borda));color:var(--info)}
+.lb-lugar-municipal{border-color:color-mix(in srgb,var(--acao) 50%,var(--borda));color:var(--acao)}
 /* (19.279.0) o bloco pela metade acima da lista, e o histórico numa janela */
 .qs-retomar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--esp-2);padding:var(--esp-2) var(--esp-3);margin:0 0 var(--esp-2);border:1px solid color-mix(in srgb,var(--atencao) 55%,var(--borda));border-radius:var(--r-m);background:color-mix(in srgb,var(--atencao) 10%,var(--panel))}
 .qs-retomar-txt{flex:1 1 220px;min-width:0;font-size:var(--fs-2);color:var(--texto)}
@@ -9721,7 +9732,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.284.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.285.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>
@@ -12894,8 +12905,18 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
       <button type="button" class="btn-min" id="btnLeiProcChamIncluir" data-i18n="lei_proc_cham_incluir"></button>
     </div>
   </div>
-  <label class="nota" data-i18n="lei_proc_ente_rot"></label>
-  <input type="text" id="leiProcEnte" placeholder="Caruaru">
+  <!-- (19.285.0) ONDE VALE ESTA LEI: federal, estadual ou municipal; o estado e a cidade; o órgão. O app já chega com o que
+       achou (endereço da fonte, nome, cabeçalho) e diz de onde tirou — a pessoa só confere -->
+  <label class="nota" data-i18n="lei_proc_lugar_rot"></label>
+  <div class="lei-lugar" id="leiProcLugar">
+    <div class="pas-fileira lei-lugar-esferas" id="leiProcEsferas" role="group"></div>
+    <div class="lei-lugar-campos">
+      <select id="leiProcUf" hidden></select>
+      <input type="text" id="leiProcMunicipio" data-i18n-ph="lei_proc_mun_ph" autocomplete="off" hidden>
+      <input type="text" id="leiProcOrgao" data-i18n-ph="lei_proc_orgao_ph" autocomplete="off">
+    </div>
+    <p class="nota lei-lugar-det" id="leiProcLugarDet" hidden></p>
+  </div>
   <div class="dlg-rodape">
     <button class="btn btn-verde" id="btnLeiProcSalvar" data-i18n="lei_proc_salvar"></button>
     <button class="btn btn-cinza" id="btnLeiProcFechar" data-i18n="help_close"></button>
@@ -13880,6 +13901,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
        ordem · agrupar (no edital) · limpar. Os filtros ficam lembrados por pasta. -->
   <div class="lb-filtros" id="leiBibFiltros">
     <div class="lb-filtro-lin"><span class="lb-rot" data-i18n="lei_bib_rot_leitura"></span><div id="leiBibEstados" class="pas-fileira lb-estados" role="group"></div></div>
+    <div class="lb-filtro-lin" id="leiBibLugarLin" hidden><span class="lb-rot" data-i18n="lei_bib_rot_lugar"></span><div id="leiBibLugar" class="pas-fileira" role="group"></div></div>
     <div class="lb-filtro-lin" id="leiBibCobLin" hidden><span class="lb-rot" data-i18n="lei_bib_rot_cob"></span><div id="leiBibCob" class="pas-fileira" role="group"></div></div>
     <div class="lb-filtro-lin"><span class="lb-rot" data-i18n="lei_bib_rot_ordem"></span><div id="leiBibOrdem" class="pas-fileira" role="group"></div>
       <span class="lb-rot lb-rot-dir" id="leiBibVistaRot" data-i18n="lei_bib_rot_agrupar" hidden></span><div id="leiBibVista" class="lb-vista" role="group" hidden></div>

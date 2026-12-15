@@ -616,6 +616,8 @@ function restaurarBackup(bk, opc) {
   try { bkAcertarDonoDaBancada(aplicar.map(([k]) => k)); } catch (e) {}
   /* (19.284.0) um backup de antes guarda as siglas na linha separada por espaço: viram a lista `chamadas` */
   try { if (typeof leisMigrarChamadas === "function") leisMigrarChamadas(); } catch (e) {}
+  /* (19.285.0) e o lugar (federal, estado, cidade) que o backup ainda não tem */
+  try { if (typeof leisMigrarLugar === "function") leisMigrarLugar(); } catch (e) {}
   /* (19.227.0) um backup de antes guarda números de artigo como "8O-A": passam ao número de hoje ("8-A") */
   try { if (typeof leisMigrarNumOrdinal === "function") leisMigrarNumOrdinal(); } catch (e) {}
   return aplicar.length;

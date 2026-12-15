@@ -7141,6 +7141,9 @@ let leiBibMeta = {};
 let leiBibAba = "estudar";
 let leiBibOrdem = "padrao";
 let leiBibCob = "todas";
+/* (19.285.0) ONDE VALE: "todas", "fed", "uf:AL", "mun:caruaru/PE" ou "sem" (lugar não informado) */
+let leiBibLugar = "todas";
+function leiBibLugarDe(l) { return leiLugarChave(leiLugarDe(l)) || "sem"; }
 const LEI_BIB_FILTROS = "eac_lb_filtros";
 const LEI_BIB_ESTADOS = ["todas", "nao", "lendo", "ok", "falta"];
 const LEI_BIB_ORDENS = ["padrao", "progresso", "nome"];
@@ -7149,7 +7152,7 @@ function leiBibChavePasta() { return leiBibFiltro === "sem" ? "#sem" : (leiBibPa
 function leiBibFiltrosGuardar() {
   try {
     const m = JSON.parse(localStorage.getItem(LEI_BIB_FILTROS) || "{}") || {};
-    m[leiBibChavePasta()] = { estado: leiBibEstado, ordem: leiBibOrdem, cob: leiBibCob };
+    m[leiBibChavePasta()] = { estado: leiBibEstado, ordem: leiBibOrdem, cob: leiBibCob, lugar: leiBibLugar };
     localStorage.setItem(LEI_BIB_FILTROS, JSON.stringify(m));
   } catch (e) {}
 }
@@ -7160,12 +7163,13 @@ function leiBibFiltrosCarregar() {
   leiBibEstado = LEI_BIB_ESTADOS.indexOf(f.estado) >= 0 ? f.estado : "todas";
   leiBibOrdem = LEI_BIB_ORDENS.indexOf(f.ordem) >= 0 ? f.ordem : "padrao";
   leiBibCob = LEI_BIB_COBS.indexOf(f.cob) >= 0 ? f.cob : "todas";
+  leiBibLugar = typeof f.lugar === "string" && f.lugar ? f.lugar : "todas";
 }
 function leiBibFiltroAtivo() {
-  return leiBibEstado !== "todas" || leiBibCob !== "todas" || leiBibOrdem !== "padrao" || !!String(leiBibTexto || "").trim();
+  return leiBibEstado !== "todas" || leiBibCob !== "todas" || leiBibOrdem !== "padrao" || leiBibLugar !== "todas" || !!String(leiBibTexto || "").trim();
 }
 function leiBibLimparFiltros() {
-  leiBibEstado = "todas"; leiBibOrdem = "padrao"; leiBibCob = "todas"; leiBibTexto = "";
+  leiBibEstado = "todas"; leiBibOrdem = "padrao"; leiBibCob = "todas"; leiBibLugar = "todas"; leiBibTexto = "";
   if ($("leiBibBusca")) $("leiBibBusca").value = "";
   leiBibFiltrosGuardar();
   try { leiReg("lei", "biblioteca de leis: filtros limpos", leiBibChavePasta()); } catch (e) {}
@@ -7237,7 +7241,7 @@ function leiBibLista(semEstado) {
   const M = edId && typeof ledUltimo !== "undefined" && ledUltimo && String(ledUltimo.edId) === String(edId) ? ledUltimo : null;
   if (M && typeof ledConjunto === "function") {
     const C = (M.conjunto || ledConjunto(M)).filter((c) => (semEstado || leiBibEstado === "todas" || c.estados.has(leiBibEstado))
-      && (leiBibCob === "todas" || c.cob === leiBibCob) && leiBibCasaBusca(c.l, q));
+      && (leiBibCob === "todas" || c.cob === leiBibCob) && (leiBibLugar === "todas" || leiBibLugarDe(c.l) === leiBibLugar) && leiBibCasaBusca(c.l, q));
     /* (19.231.0) as que faltam incluir, junto das outras (com o selo "pendente de inclusão") */
     const F = (semEstado || leiBibEstado === "todas" || leiBibEstado === "falta") && typeof ledCobLacuna === "function"
       ? (M.lacunas || []).filter((G) => !G.dispensada && (leiBibCob === "todas" || ledCobLacuna(G) === leiBibCob) && ledFaltaCasa(G, q)) : [];
@@ -7249,6 +7253,7 @@ function leiBibLista(semEstado) {
     if (leiBibPasta && typeof pasContem === "function" && !pasContem(leiBibPasta, { t: "lei", id: l.id, topicos: l.topicos || [] }, idx)) return false;
     if (leiBibFiltro === "sem" && usos.length) return false;
     if (leiBibFiltro === "concurso" && !(atual && usos.some((u) => u.concurso === atual))) return false;
+    if (leiBibLugar !== "todas" && leiBibLugarDe(l) !== leiBibLugar) return false;
     return leiBibCasaBusca(l, q);
   }));
 }
@@ -7265,8 +7270,9 @@ function leiBibOrdenar(lista) {
 }
 function leiBibCasaBusca(l, q) {
   if (!q) return true;
+  const g = leiLugarDe(l);
   const palheiro = leiTxtChave([l.nome, l.apelido, leiChamadasDe(l).join(" "), l.numero, leiNumeroNorm(l.numero), l.ano,
-    l.ente, l.especie].join(" "));
+    l.ente, l.especie, leiLugarRotulo(g), g.uf ? LEI_UFS[g.uf] : ""].join(" "));
   return palheiro.indexOf(q) >= 0;
 }
 
@@ -7525,6 +7531,35 @@ function leiBibPintar(opc) {
       cxE.append(mkBt("btnLeiBibE_" + k, "btn-min pas-chip" + (k === "falta" ? " lb-e-falta" : ""), rot, leiBibEstado === k, () => { leiBibEstado = k; leiBibFiltrosGuardar(); leiBibPintar({ reusar: true }); }));
     });
   }
+  /* (19.285.0) ONDE VALE: só aparece quando há leis de mais de um lugar (federal, um estado, uma cidade) */
+  if ($("leiBibLugar")) {
+    const cxL = $("leiBibLugar");
+    cxL.innerHTML = "";
+    const conta = {}, rot = {};
+    todas.forEach((l) => {
+      const k = leiBibLugarDe(l);
+      conta[k] = (conta[k] || 0) + 1;
+      if (!rot[k]) { const g = leiLugarDe(l); rot[k] = k === "sem" ? t("lei_bib_lugar_sem") : (g.esfera === "federal" ? t("lei_lugar_federal") : leiLugarRotulo(Object.assign({}, g, { orgao: "" }))); }
+    });
+    const chaves = Object.keys(conta);
+    /* o lugar escolhido que sumiu (a última lei dele foi apagada) volta a "todos" */
+    if (leiBibLugar !== "todas" && !conta[leiBibLugar]) leiBibLugar = "todas";
+    const mostra = chaves.length >= 2 || leiBibLugar !== "todas";
+    if ($("leiBibLugarLin")) $("leiBibLugarLin").hidden = !mostra || pend;
+    if (mostra) {
+      const ordem = (k) => (k === "fed" ? "0" : k.indexOf("uf:") === 0 ? "1" + rot[k] : k.indexOf("mun:") === 0 ? "2" + rot[k] : "3");
+      cxL.setAttribute("aria-label", t("lei_bib_rot_lugar"));
+      cxL.append(mkBt("btnLeiBibLugar_todas", "btn-min pas-chip", t("lei_bib_lugar_todas", { n: todas.length }), leiBibLugar === "todas",
+        () => { leiBibLugar = "todas"; leiBibFiltrosGuardar(); leiBibPintar({ reusar: true }); }));
+      chaves.sort((a, b) => ordem(a).localeCompare(ordem(b))).forEach((k, i) => {
+        cxL.append(mkBt("btnLeiBibLugar_" + i, "btn-min pas-chip", t("lei_bib_lugar_n", { l: rot[k], n: conta[k] }), leiBibLugar === k, () => {
+          leiBibLugar = k; leiBibFiltrosGuardar();
+          try { leiReg("lei", "biblioteca de leis: filtro onde vale", rot[k] + " (" + conta[k] + ")"); } catch (e) {}
+          leiBibPintar({ reusar: true });
+        }));
+      });
+    }
+  }
   /* (19.230.0) A COBRANÇA (pasta de edital): citadas no edital · prováveis pelo assunto · fora do edital */
   if ($("leiBibCobLin")) $("leiBibCobLin").hidden = !edVista;
   if ($("leiBibCob")) {
@@ -7619,6 +7654,18 @@ function leiBibCartao({ l, usos }) {
   const tit = document.createElement("div");
   tit.className = "lei-bib-tit";
   tit.textContent = leiNomeVisivel(l.nome);
+  /* (19.285.0) ONDE VALE, num selo ao lado do nome: o estado ou a cidade (a federal só quando tem órgão — 9 em cada 10
+   * leis do concurso são federais, e um selo "Federal" em todas não diria nada) */
+  {
+    const g = leiLugarDe(l);
+    if (g.esfera && (g.esfera !== "federal" || g.orgao)) {
+      const sp = document.createElement("span");
+      sp.className = "lb-lugar lb-lugar-" + g.esfera;
+      sp.textContent = leiLugarRotulo(g, true);
+      sp.title = t("lei_bib_lugar_tip", { l: leiLugarRotulo(g) });
+      tit.append(sp);
+    }
+  }
   /* (19.98.0) quanto já foi lido, num selo ao lado do nome */
   if (m.parei && m.pct) {
     const sl = document.createElement("span");
@@ -7635,7 +7682,6 @@ function leiBibCartao({ l, usos }) {
   { const ch = leiChamadasDe(l); if (ch.length) meta.push(t("lei_bib_sigla", { s: ch.join(" · ") })); }
   if (m.alt) meta.push(t("lei_bib_meta_alt", { n: m.alt }));
   if ((l.anexos || []).length) meta.push(t("lei_bib_meta_anexos", { n: l.anexos.length }));
-  if (l.ente) meta.push(t("lei_bib_ente", { e: l.ente }));
   const cons = new Set(usos.map((u) => u.concurso).filter(Boolean));
   meta.push(usos.length ? t("lei_bib_meta_uso", { t: usos.length, c: cons.size }) : t("lei_bib_meta_sem"));
   const l1 = document.createElement("div");
@@ -10151,7 +10197,7 @@ function leiProcAbrir() {
   $("leiProcFonte").value = l.fonte || "";
   /* (19.81.0) aberta pelo menu, sem o aviso de "lei recém-criada" nem as marcas de sugestão */
   if ($("leiProcNovaAviso")) $("leiProcNovaAviso").hidden = true;
-  ["leiProcNome", "leiProcFonte", "leiProcData", "leiProcVersao", "leiProcApelido", "leiProcEnte"].forEach((id) => { const x = $(id); if (x && x.classList) x.classList.remove("lei-proc-sug"); });
+  ["leiProcNome", "leiProcFonte", "leiProcData", "leiProcVersao", "leiProcApelido", "leiProcUf", "leiProcMunicipio", "leiProcOrgao"].forEach((id) => { const x = $(id); if (x && x.classList) x.classList.remove("lei-proc-sug"); });
   /* SEM DATA SALVA, O CAMPO NASCE VAZIO — nunca "hoje" por padrão.
    * Chutar hoje fazia abrir esta janela só para corrigir o link e
    * clicar "guardar" registrar "consultada hoje" mesmo que ninguém
@@ -10161,7 +10207,7 @@ function leiProcAbrir() {
    * escolhendo, não o formulário chutando por ela. */
   $("leiProcData").value = l.consultadaEm || "";
   $("leiProcVersao").value = l.versao || "";
-  if ($("leiProcEnte")) $("leiProcEnte").value = l.ente || "";
+  leiProcLugarIniciar(l);
   if ($("leiProcApelido")) $("leiProcApelido").value = "";
   leiProcChamIniciar(l, false);
   abrirModal("dlgLeiProc");
@@ -10341,18 +10387,100 @@ function leiProcSugestoes(l) {
     if (LEI_SIGLAS_CONHECIDAS[k]) out.apelido = LEI_SIGLAS_CONHECIDAS[k];
   } catch (e) {}
   try { out.chamadas = leiChamadasSugeridas(l); } catch (e) { out.chamadas = []; }
-  /* a cidade, nas leis municipais: "Município de Caruaru" / "MUNICÍPIO DE CARUARU" no começo */
-  const mc = txt.slice(0, 1500).match(/Munic[íi]pio[ \t]+d[eo][ \t]+([^\n,.;:()–—-]{2,60})/i);
-  if (mc) {
-    const pal = [];
-    for (const w of mc[1].trim().split(/[ \t]+/)) {
-      if (/^(lei|leis|decreto|estado|gabinete|prefeitura|c[aâ]mara|secretaria|n[ºo°]|que|e)$/i.test(w) || pal.length >= 4) break;
-      pal.push(w);
-    }
-    out.ente = pal.map((w, i) => (i && /^d[aeo]s?$/i.test(w) ? w.toLowerCase() : w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())).join(" ");
-  }
+  /* a cidade, nas leis municipais (19.285.0: a mesma leitura do lugar — leiMunicipioDoTexto) */
+  out.ente = leiMunicipioDoTexto(txt);
+  try { out.lugar = leiLugarDetectar(l); } catch (e) { out.lugar = null; }
   return out;
 }
+/* =====================================================================
+ * (19.285.0) ONDE VALE ESTA LEI — na janela "De onde veio esta lei"
+ *
+ * Três botões (Federal · Estadual · Municipal), o estado, a cidade e o órgão. Chega preenchido com o que já está
+ * guardado; numa lei sem lugar guardado, com o que o app achou (borda amarela) e a linha que diz de onde tirou.
+ * ===================================================================== */
+let leiProcLugar = null;   /* { esfera, sug, det } — o estado, a cidade e o órgão moram nos próprios campos */
+function leiProcLugarIniciar(l) {
+  const g = leiLugarDe(l);
+  let det = null;
+  try { det = leiLugarDetectar(l); } catch (e) { det = null; }
+  const usar = g.salvo || !det || !det.esfera ? g : det;
+  leiProcLugar = { esfera: usar.esfera || "", sug: !g.salvo && !!(det && det.esfera), det };
+  const sel = $("leiProcUf");
+  if (sel && (!sel.children || sel.children.length < 2)) {
+    sel.innerHTML = "";
+    const o0 = document.createElement("option");
+    o0.value = ""; o0.textContent = t("lei_proc_uf_vazio");
+    sel.append(o0);
+    Object.keys(LEI_UFS).forEach((uf) => {
+      const o = document.createElement("option");
+      o.value = uf; o.textContent = uf + " — " + LEI_UFS[uf];
+      sel.append(o);
+    });
+  }
+  if (sel) sel.value = usar.uf || "";
+  if ($("leiProcMunicipio")) $("leiProcMunicipio").value = usar.municipio || "";
+  if ($("leiProcOrgao")) $("leiProcOrgao").value = usar.orgao || (det && det.orgao) || "";
+  ["leiProcUf", "leiProcMunicipio", "leiProcOrgao"].forEach((id) => {
+    const x = $(id);
+    if (x && x.classList) x.classList.toggle("lei-proc-sug", !!leiProcLugar.sug && !!String(x.value || "").trim());
+  });
+  leiProcLugarPintar();
+}
+function leiProcLugarPintar() {
+  if (!leiProcLugar) return;
+  const es = leiProcLugar.esfera;
+  const cx = $("leiProcEsferas");
+  if (cx) {
+    cx.innerHTML = "";
+    cx.setAttribute("aria-label", t("lei_proc_lugar_rot"));
+    if (cx.classList) cx.classList.toggle("lei-proc-sug", !!leiProcLugar.sug);
+    LEI_ESFERAS.forEach((k) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.id = "btnLeiProcEsfera_" + k;
+      b.className = "btn-min pas-chip" + (es === k ? " mat-ligado" : "");
+      b.setAttribute("aria-pressed", String(es === k));
+      b.textContent = t("lei_lugar_" + k);
+      b.title = t("lei_proc_esfera_tip_" + k);
+      b.onclick = () => leiProcLugarEsfera(k);
+      cx.append(b);
+    });
+  }
+  if ($("leiProcUf")) $("leiProcUf").hidden = es !== "estadual" && es !== "municipal";
+  if ($("leiProcMunicipio")) $("leiProcMunicipio").hidden = es !== "municipal";
+  const d = $("leiProcLugarDet");
+  if (d) {
+    const det = leiProcLugar.det;
+    if (det && det.esfera && det.por) {
+      d.hidden = false;
+      d.textContent = t("lei_proc_lugar_det", { l: leiLugarRotulo(det), por: t("lei_lugar_por_" + det.por.tipo, { x: det.por.x }) });
+    } else if (!es) {
+      d.hidden = false;
+      d.textContent = t("lei_proc_lugar_nada");
+    } else d.hidden = true;
+  }
+}
+/* tocar no botão escolhido de novo desmarca (lugar não informado) */
+function leiProcLugarEsfera(k) {
+  if (!leiProcLugar) return false;
+  leiProcLugar.esfera = leiProcLugar.esfera === k ? "" : k;
+  leiProcLugar.sug = false;
+  try { leiReg("procedencia", "onde vale: esfera escolhida", leiProcLugar.esfera || "(nenhuma)"); } catch (e) {}
+  leiProcLugarPintar();
+  return true;
+}
+/* o que está na janela: só as partes que a esfera usa */
+function leiProcLugarLer() {
+  const es = leiProcLugar ? leiProcLugar.esfera : "";
+  const v = (id) => ($(id) ? String($(id).value || "").replace(/\s+/g, " ").trim() : "");
+  return {
+    esfera: es,
+    uf: es === "estadual" || es === "municipal" ? (leiUfDe(v("leiProcUf")) || "") : "",
+    municipio: es === "municipal" ? leiNomeProprio(v("leiProcMunicipio")) : "",
+    orgao: v("leiProcOrgao"),
+  };
+}
+
 function leiProcAbrirNova() {
   const l = leiIdAtual ? leiDe(leiIdAtual) : null;
   if (!l) return false;
@@ -10362,7 +10490,6 @@ function leiProcAbrirNova() {
   por("leiProcData", sug.data);
   por("leiProcVersao", sug.versao);
   leiProcChamIniciar(l, true);
-  por("leiProcEnte", sug.ente);
   if ($("leiProcNovaAviso")) {
     $("leiProcNovaAviso").hidden = false;
     $("leiProcNovaAviso").textContent = t("lei_proc_nova_aviso", { n: l.nome || "" });
@@ -10415,7 +10542,11 @@ function leiProcSalvar() {
     fonte: String($("leiProcFonte").value || "").trim(),
     consultadaEm: String($("leiProcData").value || "").trim(),
     versao: String($("leiProcVersao").value || "").trim(),
-    ente: $("leiProcEnte") ? String($("leiProcEnte").value || "").trim() : (leiDe(leiIdAtual).ente || ""),
+    /* (19.285.0) o lugar em partes; `ente` segue como o nome do lugar (a cidade ou o estado), para quem ainda o lê */
+    ...(() => {
+      const g = leiProcLugar ? leiProcLugarLer() : leiLugarDe(leiDe(leiIdAtual));
+      return { esfera: g.esfera, uf: g.uf, municipio: g.municipio, orgao: g.orgao, ente: leiEnteDoLugar(g) };
+    })(),
     /* (19.284.0) a lista inteira das etiquetas (e o que ficou escrito no campo); `apelido` (só siglas) sai dela em
      * leiGuardar. Tirar uma daqui é como se desfaz um vínculo à força errado */
     chamadas: leiProcCham
@@ -10425,7 +10556,8 @@ function leiProcSalvar() {
   });
   $("dlgLeiProc").close();
   try { leiReg("procedencia", "procedência atualizada",
-           nome + " · " + $("leiProcData").value + " · chamada de: " + (leiChamadasDe(leiDe(leiIdAtual)).join(" · ") || "(só pelo número)"));
+           nome + " · " + $("leiProcData").value + " · chamada de: " + (leiChamadasDe(leiDe(leiIdAtual)).join(" · ") || "(só pelo número)")
+           + " · vale em: " + (leiLugarRotulo(leiLugarDe(leiDe(leiIdAtual))) || "(não informado)"));
   } catch (e) {}
   leiPintar();
   return true;

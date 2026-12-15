@@ -924,6 +924,142 @@ async function testes() {
     api.setLanguage("pt");
   }
 
+  /* =====================================================================
+   * (19.285.0) ONDE VALE ESTA LEI: esfera, estado, cidade e órgão
+   * ===================================================================== */
+  {
+    /* LG1: o lugar achado pela fonte, pelo nome, pelo cabeçalho e pelo campo antigo */
+    const { api } = rodar();
+    const D = (l) => { const g = api.leiLugarDetectar(l); return [g.esfera, g.uf, g.municipio, g.orgao, g.por ? g.por.tipo : ""].join("|"); };
+    const casos = [
+      [{ nome: "Lei 14.133/2021", fonte: "https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2021/lei/l14133.htm" }, "federal||||fonte"],
+      [{ nome: "Lei Estadual 5900/1996 - Lei do ICMS", texto: "LEI Nº 5.900, DE 27 DE DEZEMBRO DE 1996\nO GOVERNADOR DO ESTADO DE ALAGOAS\nArt. 1º x." }, "estadual|AL|||nome"],
+      [{ nome: "Lei 5900/1996", texto: "LEI Nº 5.900\nO GOVERNADOR DO ESTADO DE ALAGOAS faço saber\nArt. 1º x." }, "estadual|AL|||cab"],
+      [{ nome: "LC 112/2023", texto: "PREFEITURA MUNICIPAL DE CARUARU\nESTADO DE PERNAMBUCO\nLEI COMPLEMENTAR Nº 112\nArt. 1º x." }, "municipal|PE|Caruaru||cab"],
+      [{ nome: "Lei 7.516/2026", fonte: "https://sapl.caruaru.pe.leg.br/norma/10385" }, "municipal|PE|Caruaru||fonte"],
+      [{ nome: "Decreto 1/2020", fonte: "https://www.sefaz.al.gov.br/legislacao/x" }, "estadual|AL|||fonte"],
+      [{ nome: "Constituição Federal de 1988", texto: "Art. 136. O Presidente pode decretar estado de defesa.\nArt. 137. Estado de Sítio." }, "federal||||nome"],
+      [{ nome: "Norma X", texto: "Art. 1º Fica decretado o estado de sítio no Pará e em São Paulo." }, "||||"],
+      [{ nome: "Resolução CGIBS 6/2026", fonte: "https://www.cgibs.gov.br/upload/x.pdf" }, "federal|||CGIBS|fonte"],
+      [{ nome: "Lei 10/2000", ente: "Estado de Alagoas" }, "estadual|AL|||ente"],
+      [{ nome: "LC 15/2009", ente: "CARUARU", texto: "Prefeitura de Caruaru Praça Sen. Teotônio Vilela, S/N°\nArt. 1º x." }, "municipal||Caruaru||cab"],
+    ];
+    casos.forEach(([l, esp], i) => ok(D(l) === esp, "LG1." + i + " " + l.nome + ": " + D(l) + " (esperado " + esp + ")"));
+    ok(api.leiMunicipioDoTexto("Câmara Municipal de Santa Cruz do Capibaribe/PE") === "Santa Cruz do Capibaribe"
+      && api.leiMunicipioDoTexto("PREFEITURA MUNICIPAL DE SÃO JOSÉ DO EGITO\nGabinete") === "São José do Egito"
+      && api.leiMunicipioDoTexto("Art. 1º Esta lei vale para o município de todo o país.") === ""
+      && api.leiMunicipioDoTexto("Prefeitura de Caruaru Praça Sen. Teotônio Vilela") === "Caruaru"
+      && api.leiMunicipioDoTexto("MUNICÍPIO DE CARUARU PE") === "Caruaru", "LG1a a cidade do cabeçalho (sem o endereço nem a sigla do estado)");
+    ok(api.leiLugarDetectar({ nome: "Lei 1/2020", ente: "Caruaru", texto: "MUNICÍPIO DE RECIFE\nArt. 1º x." }).municipio === "Caruaru", "LG1d a cidade que já estava escrita vence a do texto");
+    ok(api.leiUfDe("ALAGOAS") === "AL" && api.leiUfDe("Estado de Mato Grosso do Sul") === "MS" && api.leiUfDe("pe") === "PE" && api.leiUfDe("Caruaru") === "", "LG1b o estado pelo nome");
+    ok(api.leiLugarRotulo({ esfera: "municipal", municipio: "Caruaru", uf: "PE" }) === "Caruaru/PE" && api.leiLugarRotulo({ esfera: "estadual", uf: "AL" }, true) === "AL"
+      && api.leiLugarRotulo({ esfera: "federal", orgao: "CGIBS" }) === "Federal · CGIBS", "LG1c os rótulos");
+    /* LG2: o lugar na identidade — escrito de jeitos diferentes, é o mesmo; outro estado é outra lei */
+    const K = (x) => api.leiChaveIdentidade(Object.assign({ especie: "Lei", numero: "5900", ano: "1996" }, x));
+    ok(K({ esfera: "estadual", uf: "AL" }) === K({ ente: "Estado de Alagoas" }) && K({ ente: "Alagoas" }) === "lei|5900|1996|alagoas"
+      && K({ esfera: "estadual", uf: "PE" }) !== K({ esfera: "estadual", uf: "AL" }) && K({ esfera: "municipal", municipio: "Caruaru" }) === K({ ente: "CARUARU" }),
+      "LG2 a identidade pelo lugar: " + [K({ esfera: "estadual", uf: "AL" }), K({ ente: "Estado de Alagoas" })].join(" × "));
+    ok(api.leiMesmaLei({ numero: "5900", ano: "1996", esfera: "estadual", uf: "AL" }, { numero: "5900", ano: "1996", ente: "Estado de Alagoas" })
+      && !api.leiMesmaLei({ numero: "5900", ano: "1996", esfera: "estadual", uf: "AL" }, { numero: "5900", ano: "1996", esfera: "estadual", uf: "PE" }), "LG2a a mesma lei");
+  }
+  {
+    /* LG3–LG4: o conserto das leis de antes (uma vez, com aviso e registro) e a lei nova que já nasce com o lugar */
+    const { api } = rodar();
+    api.matIniciar(); api.leiIniciar();
+    api.leisGravarTudo({
+      a: { id: "a", nome: "Lei 14.133/2021", fonte: "https://www.planalto.gov.br/x", texto: "Art. 1º x." },
+      b: { id: "b", nome: "LC 15/2009 - Código Tributário Municipal de Caruaru", ente: "CARUARU", texto: "MUNICÍPIO DE CARUARU\nESTADO DE PERNAMBUCO\nArt. 1º x." },
+      c: { id: "c", nome: "Lei sem pista", texto: "Art. 1º x." },
+      d: { id: "d", nome: "Lei que a pessoa tirou o lugar", esfera: "", fonte: "https://www.planalto.gov.br/y", texto: "Art. 1º x." },
+    });
+    const n = api.leisMigrarLugar();
+    const T = api.leisLerTudo();
+    ok(n === 2 && T.a.esfera === "federal" && T.b.esfera === "municipal" && T.b.municipio === "Caruaru" && T.b.uf === "PE" && T.b.ente === "CARUARU"
+      && T.c.esfera === undefined && T.d.esfera === "", "LG3 o conserto: " + n + " · " + JSON.stringify([T.a.esfera, T.b, T.c.esfera, T.d.esfera].map((x) => (x && x.texto ? [x.esfera, x.uf, x.municipio, x.ente] : x))));
+    ok(/achou onde vale 2 lei/.test(api.$("toast").textContent) && /onde vale cada lei/.test(api.loja.getItem("eac_registro") || ""), "LG3a o aviso e o registro: " + api.$("toast").textContent);
+    ok(api.leisMigrarLugar() === 0, "LG3b o conserto roda uma vez só");
+    const nova = api.leiGuardar({ nome: "Lei 5900/1996", texto: "O GOVERNADOR DO ESTADO DE ALAGOAS\nArt. 1º x." });
+    ok(nova.esfera === "estadual" && nova.uf === "AL" && nova.ente === "Alagoas", "LG4 a lei nova nasce com o lugar: " + JSON.stringify([nova.esfera, nova.uf, nova.ente]));
+    const re = api.leiGuardar({ id: "c", fonte: "https://www.planalto.gov.br/z" });
+    ok(re.esfera === undefined, "LG4a regravar uma lei que já existe não decide o lugar por ela: " + re.esfera);
+  }
+  {
+    /* LG5: a janela "De onde veio esta lei" — chega com o que o app achou, diz de onde, e guarda o que a pessoa escolher */
+    const { api } = rodar();
+    api.matIniciar(); api.leiIniciar();
+    api.matGravar(api.matChave(DISC, TOP), "R.", { disciplina: DISC, topico: TOP });
+    api.leisGravarTudo({ lm: { id: "lm", nome: "LC 112/2023", especie: "Lei Complementar", numero: "112", ano: "2023",
+      texto: "PREFEITURA MUNICIPAL DE CARUARU\nESTADO DE PERNAMBUCO\nArt. 1º x.\nArt. 2º y.", topicos: [api.matChave(DISC, TOP)] } });
+    api.leiAbrir(DISC, TOP, "lm");
+    api.leiProcAbrir();
+    const ap = (k) => api.$("btnLeiProcEsfera_" + k).getAttribute("aria-pressed") === "true";
+    ok(ap("municipal") && !ap("federal") && /lei-proc-sug/.test(api.$("leiProcEsferas").className) && api.$("leiProcMunicipio").hidden === false
+      && api.$("leiProcMunicipio").value === "Caruaru" && api.$("leiProcUf").value === "PE" && api.$("leiProcUf").hidden === false,
+      "LG5 a janela chega com o lugar achado: " + [ap("municipal"), api.$("leiProcMunicipio").value, api.$("leiProcUf").value].join("|"));
+    ok(api.$("leiProcLugarDet").hidden === false && /O app achou: Caruaru\/PE — pelo cabeçalho do texto/.test(api.$("leiProcLugarDet").textContent), "LG5a diz de onde tirou: " + api.$("leiProcLugarDet").textContent);
+    api.leiProcSalvar();
+    let l = api.leiDe("lm");
+    ok(l.esfera === "municipal" && l.municipio === "Caruaru" && l.uf === "PE" && l.ente === "Caruaru" && /vale em: Caruaru\/PE/.test(api.loja.getItem("eac_registro") || ""), "LG5b guardar o que veio pronto: " + JSON.stringify([l.esfera, l.municipio, l.uf, l.ente]));
+    /* trocar para estadual: a cidade some, o estado fica */
+    api.leiProcAbrir();
+    ok(!/lei-proc-sug/.test(api.$("leiProcEsferas").className), "LG5c o lugar guardado não aparece mais como sugestão");
+    api.$("btnLeiProcEsfera_estadual").onclick();
+    ok(api.$("leiProcMunicipio").hidden === true && api.$("leiProcUf").hidden === false, "LG5d estadual: só o estado");
+    api.$("leiProcUf").value = "AL";
+    api.$("leiProcOrgao").value = "SEFAZ";
+    api.leiProcSalvar();
+    l = api.leiDe("lm");
+    ok(l.esfera === "estadual" && l.uf === "AL" && l.municipio === "" && l.orgao === "SEFAZ" && l.ente === "Alagoas", "LG5e trocar para estadual: " + JSON.stringify([l.esfera, l.uf, l.municipio, l.orgao, l.ente]));
+    /* tocar de novo no escolhido tira o lugar — e o conserto da abertura não o põe de volta */
+    api.leiProcAbrir();
+    api.$("btnLeiProcEsfera_estadual").onclick();
+    ok(/não achou o lugar|O app achou/.test(api.$("leiProcLugarDet").textContent) && api.$("leiProcUf").hidden === true, "LG5f sem esfera: a linha de ajuda e nada de estado");
+    api.leiProcSalvar();
+    l = api.leiDe("lm");
+    ok(l.esfera === "" && l.ente === "" && api.leiLugarDe(l).esfera === "" && api.leisMigrarLugar() === 0 && api.leiDe("lm").esfera === "", "LG5g tirar o lugar fica tirado: " + JSON.stringify([l.esfera, l.ente]));
+  }
+  {
+    /* LG6: a biblioteca — o selo do lugar ao lado do nome e o filtro "Onde vale" */
+    const { api } = rodar();
+    api.matIniciar(); api.leiIniciar();
+    api.leisGravarTudo({
+      f: { id: "f", nome: "Lei 14.133/2021", esfera: "federal", uf: "", municipio: "", orgao: "", texto: "Art. 1º x." },
+      g: { id: "g", nome: "Resolução CGIBS 6/2026", esfera: "federal", orgao: "CGIBS", texto: "Art. 1º x." },
+      e: { id: "e", nome: "Lei Estadual 5900/1996", esfera: "estadual", uf: "AL", municipio: "", orgao: "", ente: "Alagoas", texto: "Art. 1º x." },
+      m: { id: "m", nome: "LC 15/2009", esfera: "municipal", uf: "PE", municipio: "Caruaru", orgao: "", ente: "Caruaru", texto: "Art. 1º x." },
+    });
+    api.leiBibAbrir();
+    const chips = () => Array.from(api.$("leiBibLugar").children).map((b) => b.textContent);
+    ok(api.$("leiBibLugarLin").hidden === false && chips().join("|") === "Todos (4)|Federal (2)|Alagoas (1)|Caruaru/PE (1)", "LG6 o filtro onde vale: " + chips().join("|"));
+    const achar = (el, fn) => { const out = []; const w = (e) => Array.from((e && e.children) || []).forEach((c) => { if (fn(c)) out.push(c); w(c); }); w(el); return out; };
+    const selo = (id) => { const c = achar(api.$("leiBibLista"), (x) => x.id === "leiBib_" + id)[0]; const s = c ? achar(c, (x) => /lb-lugar/.test(x.className || "")) : []; return s.length ? s[0].textContent : ""; };
+    ok(selo("e") === "AL" && selo("m") === "Caruaru/PE" && selo("g") === "Federal · CGIBS" && selo("f") === "", "LG6a os selos: " + ["e", "m", "g", "f"].map(selo).join("|"));
+    Array.from(api.$("leiBibLugar").children).filter((b) => /Alagoas/.test(b.textContent))[0].onclick();
+    ok(api.leiBibLista().map((x) => x.l.id).join() === "e" && api.$("btnLeiBibLimpar").hidden === false, "LG6b filtrar por Alagoas: " + api.leiBibLista().map((x) => x.l.id).join());
+    api.leiBibLimparFiltros();
+    ok(api.leiBibLista().length === 4, "LG6c limpar os filtros volta tudo");
+    api.leiBibFiltrar("todas", "alagoas");
+    ok(api.leiBibLista().map((x) => x.l.id).join() === "e", "LG6d buscar pelo nome do estado");
+  }
+  {
+    /* LG7: só um lugar na biblioteca, nada de filtro (não há o que escolher) */
+    const { api } = rodar();
+    api.matIniciar(); api.leiIniciar();
+    api.leisGravarTudo({ f: { id: "f", nome: "Lei 1/2000", esfera: "federal", texto: "Art. 1º x." }, h: { id: "h", nome: "Lei 2/2000", esfera: "federal", texto: "Art. 1º x." } });
+    api.leiBibAbrir();
+    ok(api.$("leiBibLugarLin").hidden === true, "LG7 um lugar só: o filtro não aparece");
+  }
+  {
+    /* LG8: os textos novos existem nas duas línguas */
+    const { api } = rodar();
+    ["lei_proc_lugar_rot", "lei_proc_uf_vazio", "lei_proc_mun_ph", "lei_proc_orgao_ph", "lei_proc_esfera_tip_federal", "lei_proc_esfera_tip_estadual",
+     "lei_proc_esfera_tip_municipal", "lei_proc_lugar_det", "lei_proc_lugar_nada", "lei_lugar_por_fonte", "lei_lugar_por_nome", "lei_lugar_por_cab",
+     "lei_lugar_por_ente", "lei_lugar_federal", "lei_lugar_estadual", "lei_lugar_municipal", "lei_lugar_migrados", "lei_bib_rot_lugar",
+     "lei_bib_lugar_todas", "lei_bib_lugar_n", "lei_bib_lugar_sem", "lei_bib_lugar_tip"].forEach((k) =>
+      ["pt", "en"].forEach((lg) => { api.setLanguage(lg); ok(api.t(k) && api.t(k) !== k, "LG8 falta " + k + " em " + lg); }));
+    api.setLanguage("pt");
+  }
+
   if (!n) falhas.push("nenhuma asserção rodou — o arquivo abortou no meio");
   return falhas;
 }

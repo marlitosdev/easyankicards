@@ -6451,6 +6451,7 @@ if (typeof leisIdbMigrar === "function") {
   /* (v18.53.0) a leitura aberta ANTES de as leis chegarem desenhou os links como "sem lei": redesenha uma vez */
   Promise.resolve(leisIdbMigrar()).then(() => { try { leisMigrarNumOrdinal(); } catch (e) {}
     try { leisMigrarChamadas(); } catch (e) {}
+    try { leisMigrarLugar(); } catch (e) {}
     try { if (typeof citRepintarAposLeis === "function") citRepintarAposLeis(); } catch (e) {}
     /* (19.159.0) o leitor das discursivas também */
     try { if (typeof dsRepintarAposLeis === "function") dsRepintarAposLeis(); } catch (e) {}
@@ -6668,6 +6669,16 @@ function leiGuardar(dados, gravar) {
     r.chamadas = leiChamLimpar(frases.concat(leiChamadasDoApelido(dados.apelido, r)), r);
   }
   if (Array.isArray(r.chamadas)) r.apelido = leiApelidoDasChamadas(r.chamadas);
+  /* (19.285.0) a lei NOVA já nasce com o lugar achado (fonte, nome, cabeçalho); a pessoa confere na janela "De onde veio" */
+  if (!antigo.id && LEI_ESFERAS.indexOf(r.esfera) < 0 && dados.esfera === undefined) {
+    try {
+      const g = leiLugarDetectar(r);
+      if (g.esfera) {
+        Object.assign(r, { esfera: g.esfera, uf: g.uf, municipio: g.municipio, orgao: g.orgao || "" });
+        if (!String(r.ente || "").trim() && leiEnteDoLugar(g)) r.ente = leiEnteDoLugar(g);
+      }
+    } catch (e) {}
+  }
   r.topicos = (r.topicos || []).filter((x, i, a) => x && a.indexOf(x) === i);
   /* a marca ~~…~~ do tachado (leiMarcarTachado) é só da colagem: nunca é guardada */
   if (typeof r.texto === "string" && r.texto.indexOf("~~") >= 0) r.texto = leiTirarMarcasTachado(r.texto);
@@ -7211,11 +7222,195 @@ function leiEnteDoTexto(texto) {
   return nome.length >= 3 && nome.length <= 40 ? nome : "";
 }
 
+/* =====================================================================
+ * (19.285.0) ONDE VALE ESTA LEI: esfera (federal, estadual, municipal), estado (UF), cidade e órgão
+ *
+ * O campo antigo "Cidade ou órgão" (`ente`) era um texto solto: "Caruaru", "CARUARU", "Estado de Alagoas". Duas leis
+ * nº 5.900 (uma de Alagoas, outra de Pernambuco) só se distinguiam se a pessoa escrevesse igual nas duas. Agora o lugar
+ * tem partes, o app as acha sozinho (endereço da fonte, nome, cabeçalho do texto, campo antigo) e `ente` continua
+ * existindo como o nome do lugar (a cidade ou o estado), para quem ainda o lê.
+ * ===================================================================== */
+const LEI_ESFERAS = ["federal", "estadual", "municipal"];
+const LEI_UFS = { AC: "Acre", AL: "Alagoas", AP: "Amapá", AM: "Amazonas", BA: "Bahia", CE: "Ceará", DF: "Distrito Federal",
+  ES: "Espírito Santo", GO: "Goiás", MA: "Maranhão", MT: "Mato Grosso", MS: "Mato Grosso do Sul", MG: "Minas Gerais",
+  PA: "Pará", PB: "Paraíba", PR: "Paraná", PE: "Pernambuco", PI: "Piauí", RJ: "Rio de Janeiro", RN: "Rio Grande do Norte",
+  RS: "Rio Grande do Sul", RO: "Rondônia", RR: "Roraima", SC: "Santa Catarina", SP: "São Paulo", SE: "Sergipe", TO: "Tocantins" };
+/* "AL", "Alagoas", "ALAGOAS", "Estado de Alagoas", "Governo do Estado de Alagoas" → "AL" */
+function leiUfDe(s) {
+  const x = String(s == null ? "" : s).trim();
+  if (/^[A-Za-z]{2}$/.test(x)) return LEI_UFS[x.toUpperCase()] ? x.toUpperCase() : "";
+  const k = leiTxtChave(x).replace(/^(?:governo\s+d[oa]\s+)?(?:estado\s+d[eoa]s?\s+)/, "").trim();
+  if (!k) return "";
+  for (const uf in LEI_UFS) if (leiTxtChave(LEI_UFS[uf]) === k) return uf;
+  return "";
+}
+/* "CARUARU" / "caruaru" → "Caruaru"; "SÃO JOSÉ DO EGITO" → "São José do Egito" */
+function leiNomeProprio(s) {
+  return String(s || "").trim().split(/\s+/).filter(Boolean)
+    .map((w, i) => (i && /^(d[aeo]s?|e)$/i.test(w) ? w.toLowerCase() : w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())).join(" ");
+}
+/* a cidade, nas leis municipais: "Município de Caruaru", "PREFEITURA MUNICIPAL DE CARUARU", "Câmara Municipal de …" no começo */
+function leiMunicipioDoTexto(txt) {
+  const cab = String(txt || "").slice(0, 4000);
+  const re = /(?:Munic[íi]pio|Prefeitura(?:[ \t]+Municipal)?|C[âa]mara[ \t]+Municipal)[ \t]+d[eoa][ \t]+([^\n,.;:()–—\/-]{2,60})/gi;
+  let m;
+  while ((m = re.exec(cab))) {
+    const pal = [];
+    for (const w of m[1].trim().split(/[ \t]+/)) {
+      /* para no que não é mais o nome: endereço ("Praça", "Rua"), sigla do estado ("PE"), palavra minúscula que não liga nome */
+      if (/^(lei|leis|decreto|estado|gabinete|prefeitura|c[aâ]mara|secretaria|n[ºo°]|que|e|no|na|faz|fa[çc]o|sanciono|pra[çc]a|rua|av|avenida|rodovia|travessa|largo|cnpj|cep|fone|tel|telefone|bairro|centro|s\/n[°º]?)$/i.test(w)
+        || (/^[A-Z]{2}$/.test(w) && LEI_UFS[w]) || (/^[a-zà-ú]/.test(w) && !/^d[aeo]s?$/.test(w)) || pal.length >= 4) break;
+      pal.push(w);
+    }
+    /* "de" solto no fim ("Município de Caruaru de" nunca é nome) */
+    while (pal.length && /^d[aeo]s?$/i.test(pal[pal.length - 1])) pal.pop();
+    if (pal.length && /^[A-ZÀ-Ú]/.test(pal[0])) return leiNomeProprio(pal.join(" "));
+  }
+  return "";
+}
+/* o estado no texto: "Estado de Pernambuco", "Governador do Estado de Alagoas", "Assembleia Legislativa do Estado de …".
+ * "Estado de Defesa" / "Estado de Sítio" (CF) não são estado nenhum: só vale o nome de uma UF */
+function leiUfDoTexto(txt, solto) {
+  const cab = String(txt || "").slice(0, 4000);
+  const re = /Estado[ \t]+d[eoa]s?[ \t]+([A-ZÀ-Úa-zà-ú]+(?:[ \t]+[A-ZÀ-Úa-zà-ú]+){0,3})/gi;
+  let m;
+  while ((m = re.exec(cab))) {
+    const w = m[1].split(/[ \t]+/);
+    for (let n = w.length; n >= 1; n--) { const uf = leiUfDe(w.slice(0, n).join(" ")); if (uf) return uf; }
+  }
+  /* "ALAGOAS" sozinho no cabeçalho: só quando o nome já disse que é estadual (senão "Pará" no meio de um texto federal
+   * viraria estado) — o nome mais comprido primeiro ("Mato Grosso do Sul" antes de "Mato Grosso") */
+  if (solto) {
+    const k = " " + leiTxtChave(cab).replace(/[^a-z ]+/g, " ").replace(/\s+/g, " ") + " ";
+    const ufs = Object.keys(LEI_UFS).sort((a, b) => LEI_UFS[b].length - LEI_UFS[a].length);
+    for (const uf of ufs) if (k.indexOf(" " + leiTxtChave(LEI_UFS[uf]) + " ") >= 0) return uf;
+  }
+  return "";
+}
+const LEI_HOST_FEDERAL = /(^|\.)(planalto\.gov\.br|senado\.leg\.br|senado\.gov\.br|camara\.leg\.br|camara\.gov\.br|in\.gov\.br|cgibs\.gov\.br|receita\.fazenda\.gov\.br|lexml\.gov\.br|stf\.jus\.br)$/;
+/* o primeiro pedaço do endereço que NÃO é cidade ("sefaz.al.gov.br" é do estado; "caruaru.pe.gov.br" é da cidade) */
+const LEI_HOST_GENERICO = /^(www|sapl|sefaz|portal|portais|legislacao|leis|legis|transparencia|al|ale|alepe|assembleia|gabinete|diario|doe|dom|imprensaoficial|servicos|governo|gov|sistemas|pge|tce|tj|casacivil|cm|camara|prefeitura|consulta|normas|sistema|app|web)$/;
+/* o lugar da lei, achado pelo que ela já tem: { esfera, uf, municipio, orgao, por: { tipo: "fonte"|"nome"|"cab"|"ente", x } }.
+ * Só lê: quem grava é leisMigrarLugar / leiGuardar / a janela "De onde veio esta lei". */
+function leiLugarDetectar(l) {
+  const out = { esfera: "", uf: "", municipio: "", orgao: "", por: null };
+  if (!l) return out;
+  const nome = String(l.nome || ""), cab = String(l.texto || "").slice(0, 4000);
+  const host = String((String(l.fonte || "").match(/^\s*(?:https?:\/\/)?([^\/\s?#:]+)/i) || [])[1] || "").toLowerCase();
+  const ente = String(l.ente || "").trim();
+  out.orgao = String(l.orgao || "") || leiOrgaoDoNome(nome) || (/(^|\.)cgibs\.gov\.br$/.test(host) ? "CGIBS" : "");
+  const por = (tipo, x) => { if (!out.por) out.por = { tipo, x: String(x || "").replace(/\s+/g, " ").trim().slice(0, 80) }; };
+  /* 1. O NOME diz ("Lei Estadual", "Código Tributário Municipal", "Constituição Federal") */
+  let mN;
+  if ((mN = nome.match(/constitui[çc][ãa]o\s+(?:do\s+)?estad\w*(?:\s+d[eoa]s?\s+[^\d/,–-]+)?/i))) { out.esfera = "estadual"; por("nome", mN[0]); }
+  else if ((mN = nome.match(/\bestadua(?:l|is)\b/i))) { out.esfera = "estadual"; por("nome", mN[0]); }
+  else if ((mN = nome.match(/\bmunicipa(?:l|is)\b|\bLei\s+Org[âa]nica\s+(?:do\s+)?Munic/i))) { out.esfera = "municipal"; por("nome", mN[0]); }
+  else if ((mN = nome.match(/constitui[çc][ãa]o\s+(?:federal|da\s+rep[úu]blica)|emenda\s+constitucional|\bADCT\b|\bCF\b|\bEC\s*\d/i))) { out.esfera = "federal"; por("nome", mN[0]); }
+  /* 2. O ENDEREÇO DA FONTE (planalto.gov.br; sapl.caruaru.pe.leg.br; sefaz.al.gov.br) */
+  const mH = host.match(/(?:^|\.)([a-z0-9-]+)\.([a-z]{2})\.(?:gov|leg)\.br$/);
+  const ufHost = mH && LEI_UFS[mH[2].toUpperCase()] ? mH[2].toUpperCase() : "";
+  const cidHost = ufHost && !LEI_HOST_GENERICO.test(mH[1]) ? mH[1] : "";
+  if (!out.esfera && host) {
+    if (LEI_HOST_FEDERAL.test(host) || host === "www.gov.br" || host === "gov.br") { out.esfera = "federal"; por("fonte", host); }
+    else if (ufHost) { out.esfera = cidHost || /^(sapl|cm|camara|prefeitura)\./.test(host) ? "municipal" : "estadual"; por("fonte", host); }
+  }
+  /* 3. O CABEÇALHO do texto */
+  const fedForte = cab.match(/Presid[êe]ncia\s+da\s+Rep[úu]blica|PRESIDENTE\s+DA\s+REP[ÚU]BLICA|Presidente\s+da\s+Rep[úu]blica|Mesas\s+da\s+C[âa]mara\s+dos\s+Deputados/);
+  const mun = leiMunicipioDoTexto(cab);
+  const fedFraco = cab.match(/Congresso\s+Nacional|Senado\s+Federal/i);
+  if (!out.esfera) {
+    if (fedForte) { out.esfera = "federal"; por("cab", fedForte[0]); }
+    else if (mun) { out.esfera = "municipal"; por("cab", mun); }
+    else { const uf = leiUfDoTexto(cab, false); if (uf) { out.esfera = "estadual"; out.uf = uf; por("cab", LEI_UFS[uf]); } else if (fedFraco) { out.esfera = "federal"; por("cab", fedFraco[0]); } }
+  }
+  /* 4. O CAMPO ANTIGO ("Caruaru", "Estado de Alagoas") */
+  const ufEnte = leiUfDe(ente);
+  if (!out.esfera && ente) { out.esfera = ufEnte ? "estadual" : "municipal"; por("ente", ente); }
+  /* AS PARTES que faltam: o estado e a cidade */
+  if (out.esfera === "estadual") out.uf = out.uf || ufEnte || ufHost || leiUfDoTexto(cab, true) || leiUfDoTexto(nome, true);
+  if (out.esfera === "municipal") {
+    /* o campo que a pessoa (ou a colagem) já preencheu vence o que o app leu */
+    out.municipio = (ente && !ufEnte ? leiNomeProprio(ente) : "") || mun || (cidHost ? leiNomeProprio(cidHost.replace(/-/g, " ")) : "");
+    out.uf = ufHost || leiUfDoTexto(cab, false) || "";
+  }
+  if (out.esfera === "federal") { out.uf = ""; out.municipio = ""; }
+  return out;
+}
+/* o lugar GUARDADO (ou, numa lei de antes, o que o campo antigo diz) — barato: não lê o texto */
+function leiLugarDe(l) {
+  if (l && LEI_ESFERAS.indexOf(l.esfera) >= 0) return { esfera: l.esfera, uf: l.uf || "", municipio: l.municipio || "", orgao: l.orgao || "", salvo: true };
+  const ente = String((l && l.ente) || "").trim();
+  if (!ente) return { esfera: "", uf: "", municipio: "", orgao: (l && l.orgao) || "", salvo: false };
+  const uf = leiUfDe(ente);
+  return uf ? { esfera: "estadual", uf, municipio: "", orgao: (l && l.orgao) || "", salvo: false }
+    : { esfera: "municipal", uf: "", municipio: leiNomeProprio(ente), orgao: (l && l.orgao) || "", salvo: false };
+}
+/* o nome do lugar (o que `ente` guarda): a cidade ou o estado; a federal não tem */
+function leiEnteDoLugar(g) {
+  if (!g) return "";
+  if (g.esfera === "municipal") return g.municipio || "";
+  if (g.esfera === "estadual") return LEI_UFS[g.uf] || "";
+  return "";
+}
+/* "Federal · CGIBS", "Alagoas" (curto: "AL"), "Caruaru/PE" */
+function leiLugarRotulo(g, curto) {
+  if (!g || !g.esfera) return "";
+  const tt = (k, d) => (typeof t === "function" ? t(k) : d);
+  let s = "";
+  if (g.esfera === "federal") s = tt("lei_lugar_federal", "Federal");
+  else if (g.esfera === "estadual") s = g.uf ? (curto ? g.uf : LEI_UFS[g.uf]) : tt("lei_lugar_estadual", "Estadual");
+  else s = (g.municipio || tt("lei_lugar_municipal", "Municipal")) + (g.uf ? "/" + g.uf : "");
+  return s + (g.orgao ? " · " + g.orgao : "");
+}
+/* a chave do filtro da biblioteca: "fed", "uf:AL", "mun:caruaru/PE" ("" = lugar não informado) */
+function leiLugarChave(g) {
+  if (!g || !g.esfera) return "";
+  if (g.esfera === "federal") return "fed";
+  if (g.esfera === "estadual") return "uf:" + (g.uf || "?");
+  return "mun:" + leiTxtChave(g.municipio || "?") + "/" + (g.uf || "");
+}
+/* o lugar na IDENTIDADE da lei: a cidade ou o estado, escrito do mesmo jeito ("CARUARU" = "Caruaru"; "Estado de Alagoas"
+ * = "Alagoas"). A federal não tem — e quem não informou também não (e casa com qualquer uma, como antes) */
+function leiEnteNorm(x) {
+  const g = leiLugarDe(x);
+  return leiTxtChave(leiEnteDoLugar(g));
+}
+
+/* as leis guardadas antes da 19.285.0 ganham o lugar achado (só as que ainda não têm; grava só se achou algo) */
+function leisMigrarLugar() {
+  let n = 0, gravar = false;
+  const det = [];
+  try {
+    const tudo = leisLerTudo();
+    Object.keys(tudo).forEach((id) => {
+      const l = tudo[id];
+      /* só quem nunca teve o campo: "" é "a pessoa tirou o lugar" e fica assim */
+      if (!l || l.esfera !== undefined) return;
+      const g = leiLugarDetectar(l);
+      if (!g.esfera) return;
+      const campos = { esfera: g.esfera, uf: g.uf, municipio: g.municipio, orgao: g.orgao || "" };
+      if (!String(l.ente || "").trim() && leiEnteDoLugar(g)) campos.ente = leiEnteDoLugar(g);
+      tudo[id] = Object.assign({}, l, campos);
+      gravar = true; n++;
+      det.push((l.nome || id) + ": " + leiLugarRotulo(g) + " (" + (g.por ? g.por.tipo + " «" + g.por.x + "»" : "?") + ")");
+    });
+    if (gravar && !leisGravarTudo(tudo)) return -1;
+  } catch (e) {
+    try { if (typeof reg === "function") reg("ERRO", "lugar das leis: o conserto falhou", String((e && e.message) || e)); } catch (e2) {}
+    return -1;
+  }
+  if (n) {
+    try { if (typeof reg === "function") reg("LEI", "onde vale cada lei: achado pela fonte, pelo nome ou pelo cabeçalho", n + " lei(s) · " + det.join(" | ").slice(0, 1500)); } catch (e) {}
+    try { if (typeof toastMsg === "function" && typeof t === "function") toastMsg(t("lei_lugar_migrados", { n }), 7000); } catch (e) {}
+  }
+  return n;
+}
+
 function leiChaveIdentidade(x) {
   const num = leiNumeroNorm(x && x.numero);
   if (!num) return "";
-  return [leiEspecieNorm(x.especie), num, String((x && x.ano) || "").trim(),
-    leiTxtChave((x && x.ente) || "")].join("|");
+  /* (19.285.0) o lugar normalizado: "CARUARU" e "Caruaru", "Estado de Alagoas" e "Alagoas" são o mesmo */
+  return [leiEspecieNorm(x.especie), num, String((x && x.ano) || "").trim(), leiEnteNorm(x)].join("|");
 }
 
 /* São a MESMA lei? Duas leis com número igual só são a mesma se nada do que
@@ -7229,7 +7424,7 @@ function leiMesmaLei(a, b) {
     const ea = leiEspecieNorm(a.especie), eb = leiEspecieNorm(b.especie);
     if (ea && eb && ea !== eb) return false;
     if (a.ano && b.ano && String(a.ano) !== String(b.ano)) return false;
-    const ta = leiTxtChave(a.ente), tb = leiTxtChave(b.ente);
+    const ta = leiEnteNorm(a), tb = leiEnteNorm(b);
     if (ta && tb && ta !== tb) return false;
     return true;
   }
