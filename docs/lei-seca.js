@@ -2214,7 +2214,9 @@ function leiFimDeParagrafo(s, minLarg) {
 }
 function leiComecaDispositivo(s) {
   const x = String(s || "").trim();
-  if (/^[>*]*\s*(?:Art(?:igo)?\.?\s*\d|§|Par[áa]grafo\s+[úu]nico)/i.test(x)) return true;
+  /* (19.284.0) "art. 105, e em relação…" com minúscula é o fim da frase de cima que o PDF partiu: dispositivo começa
+   * com "Art." maiúsculo */
+  if (/^[>*]*\s*(?:Art(?:igo)?\.?\s*\d|§|Par[áa]grafo\s+[úu]nico)/i.test(x) && !/^[>*]*\s*a/.test(x)) return true;
   if (/^[IVXLCDM]{1,7}\s*[-–—.)]\s/.test(x) || /^[a-z]\)\s/.test(x) || /^\d{1,3}[.)]\s/.test(x)) return true;
   if (/^\(?\s*(?:reda[çc][ãa]o\s+dada|inclu[íi]d[oa]|revogad[oa]|vide\b|vig[êe]ncia|produ[çc][ãa]o\s+de\s+efeito)/i.test(x)) return true;
   if (LEI_RE_DIVISAO.test(x) || leiEhTituloDeAnexo(x)) return true;
@@ -2226,7 +2228,10 @@ const LEI_RE_FIM_CONECTIVO = /\s(?:d[oa]s?|n[oa]s?|[oa]s?|aos?|pel[oa]s?|e|ou|co
  * corta(k): anexo ou bloco de alteração — nada se junta através dela */
 /* jaJunta(k): a linha já vai para cima por outra sugestão (remissão): não se propõe de novo, mas o fim DELA é o fim do
  * parágrafo para a linha de baixo ("… disposto no" / "art. 271." / "§ 1º As pessoas…": o § 1º é parágrafo novo) */
-function leiAcharQuebras(efetiva, sai, corta, jaJunta) {
+/* regiao(k): (19.284.0) a citação entre aspas a que a linha pertence (null = fora). A citação do PDF também vem partida
+ * ("“Art. 617. Este Regulamento entra em vigor e produz efeitos na data da sua" / "publicação, exceto:"): junta-se
+ * DENTRO da mesma citação, nunca através da borda dela */
+function leiAcharQuebras(efetiva, sai, corta, jaJunta, regiao) {
   const vivas = [];
   efetiva.forEach((x, k) => { if (!sai(k) && !corta(k) && String(x).trim()) vivas.push(String(x).trim().length); });
   if (!vivas.length) return [];
@@ -2234,7 +2239,7 @@ function leiAcharQuebras(efetiva, sai, corta, jaJunta) {
   const p90 = vivas[Math.floor(vivas.length * 0.9)];
   const minLarg = Math.max(40, Math.round(p90 * 0.6));
   const pares = [];
-  let prev = -1, brancos = 0;
+  let prev = -1, brancos = 0, comBranco = 0;
   efetiva.forEach((x, k) => {
     const s = String(x == null ? "" : x);
     if (sai(k)) return;
@@ -2250,11 +2255,17 @@ function leiAcharQuebras(efetiva, sai, corta, jaJunta) {
     const soConjuncao = /^(?:e|ou)$/i.test(st) && /;$/.test(cima);
     /* "… operações anteriores." / "(Art. 51 da LC 214/2025)" — a referência ao dispositivo da lei-base, sozinha */
     const notaDeArtigo = /^\(\s*Arts?\.\s*\d[^()]*\)\s*[.;,]?$/i.test(st) && cima && !LEI_RE_DIVISAO.test(cima) && cima !== cima.toUpperCase();
-    if (prev >= 0 && brancos <= 2 && (soConjuncao || notaDeArtigo
-      || (!leiFimDeParagrafo(cima, minLarg) && (!leiComecaDispositivo(s) || depoisDeConectivo)))) pares.push([prev + 1, k + 1]);
+    const mesmaRegiao = !regiao || prev < 0 || regiao(prev) === regiao(k);
+    if (prev >= 0 && brancos <= 2 && mesmaRegiao && (soConjuncao || notaDeArtigo
+      || (!leiFimDeParagrafo(cima, minLarg) && (!leiComecaDispositivo(s) || depoisDeConectivo)))) { pares.push([prev + 1, k + 1]); if (brancos > 0) comBranco++; }
     prev = k; brancos = 0;
   });
-  return pares.length >= 20 && pares.length >= vivas.length * 0.05 ? pares : [];
+  /* (19.284.0) o texto CURTO do PDF (a Resolução CGIBS 13/2026: uma página, 2 artigos) nunca chegava a 20 junções. O PDF
+   * convertido tem a marca dele: UMA LINHA EM BRANCO entre cada linha da página. Com essa marca (em 80% das junções),
+   * pelo menos 4 junções e 1 linha em cada 5 partida também é PDF partido. A lei curta colada à mão, sem a marca,
+   * continua como estava. */
+  const pdfCurto = pares.length >= 4 && pares.length >= vivas.length * 0.2 && comBranco >= pares.length * 0.8;
+  return (pares.length >= 20 && pares.length >= vivas.length * 0.05) || pdfCurto ? pares : [];
 }
 
 function leiPreprocessar(texto, opc) {
@@ -2619,8 +2630,11 @@ function leiPreprocessar(texto, opc) {
   {
     const remLinhas = {};
     mudancas.forEach((m) => { if (m.grupo === "remissao") remLinhas[m.linhas[0]] = true; });
+    const regDe = {};
+    (cit.regioes || []).forEach((r, ri) => { for (let q = r.ini; q <= r.fim; q++) if (protegidas.has(q + 1)) regDe[q] = ri; });
     const pares = leiAcharQuebras(efetiva, (k) => !!remover[k + 1],
-      (k) => protegidas.has(k + 1) || !!dentroAnx[k + 1] || !!emAnexo[k + 1], (k) => !!remLinhas[k + 1]);
+      (k) => !!dentroAnx[k + 1] || !!emAnexo[k + 1], (k) => !!remLinhas[k + 1],
+      (k) => (regDe[k] === undefined ? null : regDe[k]));
     if (pares.length) {
       const [a0, b0] = pares[0];
       mudancas.push({ id: "que", grupo: "quebra", linhas: pares.map((p) => p[1]), pares, ocorrencias: pares.length,
@@ -3609,7 +3623,7 @@ function leiRotuloEhDaLei(rotulo, l) {
 function leiAlteradoraCitaLei(texto, l) {
   if (!l || !l.numero) return true;
   const n = leiNumeroNorm(l.numero);
-  const re = /(?:Lei(?:\s+Complementar)?|LC|Decreto(?:-Lei)?|Emenda\s+Constitucional|EC)\s*n?[ºo°.]?\s*0*([\d.]+)/gi;
+  const re = /(?:Lei(?:\s+Complementar)?|LC|Decreto(?:-Lei)?|Emenda\s+Constitucional|EC|(?:Resolu[çc][ãa]o|Instru[çc][ãa]o\s+Normativa|Portaria)(?:\s+[A-Z]{2,12})?)\s*n?[ºo°.]?\s*0*([\d.]+)/gi;
   let m;
   const s0 = String(texto || "").slice(0, 60000);
   /* O TÍTULO PRÓPRIO ("EMENDA CONSTITUCIONAL Nº 132, DE...") NÃO É CITAÇÃO — é a lei se apresentando, não
@@ -4603,6 +4617,13 @@ function leiAlvoDaAlteracao(bruto) {
   const s = String(bruto || "").replace(/\s+/g, " ").replace(/\s*[:;]\s*$/, "").trim();
   const nome = (s.match(/\s[-–—]\s+([^,;]+?)\s*$/) || [])[1] || "";
   const m = s.match(/(Lei Complementar|Lei|Decreto-Lei|Decreto Legislativo|Decreto|Medida Provisória|Emenda Constitucional)\s+n[ºo°.]*\s*([\d.]+(?:-\d+)?)/i);
+  /* (19.284.0) "o art. 617 do Regulamento do IBS, divulgado pela Resolução CGIBS nº 6, de 30 de abril de 2026" */
+  const mi = s.match(/(Resolu[çc][ãa]o|Instru[çc][ãa]o\s+Normativa|Portaria)(?:\s+Conjunta)?(?:\s+([A-Z][A-Za-z]{1,12}(?:\/[A-Z]{2,})?))?\s+n[ºo°.]*\s*([\d.]+)/i);
+  if (mi && (!m || mi.index < m.index)) {
+    const ano = (s.slice(mi.index + mi[0].length).match(/(\d{4})/) || [])[1] || "";
+    const esp = /^resolu/i.test(mi[1]) ? "Resolução" : /^instru/i.test(mi[1]) ? "Instrução Normativa" : "Portaria";
+    return { bruto: s.slice(0, 140), nome, curto: esp + " nº " + mi[3] + (ano ? "/" + ano : ""), orgao: mi[2] || "" };
+  }
   if (m) {
     const ano = (s.slice(m.index + m[0].length).match(/(\d{4})/) || [])[1] || "";
     return { bruto: s.slice(0, 140), nome, curto: m[1] + " nº " + m[2] + (ano ? "/" + ano : "") };
@@ -4627,7 +4648,23 @@ function leiLerCitacoes(linhas, rec) {
   regioes.forEach((r) => eventos.push({ i: r.ini, tipo: "regiao", r }));
   linhas.forEach((s, i) => {
     if (dentro[i]) return;
-    if (LEI_RE_INTRO_ALTERACAO.test(s)) eventos.push({ i, tipo: "intro", s });
+    let intro = LEI_RE_INTRO_ALTERACAO.test(s) ? s : "";
+    /* (19.284.0) A INTRODUÇÃO PARTIDA EM LINHAS. No PDF da Resolução CGIBS 13/2026 o "Art. 1º O art. 617 do
+     * Regulamento…, divulgado pela" fica numa linha e "Resolução CGIBS nº 6, …, passa a vigorar…:" na outra: o bloco
+     * ficava sem a lei alterada e o art. 617 do Regulamento nunca sabia que tinha mudado. Junta até 5 linhas, até o
+     * ":" que abre a citação, sem atravessar outro artigo nem a própria citação. */
+    if (!intro && /^\s*Art(?:\.|igo)?\s*\d/.test(s) && !/:\s*$/.test(s)) {
+      let junto = s;
+      for (let j = i + 1, q = 0; j < linhas.length && q < 5; j++) {
+        const x = String(linhas[j] == null ? "" : linhas[j]).trim();
+        if (!x) continue;
+        if (dentro[j] || leiCasarArtigo(x)) break;
+        junto += " " + x; q++;
+        if (/:\s*$/.test(x)) break;
+      }
+      if (junto !== s && LEI_RE_INTRO_ALTERACAO.test(junto)) intro = junto;
+    }
+    if (intro) eventos.push({ i, tipo: "intro", s: intro });
     else if (leiCasarArtigo(s) && !LEI_RE_ABRE_CITACAO.test(s)) eventos.push({ i, tipo: "corte" });
   });
   eventos.sort((a, b) => a.i - b.i);
@@ -4649,7 +4686,8 @@ function leiLerCitacoes(linhas, rec) {
       }
       const artigos = [];
       for (let k = ev.r.ini; k <= ev.r.fim; k++) {
-        const a = String(linhas[k]).match(/^\s*[“"«]?\s*Art(?:\.|igo)?\s*(\d+[ºo°]?(?:\s*-\s*[A-Z]+)?)\.?\s*(.*)$/i);
+        const a = /^\s*[“"«]?\s*a/.test(String(linhas[k])) ? null
+          : String(linhas[k]).match(/^\s*[“"«]?\s*Art(?:\.|igo)?\s*(\d+[ºo°]?(?:\s*-\s*[A-Z]+)?)\.?\s*(.*)$/i);
         if (a) artigos.push({ linha: k + 1, num: leiNumNormal(a[1]), numCru: leiNumCruLimpo(a[1]), semMudanca: /^\.{5,}\s*(?:[”"»]\s*(?:\((?:NR|AC)\))?)?\s*$/.test(a[2]) });
       }
       atual.trechos.push({ ini: ev.r.ini + 1, fim: ev.r.fim + 1, marca: ev.r.marca, artigos });
@@ -5828,10 +5866,174 @@ function leiApelidoAdicionar(idLei, rotulo) {
   if (leiTxtChave(rotulo).indexOf(" ") >= 0) return false;
   const sg = leiApelidoChave(rotulo).toUpperCase();
   if (sg.length < 2 || sg.length > 16) return false;
-  const tem = String(l.apelido || "").split(/[\s/,]+/).filter(Boolean);
-  if (tem.map((x) => leiTxtChave(x).toUpperCase()).indexOf(sg) >= 0) return false;
+  const tem = leiChamadasDe(l);
+  if (tem.map((x) => leiApelidoChave(x).toUpperCase()).indexOf(sg) >= 0) return false;
   tem.push(sg);
-  return !!leiGuardar({ id: l.id, apelido: tem.join(" ") });
+  return !!leiGuardar({ id: l.id, chamadas: tem });
+}
+
+/* =====================================================================
+ * (19.284.0) COMO AS CITAÇÕES CHAMAM A LEI: SIGLAS E NOMES POPULARES.
+ *
+ * O CASO REAL (14/12/2026): o campo "apelido" era UMA linha separada por espaço. Todo nome de mais de uma
+ * palavra virava várias "siglas": "LEI DE LICITAÇÕES" = LEI, DE, LICITAÇÕES; "RESOLUÇÃO CGIBS 13 DE 2026" = cinco.
+ * A janela reabria com elas separadas por vírgula e cada "guardar" gravava de novo a lista quebrada — a pessoa
+ * consertava à mão toda vez.
+ *
+ * Agora a lista de verdade é `chamadas`: cada item INTEIRO ("CTN", "Lei de Licitações"). `apelido` continua
+ * existindo, só com as SIGLAS (uma palavra cada), para o casamento das citações que já o lê. Espaço nunca separa:
+ * só vírgula, ponto e vírgula ou quebra de linha.
+ * ===================================================================== */
+const LEI_CHAM_LIXO = LEI_PALAVRAS_LIGACAO.concat(LEI_PALAVRAS_ESPECIE, ["lc", "lcp", "ec", "mp", "in", "instrucao",
+  "normativa", "ordinaria", "municipal", "estadual", "federal", "nacional", "n", "no", "nº", "numero", "art", "arts",
+  "ac", "al", "ap", "am", "ba", "ce", "df", "es", "go", "ma", "mt", "ms", "mg", "pa", "pb", "pr", "pe", "pi", "rj",
+  "rn", "rs", "ro", "rr", "sc", "sp", "se", "to"]);
+/* "Resolução CGIBS 13/2026" → "CGIBS": o órgão que editou é identificação, não apelido */
+function leiOrgaoDoNome(nome) {
+  const m = String(nome || "").match(/^\s*(?:Resolu[çc][ãa]o|Instru[çc][ãa]o\s+Normativa|IN|Portaria|Delibera[çc][ãa]o|Ato\s+Declarat[óo]rio|Conv[êe]nio)\s+(?:Conjunta\s+)?([A-ZÀ-Ú][A-Za-zÀ-ú0-9/-]{1,15})\s+(?:n[ºo°.]*\s*)?\d/i);
+  return m && !/^n[ºo°.]*$/i.test(m[1]) ? m[1] : "";
+}
+function leiChamEhSigla(x) { return !/\s/.test(String(x == null ? "" : x).trim()); }
+/* limpa e ordena a lista: sem repetidos, sem número/ano solto, sem palavra de ligação ou de espécie como "sigla",
+ * sem o número da própria lei (o app já acha a lei por ele). opc.migrando: também tira a cidade e o órgão (no
+ * campo antigo eles iam junto: "CTM CARUARU", "CGIBS 6") */
+function leiChamLimpar(lista, l, opc) {
+  const o = opc || {};
+  const out = [], vistos = new Set();
+  const ente = leiTxtChave((l && l.ente) || "").replace(/^(?:estado|municipio|prefeitura|governo)\s+d[eoa]s?\s+/, "");
+  const orgao = leiTxtChave(leiOrgaoDoNome(l && l.nome));
+  const numLei = leiNumeroNorm(l && l.numero);
+  (lista || []).forEach((x0) => {
+    let x = String(x0 == null ? "" : x0).replace(/\s+/g, " ").trim().replace(/^[\s,;·]+|[\s,;·]+$/g, "");
+    if (!x) return;
+    const k = leiTxtChave(x);
+    if (!/[a-z]/.test(k)) return;
+    if (numLei) { const rc = leiRotuloChave(x); if (rc.numero && rc.numero === numLei) return; }
+    if (leiChamEhSigla(x)) {
+      const kk = leiApelidoChave(x);
+      if (kk.length < 2 || kk.length > 16 || LEI_CHAM_LIXO.indexOf(kk) >= 0) return;
+      if (o.migrando && ((ente && (kk === ente || kk === leiApelidoChave(ente))) || (orgao && kk === leiApelidoChave(orgao)))) return;
+      x = x.toUpperCase();
+    } else if (x.length > 80) return;
+    if (vistos.has(k)) return;
+    vistos.add(k);
+    out.push(x);
+  });
+  return out;
+}
+/* o que a pessoa escreveu (no campo, ou no passo 2 de "Nova lei"): só vírgula, ponto e vírgula e linha separam */
+function leiChamadasDoTexto(s) {
+  return leiChamLimpar(String(s == null ? "" : s).split(/\s*[,;\n]+\s*/));
+}
+/* O CONSERTO DO CAMPO ANTIGO. Com vírgula, a pessoa já separava: cada pedaço é um item. Sem vírgula, o pedaço de
+ * duas palavras ou mais que está no NOME da lei volta a ser um nome inteiro ("LEI DE LICITAÇÕES" em "Lei 14.133/2021
+ * Lei de Licitações" → "Lei de Licitações", com a grafia do nome); o resto é palavra solta, que só fica se for sigla. */
+function leiChamadasDoApelido(ap, l) {
+  const s = String(ap == null ? "" : ap).trim();
+  if (!s) return [];
+  if (/[,;]/.test(s)) return leiChamLimpar(s.split(/\s*[,;]+\s*/), l, { migrando: true });
+  /* a barra fica dentro da sigla: "CF/88", "RICMS/AL" */
+  const toks = s.split(/\s+/).filter(Boolean);
+  const nomeW = String((l && l.nome) || "").split(/\s+/).filter(Boolean);
+  const chave = (w) => leiTxtChave(w).replace(/[^a-z0-9-]/g, "");
+  const nomeK = nomeW.map(chave);
+  const lig = (w) => LEI_PALAVRAS_LIGACAO.indexOf(w) >= 0;
+  const out = [];
+  let i = 0;
+  while (i < toks.length) {
+    let achou = null;
+    for (let j = toks.length; j >= i + 2 && !achou; j--) {
+      const run = toks.slice(i, j).map(chave);
+      if (run.some((w) => !w || /\d/.test(w)) || lig(run[0]) || lig(run[run.length - 1])) continue;
+      if (!run.some((w) => LEI_CHAM_LIXO.indexOf(w) < 0)) continue;
+      for (let p = 0; p + run.length <= nomeK.length; p++) {
+        /* o começo do nome que vem antes do número é a IDENTIFICAÇÃO ("Resolução CGIBS" 13/2026), não apelido */
+        if (p === 0 && /\d/.test(nomeK[run.length] || "")) continue;
+        if (run.every((w, q) => nomeK[p + q] === w)) {
+          achou = { j, txt: nomeW.slice(p, p + run.length).join(" ").replace(/^[-–—(]+|[-–—),.;:]+$/g, "") };
+          break;
+        }
+      }
+    }
+    if (achou) { out.push(achou.txt); i = achou.j; } else { out.push(toks[i]); i++; }
+  }
+  return leiChamLimpar(out, l, { migrando: true });
+}
+/* a lista de uma lei: a nova, ou a tirada do campo antigo (lei que ainda não passou pelo conserto) */
+function leiChamadasDe(l) {
+  if (!l) return [];
+  if (Array.isArray(l.chamadas)) return l.chamadas.slice();
+  return leiChamadasDoApelido(l.apelido, l);
+}
+/* o campo antigo, que o casamento das citações lê: só as siglas, uma palavra cada */
+function leiApelidoDasChamadas(lista) {
+  return (lista || []).filter(leiChamEhSigla).map((x) => String(x).toUpperCase()).join(" ");
+}
+/* O QUE O APP JÁ RECONHECE SOZINHO — para a pessoa não escrever de novo. Só entra a forma que, CONFERIDA no casamento
+ * de verdade (leiCandidatosDoRotulo), acha esta lei e nenhuma outra. */
+function leiChamadasAutomaticas(l, lista) {
+  if (!l) return [];
+  const ls = lista || (typeof leisLista === "function" ? leisLista() : []);
+  const nome = String(l.nome || "");
+  const esp = leiEspecieChave(l.especie || nome);
+  /* "14133" → "14.133", como o nome escreve (lei e decreto; LC e EC vêm sem ponto: "LC 214") */
+  const num0 = leiNumeroNorm(l.numero);
+  const num = /^(lei|decreto|decreto-lei)$/.test(esp) && /^\d{4,}$/.test(num0) ? num0.replace(/\B(?=(\d{3})+$)/g, ".") : num0;
+  const ano = String(l.ano || "");
+  const orgao = leiOrgaoDoNome(nome);
+  const ab = { lc: "LC", lei: "Lei", decreto: "Decreto", "decreto-lei": "Decreto-Lei", ec: "EC", portaria: "Portaria", in: "IN",
+    resolucao: "Resolução" + (orgao ? " " + orgao : "") }[esp];
+  const cands = [];
+  if (esp === "constituicao") cands.push("CF/88", "CRFB", "Constituição Federal");
+  if (ab && num) { if (ano) cands.push(ab + " " + num + "/" + ano); cands.push(ab + " " + num); }
+  /* as iniciais do título — só quando a lista não tem sigla nenhuma (com "CTN" guardada, "LCTN" é ruído); e "LLL"
+   * (Lei de Licitações) casa, mas mostrar não ajuda ninguém */
+  if (!leiChamadasDe(l).some(leiChamEhSigla)) try { leiSiglasDoNome(nome).filter((x) => x.length >= 3 && !/^(.)\1+$/.test(x)).forEach((x) => cands.push(x)); } catch (e) {}
+  const ja = leiChamadasDe(l).map((x) => leiTxtChave(x));
+  const out = [];
+  cands.forEach((c) => {
+    if (out.indexOf(c) >= 0 || ja.indexOf(leiTxtChave(c)) >= 0) return;
+    let cs = [];
+    try { cs = leiCandidatosDoRotulo(c, ls); } catch (e) { cs = []; }
+    if (cs.length === 1 && cs[0].id === l.id) out.push(c);
+  });
+  return out.slice(0, 4);
+}
+/* O CONSERTO, uma vez, de todas as leis: grava `chamadas` e o `apelido` só com siglas; e a espécie que o nome diz e
+ * ficou vazia (as Resoluções perdiam a espécie ao guardar a procedência). Devolve quantas leis mudaram. */
+function leisMigrarChamadas() {
+  let n = 0;
+  const det = [];
+  let gravar = false;
+  try {
+    const tudo = leisLerTudo();
+    Object.keys(tudo).forEach((id) => {
+      const l = tudo[id];
+      if (!l) return;
+      const campos = {};
+      if (!Array.isArray(l.chamadas)) {
+        const ch = leiChamadasDoApelido(l.apelido, l);
+        campos.chamadas = ch;
+        const ap = leiApelidoDasChamadas(ch);
+        if (ap !== String(l.apelido || "")) { campos.apelido = ap; det.push((l.nome || id) + ": «" + (l.apelido || "") + "» → " + (ch.length ? ch.join(" · ") : "(nada)")); }
+      }
+      if (!l.especie && typeof leiCamposDoNome === "function") {
+        const esp = leiCamposDoNome(l.nome || "").especie;
+        /* só as que o defeito apagava (antes de 19.284.0, leiCamposDoNome não as conhecia) */
+        if (/^(Resolução|Instrução Normativa|Portaria)$/.test(esp)) { campos.especie = esp; det.push((l.nome || id) + ": espécie " + esp); }
+      }
+      if (campos.apelido !== undefined || campos.especie) { tudo[id] = Object.assign({}, l, campos); gravar = true; n++; }
+    });
+    /* só grava quando algo MUDOU de verdade (a sigla ou a espécie): a lei sem `chamadas` e sem nada a consertar continua
+     * como está (leiChamadasDe a lê do campo antigo). Gravar à toa redesenhava o leitor e, com a leitura do IndexedDB
+     * falhando, copiava a sobra por cima */
+    if (gravar && !leisGravarTudo(tudo)) return -1;
+  } catch (e) { return -1; }
+  if (n > 0) {
+    try { if (typeof reg === "function") reg("LEI", "siglas e nomes das leis organizados (nome de várias palavras volta a ser um nome só)", n + " lei(s) · " + det.join(" | ").slice(0, 1500)); } catch (e) {}
+    try { if (typeof toastMsg === "function" && typeof t === "function") toastMsg(t("lei_cham_migradas", { n }), 8000); } catch (e) {}
+  }
+  return n;
 }
 
 /* CASAR O RÓTULO COM A BIBLIOTECA.
@@ -5871,6 +6073,14 @@ function leiCandidatosDoRotulo(rotulo, lista) {
     const explicitas = ls.filter((l) => String(l.apelido || "").split(/[\s/,]+/)
       .filter(Boolean).some((x) => leiApelidoChave(x) === chaveAp));
     if (explicitas.length) return explicitas;
+  }
+  /* (19.284.0) O NOME POPULAR: "Lei de Licitações", "Código Tributário Municipal de Caruaru" — o item inteiro da lista
+   * `chamadas`, nunca palavra por palavra */
+  const kFrase = leiTxtChave(rotulo).replace(/[^a-z0-9à-ú -]/g, " ").replace(/\s+/g, " ").trim();
+  if (kFrase.indexOf(" ") > 0) {
+    const porNome = ls.filter((l) => leiChamadasDe(l).some((c) => !leiChamEhSigla(c)
+      && leiTxtChave(c).replace(/[^a-z0-9à-ú -]/g, " ").replace(/\s+/g, " ").trim() === kFrase));
+    if (porNome.length) return porNome;
   }
 
   if (alvo.especie === "constituicao") {
@@ -6240,6 +6450,7 @@ function leisGravarTudo(o) {
 if (typeof leisIdbMigrar === "function") {
   /* (v18.53.0) a leitura aberta ANTES de as leis chegarem desenhou os links como "sem lei": redesenha uma vez */
   Promise.resolve(leisIdbMigrar()).then(() => { try { leisMigrarNumOrdinal(); } catch (e) {}
+    try { leisMigrarChamadas(); } catch (e) {}
     try { if (typeof citRepintarAposLeis === "function") citRepintarAposLeis(); } catch (e) {}
     /* (19.159.0) o leitor das discursivas também */
     try { if (typeof dsRepintarAposLeis === "function") dsRepintarAposLeis(); } catch (e) {}
@@ -6447,6 +6658,16 @@ function leiGuardar(dados, gravar) {
     repetidosOk: [],      /* números repetidos que a pessoa conferiu e mandou MANTER */
     criado: new Date().toISOString(),
   }, antigo, dados, { id, tocado: new Date().toISOString() });
+  /* (19.284.0) `chamadas` é a lista; `apelido` (só siglas) sai dela. Quem ainda grava só o apelido (código antigo,
+   * vincular à força, testes) acrescenta siglas sem apagar os nomes populares que já estavam na lista */
+  if (Array.isArray(dados.chamadas)) r.chamadas = leiChamLimpar(dados.chamadas, r);
+  /* só quando o apelido MUDOU: quem regrava a lei inteira (Object.assign({}, l, …)) manda o mesmo apelido de volta, e
+   * refazer a lista aí mudava o registro à toa — o desenho guardado da lei era jogado fora a cada abertura */
+  else if (dados.apelido !== undefined && String(dados.apelido || "") !== String(antigo.apelido || "")) {
+    const frases = leiChamadasDe(antigo).filter((x) => !leiChamEhSigla(x));
+    r.chamadas = leiChamLimpar(frases.concat(leiChamadasDoApelido(dados.apelido, r)), r);
+  }
+  if (Array.isArray(r.chamadas)) r.apelido = leiApelidoDasChamadas(r.chamadas);
   r.topicos = (r.topicos || []).filter((x, i, a) => x && a.indexOf(x) === i);
   /* a marca ~~…~~ do tachado (leiMarcarTachado) é só da colagem: nunca é guardada */
   if (typeof r.texto === "string" && r.texto.indexOf("~~") >= 0) r.texto = leiTirarMarcasTachado(r.texto);
@@ -6504,6 +6725,8 @@ function leiAlvosCandidatos(alvo, leis) {
       if (soAdct) out.push(Object.assign(base, { confianca: "alta", motivo: "lei separada do ADCT" }));
       else if (x && x.especie === "Constituição" && leiSecoes(tx).adct) out.push(Object.assign(base, { confianca: "media", motivo: "o ADCT é uma divisão da Constituição" }));
     } else if (m && x) {
+      /* (19.284.0) a Resolução CGIBS 6 não é a Resolução CMN 6: com o órgão dos dois lados, ele tem de bater */
+      if (alvo && alvo.orgao && x.orgao && sem(alvo.orgao) !== sem(x.orgao)) return;
       const espOk = sem(x.especie) === sem(m[1]);
       const numOk = dig(x.numero) === dig(m[2]);
       const anoOk = !m[3] || !x.ano || String(x.ano) === m[3];
@@ -7103,7 +7326,7 @@ function leiMesclar(idMantida, idsAbsorvidas) {
   const alteracoes = Object.assign({}, kept.alteracoes || {});
   const repetidosOk = (kept.repetidosOk || []).slice();
   const anexos = (kept.anexos || []).slice();
-  const siglas = String(kept.apelido || "").split(/[\s/,]+/).filter(Boolean);
+  const siglas = leiChamadasDe(kept);
   let parei = kept.parei || "", pareiEm = kept.pareiEm || "";
   let pareiIndice = Number.isInteger(kept.pareiIndice) ? kept.pareiIndice : -1;
 
@@ -7123,7 +7346,7 @@ function leiMesclar(idMantida, idsAbsorvidas) {
     Object.keys(o.alteracoes || {}).forEach((n) => { if (!alteracoes[n]) alteracoes[n] = o.alteracoes[n]; });
     (o.repetidosOk || []).forEach((n) => { if (repetidosOk.indexOf(n) < 0) repetidosOk.push(n); });
     (o.anexos || []).forEach((a) => { if (!anexos.some((x) => x.titulo === a.titulo)) anexos.push(a); });
-    String(o.apelido || "").split(/[\s/,]+/).filter(Boolean).forEach((s) => {
+    leiChamadasDe(o).forEach((s) => {
       if (siglas.map((x) => leiTxtChave(x)).indexOf(leiTxtChave(s)) < 0) siglas.push(s);
     });
     if (o.parei && (!parei || String(o.pareiEm || "") > String(pareiEm))) { parei = o.parei; pareiEm = o.pareiEm || ""; pareiIndice = Number.isInteger(o.pareiIndice) ? o.pareiIndice : -1; }
@@ -7133,7 +7356,7 @@ function leiMesclar(idMantida, idsAbsorvidas) {
   });
   r.marcas = 0;
   Object.assign(dados, { topicos, notasArtigos: notas, notasTrechos: trechos, blocos,
-    alteracoes, repetidosOk, apelido: siglas.join(" "), parei, pareiEm, pareiIndice });
+    alteracoes, repetidosOk, chamadas: siglas, parei, pareiEm, pareiIndice });
   if (anexos.length) dados.anexos = anexos;
   const nova = leiGuardar(dados);
   if (!nova) return null;

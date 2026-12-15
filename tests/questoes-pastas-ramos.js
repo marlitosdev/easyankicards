@@ -78,7 +78,7 @@ async function testes() {
   const inc = (id) => (linha(id).querySelectorAll(".qs-pas-ram-inc")[0] || {}).textContent;
   ok(inc("da_sujeicao_passiva") === a.t("qs_pas_ram_inc", { p: 100 }) && inc("da_incidencia") === a.t("qs_pas_ram_inc", { p: 0 }) && !inc("_sem"),
     "R4 'cai X%': 100% na sujeição, 0% na incidência, nada em 'Sem ramo': " + inc("da_sujeicao_passiva") + " / " + inc("da_incidencia"));
-  ok(/2 citação\(ões\)/.test(ram().querySelectorAll(".qs-pas-ram-cab")[0].textContent) && /LC 214/.test(ram().querySelectorAll(".qs-pas-ram-cab")[0].textContent), "R4a o cabeçalho diz de quantas citações e de que lei vem a conta");
+  ok(/2 citação\(ões\)/.test(ram().querySelectorAll(".qs-pas-ram-cab")[0].textContent) && /214\/2025/.test(ram().querySelectorAll(".qs-pas-ram-cab")[0].textContent), "R4a o cabeçalho diz de quantas citações e de que lei vem a conta");
 
   /* R5 */
   const bt = (id, cls) => linha(id).querySelectorAll("." + cls)[0];
@@ -97,7 +97,8 @@ async function testes() {
   const pc = a.prepCtxAtual() || {};
   ok(a.$("dlgPreparar").open === true && pc.chave === ch && (pc.ramos || []).length === 1 && pc.ramos[0].id === "da_sujeicao_passiva" && pc.editalId === ed.id, "R5e '⚡ preparar' abre o preparar só deste ramo: " + JSON.stringify(pc.ramos));
   a.$("dlgPreparar").close();
-  const lei = a.leisLista().find((l) => l.apelido === "LC 214");
+  /* (19.284.0) "LC 214" é o número da própria lei — o app a acha por ele, e não guarda como apelido */
+  const lei = a.leisLista().find((l) => /214\/2025/.test(l.nome));
   a.qsPasRamLer({ disciplina: "Reforma", topico: "Lei Complementar 214", chave: ch }, { id: "da_sujeicao_passiva", nome: "Da sujeição passiva", nota: "arts. 8 a 14" });
   ok(a.leiIdAtualValor() === lei.id, "R5f '⚖ ler' abre a lei do tópico");
 

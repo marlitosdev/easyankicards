@@ -79,7 +79,7 @@ async function testes() {
     for (let i = 0; i < 4; i++) await tique();
     const lei = api.leisLista().find((l) => /Município/.test(l.texto || ""));
     ok(lei && Array.isArray(lei.topicos) && lei.topicos.length === 0, "N4a a lei nasce na biblioteca, sem tópico");
-    ok(lei && lei.nome === "Código Tributário de Caruaru" && lei.apelido === "CTM Caruaru", "N4n a lei nasce com o nome e o apelido escolhidos: " + (lei && lei.nome + " / " + lei.apelido));
+    ok(lei && lei.nome === "Código Tributário de Caruaru" && (lei.chamadas || []).join("|") === "CTM Caruaru", "N4n a lei nasce com o nome e o apelido escolhidos (inteiro, sem virar duas siglas): " + (lei && lei.nome + " / " + JSON.stringify(lei.chamadas)));
     ok(api.$("dlgLeiAtualizar").open && /Altera a Lei Complementar nº 015/.test(api.$("leiUpdTexto").value) && /95/.test(api.$("leiUpdTexto").value),
       "N4b a fila começa pela mais antiga (LC 95)");
     const fx = faixa(api, "leiNovaFaixaUpd");

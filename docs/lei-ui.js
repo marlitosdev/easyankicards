@@ -5310,7 +5310,7 @@ function leiGravar(opc) {
       (opc && opc.repetidosOk && opc.repetidosOk.length) ? { repetidosOk: opc.repetidosOk } : {},
       (opc && opc.anexos && opc.anexos.length) ? { anexos: opc.anexos } : {},
       ident ? { especie: ident.especie, numero: ident.numero, ano: ident.ano } : {},
-      escolhido && escolhido.apelido ? { apelido: escolhido.apelido } : {}));
+      escolhido && escolhido.apelido ? { chamadas: leiChamadasDoTexto(escolhido.apelido) } : {}));
     if (!l) return;
     leiIdAtual = l.id;
     /* (19.162.0) as decisões da colagem desta lei nasceram como "(lei nova)": passam a ter o nome dela */
@@ -7265,7 +7265,7 @@ function leiBibOrdenar(lista) {
 }
 function leiBibCasaBusca(l, q) {
   if (!q) return true;
-  const palheiro = leiTxtChave([l.nome, l.apelido, l.numero, leiNumeroNorm(l.numero), l.ano,
+  const palheiro = leiTxtChave([l.nome, l.apelido, leiChamadasDe(l).join(" "), l.numero, leiNumeroNorm(l.numero), l.ano,
     l.ente, l.especie].join(" "));
   return palheiro.indexOf(q) >= 0;
 }
@@ -7632,7 +7632,7 @@ function leiBibCartao({ l, usos }) {
   /* (19.98.0) uma linha só de detalhes: artigos, sigla, alterados, anexos, onde é usada */
   const meta = [];
   meta.push(t("lei_bib_meta_artigos", { n: m.n }));
-  if (l.apelido) meta.push(t("lei_bib_sigla", { s: l.apelido }));
+  { const ch = leiChamadasDe(l); if (ch.length) meta.push(t("lei_bib_sigla", { s: ch.join(" · ") })); }
   if (m.alt) meta.push(t("lei_bib_meta_alt", { n: m.alt }));
   if ((l.anexos || []).length) meta.push(t("lei_bib_meta_anexos", { n: l.anexos.length }));
   if (l.ente) meta.push(t("lei_bib_ente", { e: l.ente }));
@@ -10097,7 +10097,7 @@ function leiVincFiltrar(outras, desta, st) {
   const termos = leiVincNorm(st.q).split(" ").filter(Boolean);
   const casa = (l) => {
     if (!termos.length) return true;
-    const alvo = leiVincNorm([l.nome, l.apelido, l.numero, l.especie, (l.topicos || []).join(" ").replace(/›/g, " ")].join(" "));
+    const alvo = leiVincNorm([l.nome, l.apelido, leiChamadasDe(l).join(" "), l.numero, l.especie, (l.topicos || []).join(" ").replace(/›/g, " ")].join(" "));
     return termos.every((x) => alvo.indexOf(x) >= 0);
   };
   const vis = base.filter(casa);
@@ -10107,7 +10107,7 @@ function leiVincFiltrar(outras, desta, st) {
   else vis.sort((a, b) => uso(b) - uso(a) || String(a.nome || "").localeCompare(String(b.nome || ""), "pt"));
   /* com busca, o que casa no NOME vem antes do que só casa nos tópicos */
   if (termos.length) {
-    const noNome = (l) => termos.every((x) => leiVincNorm(l.nome + " " + (l.apelido || "")).indexOf(x) >= 0) ? 0 : 1;
+    const noNome = (l) => termos.every((x) => leiVincNorm(l.nome + " " + leiChamadasDe(l).join(" ")).indexOf(x) >= 0) ? 0 : 1;
     vis.sort((a, b) => noNome(a) - noNome(b));
   }
   return vis;
@@ -10162,11 +10162,140 @@ function leiProcAbrir() {
   $("leiProcData").value = l.consultadaEm || "";
   $("leiProcVersao").value = l.versao || "";
   if ($("leiProcEnte")) $("leiProcEnte").value = l.ente || "";
-  if ($("leiProcApelido")) {
-    $("leiProcApelido").value = String(l.apelido || "").split(/[\s/,]+/)
-      .filter(Boolean).join(", ");
-  }
+  if ($("leiProcApelido")) $("leiProcApelido").value = "";
+  leiProcChamIniciar(l, false);
   abrirModal("dlgLeiProc");
+}
+
+/* =====================================================================
+ * (19.284.0) "COMO AS CITAÇÕES CHAMAM ESTA LEI" EM ETIQUETAS. Cada nome é uma etiqueta inteira, com ✕ para tirar; o
+ * app mostra o que já reconhece sozinho (não precisa escrever) e SUGERE o resto — a pessoa só toca para aceitar.
+ * leiProcCham = { lista: [{ t, sug }], sugeridas: [], nao: [], auto: [] }; nada é gravado antes de "guardar".
+ * ===================================================================== */
+let leiProcCham = null;
+/* as sugestões: a sigla consagrada, o título que o próprio nome traz ("Lei 14.133/2021 Lei de Licitações" →
+ * "Lei de Licitações") e o "denominado …" do começo do texto ("Denominado Código Tributário Nacional pelo art. 7º…") */
+function leiChamadasSugeridas(l, auto) {
+  if (!l) return [];
+  const out = [];
+  const poe = (x) => { const v = String(x || "").replace(/\s+/g, " ").trim().replace(/^[-–—:,;(]+|[-–—:,;)]+$/g, "").trim(); if (v) out.push(v); };
+  try {
+    const c = leiCamposDoNome(l.nome || "");
+    const k = String(c.especie || "").toLowerCase() + "|" + String(c.numero || "").replace(/\./g, "").replace(/^0+(?=\d)/, "") + "|" + String(c.ano || "");
+    if (LEI_SIGLAS_CONHECIDAS[k]) poe(LEI_SIGLAS_CONHECIDAS[k]);
+  } catch (e) {}
+  const resto = String(l.nome || "").replace(/^\s*(?:Lei\s+Complementar|Lei\s+(?:Estadual|Municipal|Ordin[áa]ria)|Lei|LCP?|Decreto-Lei|Decreto|EC|Emenda\s+Constitucional|Medida\s+Provis[óo]ria|MP|Resolu[çc][ãa]o(?:\s+[A-Z]{2,12})?|Portaria(?:\s+[A-Z]{2,12})?|IN(?:\s+[A-Z]{2,12})?)\s*(?:n[ºo°.]*\s*)?[\d.]+(?:\s*\/\s*\d{2,4})?\s*/i, "");
+  if (resto !== String(l.nome || "")) {
+    resto.split(/\s+[-–—]\s+|^\s*[-–—]\s*/).forEach((p0) => {
+      const p = String(p0 || "").trim();
+      if (!p || /\d/.test(p)) return;
+      if (/\s/.test(p)) poe(p);
+      else if (/^[A-ZÀ-Ú]{2,10}$/.test(p)) poe(p);
+    });
+  }
+  const den = String(l.texto || "").slice(0, 3000).match(/denominad[oa]s?\s+(?:de\s+)?[“"']?([A-ZÀ-Ú][\wÀ-ú]*(?:\s+(?:d[aeo]s?|e|[A-ZÀ-Ú][\wÀ-ú]*))*)/);
+  if (den) poe(den[1].replace(/\s+(?:d[aeo]s?|e)$/i, ""));
+  const ja = leiChamadasDe(l).concat(auto || [], l.chamadasNao || [], [l.nome || ""]).map((x) => leiTxtChave(x));
+  return leiChamLimpar(out).filter((x) => ja.indexOf(leiTxtChave(x)) < 0);
+}
+function leiProcChamIniciar(l, nova) {
+  const auto = leiChamadasAutomaticas(l);
+  const lista = leiChamadasDe(l).map((x) => ({ t: x, sug: false }));
+  let sugeridas = leiChamadasSugeridas(l, auto);
+  /* lei recém-criada: as sugestões já entram na lista, marcadas (borda amarela) — "guardar" as confirma */
+  if (nova) { sugeridas.forEach((x) => lista.push({ t: x, sug: true })); sugeridas = []; }
+  leiProcCham = { lista, sugeridas, nao: (l.chamadasNao || []).slice(), auto };
+  leiProcChamPintar();
+  return leiProcCham;
+}
+function leiProcChamPintar() {
+  const c = leiProcCham;
+  if (!c) return;
+  const a = $("leiProcChamAuto");
+  if (a) { a.hidden = !c.auto.length; a.textContent = c.auto.length ? t("lei_proc_cham_auto", { l: c.auto.join(" · ") }) : ""; }
+  const box = $("leiProcChamLista");
+  if (!box) return;
+  box.innerHTML = "";
+  c.lista.forEach((it, i) => {
+    const ch = document.createElement("span");
+    ch.className = "lei-cham-chip" + (it.sug ? " lei-proc-sug" : "");
+    ch.id = "leiProcCham_" + i;
+    const tx = document.createElement("span");
+    tx.className = "lei-cham-txt";
+    tx.textContent = it.t;
+    const x = document.createElement("button");
+    x.type = "button";
+    x.className = "lei-cham-x";
+    x.id = "btnLeiProcChamTirar_" + i;
+    x.textContent = "✕";
+    x.title = t("lei_proc_cham_tirar", { n: it.t });
+    x.setAttribute("aria-label", x.title);
+    x.onclick = () => {
+      c.lista.splice(i, 1);
+      /* a sugestão do app que a pessoa tirou não volta a ser sugerida */
+      if (it.sug && c.nao.indexOf(it.t) < 0) c.nao.push(it.t);
+      try { leiReg("procedencia", "nome tirado da lista", it.t); } catch (e) {}
+      leiProcChamPintar();
+    };
+    ch.append(tx, x);
+    box.append(ch);
+  });
+  c.sugeridas.forEach((s, i) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "lei-cham-chip lei-cham-sugerida";
+    b.id = "btnLeiProcChamSug_" + i;
+    b.textContent = "+ " + s;
+    b.title = t("lei_proc_cham_sug_tip");
+    b.onclick = () => {
+      c.sugeridas.splice(i, 1);
+      c.lista.push({ t: s, sug: false });
+      try { leiReg("procedencia", "sugestão de nome aceita", s); } catch (e) {}
+      leiProcChamPintar();
+    };
+    const n = document.createElement("button");
+    n.type = "button";
+    n.className = "lei-cham-x lei-cham-nao";
+    n.id = "btnLeiProcChamNao_" + i;
+    n.textContent = "✕";
+    n.title = t("lei_proc_cham_nao", { n: s });
+    n.setAttribute("aria-label", n.title);
+    n.onclick = () => { c.sugeridas.splice(i, 1); if (c.nao.indexOf(s) < 0) c.nao.push(s); leiProcChamPintar(); };
+    box.append(b, n);
+  });
+  if (!c.lista.length && !c.sugeridas.length) {
+    const v = document.createElement("span");
+    v.className = "nota lei-cham-vazio";
+    v.textContent = t(c.auto.length ? "lei_proc_cham_vazio_auto" : "lei_proc_cham_vazio");
+    box.append(v);
+  }
+}
+/* o que está escrito no campo vira etiqueta(s); devolve quantas entraram. O que o app já reconhece, ou não é nome
+ * (número, "de", "lei"), não entra — e a pessoa fica sabendo */
+function leiProcChamIncluir() {
+  const c = leiProcCham;
+  const inp = $("leiProcApelido");
+  if (!c || !inp) return 0;
+  const bruto = String(inp.value || "").split(/\s*[,;\n]+\s*/).map((x) => x.trim()).filter(Boolean);
+  if (!bruto.length) return 0;
+  const l = leiIdAtual ? leiDe(leiIdAtual) : null;
+  const tem = c.lista.map((x) => leiTxtChave(x.t));
+  const autoK = c.auto.map((x) => leiTxtChave(x));
+  let n = 0;
+  const fora = [];
+  bruto.forEach((x) => {
+    const ok = leiChamLimpar([x], l);
+    if (!ok.length || autoK.indexOf(leiTxtChave(ok[0])) >= 0) { fora.push(x); return; }
+    if (tem.indexOf(leiTxtChave(ok[0])) >= 0) return;
+    c.lista.push({ t: ok[0], sug: false });
+    tem.push(leiTxtChave(ok[0]));
+    c.sugeridas = c.sugeridas.filter((s) => leiTxtChave(s) !== leiTxtChave(ok[0]));
+    n++;
+  });
+  inp.value = "";
+  if (fora.length) toastMsg(t("lei_proc_cham_fora", { x: fora.join(", ") }), 6000);
+  leiProcChamPintar();
+  return n;
 }
 
 /* =====================================================================
@@ -10211,6 +10340,7 @@ function leiProcSugestoes(l) {
     const k = String(c.especie || "").toLowerCase() + "|" + String(c.numero || "").replace(/\./g, "") + "|" + String(c.ano || "");
     if (LEI_SIGLAS_CONHECIDAS[k]) out.apelido = LEI_SIGLAS_CONHECIDAS[k];
   } catch (e) {}
+  try { out.chamadas = leiChamadasSugeridas(l); } catch (e) { out.chamadas = []; }
   /* a cidade, nas leis municipais: "Município de Caruaru" / "MUNICÍPIO DE CARUARU" no começo */
   const mc = txt.slice(0, 1500).match(/Munic[íi]pio[ \t]+d[eo][ \t]+([^\n,.;:()–—-]{2,60})/i);
   if (mc) {
@@ -10231,7 +10361,7 @@ function leiProcAbrirNova() {
   const por = (id, v) => { const x = $(id); if (x && !String(x.value || "").trim() && v) { x.value = v; if (x.classList) x.classList.add("lei-proc-sug"); } };
   por("leiProcData", sug.data);
   por("leiProcVersao", sug.versao);
-  por("leiProcApelido", sug.apelido);
+  leiProcChamIniciar(l, true);
   por("leiProcEnte", sug.ente);
   if ($("leiProcNovaAviso")) {
     $("leiProcNovaAviso").hidden = false;
@@ -10264,6 +10394,8 @@ function leiCamposDoNome(nome) {
     "lc": "Lei Complementar", "lei": "Lei", "decreto-lei": "Decreto-Lei",
     "decreto": "Decreto", "ec": "Emenda Constitucional",
     "constituicao": "Constituição",
+    /* (19.284.0) sem estas, "Resolução CGIBS 13/2026" era gravada SEM espécie a cada "guardar" da procedência */
+    "resolucao": "Resolução", "in": "Instrução Normativa", "portaria": "Portaria",
   }[k.especie] || "";
   const ano = (String(nome || "").match(/\b(1[89]\d{2}|20\d{2})\b/) || [])[1] || "";
   return { especie: bonito, numero: k.numero || "", ano };
@@ -10284,16 +10416,16 @@ function leiProcSalvar() {
     consultadaEm: String($("leiProcData").value || "").trim(),
     versao: String($("leiProcVersao").value || "").trim(),
     ente: $("leiProcEnte") ? String($("leiProcEnte").value || "").trim() : (leiDe(leiIdAtual).ente || ""),
-    /* as siglas viram a lista do campo "apelido" que o casamento já lê;
-     * apagar uma daqui é como se desfaz um vínculo à força errado */
-    apelido: $("leiProcApelido")
-      ? String($("leiProcApelido").value || "").split(/[\s/,;]+/)
-          .filter(Boolean).map((x) => x.toUpperCase()).join(" ")
-      : leiDe(leiIdAtual).apelido || "",
+    /* (19.284.0) a lista inteira das etiquetas (e o que ficou escrito no campo); `apelido` (só siglas) sai dela em
+     * leiGuardar. Tirar uma daqui é como se desfaz um vínculo à força errado */
+    chamadas: leiProcCham
+      ? leiProcCham.lista.map((x) => x.t).concat(leiChamadasDoTexto($("leiProcApelido") ? $("leiProcApelido").value : ""))
+      : leiChamadasDe(leiDe(leiIdAtual)),
+    chamadasNao: leiProcCham ? leiProcCham.nao.slice() : (leiDe(leiIdAtual).chamadasNao || []),
   });
   $("dlgLeiProc").close();
   try { leiReg("procedencia", "procedência atualizada",
-           nome + " · " + $("leiProcData").value);
+           nome + " · " + $("leiProcData").value + " · chamada de: " + (leiChamadasDe(leiDe(leiIdAtual)).join(" · ") || "(só pelo número)"));
   } catch (e) {}
   leiPintar();
   return true;
@@ -12266,6 +12398,10 @@ function leiIniciar() {
   });
 
   liga("btnLeiProcSalvar", "guardar procedência", () => leiProcSalvar());
+  liga("btnLeiProcChamIncluir", "incluir nome da lei", () => leiProcChamIncluir());
+  if ($("leiProcApelido")) $("leiProcApelido").addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === ",") { e.preventDefault(); leiProcChamIncluir(); }
+  });
   liga("btnLeiProcFechar", "fechar a procedência", () => $("dlgLeiProc").close());
 
   liga("btnLeiUpdComparar", "comparar versão nova", () => leiAtualizarComparar());

@@ -2612,7 +2612,7 @@ function qsVincPintarLeis(manter) {
   const passa = (l) => {
     if (qsVincPasta && typeof pasContem === "function" && !pasContem(qsVincPasta, item(l), idx)) return false;
     if (!q) return true;
-    const pal = [l.nome, l.apelido, l.numero, typeof leiNumeroNorm === "function" ? leiNumeroNorm(l.numero) : "", l.ano, l.especie, l.ente].join(" ");
+    const pal = [l.nome, l.apelido, typeof leiChamadasDe === "function" ? leiChamadasDe(l).join(" ") : "", l.numero, typeof leiNumeroNorm === "function" ? leiNumeroNorm(l.numero) : "", l.ano, l.especie, l.ente].join(" ");
     return (typeof leiTxtChave === "function" ? leiTxtChave(pal) : pal.toLowerCase()).indexOf(q) >= 0;
   };
   s.innerHTML = "";

@@ -344,9 +344,10 @@ function ledCasarPorNome(nome, lista) {
   if (ps.length < 2) return null;
   const cands = [];
   (lista || []).forEach((l) => {
-    const alvo = new Set(ledPalavrasNome([l.nome, l.apelido, String(l.texto || "").slice(0, 600)].filter(Boolean).join(" ")));
+    const cham = typeof leiChamadasDe === "function" ? leiChamadasDe(l).join(" ") : l.apelido;
+    const alvo = new Set(ledPalavrasNome([l.nome, cham, String(l.texto || "").slice(0, 600)].filter(Boolean).join(" ")));
     if (!ps.every((w) => alvo.has(w))) return;
-    const doNome = new Set(ledPalavrasNome([l.nome, l.apelido].filter(Boolean).join(" ")));
+    const doNome = new Set(ledPalavrasNome([l.nome, cham].filter(Boolean).join(" ")));
     const noNome = ps.every((w) => doNome.has(w));
     cands.push({ l, noNome, sobra: doNome.size });
   });

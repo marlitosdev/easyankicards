@@ -866,7 +866,7 @@ function rodar(opc) {
     leiRepetidosDaLei, leiRevisarRepetidos,
     leiSujoDefinir: (v) => { leiSujo = v; },
     leiIdAtualValor: () => leiIdAtual,
-    leiSiglasDoNome, leiApelidoAdicionar,
+    leiSiglasDoNome, leiApelidoAdicionar, leiChamadasDe, leiChamadasDoApelido, leiChamadasDoTexto, leiChamLimpar, leiChamadasAutomaticas, leisMigrarChamadas, leiOrgaoDoNome, leiChamadasSugeridas, leiProcChamIniciar, leiProcChamIncluir, leiComecaDispositivo,
     leiSubstituirArtigo, leiInserirArtigo,
     leiArtigos, leiArtigo, leiBlocos, leiEstruturaLei, leiCasarArtigo, leiNomeDaDivisao, leiMigrarBlocos, leisMigrarBlocosDe, leiDiagnosticarLei, leiMapaAbrir, leiMapaIr, leiCitacoes, leiIdentificar, leiNumNormal,
     leiNumOrdem, leiEmenta, leisLerTudo, leisLista, leiId, leiDe, leiGuardar,

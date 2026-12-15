@@ -750,9 +750,11 @@ async function testes() {
     api.leiLigar("lei_c1", api.matChave(DISC, TOP));
     api.leiAbrir(DISC, TOP, "lei_c1");
     api.leiProcAbrir();
-    ok(api.$("leiProcApelido").value === "CTN, LRF",
-       "L58 o campo de siglas nao mostra o apelido guardado: " + api.$("leiProcApelido").value);
-    api.$("leiProcApelido").value = "ctn";
+    /* (19.284.0) as siglas são etiquetas, cada uma com o ✕ */
+    const chips = () => Array.from(api.$("leiProcChamLista").children).filter((x) => /lei-cham-chip/.test(x.className) && !/sugerida/.test(x.className)).map((x) => x.textContent.replace("✕", ""));
+    ok(chips().join(",") === "CTN,LRF",
+       "L58 o campo de siglas nao mostra o apelido guardado: " + chips().join(","));
+    api.$("btnLeiProcChamTirar_1").onclick();
     api.leiProcSalvar();
     ok(api.leiDe("lei_c1").apelido === "CTN",
        "L58a apagar uma sigla do campo nao a desfez: " + api.leiDe("lei_c1").apelido);
@@ -774,12 +776,152 @@ async function testes() {
     api.leiLigar("lei_n1", api.matChave(DISC, TOP));
     api.leiAbrir(DISC, TOP, "lei_n1");
     ok(api.leiProcAbrirNova() === true && api.$("leiProcNovaAviso").hidden === false && /Lei criada: LC 101\/2000/.test(api.$("leiProcNovaAviso").textContent)
-      && api.$("leiProcApelido").value === "LRF" && /LC 178\/2021/.test(api.$("leiProcVersao").value) && /lei-proc-sug/.test(api.$("leiProcVersao").className), "LN4 a janela abre com o aviso e as sugestões marcadas");
+      && /LRF/.test(api.$("leiProcCham_0").textContent) && /lei-proc-sug/.test(api.$("leiProcCham_0").className) && /LC 178\/2021/.test(api.$("leiProcVersao").value) && /lei-proc-sug/.test(api.$("leiProcVersao").className), "LN4 a janela abre com o aviso e as sugestões marcadas");
     ok(!api.leiDe("lei_n1").apelido && !api.leiDe("lei_n1").versao, "LN5 nada é gravado antes de 'guardar'");
     api.leiProcSalvar();
     ok(api.leiDe("lei_n1").apelido === "LRF" && /LC 178\/2021/.test(api.leiDe("lei_n1").versao) && !!api.leiDe("lei_n1").consultadaEm, "LN6 'guardar' grava a sigla, a versão e a data");
     api.leiProcAbrir();
     ok(api.$("leiProcNovaAviso").hidden === true && !/lei-proc-sug/.test(api.$("leiProcVersao").className), "LN7 aberta pelo menu, sem o aviso nem as marcas");
+  }
+
+  /* =================================================================
+   * CH (19.284.0): SIGLAS E NOMES POPULARES; A RESOLUÇÃO QUE ALTERA OUTRA
+   *
+   * O caso real (14/12/2026): o campo "apelido" era uma linha separada por espaço — "LEI DE LICITAÇÕES" virava três
+   * siglas e a janela reabria "Resolução, CGIBS, 13, de, 2026" a cada vez. E a Resolução CGIBS 13/2026, lida do PDF,
+   * não dizia que altera o art. 617 da Resolução CGIBS 6 (a introdução partida em duas linhas, e a espécie
+   * "Resolução" que o app não sabia ler como lei alterada).
+   * ================================================================= */
+  {
+    const { api } = rodar();
+    const M = (ap, l) => api.leiChamadasDoApelido(ap, l).join(" | ");
+    const casos = [
+      ["RESOLUÇÃO CGIBS 13 DE 2026", { nome: "Resolução CGIBS 13/2026", numero: "13" }, ""],
+      ["LEI DE LICITAÇÕES", { nome: "Lei 14.133/2021 Lei de Licitações", numero: "14133" }, "Lei de Licitações"],
+      ["CTM CARUARU CTM DE CARUARU CÓDIGO TRIBUTÁRIO MUNICIPAL DE CARUARU", { nome: "LC 015/2009 - Código Tributário Municipal de Caruaru", ente: "Caruaru", numero: "015" }, "CTM | Código Tributário Municipal de Caruaru"],
+      ["4320 LEI DE CONTABILIDADE PÚBLICA", { nome: "Lei 4.320/1964 - Lei de Contabilidade Pública", numero: "4320" }, "Lei de Contabilidade Pública"],
+      ["Lei de Ação Popular, Lei 4717", { nome: "Lei 4.717/1965 Lei de Ação Popular", numero: "4.717" }, "Lei de Ação Popular"],
+      ["LC 214 LEI COMPLEMENTAR 214 LC214 LC 214 2025", { nome: "Lei Complementar 214/2025 -", numero: "214" }, ""],
+      ["CTN CÓDIGO TRIBUTÁRIO NACIONAL", { nome: "Lei 5.172/1966 - Código Tributário Nacional", numero: "5172" }, "CTN | Código Tributário Nacional"],
+      ["LEI MUNICIPAL 7516 2026 DE CARUARU PE", { nome: "Lei 7.516/2026 - Lei Notificação adm Caruaru", ente: "Caruaru", numero: "7516" }, ""],
+      ["CGIBS 6", { nome: "Resolução CGIBS 6/2026", numero: "6" }, ""],
+      ["CF88", { nome: "Constituição Federal de 1988" }, "CF88"],
+    ];
+    casos.forEach(([ap, l, esp], i) => ok(M(ap, l) === esp, "CH1." + i + " o campo antigo «" + ap + "» virou «" + M(ap, l) + "», e não «" + esp + "»"));
+    ok(api.leiChamadasDoTexto("CTN, Lei de Licitações; LRF").join("|") === "CTN|Lei de Licitações|LRF"
+      && api.leiChamadasDoTexto("Lei de Licitações").join("|") === "Lei de Licitações", "CH1b o que se escreve: espaço não separa");
+  }
+  {
+    /* CH2: o conserto das leis guardadas, uma vez */
+    const { api } = rodar();
+    api.matIniciar(); api.leiIniciar();
+    const tudo = {
+      lei_a: { id: "lei_a", nome: "Lei 14.133/2021 Lei de Licitações", apelido: "LEI DE LICITAÇÕES", especie: "Lei", numero: "14133", ano: "2021", texto: "Art. 1º x." },
+      lei_r: { id: "lei_r", nome: "Resolução CGIBS 13/2026", apelido: "RESOLUÇÃO CGIBS 13 DE 2026", especie: "", numero: "13", ano: "2026", texto: "Art. 1º x." },
+      lei_c: { id: "lei_c", nome: "Lei 5.172/1966 - Código Tributário Nacional", apelido: "CTN", especie: "Lei", numero: "5172", ano: "1966", texto: "Art. 1º x." },
+    };
+    api.leisGravarTudo(tudo);
+    const n = api.leisMigrarChamadas();
+    const a = api.leiDe("lei_a"), r = api.leiDe("lei_r"), c = api.leiDe("lei_c");
+    ok(n === 2 && a.chamadas.join("|") === "Lei de Licitações" && a.apelido === "" && r.chamadas.length === 0 && r.apelido === "" && r.especie === "Resolução"
+      && api.leiChamadasDe(c).join("|") === "CTN" && c.apelido === "CTN", "CH2 o conserto: " + n + " · " + JSON.stringify([a.chamadas, a.apelido, r.chamadas, r.apelido, r.especie, api.leiChamadasDe(c)]));
+    ok(api.leisMigrarChamadas() === 0, "CH2a rodar de novo não muda nada");
+    ok(/Siglas de 2 lei/.test(api.$("toast").textContent || ""), "CH2b sem o aviso do conserto: " + api.$("toast").textContent);
+    ok(/siglas e nomes das leis organizados/.test(api.loja.getItem("eac_registro") || ""), "CH2c o conserto não ficou no registro");
+  }
+  {
+    /* CH3–CH4: gravar e casar */
+    const { api } = rodar();
+    api.matIniciar(); api.leiIniciar();
+    api.leiGuardar({ id: "lei_l", nome: "Lei 14.133/2021", especie: "Lei", numero: "14133", ano: "2021", apelido: "NLLC", texto: "Art. 1º x." });
+    ok(api.leiDe("lei_l").chamadas.join("|") === "NLLC" && api.leiDe("lei_l").apelido === "NLLC", "CH3 gravar só o apelido (código antigo) não fez a lista");
+    api.leiGuardar({ id: "lei_l", chamadas: ["NLLC", "Lei de Licitações", "de", "2021"] });
+    ok(api.leiDe("lei_l").chamadas.join("|") === "NLLC|Lei de Licitações" && api.leiDe("lei_l").apelido === "NLLC", "CH3a a lista: o nome inteiro fica, o apelido só com a sigla: " + JSON.stringify(api.leiDe("lei_l")));
+    api.leiApelidoAdicionar("lei_l", "LLC");
+    ok(api.leiDe("lei_l").chamadas.join("|") === "NLLC|Lei de Licitações|LLC", "CH3b vincular à força apagou o nome popular: " + api.leiDe("lei_l").chamadas.join("|"));
+    const cs = api.leiCandidatosDoRotulo("Lei de Licitações", api.leisLista());
+    ok(cs.length === 1 && cs[0].id === "lei_l" && api.leiCandidatosDoRotulo("lei de licitacoes", api.leisLista()).length === 1, "CH4 a citação pelo nome popular não achou a lei");
+    ok(api.leiCandidatosDoRotulo("LLC", api.leisLista()).length === 1, "CH4a a sigla continua casando");
+  }
+  {
+    /* CH5–CH7: a janela "De onde veio esta lei" */
+    const { api } = rodar();
+    api.matIniciar(); api.leiIniciar();
+    api.matGravar(api.matChave(DISC, TOP), "R.", { disciplina: DISC, topico: TOP });
+    api.leiGuardar({ id: "lei_ctn", nome: "Lei 5.172/1966 - Código Tributário Nacional", especie: "Lei", numero: "5172", ano: "1966",
+      chamadas: ["CTN", "Lei Tributária"], texto: "Denominado Código Tributário Nacional pelo art. 7º do Ato Complementar nº 36, de 13.3.1967\nArt. 1º x." });
+    api.leiLigar("lei_ctn", api.matChave(DISC, TOP));
+    api.leiAbrir(DISC, TOP, "lei_ctn");
+    api.leiProcAbrir();
+    const chips = () => Array.from(api.$("leiProcChamLista").children).filter((x) => /lei-cham-chip/.test(x.className) && !/sugerida/.test(x.className)).map((x) => x.textContent.replace("✕", ""));
+    ok(chips().join("|") === "CTN|Lei Tributária", "CH5 as etiquetas: " + chips().join("|"));
+    ok(api.$("leiProcChamAuto").hidden === false && /Já reconhecida.*Lei 5\.172\/1966/.test(api.$("leiProcChamAuto").textContent) && !/LCTN/.test(api.$("leiProcChamAuto").textContent), "CH5a o que o app já reconhece: " + api.$("leiProcChamAuto").textContent);
+    const sug = api.$("btnLeiProcChamSug_0");
+    ok(sug && sug.textContent === "+ Código Tributário Nacional", "CH5b o nome do título não foi sugerido: " + (sug && sug.textContent));
+    sug.onclick();
+    ok(chips().join("|") === "CTN|Lei Tributária|Código Tributário Nacional", "CH5c tocar na sugestão não a incluiu");
+    api.$("btnLeiProcChamTirar_1").onclick();
+    api.$("leiProcApelido").value = "LRF, Lei de Responsabilidade; 1966, de";
+    ok(api.leiProcChamIncluir() === 2 && /Não incluído: 1966, de/.test(api.$("toast").textContent), "CH5d o que se escreve vira etiqueta (e o que não é nome é avisado): " + api.$("toast").textContent);
+    api.leiProcSalvar();
+    const l = api.leiDe("lei_ctn");
+    ok(l.chamadas.join("|") === "CTN|Código Tributário Nacional|LRF|Lei de Responsabilidade" && l.apelido === "CTN LRF", "CH6 guardar: " + JSON.stringify([l.chamadas, l.apelido]));
+    /* CH7: "não sugerir de novo" fica guardado */
+    api.leiGuardar({ id: "lei_ctn", chamadas: ["CTN"] });
+    api.leiProcAbrir();
+    api.$("btnLeiProcChamNao_0").onclick();
+    api.leiProcSalvar();
+    api.leiProcAbrir();
+    const sugs = Array.from(api.$("leiProcChamLista").children).filter((x) => /sugerida/.test(x.className)).map((x) => x.textContent);
+    ok(!sugs.some((x) => /Código Tributário Nacional/.test(x)), "CH7 a sugestão recusada voltou: " + sugs.join("|"));
+    ok((api.leiDe("lei_ctn").chamadasNao || []).indexOf("Código Tributário Nacional") >= 0, "CH7a a recusa não foi guardada");
+  }
+  {
+    /* CH8–CH11: a Resolução CGIBS 13/2026 como vem do PDF (uma linha por linha da página, em branco entre elas) */
+    const { api } = rodar();
+    api.matIniciar(); api.leiIniciar();
+    ok(api.leiCamposDoNome("Resolução CGIBS 13/2026").especie === "Resolução" && api.leiOrgaoDoNome("Resolução CGIBS 13/2026") === "CGIBS", "CH8 a espécie e o órgão da resolução");
+    const R13 = ["COMITÊ GESTOR DO IMPOSTO SOBRE BENS E SERVIÇOS – CGIBS", "CONSELHO SUPERIOR", "RESOLUÇÃO CGIBS Nº 13, DE 22 DE JULHO DE 2026",
+      "Altera o Regulamenta o Imposto sobre Bens e Serviços", "(IBS) e dá outras providências.",
+      "O COMITÊ GESTOR DO IMPOSTO SOBRE BENS E SERVIÇOS, no uso das suas", "atribuições legais, considerando o disposto no inciso I do art. 156-B da Constituição Federal,",
+      "bem como a competência conferida pelas Leis Complementares nº 214, de 16 de janeiro de", "2025, e nº 227, de 13 de janeiro de 2026;", "RESOLVE:",
+      "Art. 1º O art. 617 do Regulamento do Imposto sobre Bens e Serviços (IBS), divulgado pela", "Resolução CGIBS nº 6, de 30 de abril de 2026, passa a vigorar com a seguinte redação:",
+      "“Art. 617. Este Regulamento entra em vigor e produz efeitos na data da sua", "publicação, exceto:",
+      "I - em relação ao Capítulo I do Título II do Livro I e à exigência de emissão de", "documento fiscal de que trata o art. 112, que produzirão efeitos a partir do 1º dia",
+      "do quarto mês subsequente ao de sua publicação, ressalvado o disposto no inciso", "IV deste artigo;",
+      "II - em relação aos arts. 245 a 250, 252 a 258, 515, 525 e 526, que produzirão", "efeitos a partir de 1º de janeiro de 2027;",
+      "IV – em relação às pessoas físicas a que se refere o caput do art. 105, bem como", "às pessoas físicas referidas nas alíneas ‘b’, ‘c’ e ‘d’ do inciso VI do § 3º do mesmo",
+      "art. 105, e em relação às alíneas ‘a’, ‘b’ e ‘c’ do inciso VI do art. 115, que produzirão", "efeitos a partir de 1º de janeiro de 2027.”",
+      "Art. 2º Esta Resolução entra em vigor na data de sua publicação."].join("\n\n");
+    const cit = api.leiLerCitacoes(R13.split("\n"), {});
+    const b = cit.blocos[0] || {};
+    ok(b.alvo && b.alvo.curto === "Resolução nº 6/2026" && b.alvo.orgao === "CGIBS", "CH9 a lei alterada (introdução partida em duas linhas): " + JSON.stringify(b.alvo));
+    const nums = [].concat(...(b.trechos || []).map((t) => t.artigos.map((a) => a.num)));
+    ok(nums.join(",") === "617", "CH9a o 'art. 105,' partido pelo PDF virou artigo citado: " + nums.join(","));
+    ok(api.leiComecaDispositivo("art. 105, e em relação") === false && api.leiComecaDispositivo("Art. 2º Esta") === true, "CH9b só 'Art.' maiúsculo começa artigo");
+    const R6 = "RESOLUÇÃO CGIBS Nº 6, DE 30 DE ABRIL DE 2026\nComitê Gestor do Imposto sobre Bens e Serviços – CGIBS\nArt. 1º O IBS é regulamentado.\nArt. 617. Este Regulamento entra em vigor na data da sua publicação.";
+    api.leiGuardar({ id: "lei_r6", nome: "Resolução CGIBS 6/2026", especie: "Resolução", numero: "6", ano: "2026", texto: R6 });
+    api.leiGuardar({ id: "lei_r13", nome: "Resolução CGIBS 13/2026", especie: "Resolução", numero: "13", ano: "2026", texto: R13 });
+    const rec = api.leiAlteracoesRecebidas(api.leiDe("lei_r6"), api.leisLista());
+    ok(rec["tudo|617"] && rec["tudo|617"][0].id === "lei_r13", "CH10 o art. 617 da Resolução 6 não sabe que a 13 o altera: " + JSON.stringify(rec));
+    ok(api.leiAlvosCandidatos({ curto: "Resolução nº 6/2026", orgao: "CMN" }, api.leisLista()).length === 0, "CH10a a Resolução CMN 6 não é a CGIBS 6");
+    /* CH11: as linhas partidas do PDF curto, também dentro da citação */
+    const pre = api.leiPreprocessar(R13);
+    const q = pre.mudancas.filter((m) => m.grupo === "quebra")[0];
+    ok(q && q.ocorrencias >= 4, "CH11 o PDF curto não teve as linhas partidas juntadas: " + JSON.stringify(pre.mudancas.map((m) => m.grupo)));
+    const dec = {};
+    pre.mudancas.forEach((m) => { dec[m.id] = m.grupo === "anexo" ? "separar" : !m.mantido; });
+    const tx = api.leiAplicarPreprocesso(R13, pre.mudancas, dec).texto;
+    ok(/divulgado pela Resolução CGIBS nº 6/.test(tx) && /na data da sua publicação, exceto:/.test(tx) && /do mesmo art\. 105, e em relação/.test(tx),
+       "CH11a a introdução, a citação e o 'art. 105' não foram juntados: " + tx.slice(0, 900));
+    ok(/^“Art\. 617\./m.test(tx) && /^Art\. 2º Esta/m.test(tx) && /^I - em relação/m.test(tx), "CH11b juntou o que não devia (artigo ou inciso subiu para a linha de cima)");
+  }
+  {
+    const { api } = rodar();
+    ["lei_proc_cham_auto", "lei_proc_cham_ph", "lei_proc_cham_incluir", "lei_proc_cham_tirar", "lei_proc_cham_sug_tip", "lei_proc_cham_nao",
+     "lei_proc_cham_vazio", "lei_proc_cham_vazio_auto", "lei_proc_cham_fora", "lei_cham_migradas", "lei_proc_apelido"].forEach((k) =>
+      ["pt", "en"].forEach((lg) => { api.setLanguage(lg); ok(api.t(k) && api.t(k) !== k, "CH12 falta " + k + " em " + lg); }));
+    api.setLanguage("pt");
   }
 
   if (!n) falhas.push("nenhuma asserção rodou — o arquivo abortou no meio");

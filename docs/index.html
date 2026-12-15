@@ -1146,6 +1146,22 @@ dialog.qs-bizu-dlg{width:min(820px,96vw);max-height:88vh}
 .bk-restauro.ok{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 10%,var(--campo))}
 .bk-restauro.falhou{border-color:var(--erro);background:color-mix(in srgb,var(--erro) 10%,var(--campo))}
 .bk-restauro-txt{flex:1 1 220px;min-width:0}
+/* (19.284.0) "como as citações chamam esta lei": etiquetas inteiras, as sugeridas tracejadas */
+.lei-cham{display:flex;flex-direction:column;gap:var(--esp-2);margin:0 0 var(--esp-2)}
+.lei-cham-auto{margin:0;font-size:var(--fs-2);color:var(--sutil)}
+.lei-cham-lista{display:flex;flex-wrap:wrap;align-items:center;gap:var(--esp-2)}
+.lei-cham-chip{display:inline-flex;align-items:center;gap:var(--esp-1);padding:var(--esp-1) var(--esp-2);border:1px solid var(--borda);border-radius:var(--r-pilula);background:var(--campo);color:var(--texto);font-size:var(--fs-3);font-weight:var(--peso-m);line-height:1.3}
+.lei-cham-chip.lei-proc-sug{border-color:var(--atencao);box-shadow:0 0 0 1px var(--atencao)}
+.lei-cham-txt{overflow-wrap:anywhere}
+.lei-cham-sugerida{border-style:dashed;background:transparent;color:var(--info);cursor:pointer}
+.lei-cham-sugerida:hover{background:color-mix(in srgb,var(--info) 12%,transparent)}
+.lei-cham-x{border:0;background:transparent;color:var(--sutil);font-size:var(--fs-2);padding:0 var(--esp-1);cursor:pointer;border-radius:var(--r-p)}
+.lei-cham-x:hover{color:var(--erro)}
+.lei-cham-nao{margin-left:calc(-1 * var(--esp-2))}
+.lei-cham-vazio{margin:0;font-size:var(--fs-2);color:var(--sutil)}
+.lei-cham-nova{display:flex;gap:var(--esp-2);align-items:center}
+.lei-cham-nova input{flex:1;min-width:0}
+
 /* (19.279.0) o bloco pela metade acima da lista, e o histórico numa janela */
 .qs-retomar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--esp-2);padding:var(--esp-2) var(--esp-3);margin:0 0 var(--esp-2);border:1px solid color-mix(in srgb,var(--atencao) 55%,var(--borda));border-radius:var(--r-m);background:color-mix(in srgb,var(--atencao) 10%,var(--panel))}
 .qs-retomar-txt{flex:1 1 220px;min-width:0;font-size:var(--fs-2);color:var(--texto)}
@@ -9705,7 +9721,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.283.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.284.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>
@@ -12868,7 +12884,16 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
   <label class="nota" data-i18n="lei_proc_versao"></label>
   <input type="text" id="leiProcVersao" placeholder="atualizada até a EC 126/2022">
   <label class="nota" data-i18n="lei_proc_apelido"></label>
-  <input type="text" id="leiProcApelido" placeholder="CTN, LRF">
+  <!-- (19.284.0) cada nome é uma ETIQUETA inteira ("CTN", "Lei de Licitações"); o app mostra o que já reconhece e
+       sugere o resto (toque para aceitar). Espaço nunca separa: só vírgula/Enter. -->
+  <div class="lei-cham" id="leiProcCham">
+    <p class="nota lei-cham-auto" id="leiProcChamAuto" hidden></p>
+    <div class="lei-cham-lista" id="leiProcChamLista"></div>
+    <div class="lei-cham-nova">
+      <input type="text" id="leiProcApelido" data-i18n-ph="lei_proc_cham_ph" autocomplete="off">
+      <button type="button" class="btn-min" id="btnLeiProcChamIncluir" data-i18n="lei_proc_cham_incluir"></button>
+    </div>
+  </div>
   <label class="nota" data-i18n="lei_proc_ente_rot"></label>
   <input type="text" id="leiProcEnte" placeholder="Caruaru">
   <div class="dlg-rodape">
