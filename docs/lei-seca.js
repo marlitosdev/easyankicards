@@ -6156,7 +6156,10 @@ function leiCandidatosDoRotulo(rotulo, lista) {
 
 function leiCasarRotulo(rotulo, lista) {
   const cand = leiCandidatosDoRotulo(rotulo, lista);
-  return cand.length === 1 ? cand[0] : null;
+  if (cand.length === 1) return cand[0];
+  /* (19.286.0) mais de uma: o que a citação diz, o ano e o lugar do edital desempatam (leiDesempatar) */
+  if (cand.length > 1) { try { return leiCasarRotuloDetalhe(rotulo, lista).lei; } catch (e) { return null; } }
+  return null;
 }
 
 /* =====================================================================
@@ -7280,10 +7283,18 @@ function leiUfDoTexto(txt, solto) {
   }
   /* "ALAGOAS" sozinho no cabeçalho: só quando o nome já disse que é estadual (senão "Pará" no meio de um texto federal
    * viraria estado) — o nome mais comprido primeiro ("Mato Grosso do Sul" antes de "Mato Grosso") */
-  if (solto) {
-    const k = " " + leiTxtChave(cab).replace(/[^a-z ]+/g, " ").replace(/\s+/g, " ") + " ";
-    const ufs = Object.keys(LEI_UFS).sort((a, b) => LEI_UFS[b].length - LEI_UFS[a].length);
-    for (const uf of ufs) if (k.indexOf(" " + leiTxtChave(LEI_UFS[uf]) + " ") >= 0) return uf;
+  if (solto) return leiUfPeloNome(cab);
+  return "";
+}
+/* (19.286.0) o nome de um estado escrito no texto, COM O ACENTO: "Pará"/"PARÁ" é o estado, "para" é a preposição (e "Piauí",
+ * "Goiás", "Amapá"…); o nome mais comprido primeiro ("Mato Grosso do Sul" antes de "Mato Grosso") */
+function leiUfPeloNome(txt) {
+  const s = String(txt || "");
+  if (!s) return "";
+  const ufs = Object.keys(LEI_UFS).sort((a, b) => LEI_UFS[b].length - LEI_UFS[a].length);
+  for (const uf of ufs) {
+    const nm = LEI_UFS[uf].replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/ /g, "\\s+");
+    if (new RegExp("(^|[^A-Za-zÀ-ÿ])" + nm + "($|[^A-Za-zÀ-ÿ])", "i").test(s)) return uf;
   }
   return "";
 }
@@ -7374,6 +7385,108 @@ function leiLugarChave(g) {
 function leiEnteNorm(x) {
   const g = leiLugarDe(x);
   return leiTxtChave(leiEnteDoLugar(g));
+}
+
+/* =====================================================================
+ * (19.286.0) A CITAÇÃO E O LUGAR: duas leis de mesmo número na biblioteca
+ *
+ * "Lei nº 5.900/1996" com a de Alagoas e a de Pernambuco guardadas era dúvida: a citação não abria nenhuma e o app
+ * perguntava. Agora o app desempata, nesta ordem, pelo que a própria citação diz ("estadual", "de Alagoas", "/AL"),
+ * pelo ano e pelo LUGAR DO EDITAL que está aberto ("SEFAZ Alagoas" → Alagoas; "ISS Caruaru" → Caruaru/PE; "Receita
+ * Federal" → federal). Se ainda sobrar mais de uma, continua sendo dúvida — abrir a errada em silêncio é pior. E quem
+ * mostra a lei diz POR QUE foi esta (leiCasarRotuloDetalhe).
+ * ===================================================================== */
+const LEI_ED_FEDERAL = /\b(?:federal|federais|uni[ãa]o|TRF\s*\d?|STF|STJ|TST|TSE|TCU|AGU|PGFN|PRF|INSS|CGU|BACEN|Banco\s+Central|MPU|DPU|Pol[íi]cia\s+Federal)\b/i;
+/* o lugar de um edital, pelo nome: a cidade (das que a biblioteca conhece), a sigla do estado ("TCE-PE", "TJ PB"),
+ * o nome do estado ("SEFAZ Alagoas") ou um órgão federal ("Receita Federal") */
+function leiLugarDoEdital(nome, lista) {
+  const s = String(nome || "");
+  const out = { esfera: "", uf: "", municipio: "", por: "" };
+  if (!s.trim()) return out;
+  const k = " " + leiTxtChave(s).replace(/[^a-z0-9]+/g, " ").replace(/\s+/g, " ") + " ";
+  const vistas = new Set();
+  for (const l of (lista || [])) {
+    const g = leiLugarDe(l);
+    const c = g.esfera === "municipal" ? leiTxtChave(g.municipio).replace(/[^a-z0-9]+/g, " ").trim() : "";
+    if (!c || vistas.has(c)) continue;
+    vistas.add(c);
+    if (k.indexOf(" " + c + " ") >= 0) return { esfera: "municipal", uf: g.uf || "", municipio: g.municipio, por: g.municipio };
+  }
+  for (const w of s.split(/[^A-Za-zÀ-ÿ]+/)) if (/^[A-Z]{2}$/.test(w) && LEI_UFS[w]) return { esfera: "estadual", uf: w, municipio: "", por: w };
+  const uf = leiUfPeloNome(s);
+  if (uf) return { esfera: "estadual", uf, municipio: "", por: LEI_UFS[uf] };
+  const mf = s.match(LEI_ED_FEDERAL);
+  if (mf) return { esfera: "federal", uf: "", municipio: "", por: mf[0] };
+  return out;
+}
+/* o lugar do edital aberto (ou do último aberto) — guardado enquanto o edital e a biblioteca não mudam */
+let leiCtxMemo = { k: null, v: null };
+function leiLugarDoContexto(lista) {
+  let ed = null;
+  try {
+    const id = (typeof editalAtual !== "undefined" && editalAtual) || localStorage.getItem("eac_edital_atual") || "";
+    const eds = typeof editais !== "undefined" && Array.isArray(editais) ? editais : [];
+    ed = id ? eds.find((e) => e && String(e.id) === String(id)) || null : null;
+  } catch (e) { ed = null; }
+  if (!ed || !ed.nome) return null;
+  const ls = lista || (typeof leisLista === "function" ? leisLista() : []);
+  const k = ed.id + "|" + ed.nome + "|" + ls.length;
+  if (leiCtxMemo.k === k) return leiCtxMemo.v;
+  const g = leiLugarDoEdital(ed.nome, ls);
+  const v = g.esfera ? Object.assign({ edital: ed.nome }, g) : null;
+  leiCtxMemo = { k, v };
+  return v;
+}
+/* entre as candidatas (2 ou mais), a ÚNICA que o rótulo, o ano ou o edital apontam: { lei, motivo, x, n } ou null */
+function leiDesempatar(cand, rotulo, ctx) {
+  if (!cand || cand.length < 2) return null;
+  const r = String(rotulo || "");
+  const rk = " " + leiTxtChave(r).replace(/[^a-z0-9]+/g, " ") + " ";
+  const n = cand.length;
+  let pool = cand.map((l) => ({ l, g: leiLugarDe(l) }));
+  const um = (arr, motivo, x) => (arr.length === 1 ? { lei: arr[0].l, motivo, x: String(x || ""), n } : null);
+  const estreitar = (f, motivo, x) => { if (!f.length || f.length === pool.length) return null; const d = um(f, motivo, x); pool = f; return d; };
+  let d = null;
+  /* 1. O QUE A CITAÇÃO DIZ: "Lei Estadual", "Lei Municipal", "de Alagoas", "/AL", "de Caruaru" */
+  const esf = /\sestadua(?:l|is)\s/.test(rk) ? "estadual" : /\smunicipa(?:l|is)\s/.test(rk) ? "municipal" : (/\sfedera(?:l|is)\s/.test(rk) && !/constitui/.test(rk) ? "federal" : "");
+  if (esf && (d = estreitar(pool.filter((x) => x.g.esfera === esf), "rotulo", esf))) return d;
+  const ufR = (r.match(/[/\s-]([A-Z]{2})\b/) && LEI_UFS[r.match(/[/\s-]([A-Z]{2})\b/)[1]] ? r.match(/[/\s-]([A-Z]{2})\b/)[1] : "") || leiUfPeloNome(r);
+  if (ufR && (d = estreitar(pool.filter((x) => x.g.uf === ufR), "rotulo", LEI_UFS[ufR]))) return d;
+  const cid = pool.filter((x) => x.g.municipio && rk.indexOf(" " + leiTxtChave(x.g.municipio).replace(/[^a-z0-9]+/g, " ").trim() + " ") >= 0);
+  if (cid.length && (d = estreitar(cid, "rotulo", cid[0].g.municipio))) return d;
+  /* 2. O ANO: "Lei 5.900/1996", "Lei nº 5.900, de 1996" */
+  const ano = (r.match(/(?:\/|,?\s+de\s+(?:\d{1,2}\s+de\s+\S+\s+de\s+)?)((?:18|19|20)\d{2})\b/) || [])[1];
+  if (ano && (d = estreitar(pool.filter((x) => String(x.l.ano || "") === ano), "ano", ano))) return d;
+  /* 3. O LUGAR DO EDITAL: a lei da cidade dele, a do estado dele; e, se as outras são de OUTRO lugar, a federal */
+  if (ctx && ctx.esfera) {
+    const cidCtx = leiTxtChave(ctx.municipio || "");
+    if (cidCtx && (d = um(pool.filter((x) => x.g.esfera === "municipal" && leiTxtChave(x.g.municipio) === cidCtx), "edital", ctx.edital))) return d;
+    if (ctx.uf && (d = um(pool.filter((x) => x.g.esfera === "estadual" && x.g.uf === ctx.uf), "edital", ctx.edital))) return d;
+    const fed = pool.filter((x) => x.g.esfera === "federal");
+    const outros = pool.filter((x) => x.g.esfera !== "federal");
+    const deOutroLugar = outros.every((x) => x.g.esfera && !(ctx.uf && x.g.uf === ctx.uf) && !(cidCtx && leiTxtChave(x.g.municipio) === cidCtx));
+    if (fed.length === 1 && outros.length && deOutroLugar) return { lei: fed[0].l, motivo: "edital_fed", x: String(ctx.edital || ""), n };
+  }
+  return null;
+}
+/* como leiCasarRotulo, e diz se houve desempate: { lei, desempate: { motivo, x, n } | null } */
+const leiDesempatesVistos = new Set();
+function leiCasarRotuloDetalhe(rotulo, lista) {
+  const ls = lista || leisLista();
+  const cand = leiCandidatosDoRotulo(rotulo, ls);
+  if (cand.length === 1) return { lei: cand[0], desempate: null };
+  if (cand.length < 2) return { lei: null, desempate: null };
+  let ctx = null;
+  try { ctx = leiLugarDoContexto(); } catch (e) { ctx = null; }
+  const d = leiDesempatar(cand, rotulo, ctx);
+  if (!d) return { lei: null, desempate: null };
+  /* o registro, uma vez por citação, lei e edital: quem reclamar de "abriu a lei errada" acha o porquê */
+  const chave = rotulo + "|" + d.lei.id + "|" + d.motivo + "|" + d.x;
+  if (!leiDesempatesVistos.has(chave)) {
+    leiDesempatesVistos.add(chave);
+    try { if (typeof reg === "function") reg("LEI", "citação com duas leis de mesmo número: desempatada", "«" + rotulo + "» → " + d.lei.nome + " (" + d.motivo + (d.x ? ": " + d.x : "") + ") · candidatas: " + cand.map((l) => l.nome + " [" + (leiLugarRotulo(leiLugarDe(l)) || "sem lugar") + "]").join(" | ")); } catch (e) {}
+  }
+  return { lei: d.lei, desempate: { motivo: d.motivo, x: d.x, n: d.n } };
 }
 
 /* as leis guardadas antes da 19.285.0 ganham o lugar achado (só as que ainda não têm; grava só se achou algo) */

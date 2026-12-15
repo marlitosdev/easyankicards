@@ -679,7 +679,8 @@ async function testes() {
        + idDe("CF/88"));
     ok(idDe("Constituição Federal") === "lei_cf" && idDe("CRFB") === "lei_cf",
        "L59a as outras formas da federal tambem");
-    ok(api.leiCasarRotulo("Constituição Estadual", ls) === null,
+    /* (19.286.0) com UMA estadual na biblioteca, "Constituição Estadual" é ela (a citação diz "estadual"); nunca a federal */
+    ok((api.leiCasarRotulo("Constituição Estadual", ls) || {}).id === "lei_cepe",
        "L59b 'Constituição Estadual' nao pode ser adivinhada como a federal "
        + "— com as duas presentes e sem apelido, e duvida");
     ok(api.leiCandidatosDoRotulo("CF/88", ls).length >= 1,
@@ -1057,6 +1058,83 @@ async function testes() {
      "lei_lugar_por_ente", "lei_lugar_federal", "lei_lugar_estadual", "lei_lugar_municipal", "lei_lugar_migrados", "lei_bib_rot_lugar",
      "lei_bib_lugar_todas", "lei_bib_lugar_n", "lei_bib_lugar_sem", "lei_bib_lugar_tip"].forEach((k) =>
       ["pt", "en"].forEach((lg) => { api.setLanguage(lg); ok(api.t(k) && api.t(k) !== k, "LG8 falta " + k + " em " + lg); }));
+    api.setLanguage("pt");
+  }
+
+  /* =====================================================================
+   * (19.286.0) A CITAÇÃO E O LUGAR: duas leis de mesmo número
+   * ===================================================================== */
+  {
+    /* DS1: o lugar do edital pelo nome */
+    const { api } = rodar();
+    const ls = [{ id: "m", nome: "LC 15/2009", esfera: "municipal", municipio: "Caruaru", uf: "PE" }];
+    const E = (n) => { const g = api.leiLugarDoEdital(n, ls); return [g.esfera, g.uf, g.municipio].join("|"); };
+    [["TCE-PE Auditor de Controle Externo", "estadual|PE|"], ["ISS Caruaru Auditor Fiscal", "municipal|PE|Caruaru"],
+     ["SEFAZ Alagoas - Auditor Fiscal 2026", "estadual|AL|"], ["TJ PB 2026 - Analista Judiciário", "estadual|PB|"],
+     ["Receita Federal - Auditor Fiscal", "federal||"], ["OAB 49 2027 - PRÉ EDITAL - Tributário", "||"],
+     ["Analista para todos os cargos", "||"], ["Auditor do Estado do Pará", "estadual|PA|"]]
+      .forEach(([n, esp], i) => ok(E(n) === esp, "DS1." + i + " " + n + ": " + E(n) + " (esperado " + esp + ")"));
+    ok(api.leiUfPeloNome("lei para todos") === "" && api.leiUfPeloNome("ESTADO DO PARÁ") === "PA", "DS1a 'para' não é o Pará");
+    ok(api.leiLugarDetectar({ nome: "Lei Estadual 10/2000", texto: "Dispõe sobre normas para o comércio.\nArt. 1º x." }).uf === "",
+      "DS1b na lei estadual sem o nome do estado, a preposição 'para' não vira o Pará");
+  }
+  {
+    /* DS2–DS5: o desempate — o que a citação diz, o ano, o lugar do edital; e a dúvida que continua dúvida */
+    const { api } = rodar();
+    api.matIniciar(); api.leiIniciar();
+    api.leisGravarTudo({
+      al: { id: "al", nome: "Lei Estadual 5900/1996 - ICMS de Alagoas", especie: "Lei", numero: "5900", ano: "1996", esfera: "estadual", uf: "AL", texto: "Art. 1º ICMS de Alagoas." },
+      pe: { id: "pe", nome: "Lei 5900/1996 de Pernambuco", especie: "Lei", numero: "5900", ano: "1996", esfera: "estadual", uf: "PE", texto: "Art. 1º Lei de Pernambuco." },
+      fd: { id: "fd", nome: "Lei 5.900/1973", especie: "Lei", numero: "5900", ano: "1973", esfera: "federal", texto: "Art. 1º Lei federal." },
+      cr: { id: "cr", nome: "LC 15/2009 - CTM de Caruaru", especie: "Lei Complementar", numero: "15", ano: "2009", esfera: "municipal", municipio: "Caruaru", uf: "PE", texto: "Art. 1º Caruaru." },
+      rc: { id: "rc", nome: "LC 15/2009 de Recife", especie: "Lei Complementar", numero: "15", ano: "2009", esfera: "municipal", municipio: "Recife", uf: "PE", texto: "Art. 1º Recife." },
+    });
+    const ls = api.leisLista();
+    const id = (r) => (api.leiCasarRotulo(r, ls) || {}).id || null;
+    ok(id("Lei 5.900/1973") === "fd", "DS2 o ano desempata: " + id("Lei 5.900/1973"));
+    ok(id("Lei nº 5.900, de 1996") === null && id("Lei Estadual nº 5.900/1996") === null, "DS2a sem edital, as duas de 1996 continuam dúvida");
+    ok(id("Lei nº 5.900/1996 de Alagoas") === "al" && id("Lei 5.900/1996/PE") === "pe" && id("LC 15/2009 de Caruaru") === "cr", "DS2b o lugar escrito na citação: "
+      + [id("Lei nº 5.900/1996 de Alagoas"), id("Lei 5.900/1996/PE"), id("LC 15/2009 de Caruaru")].join("|"));
+    ok(id("Lei Municipal 5.900") === null, "DS2c 'municipal' sem nenhuma municipal: não inventa");
+    /* o edital aberto */
+    api.edCarregarLista();
+    const abrir = (nome) => { const e = api.edCriar(nome, ""); api.loja.setItem("eac_edital_atual", e.id); return e; };
+    abrir("SEFAZ Alagoas - Auditor Fiscal 2026");
+    ok(id("Lei nº 5.900/1996") === "al", "DS3 no edital de Alagoas, a lei de Alagoas: " + id("Lei nº 5.900/1996"));
+    const det = api.leiCasarRotuloDetalhe("Lei nº 5.900/1996", ls);
+    ok(det.desempate && det.desempate.motivo === "edital" && det.desempate.n === 3 && /SEFAZ Alagoas/.test(det.desempate.x), "DS3a o porquê: " + JSON.stringify(det.desempate));
+    ok(/citação com duas leis de mesmo número: desempatada/.test(api.loja.getItem("eac_registro") || "") && /«Lei nº 5\.900\/1996» → Lei Estadual 5900/.test(api.loja.getItem("eac_registro") || ""), "DS3b o registro");
+    abrir("ISS Caruaru Auditor Fiscal");
+    ok(id("LC 15/2009") === "cr" && id("Lei nº 5.900/1996") === "pe", "DS3c no edital de Caruaru: a de Caruaru, e a do estado dela (PE): " + [id("LC 15/2009"), id("Lei nº 5.900/1996")].join("|"));
+    abrir("Receita Federal - Auditor Fiscal");
+    ok(id("Lei nº 5.900") === "fd", "DS4 no edital federal, as outras são de outro lugar: a federal: " + id("Lei nº 5.900"));
+    ok(id("LC 15/2009") === null, "DS4a no edital federal, duas municipais continuam dúvida");
+    abrir("OAB 49 2027 - Tributário");
+    ok(id("Lei nº 5.900/1996") === null, "DS4b edital sem lugar: dúvida");
+    abrir("TJ PB 2026 - Analista");
+    ok(id("Lei nº 5.900") === "fd", "DS4c edital da Paraíba, sem lei de lá: as estaduais são de outro lugar, fica a federal");
+    {
+      const al2 = { id: "al2", nome: "Lei 5900/2000 de Alagoas", numero: "5900", ano: "2000", esfera: "estadual", uf: "AL" };
+      const ctxAL = { esfera: "estadual", uf: "AL", municipio: "", edital: "SEFAZ Alagoas" };
+      ok(api.leiDesempatar([api.leiDe("al"), al2, api.leiDe("fd")], "Lei nº 5.900", ctxAL) === null,
+        "DS4e duas do estado do edital e uma federal: dúvida (a federal só ganha quando as outras são de OUTRO lugar)");
+    }
+    ok(api.leiCandidatosDoRotulo("Lei nº 5.900/1996", ls).length === 3, "DS4d a lista de candidatas continua inteira (o menu 'qual destas?' mostra todas)");
+    /* DS5: a prévia da citação diz por que abriu esta */
+    abrir("SEFAZ Alagoas - Auditor Fiscal 2026");
+    api.leiCitacaoPreviewAbrir({ rotulo: "Lei nº 5.900/1996", num: "1", numCru: "1" }, "");
+    ok(/ICMS de Alagoas/.test(api.$("leiCitaPreviewTitulo").textContent) && api.$("leiCitaPreviewPorque").hidden === false
+      && /Há 3 leis com este número.*Alagoas.*SEFAZ Alagoas/.test(api.$("leiCitaPreviewPorque").textContent), "DS5 a prévia diz o porquê: " + api.$("leiCitaPreviewPorque").textContent);
+    api.leiCitacaoPreviewAbrir({ rotulo: "Lei 5.900/1973", num: "1", numCru: "1" }, "");
+    ok(/do ano citado \(1973\)/.test(api.$("leiCitaPreviewPorque").textContent), "DS5a pelo ano: " + api.$("leiCitaPreviewPorque").textContent);
+    api.leiCitacaoPreviewAbrir({ rotulo: "Lei nº 5.900/1996", num: "1", numCru: "1" }, "", { lei: api.leiDe("pe") });
+    ok(api.$("leiCitaPreviewPorque").hidden === true, "DS5b a lei escolhida pela pessoa não precisa de porquê");
+  }
+  {
+    /* DS6: os textos novos existem nas duas línguas */
+    const { api } = rodar();
+    ["lei_cita_porque_rotulo", "lei_cita_porque_ano", "lei_cita_porque_edital", "lei_cita_porque_edital_fed"].forEach((k) =>
+      ["pt", "en"].forEach((lg) => { api.setLanguage(lg); ok(api.t(k) && api.t(k) !== k, "DS6 falta " + k + " em " + lg); }));
     api.setLanguage("pt");
   }
 

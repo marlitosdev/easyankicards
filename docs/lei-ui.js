@@ -3019,8 +3019,15 @@ function leiCitacaoPreviewAbrir(c, origemNum, opc) {
   leiCitaVincInfoPintar(leiCitaPilha.length ? null : c);
   leiCitaPreviewOrigemArt = origemNum || "";
   let lei = o.lei || (c.leiId ? leiDe(c.leiId) : null);   /* (v18.47.0) vínculo manual: a lei é a que a pessoa escolheu */
+  /* (19.286.0) havia duas leis com este número: a linha diz por que foi esta (e o vínculo manual nunca precisa dizer) */
+  let desempate = null;
   if (!lei) {
-    try { lei = leiCasarRotulo(c.rotulo, leisLista()); } catch (e) { lei = null; }
+    try { const r = leiCasarRotuloDetalhe(c.rotulo, leisLista()); lei = r.lei; desempate = r.desempate; } catch (e) { lei = null; }
+  }
+  if ($("leiCitaPreviewPorque")) {
+    $("leiCitaPreviewPorque").hidden = !(lei && desempate);
+    $("leiCitaPreviewPorque").textContent = lei && desempate
+      ? t("lei_cita_porque_" + desempate.motivo, { n: desempate.n, x: desempate.x, l: leiLugarRotulo(leiLugarDe(lei)) || lei.nome }) : "";
   }
 
   if ($("leiCitaPreviewTrecho")) $("leiCitaPreviewTrecho").hidden = true;

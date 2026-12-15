@@ -1173,6 +1173,9 @@ dialog.qs-bizu-dlg{width:min(820px,96vw);max-height:88vh}
   font-size:var(--fs-1);font-weight:var(--peso-m);color:var(--sutil);vertical-align:middle;white-space:nowrap}
 .lb-lugar-estadual{border-color:color-mix(in srgb,var(--info) 50%,var(--borda));color:var(--info)}
 .lb-lugar-municipal{border-color:color-mix(in srgb,var(--acao) 50%,var(--borda));color:var(--acao)}
+/* (19.286.0) por que a citação abriu esta lei (havia outra de mesmo número) */
+.lei-cita-porque{margin:0 0 var(--esp-2);padding:var(--esp-1) var(--esp-2);border-left:3px solid var(--info);border-radius:var(--r-p);
+  background:color-mix(in srgb,var(--info) 8%,transparent);font-size:var(--fs-2);color:var(--texto)}
 /* (19.279.0) o bloco pela metade acima da lista, e o histórico numa janela */
 .qs-retomar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--esp-2);padding:var(--esp-2) var(--esp-3);margin:0 0 var(--esp-2);border:1px solid color-mix(in srgb,var(--atencao) 55%,var(--borda));border-radius:var(--r-m);background:color-mix(in srgb,var(--atencao) 10%,var(--panel))}
 .qs-retomar-txt{flex:1 1 220px;min-width:0;font-size:var(--fs-2);color:var(--texto)}
@@ -9732,7 +9735,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.285.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.286.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>
@@ -13338,6 +13341,8 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
 <dialog id="dlgLeiCitaPreview" class="ui-modal lei-cita-dlg">
   <h3 id="leiCitaPreviewTitulo"></h3>
   <p class="nota" id="leiCitaPreviewArtigo"></p>
+  <!-- (19.286.0) duas leis com o mesmo número: por que o app abriu esta (o que a citação diz, o ano ou o lugar do edital) -->
+  <p class="nota lei-cita-porque" id="leiCitaPreviewPorque" role="note" hidden></p>
   <!-- (v18.49.0) o vínculo é seu: desde quando e onde vale -->
   <p class="nota lei-cita-vinc-info" id="leiCitaVincInfo" hidden></p>
   <!-- (19.148.0) a barra: os artigos vizinhos e o voltar (a prévia anda sem fechar), a nota e a letra do leitor de lei -->
