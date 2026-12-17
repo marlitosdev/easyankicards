@@ -510,16 +510,14 @@ async function testes() {
     api.$("leiUpdModoAlt").onchange();
     api.$("leiUpdTexto").value = EC132_MINI;
     const res = api.leiAtualizarComparar();
-    ok(res === false && api.$("dlgLeiCob").open === true && api.$("leiUpdPasso2").hidden === true,
-      "Q2 colar a MESMA emenda sobre o registro dela mesma agora PARA na conferencia, em vez de despejar a lista de itens direto: " + res);
-    const av = achar(api.$("leiCobAvisos"), () => true).map((c) => c.textContent).join(" | ");
-    ok(/não cita.*Emenda Constitucional 132\/2023/.test(av), "Q2a o aviso nomeia a lei aberta, avisando que o texto nao fala dela: " + av);
-    const ops = achar(api.$("leiCobOpcoes"), (c) => c.type === "radio").map((c) => c.value);
-    ok(ops.join(",") === "continuar", "Q2b so' a opcao de seguir mesmo assim (nao ha 'baixa cobertura' nem 'e alteradora' aqui)");
-    /* escolhendo seguir mesmo assim, a comparacao abre (a pessoa foi avisada e decidiu prosseguir) */
-    api.leiCobCtxAtual().escolha = "continuar";
-    api.leiCobConfirmar();
-    ok(api.$("dlgLeiCob").open === false && api.$("leiUpdPasso2").hidden === false, "Q3 escolhido 'continuar', a comparacao abre normalmente");
+    ok(res === false && api.$("leiUpdPasso2").hidden === true,
+      "Q2 colar a MESMA emenda sobre o registro dela mesma PARA, em vez de despejar a lista de itens direto: " + res);
+    /* (19.287.0) antes: aviso "não cita" e "continuar" abria a comparação com o art. 43 DA CONSTITUIÇÃO como artigo
+     * da própria emenda. Agora: a lei que altera não altera a si mesma — o app recusa e diz por quê */
+    const msg = api.$("uiModalMsg").textContent;
+    ok(/própria Emenda Constitucional 132\/2023: uma lei que altera não altera a si mesma/.test(msg), "Q2a o aviso explica que é a própria emenda: " + msg);
+    ok(/colada nela mesma: recusado/.test(api.loja.getItem("eac_registro") || ""), "Q2b o registro anota a recusa");
+    ok(api.$("dlgLeiCob").open !== true && !(api.leiUpdComparoAtual() || []).length, "Q3 nenhuma comparação abre com os artigos de outra lei");
   }
   {
     /* controle: o caso LEGITIMO (LC145 sobre a LC 15/2009 de verdade) NAO aciona esse aviso */

@@ -9776,10 +9776,54 @@ function leiUpdGuardas(l, novoTexto) {
   const cob = leiCoberturaDaAtualizacao(antigos, novos);
   const baixa = cob.total >= 10 && cob.pct < 0.5;
   const avisos = [];
+  /* (19.287.0) O TEXTO É A PRÓPRIA LEI ABERTA, e ela é uma lei que altera OUTRA (a Resolução CGIBS 13 colada na própria
+   * Resolução 13). "Tratar como lei que altera esta" mesclava nela mesma o artigo que ela muda em outra lei (o art. 617
+   * da Resolução 6 virava "artigo novo" da 13). Agora: levar as mudanças para a lei alterada, ou comparar como a mesma lei. */
+  const propria = alt.sim && leiUpdEhPropria(l, novoTexto, ident);
+  let alvo = null;
+  if (propria) alvo = leiUpdAlvoDaPropria(l, novoTexto);
   if (ident.conflito) avisos.push({ k: "identidade", novo: ident.novo.nome, gravada: l.nome });
-  if (alt.sim) avisos.push({ k: "alteradora", s: alt.sinais.map((x) => t("lei_cob_s_" + x)).join(", ") });
-  if (baixa) avisos.push({ k: "cobertura", n: cob.presentes, total: cob.total });
-  return { avisos, baixa, alt: alt.sim, ident: ident.conflito, cob };
+  if (propria) avisos.push({ k: "propria", nome: l.nome, alvo: alvo ? alvo.nome : t("lei_cob_outra_lei") });
+  else if (alt.sim) avisos.push({ k: "alteradora", s: alt.sinais.map((x) => t("lei_cob_s_" + x)).join(", ") });
+  if (baixa && !propria) avisos.push({ k: "cobertura", n: cob.presentes, total: cob.total });
+  return { avisos, baixa: baixa && !propria, alt: alt.sim && !propria, ident: ident.conflito, cob, propria, alvo };
+}
+/* o texto colado se apresenta como ESTA lei (mesma espécie, número e ano)? */
+function leiUpdEhPropria(l, texto, ident) {
+  const id = ident || leiConfereIdentidade(l, texto);
+  return !!(l && id && id.novo && !id.conflito && l.numero && leiNumeroNorm(id.novo.numero) === leiNumeroNorm(l.numero));
+}
+/* a lei que ela altera, se estiver na biblioteca (a mais provável, nunca ela mesma): { id, nome } ou null */
+function leiUpdAlvoDaPropria(l, texto) {
+  try {
+    /* o alvo de cada bloco de alteração (a introdução "o art. 617 do Regulamento…, divulgado pela Resolução CGIBS nº 6…
+     * passa a vigorar"), nunca o título da própria lei */
+    const blocos = (leiLerCitacoes(String(texto || "").split("\n"), {}).blocos || []).filter((b) => b && b.alvo);
+    for (const b of blocos) {
+      const c = leiAlvosCandidatos(b.alvo).filter((x) => x.id !== l.id);
+      if (c.length) return { id: c[0].id, nome: c[0].nome };
+    }
+    return null;
+  } catch (e) { return null; }
+}
+/* LEVAR AS MUDANÇAS PARA A LEI ALTERADA: abre a outra lei e já começa a atualização dela com este texto, no modo
+ * "lei que altera" (o texto já passou pela limpeza) */
+function leiUpdLevarParaAlvo(alvoId, texto) {
+  const alvo = leiDe(alvoId);
+  if (!alvo) return false;
+  const de = leiDe(leiIdAtual);
+  const disc = (leiAtual && leiAtual.disciplina) || "", top = (leiAtual && leiAtual.topico) || "";
+  if ($("dlgLeiAtualizar") && $("dlgLeiAtualizar").open) $("dlgLeiAtualizar").close();
+  try { leiReg("atualizacao", "o texto é a própria lei aberta: as mudanças vão para a lei que ela altera", (de ? de.nome : "?") + " → " + alvo.nome); } catch (e) {}
+  leiAbrir(disc, top, alvoId);
+  leiAtualizarAbrir();
+  $("leiUpdTexto").value = texto;
+  if ($("leiUpdModoAlt")) { $("leiUpdModoAlt").checked = true; if ($("leiUpdModoCompleta")) $("leiUpdModoCompleta").checked = false; }
+  const idf = leiIdentificar(texto);
+  if (idf) $("leiUpdFonte").value = idf.curto;
+  try { toastMsg(t("lei_upd_levado", { a: alvo.nome, d: de ? de.nome : "" }), 6000); } catch (e) {}
+  leiAtualizarComparar({ modoAlt: true, limpo: true });
+  return true;
 }
 
 function leiUpdGuardaAbrir(g, aoContinuar) {
@@ -9805,6 +9849,11 @@ function leiCobPintar() {
     av.append(d);
   });
   const ops = [];
+  /* (19.287.0) a própria lei: levar para a lei alterada (quando ela está na biblioteca) ou comparar como a mesma lei */
+  if (c.g.propria) {
+    if (c.g.alvo) ops.push("levar");
+    ops.push("mesma");
+  }
   if (c.g.alt) ops.push("alteracoes");
   if (c.g.baixa || c.g.alt) ops.push("presentes");
   if (c.g.baixa && !c.g.alt) ops.push("revogar");
@@ -9822,7 +9871,7 @@ function leiCobPintar() {
     r.onchange = () => { c.escolha = v; leiCobPintar(); };
     const tx = document.createElement("span");
     tx.className = "lei-dup-op-tit";
-    tx.textContent = t("lei_cob_o_" + v);
+    tx.textContent = t("lei_cob_o_" + v, { alvo: c.g.alvo ? c.g.alvo.nome : "", nome: (c.g.avisos.find((a) => a.k === "propria") || {}).nome || "" });
     lb.append(r, tx);
     ox.append(lb);
   });
@@ -10967,7 +11016,8 @@ function leiAtualizarComparar(opc) {
           leiAtualizarComparar({ modoAlt: true });
           return;
         }
-        leiUpdModoAusentes = escolha === "presentes" ? "presentes" : "revogar";
+        if (escolha === "levar" && g.alvo) { leiUpdLevarParaAlvo(g.alvo.id, String($("leiUpdTexto").value || novoTexto)); return; }
+        leiUpdModoAusentes = escolha === "presentes" || escolha === "mesma" ? "presentes" : "revogar";
         seguinte({ separado: true, limpo: true, conferido: true, guardado: true });
       });
       return false;
@@ -10992,6 +11042,13 @@ function leiAtualizarComparar(opc) {
     { ausentes: leiUpdModoAusentes, ignorar: l.repetidosOk });
   if (!cmp.itens.length) {
     const soFmt = cmp.soFormatacao.length ? " " + t("lei_upd_soformat", { n: cmp.soFormatacao.length }) : "";
+    /* (19.287.0) POR ARTIGO NADA MUDA, MAS O TEXTO É OUTRO: a cópia nova do PDF, com as linhas partidas já juntadas.
+     * Antes o app dizia "nada a atualizar" e o texto quebrado ficava. Agora oferece trocar — só quando os artigos são
+     * os mesmos e o texto guardado não tem marcas de estudo (==…==), que se perderiam */
+    if (leiUpdSoFormatacaoDifere(l, novoTexto)) {
+      leiUpdTrocarFormatacao(l, novoTexto);
+      return false;
+    }
     if (o.ladoVisto) {
       /* a pessoa já viu os dois textos e prosseguiu: só diz que, por artigo, não sobrou nada a atualizar */
       try { leiReg("atualizacao", "comparação por artigo: nenhuma diferença", ""); } catch (e) {}
@@ -11016,6 +11073,29 @@ function leiAtualizarComparar(opc) {
   leiReg("atualizacao", "comparação aberta", fonte + " · " + cmp.itens.length + " diferenças"
     + (cmp.soFormatacao.length ? " · " + cmp.soFormatacao.length + " só de formatação" : "")
     + (leiUpdModoAusentes === "presentes" ? " · só os artigos presentes" : ""));
+  return true;
+}
+
+/* (19.287.0) o texto novo difere do guardado SÓ na formatação: mesmos artigos (números), mesmo texto sem contar
+ * espaços e quebras de linha, e nenhuma marca de estudo no guardado */
+function leiUpdSoFormatacaoDifere(l, novo) {
+  const a = String((l && l.texto) || ""), b = String(novo || "");
+  const sp = (x) => x.replace(/\s+/g, " ").trim();
+  if (!b.trim() || a.replace(/\r\n/g, "\n").trim() === b.replace(/\r\n/g, "\n").trim()) return false;
+  if (/==[^=\n]+==/.test(a)) return false;
+  const na = leiArtigos(a).map((x) => x.num).join("|"), nb = leiArtigos(b).map((x) => x.num).join("|");
+  if (!na || na !== nb) return false;
+  return sp(leiArtigos(a).map((x) => x.texto).join(" ")) === sp(leiArtigos(b).map((x) => x.texto).join(" "));
+}
+async function leiUpdTrocarFormatacao(l, novo) {
+  const na = String(l.texto || "").split("\n").length, nb = String(novo || "").split("\n").length;
+  const ok = await uiConfirm(t("lei_upd_fmt_conf", { nome: l.nome, a: na, b: nb }), { ok: t("lei_upd_fmt_ok") });
+  try { leiReg("atualizacao", ok ? "só a formatação mudou: texto trocado pela cópia nova" : "só a formatação mudou: a pessoa manteve o texto guardado", na + " → " + nb + " linha(s)"); } catch (e) {}
+  if (!ok) return false;
+  leiGuardar({ id: l.id, texto: novo });
+  if ($("dlgLeiAtualizar") && $("dlgLeiAtualizar").open) $("dlgLeiAtualizar").close();
+  try { toastMsg(t("lei_upd_fmt_feito", { nome: l.nome, a: na, b: nb }), 6000); } catch (e) {}
+  try { leiPintar(); } catch (e) {}
   return true;
 }
 
@@ -11044,6 +11124,16 @@ function leiAtualizarAlteracoes(l, fonte, novoTexto, o) {
     }
   }
   const texto = String($("leiUpdTexto").value || novoTexto);
+  /* (19.287.0) a lei que altera não altera a si mesma: com o texto dela aberto nela, as mudanças vão para a lei alterada */
+  if (leiUpdEhPropria(l, texto)) {
+    const alvo = leiUpdAlvoDaPropria(l, texto);
+    try { leiReg("atualizacao", "lei que altera colada nela mesma: recusado", l.nome + " · altera: " + (alvo ? alvo.nome : "(não está na biblioteca)")); } catch (e) {}
+    if (alvo) {
+      uiConfirm(t("lei_upd_alt_propria_levar", { nome: l.nome, alvo: alvo.nome }), { ok: t("lei_upd_alt_propria_ok", { alvo: alvo.nome }) })
+        .then((sim) => { if (sim) leiUpdLevarParaAlvo(alvo.id, texto); });
+    } else uiAlert(t("lei_upd_alt_propria", { nome: l.nome }));
+    return false;
+  }
   const par = leiLerAlteradora(texto, l);
   if (!par.blocos.length && !par.revogacoes.length) { uiAlert(t("lei_upd_alt_nenhuma")); return false; }
   /* 2. o texto fala DESTA lei? */

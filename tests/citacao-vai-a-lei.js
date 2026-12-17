@@ -878,7 +878,7 @@ async function testes() {
     ok((api.leiDe("lei_ctn").chamadasNao || []).indexOf("Código Tributário Nacional") >= 0, "CH7a a recusa não foi guardada");
   }
   {
-    /* CH8–CH11: a Resolução CGIBS 13/2026 como vem do PDF (uma linha por linha da página, em branco entre elas) */
+    /* CH8–CH11 (e UP1–UP6): a Resolução CGIBS 13/2026 como vem do PDF (uma linha por linha da página, em branco entre elas) */
     const { api } = rodar();
     api.matIniciar(); api.leiIniciar();
     ok(api.leiCamposDoNome("Resolução CGIBS 13/2026").especie === "Resolução" && api.leiOrgaoDoNome("Resolução CGIBS 13/2026") === "CGIBS", "CH8 a espécie e o órgão da resolução");
@@ -916,6 +916,60 @@ async function testes() {
     ok(/divulgado pela Resolução CGIBS nº 6/.test(tx) && /na data da sua publicação, exceto:/.test(tx) && /do mesmo art\. 105, e em relação/.test(tx),
        "CH11a a introdução, a citação e o 'art. 105' não foram juntados: " + tx.slice(0, 900));
     ok(/^“Art\. 617\./m.test(tx) && /^Art\. 2º Esta/m.test(tx) && /^I - em relação/m.test(tx), "CH11b juntou o que não devia (artigo ou inciso subiu para a linha de cima)");
+
+    /* (19.287.0) UP1–UP6: ATUALIZAR A RESOLUÇÃO 13 COM O PDF DELA MESMA (o caso real: o app propôs o art. 617 da
+     * Resolução 6 como "artigo novo" da 13) */
+    const tique = () => new Promise((r) => setTimeout(r, 0));
+    const r13 = api.leiDe("lei_r13");
+    const g = api.leiUpdGuardas(r13, tx);
+    ok(g.propria === true && g.alt === false && g.alvo && g.alvo.id === "lei_r6" && g.avisos.map((a) => a.k).join() === "propria",
+      "UP1 o texto é a própria Resolução 13 (que altera a 6): " + JSON.stringify({ p: g.propria, alt: g.alt, alvo: g.alvo, av: g.avisos.map((a) => a.k) }));
+    const atualizarCom = (id, texto) => {
+      api.leiAbrir(DISC, TOP, id);
+      api.leiAtualizarAbrir();
+      api.$("leiUpdTexto").value = texto;
+      api.$("leiUpdFonte").value = "PDF do CGIBS";
+      return api.leiAtualizarComparar({ separado: true, limpo: true, conferido: true });
+    };
+    const escolher = (v) => { const c = api.leiCobCtxVer(); c.escolha = v; return api.leiCobConfirmar(); };
+    atualizarCom("lei_r13", tx);
+    const ops = Array.from(api.$("leiCobOpcoes").children).map((lb) => (lb.children[0] || {}).value);
+    ok(api.$("dlgLeiCob").open === true && ops.join() === "levar,mesma" && /própria Resolução CGIBS 13\/2026.*ALTERA outra lei \(Resolução CGIBS 6\/2026\)/.test(api.$("leiCobAvisos").textContent),
+      "UP2 a conferência oferece levar para a 6 ou comparar como a mesma (nunca 'tratar como lei que altera esta'): " + ops.join() + " · " + api.$("leiCobAvisos").textContent);
+    /* UP3: "é uma cópia nova dela mesma" — por artigo nada muda, só as linhas: o app oferece trocar o texto */
+    escolher("mesma");
+    await tique();
+    ok(/Por artigo, nada muda na Resolução CGIBS 13\/2026/.test(api.$("uiModalMsg") ? api.$("uiModalMsg").textContent : JSON.stringify(api.$("uiModal").textContent)), "UP3 a pergunta de trocar o texto: " + (api.$("uiModalMsg") ? api.$("uiModalMsg").textContent : ""));
+    api.uiModalResponder(true);
+    await tique(); await tique();
+    ok(api.leiDe("lei_r13").texto === tx && /trocado pela cópia nova/.test(api.$("toast").textContent) && /só a formatação mudou: texto trocado/.test(api.loja.getItem("eac_registro") || ""),
+      "UP3a o texto guardado virou a cópia sem as linhas partidas: " + api.$("toast").textContent);
+    ok(!(api.leiUpdComparoAtual() || []).some((x) => String(x.num) === "617"), "UP3b nada do art. 617 entrou na Resolução 13");
+    /* UP4: "levar para a Resolução 6" — abre a 6 e a atualização dela já começa, com o 617 ALTERADO (não novo) */
+    api.leiGuardar({ id: "lei_r13", texto: R13 });
+    atualizarCom("lei_r13", tx);
+    escolher("levar");
+    await tique();
+    const it = (api.leiUpdComparoAtual() || []).filter((x) => String(x.num) === "617")[0];
+    ok(api.leiIdAtualVer() === "lei_r6" && it && it.tipo !== "novo" && /Resolução/.test(api.$("leiUpdFonte").value) && /Aberta a Resolução CGIBS 6\/2026/.test(api.$("toast").textContent),
+      "UP4 levar para a Resolução 6: " + JSON.stringify({ id: api.leiIdAtualVer(), it: it && it.tipo, fonte: api.$("leiUpdFonte").value, toast: api.$("toast").textContent }));
+    ok(/as mudanças vão para a lei que ela altera/.test(api.loja.getItem("eac_registro") || ""), "UP4a o registro diz para onde foi");
+    /* UP5: o modo "só alterações" marcado à mão na própria 13: recusa e oferece abrir a 6 */
+    api.leiAbrir(DISC, TOP, "lei_r13");
+    api.leiAtualizarAbrir();
+    api.$("leiUpdTexto").value = tx;
+    api.$("leiUpdFonte").value = "x";
+    ok(api.leiAtualizarComparar({ modoAlt: true, limpo: true }) === false && /colada nela mesma: recusado/.test(api.loja.getItem("eac_registro") || ""), "UP5 a lei que altera não altera a si mesma");
+    await tique();
+    api.uiModalResponder(false);
+    await tique();
+    ok(api.leiIdAtualVer() === "lei_r13" && !(api.leiUpdComparoAtual() || []).some((x) => String(x.num) === "617" && x.tipo === "novo"), "UP5a recusar não abre nada nem propõe o 617 na 13");
+    /* UP6: a troca só vale quando é só formatação */
+    ok(api.leiUpdSoFormatacaoDifere({ texto: R13 }, tx) === true && api.leiUpdSoFormatacaoDifere({ texto: R13 }, R13) === false
+      && api.leiUpdSoFormatacaoDifere({ texto: R13.replace("Art. 2º Esta", "Art. 2º ==Esta==") }, tx) === false
+      && api.leiUpdSoFormatacaoDifere({ texto: R13.replace("Art. 2º Esta", "Art. 2º ==Esta==") }, tx.replace("Art. 2º Esta", "Art. 2º ==Esta==")) === false
+      && api.leiUpdSoFormatacaoDifere({ texto: R13 }, tx.replace("na data de sua publicação", "em 2027")) === false
+      && api.leiUpdEhPropria(api.leiDe("lei_r6"), tx) === false, "UP6 trocar o texto só quando muda só a formatação (sem marcas de estudo, mesmos artigos e palavras)");
   }
   {
     const { api } = rodar();
