@@ -5251,6 +5251,13 @@ const LEI_ROTULOS = [
   /^EC\s*[nN]?\.?\s*[ºo°]?\.?\s*\d{1,4}(?:\s*\/\s*\d{2,4})?/,
   /^lei\s*[nN]?\.?\s*[ºo°]?\.?\s*\d[\d.]{0,8}(?:\s*\/\s*\d{2,4})?/i,
   /^decreto\s*[nN]?\.?\s*[ºo°]?\.?\s*\d[\d.]{0,8}(?:\s*\/\s*\d{2,4})?/i,
+  /* (19.289.0) "Resolução CGIBS nº 6/2026", "Resolução CGIBS nº 6, de 30 de abril de 2026", "Instrução Normativa RFB
+   * nº 2.121", "Portaria Conjunta …" — antes o "art. 112 da Resolução CGIBS nº 6" ficava sem lei */
+  /^(?:resolu[çc][ãa]o|instru[çc][ãa]o\s+normativa|portaria)(?:\s+conjunta)?(?:\s+[A-Z][A-Za-z]{1,12}(?:\/[A-Z]{2,})?)?\s*[nN][ºo°.]*\s*\d[\d.]{0,8}(?:\s*\/\s*\d{2,4}|,\s+de\s+\d{1,2}[ºo°]?\s+de\s+[a-zç]+\s+de\s+\d{4})?/i,
+  /* (19.289.0) O REGULAMENTO PELO NOME: "Regulamento do Imposto sobre Bens e Serviços (IBS)", "Regulamento do IBS",
+   * "Regulamento do ICMS de Alagoas" — palavras com maiúscula (e os conectivos entre elas), terminando numa delas ou
+   * na sigla entre parênteses. "deste Regulamento" não é rótulo (não começa por "Regulamento d…") */
+  /^[Rr]egulamento\s+d[oa]s?\s+[A-ZÀ-Ú][A-Za-zÀ-ú]*(?:(?:\s+(?:d[aeo]s?|e|sobre|a|o|em|para))*\s+(?:[A-ZÀ-Ú][A-Za-zÀ-ú]*|\([A-Z]{2,10}\)))*/,
   /^[A-Z]{3,6}(?![\wº])/,                    /* CTN, CLT, CDC, CPC */
 ];
 
@@ -5442,7 +5449,9 @@ function leiCitacoesNoTexto(texto) {
   for (let i = out.length - 2; i >= 0; i--) {
     const a = out[i], b = out[i + 1];
     if (a.rotulo || !b.rotulo) continue;
-    if (/^\s*(?:[,;]\s*)?(?:(?:e|ou)\s+)?(?:(?:n?[oa]s?)\s+)?$/i.test(s.slice(a.fim, b.ini))) {
+    /* (19.289.0) com vírgula, ";", "e" ou "ou" entre as duas — um " O " solto não liga nada: "Art. 1º O art. 617 do
+     * Regulamento…" (o Art. 1º é o do próprio artigo, não do Regulamento) */
+    if (/^\s*(?:[,;]\s*(?:(?:e|ou)\s+)?|(?:e|ou)\s+)(?:(?:n?[oa]s?)\s+)?$/i.test(s.slice(a.fim, b.ini))) {
       a.rotulo = b.rotulo;
       a.rotuloCompartilhado = true;
     }
@@ -5986,6 +5995,16 @@ function leiChamadasAutomaticas(l, lista) {
   const cands = [];
   if (esp === "constituicao") cands.push("CF/88", "CRFB", "Constituição Federal");
   if (ab && num) { if (ano) cands.push(ab + " " + num + "/" + ano); cands.push(ab + " " + num); }
+  /* (19.289.0) a lei que REGULAMENTA algo (pela ementa) já é reconhecida como "Regulamento do …" */
+  try {
+    const rg = leiRegulamentoDaLei(l);
+    if (rg.objeto) {
+      /* "do Imposto…", "da Contribuição…" (a primeira palavra diz o gênero) */
+      const pre = /^\S*(?:ção|são|dade|a)\b/i.test(rg.objeto) ? "da" : "do";
+      if (rg.sigla) cands.push("Regulamento " + pre + " " + rg.sigla);
+      cands.push("Regulamento " + pre + " " + rg.objeto);
+    }
+  } catch (e) {}
   /* as iniciais do título — só quando a lista não tem sigla nenhuma (com "CTN" guardada, "LCTN" é ruído); e "LLL"
    * (Lei de Licitações) casa, mas mostrar não ajuda ninguém */
   if (!leiChamadasDe(l).some(leiChamEhSigla)) try { leiSiglasDoNome(nome).filter((x) => x.length >= 3 && !/^(.)\1+$/.test(x)).forEach((x) => cands.push(x)); } catch (e) {}
@@ -6055,6 +6074,63 @@ function leiApelidoChave(x) {
 /* QUAIS LEIS CASAM COM O RÓTULO — a lista inteira, para quem precisa
  * dizer POR QUE não abriu (zero, ou mais de uma). leiCasarRotulo, logo
  * abaixo, só devolve a lei quando sobra exatamente uma. */
+/* (19.289.0) as chaves de uma frase, com e sem a sigla entre parênteses no fim */
+function leiFraseVariantes(s) {
+  const k = (x) => leiTxtChave(x).replace(/[^a-z0-9à-ú -]/g, " ").replace(/\s+/g, " ").trim();
+  const t0 = String(s == null ? "" : s).trim();
+  const out = [k(t0)];
+  const m = t0.match(/^(.*\S)\s*\(([A-Za-z]{2,10})\)\s*$/);
+  if (m) {
+    out.push(k(m[1]));
+    /* "Regulamento do Imposto sobre Bens e Serviços (IBS)" → "Regulamento do IBS" */
+    const p = m[1].match(/^(.*?\s(?:d[aeo]s?|de))\s+[A-ZÀ-Ú]/);
+    if (p) out.push(k(p[1] + " " + m[2]));
+  }
+  return out.filter((x, i) => x && out.indexOf(x) === i);
+}
+/* as chaves do OBJETO de um rótulo "Regulamento do X": [] quando não é regulamento */
+function leiRegulamentoDoRotulo(rotulo) {
+  const m = String(rotulo == null ? "" : rotulo).trim().match(/^regulamento\s+d[oa]s?\s+(.+)$/i);
+  return m ? leiObjetoChaves(m[1]) : [];
+}
+/* "Imposto sobre Bens e Serviços (IBS)" → ["imposto sobre bens e servicos ibs", "imposto sobre bens e servicos", "ibs"] */
+function leiObjetoChaves(obj) {
+  const k = (x) => leiTxtChave(x).replace(/[^a-z0-9à-ú -]/g, " ").replace(/\s+/g, " ").trim();
+  const t0 = String(obj || "").trim();
+  const out = [k(t0)];
+  const m = t0.match(/^(.*\S)\s*\(([A-Za-z]{2,10})\)\s*$/);
+  if (m) out.push(k(m[1]), k(m[2]));
+  return out.filter((x, i) => x && out.indexOf(x) === i);
+}
+/* O QUE A LEI REGULAMENTA, pela ementa (no começo do texto): "Regulamenta o Imposto sobre Bens e Serviços (IBS) e dá
+ * outras providências" → { objeto: "Imposto sobre Bens e Serviços (IBS)", sigla: "IBS", chaves }. A ementa tem de
+ * COMEÇAR a linha por "Regulamenta" ou "Aprova o Regulamento": "Altera o Regulamento…" é de quem altera. */
+const leiRegCache = {};
+function leiRegulamentoDaLei(l) {
+  const vazio = { objeto: "", sigla: "", chaves: [] };
+  if (!l || !l.texto) return vazio;
+  const tx = String(l.texto);
+  const ck = (l.id || "") + "|" + tx.length + "|" + tx.slice(0, 60);
+  if (leiRegCache[ck]) return leiRegCache[ck];
+  let r = vazio;
+  const linhas = tx.slice(0, 2500).split(/\r?\n/);
+  for (let i = 0; i < linhas.length; i++) {
+    if (!/^\s*(?:Regulamenta\s|Aprova\s+o\s+Regulamento\s+d)/i.test(linhas[i])) continue;
+    const junto = linhas.slice(i, i + 6).filter((x) => x.trim()).join(" ").replace(/\s+/g, " ").trim();
+    const m = junto.match(/^(?:Regulamenta|Aprova\s+o\s+Regulamento\s+d[oa]s?)\s+(?:(?:o|a|os|as)\s+)?(.+?)(?:\s*,?\s+e\s+d[áa]\s+outras|[.;]|$)/i);
+    /* o objeto é um NOME (com maiúscula: "Imposto sobre…", "ICMS"), nunca "os arts. 182 e 183 da Constituição" (o
+     * Estatuto da Cidade "regulamenta" artigos — não é "o Regulamento" de nada) */
+    if (m && m[1].length <= 140 && /^[A-ZÀ-Ú]/.test(m[1]) && !/^arts?\b/i.test(m[1])) {
+      const objeto = m[1].trim();
+      const sg = (objeto.match(/\(([A-Za-z]{2,10})\)\s*$/) || [])[1] || "";
+      r = { objeto, sigla: sg, chaves: leiObjetoChaves(objeto) };
+    }
+    break;
+  }
+  leiRegCache[ck] = r;
+  return r;
+}
+
 function leiCandidatosDoRotulo(rotulo, lista) {
   const alvo = leiRotuloChave(rotulo);
   const ls = lista || leisLista();
@@ -6078,9 +6154,20 @@ function leiCandidatosDoRotulo(rotulo, lista) {
    * `chamadas`, nunca palavra por palavra */
   const kFrase = leiTxtChave(rotulo).replace(/[^a-z0-9à-ú -]/g, " ").replace(/\s+/g, " ").trim();
   if (kFrase.indexOf(" ") > 0) {
+    /* (19.289.0) com ou sem a sigla entre parênteses no fim: "Regulamento do Imposto sobre Bens e Serviços (IBS)" ou
+     * "… Serviços" casam com a mesma chamada */
+    const vr = leiFraseVariantes(rotulo);
     const porNome = ls.filter((l) => leiChamadasDe(l).some((c) => !leiChamEhSigla(c)
-      && leiTxtChave(c).replace(/[^a-z0-9à-ú -]/g, " ").replace(/\s+/g, " ").trim() === kFrase));
+      && leiFraseVariantes(c).some((k) => vr.indexOf(k) >= 0)));
     if (porNome.length) return porNome;
+    /* (19.289.0) O REGULAMENTO PELA EMENTA: "Regulamento do IBS" é a lei cuja ementa diz "Regulamenta o Imposto sobre
+     * Bens e Serviços (IBS)" (ou "Aprova o Regulamento do …"). A que ALTERA o regulamento ("Altera o Regulamento…")
+     * não conta. Sem chamada nenhuma a escrever. */
+    const objR = leiRegulamentoDoRotulo(rotulo);
+    if (objR.length) {
+      const porReg = ls.filter((l) => leiRegulamentoDaLei(l).chaves.some((k) => objR.indexOf(k) >= 0));
+      if (porReg.length) return porReg;
+    }
   }
 
   if (alvo.especie === "constituicao") {

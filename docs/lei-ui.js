@@ -2865,10 +2865,13 @@ function leiCitarNoTexto(noTexto, origemNum, lei) {
   cits = cits.filter((c, i) => {
     if (!c) return false;
     if (c.rotulo) return true;
+    /* (19.289.0) o "Art. 1º" com que o PRÓPRIO artigo começa nunca é citação — nem herdando a lei da citação seguinte:
+     * "Art. 1º O art. 617 do Regulamento do IBS…" (o " O " passava por conectivo e o Art. 1º da Resolução 13 virava
+     * link para o art. 1º da Resolução 6) */
+    if (!txt.slice(0, c.ini).trim() && /^Art/.test(c.texto)) return false;
     const prox = cits[i + 1];
-    if (prox && prox.rotulo && /^\s*(?:,|e|ou)?\s*(?:[dn]?[oa]s?\s+)?$/i.test(txt.slice(c.fim, prox.ini))) { c.rotulo = prox.rotulo; return true; }
+    if (prox && prox.rotulo && /^\s*(?:,|e|ou)\s*(?:[dn]?[oa]s?\s+)?$/i.test(txt.slice(c.fim, prox.ini))) { c.rotulo = prox.rotulo; return true; }
     if (!mesma) return false;
-    if (!txt.slice(0, c.ini).trim() && /^Art/i.test(c.texto)) return false;
     if (!mesma.nums.has(c.num)) return false;
     c.mesmaLei = true;
     return true;

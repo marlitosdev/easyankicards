@@ -990,6 +990,55 @@ async function testes() {
     ok(!/— Lado a lado/.test(api.leiRelatorioFluxo("atualizar a lei")), "LL3a fechado o lado a lado, o relatório de outra tela não o inclui");
   }
   {
+    /* (19.289.0) RG1–RG7: O REGULAMENTO DO IBS — a citação "art. 617 do Regulamento do Imposto sobre Bens e Serviços
+     * (IBS)" ficava sem lei (a pessoa ligava à mão); "art. 112 da Resolução CGIBS nº 6/2026" também */
+    const { api } = rodar();
+    api.matIniciar(); api.leiIniciar();
+    api.leiGuardar({ id: "lei_r6", nome: "Resolução CGIBS 6/2026", especie: "Resolução", numero: "6", ano: "2026",
+      texto: "RESOLUÇÃO CGIBS Nº 6, DE 30 DE ABRIL DE 2026\n\nRegulamenta o Imposto sobre Bens e Serviços (IBS) e\n\ndá outras providências.\n\nArt. 1º O IBS será regido por este Regulamento.\nArt. 112. Documento fiscal.\nArt. 617. Este Regulamento entra em vigor." });
+    api.leiGuardar({ id: "lei_r13", nome: "Resolução CGIBS 13/2026", especie: "Resolução", numero: "13", ano: "2026",
+      texto: "RESOLUÇÃO CGIBS Nº 13, DE 22 DE JULHO DE 2026\n\nAltera o Regulamenta o Imposto sobre Bens e Serviços\n\n(IBS) e dá outras providências.\n\nArt. 1º O art. 617 passa a vigorar.\nArt. 2º Vigência." });
+    api.leiGuardar({ id: "lei_ctn", nome: "CTN", especie: "Lei", numero: "5172", ano: "1966", apelido: "CTN", texto: "Art. 1º x.\nArt. 3º Tributo." });
+    const casa = (tx) => api.leiCitacoesNoTexto(tx).map((c) => { const l = c.rotulo ? api.leiCasarRotulo(c.rotulo) : null; return c.texto + " → " + (l ? l.id : "—"); }).join(" | ");
+    const rg = api.leiRegulamentoDaLei(api.leiDe("lei_r6"));
+    api.leiGuardar({ id: "lei_ec", nome: "Lei 10.257/2001 - Estatuto da Cidade", especie: "Lei", numero: "10257", ano: "2001",
+      texto: "LEI Nº 10.257, DE 10 DE JULHO DE 2001\n\nRegulamenta os arts. 182 e 183 da Constituição Federal, estabelece diretrizes gerais da política urbana.\n\nArt. 1º x." });
+    ok(api.leiRegulamentoDaLei(api.leiDe("lei_ec")).objeto === "" && !api.leiChamadasAutomaticas(api.leiDe("lei_ec")).some((x) => /Regulamento/.test(x)),
+      "RG1b 'Regulamenta os arts. 182 e 183' não faz do Estatuto da Cidade um regulamento: " + JSON.stringify(api.leiRegulamentoDaLei(api.leiDe("lei_ec"))));
+    ok(rg.objeto === "Imposto sobre Bens e Serviços (IBS)" && rg.sigla === "IBS" && api.leiRegulamentoDaLei(api.leiDe("lei_r13")).objeto === "",
+      "RG1 a ementa diz o que a lei regulamenta (a que ALTERA não conta): " + JSON.stringify(rg));
+    const c1 = casa("conforme o art. 617 do Regulamento do Imposto sobre Bens e Serviços (IBS), divulgado pela");
+    ok(c1 === "art. 617 do Regulamento do Imposto sobre Bens e Serviços (IBS) → lei_r6", "RG2 o nome inteiro do regulamento vira a lei: " + c1);
+    const c2 = casa("o art. 112 do Regulamento do IBS.") + " ; " + casa("art. 112 do Regulamento do Imposto sobre Bens e Serviços, e");
+    ok(c2 === "art. 112 do Regulamento do IBS → lei_r6 ; art. 112 do Regulamento do Imposto sobre Bens e Serviços → lei_r6", "RG3 pela sigla e sem a sigla: " + c2);
+    const c3 = casa("nos termos do art. 112 da Resolução CGIBS nº 6/2026, o") + " ; " + casa("art. 1º da Resolução CGIBS nº 6, de 30 de abril de 2026");
+    ok(c3 === "art. 112 da Resolução CGIBS nº 6/2026 → lei_r6 ; art. 1º da Resolução CGIBS nº 6, de 30 de abril de 2026 → lei_r6", "RG4 a resolução pelo número: " + c3);
+    const c4 = casa("o art. 5º deste Regulamento, e") + " ; " + casa("o art. 3º do CTN") + " ; " + casa("art. 9º do Regulamento do ICMS de Alagoas");
+    ok(c4 === "art. 5º → — ; art. 3º do CTN → lei_ctn ; art. 9º do Regulamento do ICMS de Alagoas → —", "RG5 'deste Regulamento' não é rótulo; o CTN segue; regulamento que não está na biblioteca não vira outra lei: " + c4);
+    const auto = api.leiChamadasAutomaticas(api.leiDe("lei_r6"));
+    ok(auto.indexOf("Regulamento do IBS") >= 0 && auto.indexOf("Regulamento do Imposto sobre Bens e Serviços (IBS)") >= 0 && api.leiChamadasAutomaticas(api.leiDe("lei_r13")).every((x) => !/Regulamento/.test(x)),
+      "RG6 a Resolução 6 já mostra 'Regulamento do IBS' entre o que o app reconhece sozinho: " + JSON.stringify(auto));
+    /* RG7: a chamada escrita à mão sem a sigla casa com a citação com a sigla, e vice-versa */
+    api.leiGuardar({ id: "lei_ricms", nome: "Decreto 35.245/1991", especie: "Decreto", numero: "35245", ano: "1991", chamadas: ["Regulamento do ICMS de Alagoas (RICMS)"], texto: "Art. 1º x.\nArt. 9º y." });
+    const c5 = casa("art. 9º do Regulamento do ICMS de Alagoas, e");
+    ok(c5 === "art. 9º do Regulamento do ICMS de Alagoas → lei_ricms" && api.leiFraseVariantes("Regulamento do Imposto sobre Bens e Serviços (IBS)").indexOf("regulamento do ibs") >= 0,
+      "RG7 a chamada com '(RICMS)' casa com a citação sem a sigla: " + c5);
+    /* RG8: no leitor, o "Art. 1º" com que o artigo começa não vira link (nem herdando a lei do "art. 617 do Regulamento…"
+     * logo depois); a citação, sim. E "arts. 7º e 8º da CF" no meio da frase continua herdando. */
+    const d = api.document.createElement("div");
+    d.append(api.document.createTextNode("Art. 1º O art. 617 do Regulamento do Imposto sobre Bens e Serviços (IBS), divulgado pela Resolução CGIBS nº 6, de 30 de abril de 2026, passa a vigorar"));
+    api.leiLigarCitacoesEm(d, "1");
+    const bs = d.querySelectorAll("button").map((b) => b.textContent);
+    ok(bs.join(" | ") === "art. 617 do Regulamento do Imposto sobre Bens e Serviços (IBS) | Resolução CGIBS nº 6, de 30 de abril de 2026" || bs.join(" | ") === "art. 617 do Regulamento do Imposto sobre Bens e Serviços (IBS)",
+      "RG8 o Art. 1º do próprio artigo não é link; o art. 617 do Regulamento é: " + JSON.stringify(bs));
+    api.leiGuardar({ id: "lei_cf", nome: "Constituição Federal", especie: "Constituição", texto: "Art. 7º x.\nArt. 8º y." });
+    const d2 = api.document.createElement("div");
+    d2.append(api.document.createTextNode("nos termos dos arts. 7º e 8º da CF, observado"));
+    api.leiLigarCitacoesEm(d2, "1");
+    const bs2 = d2.querySelectorAll("button").map((b) => b.textContent);
+    ok(bs2.length === 2, "RG8a 'arts. 7º e 8º da CF' segue com os dois links: " + JSON.stringify(bs2));
+  }
+  {
     const { api } = rodar();
     ["lei_proc_cham_auto", "lei_proc_cham_ph", "lei_proc_cham_incluir", "lei_proc_cham_tirar", "lei_proc_cham_sug_tip", "lei_proc_cham_nao",
      "lei_proc_cham_vazio", "lei_proc_cham_vazio_auto", "lei_proc_cham_fora", "lei_cham_migradas", "lei_proc_apelido"].forEach((k) =>

@@ -866,7 +866,7 @@ function rodar(opc) {
     leiRepetidosDaLei, leiRevisarRepetidos,
     leiSujoDefinir: (v) => { leiSujo = v; },
     leiIdAtualValor: () => leiIdAtual,
-    leiSiglasDoNome, leiApelidoAdicionar, leiChamadasDe, leiLugarDetectar, leiUpdEhPropria, leiUpdSoFormatacaoDifere, leiUfPeloNome, leiLugarDoEdital, leiLugarDoContexto, leiDesempatar, leiCasarRotuloDetalhe, leiProcLugarEsfera, leiProcLugarLer, leiLugarDe, leiLugarRotulo, leiLugarChave, leiUfDe, leiMunicipioDoTexto, leiUfDoTexto, leiEnteNorm, leisMigrarLugar, leiEnteDoLugar, leiChamadasDoApelido, leiChamadasDoTexto, leiChamLimpar, leiChamadasAutomaticas, leisMigrarChamadas, leiOrgaoDoNome, leiChamadasSugeridas, leiProcChamIniciar, leiProcChamIncluir, leiComecaDispositivo,
+    leiSiglasDoNome, leiApelidoAdicionar, leiChamadasDe, leiLugarDetectar, leiRegulamentoDaLei, leiRegulamentoDoRotulo, leiFraseVariantes, leiUpdEhPropria, leiUpdSoFormatacaoDifere, leiUfPeloNome, leiLugarDoEdital, leiLugarDoContexto, leiDesempatar, leiCasarRotuloDetalhe, leiProcLugarEsfera, leiProcLugarLer, leiLugarDe, leiLugarRotulo, leiLugarChave, leiUfDe, leiMunicipioDoTexto, leiUfDoTexto, leiEnteNorm, leisMigrarLugar, leiEnteDoLugar, leiChamadasDoApelido, leiChamadasDoTexto, leiChamLimpar, leiChamadasAutomaticas, leisMigrarChamadas, leiOrgaoDoNome, leiChamadasSugeridas, leiProcChamIniciar, leiProcChamIncluir, leiComecaDispositivo,
     leiSubstituirArtigo, leiInserirArtigo,
     leiArtigos, leiArtigo, leiBlocos, leiEstruturaLei, leiCasarArtigo, leiNomeDaDivisao, leiMigrarBlocos, leisMigrarBlocosDe, leiDiagnosticarLei, leiMapaAbrir, leiMapaIr, leiCitacoes, leiIdentificar, leiNumNormal,
     leiNumOrdem, leiEmenta, leisLerTudo, leisLista, leiId, leiDe, leiGuardar,
