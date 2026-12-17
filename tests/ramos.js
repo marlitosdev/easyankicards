@@ -1444,6 +1444,11 @@ async function testes() {
       /* identidade pelo TEXTO: a Constituicao gravada com campos de "Emenda 106/2020" (visto no backup real) nao bate com o topico da EC 106 */
       ok(a.ramLeiCombina("Emenda Constitucional nº 106/2020", { nome: "CONSTITUIÇÃO DA REPÚBLICA FEDERATIVA DO BRASIL DE 1988", especie: "Emenda Constitucional", numero: "106", ano: "2020", texto: CF }) === false, "R42c4 a Constituicao com metadados errados (EC 106/2020) NAO bate com o topico da EC 106: a identidade vem do texto");
       ok(a.ramLeiCombina("Emenda Constitucional nº 132/2023", { numero: "999", ano: "1999", texto: EC }) === true, "R42c5 e uma emenda com metadados errados bate pelo que o TEXTO diz");
+      /* (19.288.0) o nome cita DUAS normas (a alterada e a que altera): as duas batem, uma terceira não */
+      const topDuas = "Resolução CGIBS nº 6/2026, alterada pela Resolução CGIBS nº 13/2026 (Regulamento do IBS)";
+      ok(a.ramLeiCombina(topDuas, { numero: "13", ano: "2026", texto: "" }) === true && a.ramLeiCombina(topDuas, { numero: "6", ano: "2026", texto: "" }) === true
+        && a.ramLeiCombina(topDuas, { numero: "7", ano: "2026", texto: "" }) === false && a.ramLeiCombina(topDuas, { numero: "13", ano: "2025", texto: "" }) === false,
+        "R42c6 o tópico que cita a 6 e a 13: a Resolução 13 aberta nele não recebe o aviso vermelho");
       /* texto colado na versao antiga (sem lei na biblioteca) */
       const chaveV = a.matChave("Reforma Tributária", "Texto antigo");
       a.matResumosAtual()[chaveV] = { disciplina: "Reforma Tributária", topico: "Texto antigo", leiTexto: CF };

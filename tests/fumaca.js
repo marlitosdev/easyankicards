@@ -878,7 +878,7 @@ function rodar(opc) {
     leiArtigosEfetivos, leiArtigoAlterar, leiEmCamada, leiDisciplinasDe,
     leiAtualizarAbrir, leiAtualizarComparar, leiUpdMostrar, leiUpdMover, leiUpdLeiAtualPintar, leiLadoAbrir, leiLadoPintar, leiLadoIr, leiLadoDoAtualizar, leiLadoEscolher, leiLadoRestaurar, leiLadoProsseguir, leiLadoTextoFinal, leiLadoPadrao, leiLadoCtxAtual: () => leiLadoCtx,
     leiUpdAceitar, leiUpdPular, leiUpdIA, leiUpdIAAplicar, leiAtualizarAplicar,
-    leiUpdComparoAtual: () => leiUpdComparo, leiIdAtualVer: () => leiIdAtual, leiCobCtxVer: () => leiCobCtx, leiUpdIdxAtual: () => leiUpdIdx,
+    leiUpdComparoAtual: () => leiUpdComparo, leiIdAtualVer: () => leiIdAtual, leiLadoCtxVer: () => leiLadoCtx, leiCobCtxVer: () => leiCobCtx, leiUpdIdxAtual: () => leiUpdIdx,
     leiUpdIrPara, leiUpdPularPara, leiUpdPreviaAbrir, leiUpdPreviaNav, leiUpdCheiaTrocar,
     leiUpdLerParecer, leiUpdChaveRotulo, leiUpdParecerFechar,
     leiUpdDispositivosDif, leiUpdResumoItem, leiUpdAlertasJuntos, leiUpdJaAplicada, leiUpdDispensarJaAplicadas, leiUpdCheiaPreferida, leiUpdGrupo, leiUpdIAContar, leiArtigoAlterar,

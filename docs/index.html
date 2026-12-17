@@ -1176,6 +1176,10 @@ dialog.qs-bizu-dlg{width:min(820px,96vw);max-height:88vh}
 /* (19.286.0) por que a citação abriu esta lei (havia outra de mesmo número) */
 .lei-cita-porque{margin:0 0 var(--esp-2);padding:var(--esp-1) var(--esp-2);border-left:3px solid var(--info);border-radius:var(--r-p);
   background:color-mix(in srgb,var(--info) 8%,transparent);font-size:var(--fs-2);color:var(--texto)}
+/* (19.288.0) o lado a lado maior: os dois textos inteiros pedem largura e altura (antes 860px e a grade em 52vh) */
+dialog#dlgLeiLado[open]{width:min(1500px,97vw);max-width:97vw;max-height:96vh}
+dialog#dlgLeiLado .lei-lado-grade{max-height:calc(96vh - 260px);min-height:40vh}
+
 /* (19.279.0) o bloco pela metade acima da lista, e o histórico numa janela */
 .qs-retomar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--esp-2);padding:var(--esp-2) var(--esp-3);margin:0 0 var(--esp-2);border:1px solid color-mix(in srgb,var(--atencao) 55%,var(--borda));border-radius:var(--r-m);background:color-mix(in srgb,var(--atencao) 10%,var(--panel))}
 .qs-retomar-txt{flex:1 1 220px;min-width:0;font-size:var(--fs-2);color:var(--texto)}
@@ -9735,7 +9739,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.287.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.288.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>
@@ -13792,6 +13796,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
     <button class="btn-min" id="btnLeiLadoRestaurar" hidden data-i18n="lei_lado_restaurar"></button>
     <button class="btn btn-verde" id="btnLeiLadoProsseguir" hidden data-i18n="lei_lado_prosseguir"></button>
     <button class="btn btn-cinza" id="btnLeiLadoFechar" data-i18n="help_close"></button>
+    <button class="btn-min" id="btnLeiRelLado" data-i18n="lei_rel_btn" title="Copia o que está nesta tela — as contagens, cada linha diferente e a escolha de cada uma — e as últimas linhas do registro. Cole numa conversa para relatar um problema."></button>
   </div>
 </dialog>
 

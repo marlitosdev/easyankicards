@@ -555,11 +555,27 @@ function ramIdentidadeDoNome(nome) {
   m = s.match(/(?:\bn[ºo°.]*\s*|\blei\s+|\blc\s+|\bec\s+|\bmp\s+)(\d{1,3}(?:\.\d{3})+|\d{1,5})(?!\d)/i);
   return m ? { numero: m[1].replace(/\./g, "").replace(/^0+/, ""), ano: "" } : null;
 }
+/* (19.288.0) TODAS as normas que o nome cita: "Resolução CGIBS nº 6/2026, alterada pela Resolução CGIBS nº 13/2026"
+ * cita a 6 E a 13 — a 13 aberta nesse tópico não é "outra lei" (antes só o primeiro número contava e o aviso vermelho
+ * ficava na 13) */
+function ramIdentidadesDoNome(nome) {
+  const s = String(nome || "");
+  const out = [];
+  const re = /(\d{1,3}(?:\.\d{3})+|\d{1,5})\s*\/\s*(\d{4}|\d{2})(?!\d)/g;
+  let m;
+  while ((m = re.exec(s))) {
+    const a = m[2].length === 2 ? (Number(m[2]) > 50 ? "19" : "20") + m[2] : m[2];
+    out.push({ numero: m[1].replace(/\./g, "").replace(/^0+/, ""), ano: a });
+  }
+  if (out.length) return out;
+  const um = ramIdentidadeDoNome(s);
+  return um ? [um] : [];
+}
 /* a lei bate com o nome do tópico? true / false (o nome cita um número e a lei é OUTRA) / null (o nome não cita número:
  * não dá para dizer, então não se alerta). A Constituição não tem número: contra um tópico que cita "nº 132/2023" ela NÃO bate. */
 function ramLeiCombina(nomeTopico, lei) {
-  const id = ramIdentidadeDoNome(nomeTopico);
-  if (!id || !lei) return null;
+  const ids = ramIdentidadesDoNome(nomeTopico);
+  if (!ids.length || !lei) return null;
   /* A IDENTIDADE VEM DO TEXTO, não dos campos guardados: no backup real a Constituição inteira (700 mil caracteres) estava
    * gravada como "Emenda Constitucional 106/2020" — uma versão antiga do app batizou a lei por uma linha do índice de
    * emendas. Confiar nos campos faria a Constituição "bater" com um tópico da EC 106. Sem cabeçalho no texto, valem os campos. */
@@ -567,9 +583,7 @@ function ramLeiCombina(nomeTopico, lei) {
   const x = typeof leiIdentificar === "function" && lei.texto ? leiIdentificar(lei.texto) : null;
   const num = x ? dig(x.numero) : dig(lei.numero), ano = x ? String(x.ano || "") : String(lei.ano || "");
   if (!num) return /constitui[çc][ãa]o/i.test(String(nomeTopico || ""));
-  if (num !== id.numero) return false;
-  if (id.ano && ano && String(id.ano) !== ano) return false;
-  return true;
+  return ids.some((id) => num === id.numero && !(id.ano && ano && String(id.ano) !== ano));
 }
 /* as leis que podem alimentar o índice: as ligadas ao tópico e as demais da biblioteca, as que BATEM com o nome primeiro */
 function ramLeisCandidatas(chave, nomeTopico) {

@@ -6458,6 +6458,11 @@ function leiRelatorioFluxo(tela, opc) {
       g.candidatos.forEach((x) => p.push("      linha " + x.linha + "-" + x.linhaFim + " (" + (x.sinais.tipo || "sem indício") + "): " + cortar(x.texto, 160)));
     });
   }
+  /* (19.288.0) O LADO A LADO: o que a tela mostra (contagens), as escolhas por linha e as linhas diferentes, com
+   * a escolha de cada uma — para relatar "o app apontou diferença onde não há" ou "a linha juntada ficou errada" */
+  if (leiLadoCtx && $("dlgLeiLado") && $("dlgLeiLado").open) {
+    try { leiRelatorioLado(leiLadoCtx).forEach((x) => p.push(x)); } catch (e) { p.push("— Lado a lado: (indisponível: " + (e && e.message) + ")"); }
+  }
   if (leiCobCtx) {
     p.push("— Conferência da versão nova: " + leiCobCtx.g.avisos.map((a) => a.k).join(", ")
       + " · escolha: " + (leiCobCtx.escolha || "—"));
@@ -10651,7 +10656,7 @@ function leiLadoAbrir(antigo, novo, origem, aviso, opc) {
   /* MODO CONFERÊNCIA (aberto pelo "comparar"): escolha por linha (editavel) e "prosseguir" (aoProsseguir).
    * Textos iguais: nada a escolher nem a prosseguir — a menos que quem chamou force (semTravaIguais). */
   leiLadoCtx = { d, aviso: aviso || "", foco: -1, abertas: new Set(), soMudou: !d.mesmoTexto && d.linhas.length > 300,
-    editavel: !!o.editavel && !d.mesmoTexto, aoProsseguir: o.aoProsseguir || null,
+    editavel: !!o.editavel && !d.mesmoTexto, aoProsseguir: o.aoProsseguir || null, origem: origem || "",
     prosseguir: !!o.aoProsseguir && (!d.mesmoTexto || !!o.semTravaIguais), esc: {}, linEl: {} };
   if ($("leiLadoSoMudou")) $("leiLadoSoMudou").checked = leiLadoCtx.soMudou;
   $("btnLeiLadoFechar").textContent = t(leiLadoCtx.aoProsseguir ? "lei_lado_voltar" : "help_close");
@@ -10812,6 +10817,34 @@ function leiLadoProsseguir() {
   } catch (e) {}
   cb(f ? f.texto : null, f);
   return true;
+}
+
+/* (19.288.0) as linhas do relatório do lado a lado */
+const LEI_REL_LADO_MAX = 60;
+function leiRelatorioLado(c) {
+  const p = [];
+  const cortar = (s, n) => String(s == null ? "" : s).replace(/\s+/g, " ").trim().slice(0, n || 160);
+  const r = c.d.resumo;
+  const nomeEsc = { g: "manter a gravada", c: "usar a colada", n: "excluir a linha" };
+  p.push("— Lado a lado" + (c.origem ? " (" + c.origem + ")" : "") + ": "
+    + (c.d.mesmoTexto ? "textos iguais, linha a linha" + (r.soFormato ? " · só formato em " + r.soFormato : "")
+      : r.mudadas + " alterada(s) · " + r.soAntigo + " só no gravado · " + r.soNovo + " só no colado · " + r.iguais + " igual(is)"));
+  p.push("  modo: " + (c.editavel ? "conferência (escolha por linha)" : "só leitura") + (c.prosseguir ? " · com 'prosseguir'" : "")
+    + " · mostrar só o que mudou: " + (c.soMudou ? "sim" : "não") + (c.aviso ? " · aviso: " + cortar(c.aviso, 120) : ""));
+  const fora = Object.keys(c.esc || {});
+  p.push("  escolhas fora do padrão: " + (fora.length ? fora.length : "nenhuma"));
+  const dif = [];
+  c.d.linhas.forEach((l, i) => { if (l.tipo !== "igual") dif.push(i); });
+  if (dif.length) p.push("  linhas diferentes (" + dif.length + ") — [gravado → colado] · escolha:");
+  dif.slice(0, LEI_REL_LADO_MAX).forEach((i) => {
+    const l = c.d.linhas[i];
+    const v = (c.esc && c.esc[i]) || leiLadoPadrao(l.tipo);
+    const lado = (x) => x ? "L" + x.n + " «" + cortar(x.txt, 110) + "»" : "—";
+    p.push("    · " + (l.tipo === "mudou" ? "alterada" : l.tipo === "so_antigo" ? "só no gravado" : "só no colado") + " · "
+      + lado(l.esq) + " → " + lado(l.dir) + " · " + nomeEsc[v] + (c.esc && c.esc[i] ? " (escolhida por você)" : ""));
+  });
+  if (dif.length > LEI_REL_LADO_MAX) p.push("    …e mais " + (dif.length - LEI_REL_LADO_MAX) + " linha(s)");
+  return p;
 }
 
 function leiLadoPos() {
@@ -11093,6 +11126,8 @@ async function leiUpdTrocarFormatacao(l, novo) {
   try { leiReg("atualizacao", ok ? "só a formatação mudou: texto trocado pela cópia nova" : "só a formatação mudou: a pessoa manteve o texto guardado", na + " → " + nb + " linha(s)"); } catch (e) {}
   if (!ok) return false;
   leiGuardar({ id: l.id, texto: novo });
+  /* (19.288.0) o leitor desenha da caixa #leiTexto: sem trocá-la, a tela seguia com as linhas partidas até reabrir a lei */
+  if (leiIdAtual === l.id && $("leiTexto")) { $("leiTexto").value = novo; leiSujo = false; }
   if ($("dlgLeiAtualizar") && $("dlgLeiAtualizar").open) $("dlgLeiAtualizar").close();
   try { toastMsg(t("lei_upd_fmt_feito", { nome: l.nome, a: na, b: nb }), 6000); } catch (e) {}
   try { leiPintar(); } catch (e) {}
@@ -12714,6 +12749,7 @@ function leiIniciar() {
   liga("btnLeiRel24Log", "relatório: últimas 24 horas", () => leiRelatorio24hCopiar());
   liga("btnLeiRelPre", "relatório: revisar a colagem", () => leiRelatorioCopiar("revisar a colagem"));
   liga("btnLeiRelCob", "relatório: conferir a versão nova", () => leiRelatorioCopiar("conferir a versão nova"));
+  liga("btnLeiRelLado", "relatório: conferir lado a lado", () => leiRelatorioCopiar("conferir lado a lado"));
   liga("btnLeiRelUpd", "relatório: atualizar a lei", () => leiRelatorioCopiar("atualizar a lei"));
   liga("btnLeiRelUpd1", "relatório: atualizar a lei", () => leiRelatorioCopiar("atualizar a lei"));
   liga("btnLeiUpdLado2", "ver lado a lado (passo 2)", () => leiLadoDoAtualizar());

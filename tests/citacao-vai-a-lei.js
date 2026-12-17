@@ -942,6 +942,7 @@ async function testes() {
     ok(/Por artigo, nada muda na Resolução CGIBS 13\/2026/.test(api.$("uiModalMsg") ? api.$("uiModalMsg").textContent : JSON.stringify(api.$("uiModal").textContent)), "UP3 a pergunta de trocar o texto: " + (api.$("uiModalMsg") ? api.$("uiModalMsg").textContent : ""));
     api.uiModalResponder(true);
     await tique(); await tique();
+    ok(api.$("leiTexto").value === tx, "UP3c a lei aberta já mostra o texto novo (sem reabrir): " + api.$("leiTexto").value.split("\n").length + " linhas");
     ok(api.leiDe("lei_r13").texto === tx && /trocado pela cópia nova/.test(api.$("toast").textContent) && /só a formatação mudou: texto trocado/.test(api.loja.getItem("eac_registro") || ""),
       "UP3a o texto guardado virou a cópia sem as linhas partidas: " + api.$("toast").textContent);
     ok(!(api.leiUpdComparoAtual() || []).some((x) => String(x.num) === "617"), "UP3b nada do art. 617 entrou na Resolução 13");
@@ -970,6 +971,23 @@ async function testes() {
       && api.leiUpdSoFormatacaoDifere({ texto: R13.replace("Art. 2º Esta", "Art. 2º ==Esta==") }, tx.replace("Art. 2º Esta", "Art. 2º ==Esta==")) === false
       && api.leiUpdSoFormatacaoDifere({ texto: R13 }, tx.replace("na data de sua publicação", "em 2027")) === false
       && api.leiUpdEhPropria(api.leiDe("lei_r6"), tx) === false, "UP6 trocar o texto só quando muda só a formatação (sem marcas de estudo, mesmos artigos e palavras)");
+
+    /* (19.288.0) LL1–LL3: o lado a lado tem relatório (contagens, cada linha diferente e a escolha) e a janela é larga */
+    api.leiAbrir(DISC, TOP, "lei_r13");
+    api.leiLadoAbrir(R13, tx, "comparar", "", { editavel: true, aoProsseguir: () => {} });
+    const difs = api.leiLadoCtxVer().d.linhas.map((l, i) => ({ l, i })).filter((o) => o.l.tipo === "so_antigo");
+    api.leiLadoEscolher(difs[0].i, "g");
+    const rel = api.leiRelatorioFluxo("conferir lado a lado");
+    ok(/Tela: conferir lado a lado/.test(rel) && /— Lado a lado \(comparar\): \d+ alterada\(s\) · \d+ só no gravado · \d+ só no colado · \d+ igual\(is\)/.test(rel)
+      && /escolhas fora do padrão: 1/.test(rel) && /só no gravado · L\d+ «.+» → — · manter a gravada \(escolhida por você\)/.test(rel)
+      && /só no colado · — → L\d+ «O COMITÊ GESTOR.+» · usar a colada/.test(rel),
+      "LL1 o relatório do lado a lado: " + rel.split("\n").filter((x) => /Lado a lado|escolha|· (só|alterada)/.test(x)).slice(0, 6).join(" ¶ "));
+    ok(api.$("btnLeiRelLado") && typeof api.$("btnLeiRelLado").onclick === "function", "LL2 o botão '🐞 copiar relatório desta tela' no lado a lado");
+    const htmlI = require("fs").readFileSync(require("path").join(__dirname, "..", "docs", "index.html"), "utf8");
+    ok(/<dialog id="dlgLeiLado"[\s\S]*?id="btnLeiRelLado"[\s\S]*?<\/dialog>/.test(htmlI) && /dialog#dlgLeiLado\[open\]\{width:min\(1500px,97vw\)/.test(htmlI),
+      "LL3 o botão está no lado a lado e a janela é larga (1500px)");
+    api.$("dlgLeiLado").close();
+    ok(!/— Lado a lado/.test(api.leiRelatorioFluxo("atualizar a lei")), "LL3a fechado o lado a lado, o relatório de outra tela não o inclui");
   }
   {
     const { api } = rodar();
