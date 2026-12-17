@@ -143,7 +143,10 @@ let lvPendMemo = null;
 function lvPendencias() {
   /* guardado enquanto nada muda: a biblioteca pergunta isto para cada lei da lista */
   const ass = lvEditaisAtivos().map((e) => e.id + ":" + String(e.texto || "").length).join(",") + "|"
-    + (typeof leisLista === "function" ? leisLista().map((l) => l.id + ":" + (l.topicos || []).length + ":" + String(l.texto || "").length).join(",") : "");
+    + (typeof leisLista === "function" ? leisLista().map((l) => l.id + ":" + (l.topicos || []).length + ":" + String(l.texto || "").length
+      /* (19.293.0) o NOME, o apelido e as chamadas também: são eles que casam a citação com a lei. Sem eles, renomear o
+       * "Decreto 14.133/2021" (nome errado) para "Decreto 11.462/2023" deixava a pendência velha guardada. */
+      + ":" + String(l.nome || "") + ":" + String(l.apelido || "") + ":" + (Array.isArray(l.chamadas) ? l.chamadas.join("~") : "")).join(",") : "");
   if (lvPendMemo && lvPendMemo.ass === ass) return lvPendMemo.lista;
   const out = [], vistos = new Set();
   lvEditaisAtivos().forEach((e) => lvTopicosDoEdital(e).forEach((tp) => {

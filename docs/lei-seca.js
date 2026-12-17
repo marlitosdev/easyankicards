@@ -1792,9 +1792,24 @@ function leiHtmlBlocoDaLei(html) {
   let limpo = "", pos = b.ini;
   lixo.forEach(([a, z]) => { limpo += s.slice(pos, a) + "<div></div>"; pos = z; });
   limpo += s.slice(pos, b.fim);
+  /* (19.293.0) O TÍTULO QUE FICOU DO LADO DE FORA. O Planalto salva alguns decretos com o título num <blockquote> e o
+   * resto da norma num <font> sem fechar ao lado: o bloco escolhido era o <font>, e "DECRETO Nº 11.462, DE 31 DE MARÇO
+   * DE 2023" ficava de fora — a sugestão de nome caía na primeira lei citada na ementa ("Lei 14.133/2021"). Quando o
+   * bloco não tem título e uma das últimas linhas antes dele é título de norma, ela entra no começo do bloco. */
+  let titulo = "";
+  try {
+    if (!leiIdentificar(leiHtmlParaTexto(limpo.slice(0, 20000)), total)) {
+      const antes = leiHtmlParaTexto(s.slice(0, b.ini)).split("\n").map((x) => x.trim()).filter(Boolean).slice(-15).reverse();
+      const achou = antes.find((x) => x.length <= 200 && !LEI_RE_MOLDURA_SITE.test(x) && leiIdentificar(x, total));
+      if (achou) {
+        titulo = achou;
+        limpo = "<p>" + achou.replace(/&/g, "&amp;").replace(/</g, "&lt;") + "</p>" + limpo;
+      }
+    }
+  } catch (e) { titulo = ""; }
   const deFora = leiHtmlParaTexto(s.slice(0, b.ini) + "<div></div>" + lixo.map(([a, z]) => s.slice(a, z)).join("<div></div>") + "<div></div>" + s.slice(b.fim));
   if (!deFora.trim()) return null;
-  return { ini: b.ini, fim: b.fim, tag: b.tag, html: limpo, fora: deFora.length, amostra: deFora.replace(/\s+/g, " ").trim().slice(0, 160) };
+  return { ini: b.ini, fim: b.fim, tag: b.tag, html: limpo, fora: deFora.length, amostra: deFora.replace(/\s+/g, " ").trim().slice(0, 160), titulo };
 }
 
 /* o arquivo → { texto, n, motivo, bloco }: o texto puro (sem a página em volta) com ~~ em volta do que está riscado;
@@ -1807,7 +1822,7 @@ function leiTextoDeArquivoHtml(bytes) {
   const plain = leiHtmlParaTexto(html);
   if (!plain) return { texto: "", n: 0, motivo: "vazio" };
   const r = leiMarcarTachado(plain, html);
-  return { texto: r.texto, n: r.n, motivo: r.motivo, bloco: bloco ? { fora: bloco.fora, amostra: bloco.amostra } : null };
+  return { texto: r.texto, n: r.n, motivo: r.motivo, bloco: bloco ? { fora: bloco.fora, amostra: bloco.amostra, titulo: bloco.titulo || "" } : null };
 }
 
 /* =====================================================================
@@ -3496,9 +3511,12 @@ function leiMontarArtigo(prefixo, L) {
 function leiFilaItem(texto, origem) {
   const tx = String(texto || "");
   let ident = leiIdentificar(tx);
-  /* o PDF do Leis.org começa com "NORMA EM VIGOR LEI COMPLEMENTAR Nº 95…": procura o título nas primeiras linhas */
+  /* o PDF do Leis.org começa com "NORMA EM VIGOR LEI COMPLEMENTAR Nº 95…": procura o título nas primeiras linhas.
+   * (19.293.0) Só em MAIÚSCULAS, como título: "Lei"/"Decreto" em caixa baixa no começo do texto é CITAÇÃO — a ementa do
+   * Decreto 11.462/2023 ("Regulamenta os art. 82 a art. 86 da Lei nº 14.133…") batizava o decreto de "Lei 14.133/2021".
+   * Sem título achado, o nome fica em branco para a pessoa digitar: nome nenhum é melhor que um nome errado. */
   if (!ident) {
-    const i = tx.slice(0, 800).search(/\b(?:LEI|Lei|DECRETO|Decreto|EMENDA|Emenda|MEDIDA|Medida)\b/);
+    const i = tx.slice(0, 800).search(/\b(?:LEI|DECRETO|EMENDA|MEDIDA)\b/);
     if (i > 0) ident = leiIdentificar(tx.slice(i));
   }
   return { id: "fa" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),

@@ -12,7 +12,11 @@
  *  H3. o anexo num bloco ao lado dos artigos (sem cara de site) vem junto;
  *  H4. trecho marcado como navegação que tem ARTIGO nunca sai;
  *  H5. "<!DOCTYPE html>" não vira texto;
- *  H6. o resultado diz quanto ficou de fora e o começo disso (para o registro da inclusão).
+ *  H6. o resultado diz quanto ficou de fora e o começo disso (para o registro da inclusão);
+ *  H7. (19.293.0) o título que o Planalto deixa num bloco AO LADO dos artigos (o Decreto 11.462/2023: título num
+ *      <blockquote>, o resto num <font>) volta para o começo do texto — e o nome é o do decreto, não o da Lei 14.133
+ *      citada na ementa; o título que já está dentro do bloco não se repete; sem título nenhum, a citação em caixa
+ *      baixa do começo do texto não vira nome.
  * ===================================================================== */
 const { rodar } = require("./fumaca.js");
 
@@ -59,6 +63,32 @@ async function testes() {
   const ARTNAV = "<html><body>" + MENU + "<div class=\"lei\"><p>Lei Nº 2</p>" + arts(8) + "<div class=\"share\"><p>Art. 9º Este artigo está num bloco com cara de compartilhar.</p></div></div>" + RODAPE + "</body></html>";
   const rn = janela.leiTextoDeArquivoHtml(ARTNAV);
   ok(/Art\. 9º Este artigo está num bloco/.test(rn.texto), "H4 trecho marcado como navegação que tem artigo fica");
+
+  /* H7: o título num bloco ao lado (o Decreto 11.462/2023 salvo do Planalto) */
+  const CAB = "<blockquote><div align=\"center\"><table><tbody><tr><td><p>Presidência da República<br>Casa Civil<br>Secretaria Especial para Assuntos Jurídicos</p></td></tr></tbody></table></div>"
+    + "<p align=\"center\"><font><small><strong><a href=\"http://x\"><font>DECRETO Nº 11.462, DE 31 DE MARÇO DE 2023</font></a></strong></small></font></p></blockquote>";
+  const EMENTA = "<table><tbody><tr><td><p>Vigência</p></td><td><p>Regulamenta os art. 82 a art. 86 da Lei nº 14.133, de 1º de abril de 2021, para dispor sobre o sistema de registro de preços.</p></td></tr></tbody></table>"
+    + "<p>O PRESIDENTE DA REPÚBLICA, tendo em vista o disposto no art. 78 da Lei nº 14.133, de 1º de abril de 2021,</p><p>DECRETA:</p>";
+  const DEC = "<html><head><title>D11462</title></head><body>" + CAB + "<font face=\"Arial\" size=\"2\">" + EMENTA + arts(12, "Este Decreto regulamenta") + "</font></body></html>";
+  const rd = janela.leiTextoDeArquivoHtml(DEC);
+  const idd = janela.leiIdentificar(rd.texto);
+  ok(rd.bloco && /^DECRETO Nº 11\.462, DE 31 DE MARÇO DE 2023\n/.test(rd.texto) && rd.bloco.titulo === "DECRETO Nº 11.462, DE 31 DE MARÇO DE 2023",
+    "H7 o título do bloco ao lado volta para o começo do texto: " + JSON.stringify(rd.texto.slice(0, 80)) + " · " + JSON.stringify(rd.bloco));
+  ok(idd && idd.nome === "Decreto 11.462/2023" && janela.leiFilaItem(rd.texto, "").nome === "Decreto 11.462/2023",
+    "H7a o nome é o do decreto, não o da Lei 14.133 citada na ementa: " + JSON.stringify(idd));
+  ok(rd.texto.indexOf("Presidência da República") < 0, "H7b só a linha do título volta (o cabeçalho do Planalto continua de fora)");
+  /* o título que já está dentro do bloco não se repete */
+  const DEC2 = "<html><body><blockquote><p>DECRETO Nº 11.462, DE 31 DE MARÇO DE 2023</p></blockquote><font><p>DECRETO Nº 9, DE 2 DE JANEIRO DE 2020</p>"
+    + arts(12) + "</font></body></html>";
+  const rd2 = janela.leiTextoDeArquivoHtml(DEC2);
+  ok(rd2.bloco && !rd2.bloco.titulo && rd2.texto.indexOf("11.462") < 0 && janela.leiIdentificar(rd2.texto).nome === "Decreto 9/2020",
+    "H7c bloco que já tem título não ganha outro: " + JSON.stringify(rd2.texto.slice(0, 60)));
+  /* sem título nenhum: a citação do começo (caixa baixa) não vira nome; o título em MAIÚSCULAS depois de "NORMA EM VIGOR" continua valendo */
+  const semTit = "Regulamenta os art. 82 a art. 86 da Lei nº 14.133, de 1º de abril de 2021, para dispor sobre o registro de preços.\n"
+    + Array.from({ length: 6 }, (_, i) => "Art. " + (i + 1) + "º Texto " + (i + 1) + ".").join("\n");
+  ok(janela.leiFilaItem(semTit, "").nome === "?", "H7d sem título, a lei citada na ementa não vira o nome: " + janela.leiFilaItem(semTit, "").nome);
+  ok(janela.leiFilaItem("NORMA EM VIGOR LEI COMPLEMENTAR Nº 95, DE 28 DE SETEMBRO DE 2022. Art. 1º Texto.", "").nome === "LC 95/2022",
+    "H7e o título em maiúsculas depois de 'NORMA EM VIGOR' continua sendo achado");
 
   return Object.assign(falhas, { quantas: n });
 }

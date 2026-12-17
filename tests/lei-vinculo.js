@@ -136,6 +136,18 @@ async function testes() {
     ok(n0 === 0 && !perguntou, "V7g sem nada a ligar: não pergunta nada, só avisa: " + n0);
   }
 
+  /* (19.293.0) V8: renomear a lei (o nome errado "Decreto 14.133/2021" → "Decreto 11.462/2023") refaz as pendências na hora */
+  {
+    const { api } = montar();
+    api.edCriar("TJ", ["# TJ | prova: 2027-08-01 | horas: 20", "@ Direito Administrativo :: 4", "+ Decreto nº 11.462/2013 :: 3"].join(NL));
+    const dec = api.leiGuardar({ nome: "Decreto 14.133/2021 Registro de Preços", texto: arts(8), topicos: [] });
+    const doDec = () => api.lvParesPendentes().filter((p) => p.leiId === id(dec)).length;
+    ok(doDec() === 0, "V8 com o nome errado, o tópico do Decreto 11.462 não acha a lei");
+    /* como a janela "editar fonte e data" grava: pelo id, só o nome muda */
+    api.leiGuardar({ id: id(dec), nome: "Decreto 11.462/2023 Registro de Preços" });
+    ok(doDec() === 1, "V8a renomeada para 11.462/2023, o tópico (mesmo com o ano 2013 do edital) passa a pedir o vínculo: " + doDec());
+  }
+
   /* V4: a ficha */
   {
     const { api, l14 } = montar();
