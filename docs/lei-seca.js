@@ -5343,9 +5343,55 @@ const LEI_RE_NAO_ARTIGO = /^\s*(?:dias?\b|m[êe]s(?:es)?\b|anos?\b|horas?\b|veze
  * Cada item devolve incisos/paragrafos/alineas — o leitor usa para rolar até
  * o inciso citado ("art. 153, I, II, IV e V").
  * ===================================================================== */
+/* (19.290.0) OS NOMES POPULARES COMO RÓTULO: as chamadas de mais de uma palavra das leis da biblioteca ("Lei de
+ * Licitações", "Regulamento do ICMS de Alagoas (RICMS)" — com e sem a sigla) viram expressões sem diferença de acento e
+ * de maiúscula. { depois: /^(…)/, antes: /(…)$/ } ou {} sem nenhuma. Refeitas só quando a lista de nomes muda. */
+let leiPopCache = { chave: null, r: {}, ger: -1 };
+/* sobe a cada gravação das leis (leisGravarTudo): sem gravação, a lista de nomes não mudou e nem é relida */
+let leiPopGeracao = 0;
+/* a lista em memória (IndexedDB): quando ela chega ou é trocada, os nomes são relidos */
+function leiPopRef() { return typeof _leisCache !== "undefined" ? _leisCache : null; }
+function leiRotulosPopulares() {
+  if (leiPopCache.ger === leiPopGeracao && leiPopCache.ref === leiPopRef()) return leiPopCache.r;
+  let tudo = {};
+  try { tudo = typeof leisLerTudo === "function" ? leisLerTudo() : {}; } catch (e) { tudo = {}; }
+  const nomes = [];
+  Object.keys(tudo).forEach((id) => {
+    const l = tudo[id];
+    if (!l) return;
+    let ch = [];
+    try { ch = leiChamadasDe(l); } catch (e) { ch = []; }
+    ch.forEach((c) => {
+      const t0 = String(c || "").replace(/\s+/g, " ").trim();
+      if (!/\s/.test(t0) || t0.length < 6) return;
+      [t0, t0.replace(/\s*\([^)]*\)\s*$/, "")].forEach((x) => { if (/\s/.test(x) && nomes.indexOf(x) < 0) nomes.push(x); });
+    });
+  });
+  const chave = nomes.join("|");
+  if (leiPopCache.chave === chave) { leiPopCache.ger = leiPopGeracao; leiPopCache.ref = leiPopRef(); return leiPopCache.r; }
+  let r = {};
+  if (nomes.length) {
+    const ac = { a: "aáàâã", e: "eéê", i: "ií", o: "oóôõ", u: "uúü", c: "cç" };
+    const pad = (n) => Array.from(n).map((ch) => {
+      if (/\s/.test(ch)) return "\\s+";
+      const b = ch.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+      if (ac[b]) return "[" + ac[b] + ac[b].toUpperCase() + "]";
+      return ch.replace(/[.*+?^${}()|[\]\\\/]/g, "\\$&");
+    }).join("");
+    const alt = nomes.slice().sort((x, y) => y.length - x.length).map(pad).join("|");
+    try {
+      r = { depois: new RegExp("^(?:" + alt + ")(?![A-Za-zÀ-ú0-9])", "i"),
+            antes: new RegExp("(?:^|[^A-Za-zÀ-ú0-9])(?:" + alt + ")$", "i") };
+    } catch (e) { r = {}; }
+  }
+  leiPopCache = { chave, r, ger: leiPopGeracao, ref: leiPopRef() };
+  return r;
+}
+
 function leiCitacoesNoTexto(texto) {
   const s = String(texto || "");
   const out = [];
+  const popular = leiRotulosPopulares();
   const re = new RegExp(LEI_RE_CITACAO.source, "gi");
   let m;
   while ((m = re.exec(s)) !== null) {
@@ -5402,12 +5448,22 @@ function leiCitacoesNoTexto(texto) {
       const t2 = dep.match(LEI_ROTULOS[j]);
       if (t2) { rotulo = t2[0]; itens[itens.length - 1].fim = fim + salto + t2[0].length; fim += salto + t2[0].length; break; }
     }
+    /* (19.290.0) O NOME POPULAR que a pessoa deu à lei ("Lei de Licitações", "Regulamento do ICMS de Alagoas") */
+    if (!rotulo && popular.depois) {
+      const t3 = dep.match(popular.depois);
+      /* "Lei de Licitações Antigas": seguido de outra palavra com maiúscula, é a continuação de OUTRO nome */
+      if (t3 && !/^\s+[A-ZÀ-Ú][a-zà-ú]/.test(dep.slice(t3[0].length))) { rotulo = t3[0]; itens[itens.length - 1].fim = fim + salto + t3[0].length; fim += salto + t3[0].length; }
+    }
     /* lista que NÃO é de artigos e não acaba numa lei: era só o primeiro */
     if (itens.length > 1 && !plural && !rotulo) {
       itens.length = 1;
       fim = itens[0].fim;
     }
     if (!rotulo) rotulo = leiRotuloAntes(s.slice(Math.max(0, itens[0].ini - 48), itens[0].ini));
+    if (!rotulo && popular.antes) {
+      const t4 = s.slice(Math.max(0, itens[0].ini - 90), itens[0].ini).replace(/[\s,;:.—–-]+$/, "").match(popular.antes);
+      if (t4) rotulo = t4[0].replace(/^[^A-Za-zÀ-ú0-9]+/, "");
+    }
     itens.forEach((it, idx) => out.push({
       ini: it.ini, fim: it.fim, num: it.num, numCru: it.numCru,
       rotulo: rotulo || "", texto: s.slice(it.ini, it.fim),
@@ -6521,6 +6577,7 @@ function leisLerTudo() {
 }
 
 function leisGravarTudo(o) {
+  leiPopGeracao++;
   /* (v19.19.0) as leis ainda estão chegando do IndexedDB: gravar agora trocaria todas pelas da memória (ver idb-guarda.js) */
   if (typeof idbGuardaPodeGravar === "function" && !idbGuardaPodeGravar("leis")) return false;
   if (_leisCache) {

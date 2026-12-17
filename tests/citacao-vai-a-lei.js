@@ -1037,6 +1037,31 @@ async function testes() {
     api.leiLigarCitacoesEm(d2, "1");
     const bs2 = d2.querySelectorAll("button").map((b) => b.textContent);
     ok(bs2.length === 2, "RG8a 'arts. 7º e 8º da CF' segue com os dois links: " + JSON.stringify(bs2));
+
+    /* (19.290.0) NP1–NP5: o NOME POPULAR (chamada de mais de uma palavra) no texto corrido */
+    api.leiGuardar({ id: "lei_lic", nome: "Lei 14.133/2021", especie: "Lei", numero: "14133", ano: "2021", chamadas: ["Lei de Licitações", "NLLC"], texto: "Art. 1º x.\nArt. 5º y." });
+    const np1 = casa("conforme o art. 5º da Lei de Licitações, o") + " ; " + casa("conforme o art. 5º da lei de licitacoes.");
+    ok(np1 === "art. 5º da Lei de Licitações → lei_lic ; art. 5º da lei de licitacoes → lei_lic", "NP1 o nome popular depois do artigo (sem diferença de acento e maiúscula): " + np1);
+    const np2 = api.leiCitacoesNoTexto("segundo a Lei de Licitações, art. 5º, o").map((c) => c.texto + " · " + c.rotulo + " → " + ((api.leiCasarRotulo(c.rotulo) || {}).id || "—")).join(" | ");
+    ok(np2 === "art. 5º · Lei de Licitações → lei_lic", "NP2 o nome popular ANTES do artigo: " + np2);
+    const np3 = casa("art. 5º da Lei de Licitações Antigas, e") + " ; " + casa("art. 9º do Regulamento do ICMS de Alagoas.");
+    ok(np3 === "art. 5º → — ; art. 9º do Regulamento do ICMS de Alagoas → lei_ricms", "NP3 'Lei de Licitações Antigas' é outro nome; o regulamento cadastrado com '(RICMS)' é achado sem a sigla: " + np3);
+    api.leiGuardar({ id: "lei_cte", nome: "Lei 5.900/1996", especie: "Lei", numero: "5900", ano: "1996", chamadas: ["Código Tributário de Alagoas (CTE)"], texto: "Art. 1º x.\nArt. 5º y." });
+    const np3b = casa("o art. 5º do Código Tributário de Alagoas, e");
+    ok(np3b === "art. 5º do Código Tributário de Alagoas → lei_cte", "NP3b o nome cadastrado com a sigla entre parênteses é achado sem ela: " + np3b);
+    const pop = api.leiRotulosPopulares();
+    api.leiGuardar({ id: "lei_lic", chamadas: ["Lei de Licitações", "Nova Lei de Licitações"] });
+    const np4 = casa("o art. 5º da Nova Lei de Licitações, e");
+    ok(np4 === "art. 5º da Nova Lei de Licitações → lei_lic" && api.leiRotulosPopulares() !== pop, "NP4 o nome novo vale logo depois de guardado (a lista é refeita): " + np4);
+    ok(api.leiRotulosPopulares() === api.leiRotulosPopulares(), "NP5 sem mudança nos nomes, a expressão não é refeita a cada citação");
+    /* NP5a: a lista que chega do IndexedDB (outra referência, outros nomes) é relida sem gravação nenhuma */
+    const antes = api.leisLerTudo();
+    const novo = JSON.parse(JSON.stringify(antes));
+    novo.lei_lic.chamadas = ["Estatuto das Licitações"];
+    api.leisCacheForcarTeste(novo);
+    const np5 = casa("o art. 5º do Estatuto das Licitações, e");
+    api.leisCacheForcarTeste(null);
+    ok(np5 === "art. 5º do Estatuto das Licitações → lei_lic", "NP5a a lista do IndexedDB que chega depois é lida: " + np5);
   }
   {
     const { api } = rodar();
