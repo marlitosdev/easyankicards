@@ -7438,8 +7438,66 @@ function leiBibAbrir() {
   try { leiReg("lei", "biblioteca de leis aberta", leisLista().length + " leis"); } catch (e) {}
 }
 
+/* (19.291.0) TROCAR DE PASTA SEM PARECER TRAVADO. Desenhar a pasta de um edital leva ~0,2-0,5 s (montar as Leis do
+ * edital); antes o clique só respondia depois disso — nem o botão mudava de cor. Agora: o chip escolhido acende e a
+ * lista diz "carregando" NA HORA; o desenho pesado vem no quadro seguinte (o navegador já mostrou a resposta). Cliques
+ * seguidos: só o último desenha. O tempo vai para o registro. */
+let leiBibPintarVez = 0;
+function leiBibAdiar(fn) {
+  const depois = () => setTimeout(fn, 0);
+  if (typeof requestAnimationFrame === "function") requestAnimationFrame(depois); else depois();
+}
+function leiBibEscolherPasta(id) {
+  leiBibPasta = id;
+  if (id) leiBibFiltro = "todas";
+  leiBibAba = "estudar";
+  leiBibFiltrosCarregar();
+  leiBibCarregandoMostrar(id);
+  const vez = ++leiBibPintarVez;
+  const t0 = Date.now();
+  leiBibAdiar(() => {
+    if (vez !== leiBibPintarVez) return;
+    /* desenho = o trabalho de verdade; espera = até o navegador dar a vez (aba em segundo plano a estica) */
+    const t1 = Date.now();
+    leiBibPintar();
+    const ms = Date.now() - t1;
+    try { reg("DESEMPENHO", "biblioteca de leis: pasta desenhada", (id ? leiBibPastaNome(id) : t("pas_todas")) + " · desenho " + ms + " ms · espera " + (t1 - t0) + " ms"); } catch (e) {}
+  });
+}
+function leiBibPastaNome(id) {
+  try { const p = pasTodas(pasIndice()).find((x) => x.id === id); return p ? p.nome : id; } catch (e) { return id; }
+}
+/* a resposta imediata: o chip aceso e o aviso no lugar da lista (barato: nada é calculado) */
+function leiBibCarregandoMostrar(id) {
+  const cx = $("leiBibPastas");
+  if (cx && cx.children) {
+    Array.from(cx.children).forEach((b) => {
+      if (!b.getAttribute || b.getAttribute("data-pasta") == null) return;
+      const on = b.getAttribute("data-pasta") === id;
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+      b.className = b.className.replace(/\s*mat-ligado\b/g, "") + (on ? " mat-ligado" : "");
+    });
+  }
+  if ($("ledCorpo")) $("ledCorpo").hidden = true;
+  if ($("ledTopo")) $("ledTopo").hidden = true;
+  const lista = $("leiBibLista");
+  if (lista) {
+    lista.hidden = false;
+    lista.innerHTML = "";
+    const p = document.createElement("p");
+    p.className = "nota lb-carregando";
+    p.setAttribute("role", "status");
+    p.textContent = t("lei_bib_pasta_carregando", { p: id ? leiBibPastaNome(id) : t("pas_todas") });
+    lista.append(p);
+  }
+}
+
 function leiBibPintar(opc) {
   const o = opc || {};
+  /* (19.291.0) AS LEIS AINDA ESTÃO CHEGANDO do IndexedDB (logo depois de abrir a página): "nenhuma lei" seria mentira.
+   * A lista diz que está carregando e se redesenha sozinha quando elas chegam (lei-seca.js, depois de leisIdbMigrar) */
+  const chegando = typeof leisChegando === "function" && leisChegando();
+  if (chegando) o.carregando = true;
   const dlg = $("dlgLeiBib");
   const rolagem = dlg && dlg.scrollTop ? dlg.scrollTop : 0;
   /* (19.204.0) o "ⓘ" do título guarda a explicação (era uma frase fixa no topo) */
@@ -7477,7 +7535,7 @@ function leiBibPintar(opc) {
   if (typeof pasFileira === "function" && $("leiBibPastas")) {
     pasFileira({ cx: $("leiBibPastas"), idx: idxP, itens: todas.map((l) => ({ t: "lei", id: l.id, topicos: l.topicos || [] })), sel: leiBibPasta,
       contar: (p) => (p && p.edital && !p.encerrado && typeof ledContagemPasta === "function" ? ledContagemPasta(p) : null),
-      escolher: (id) => { leiBibPasta = id; if (id) leiBibFiltro = "todas"; leiBibAba = "estudar"; leiBibFiltrosCarregar(); leiBibPintar(); } });
+      escolher: (id) => leiBibEscolherPasta(id) });
     /* (19.98.0) "sem tópico" no fim da mesma fileira (era uma segunda fileira com "Todas / Do concurso atual") */
     const nSem = todas.filter((l) => !(l.topicos || []).length).length;
     if (nSem || leiBibFiltro === "sem") {
@@ -7644,7 +7702,16 @@ function leiBibPintar(opc) {
   const cx = $("leiBibLista");
   cx.innerHTML = "";
   cx.hidden = mostraCorpo;
-  if (!lista.length && !mostraCorpo) {
+  if (chegando) {
+    cx.hidden = false;
+    if ($("ledCorpo")) $("ledCorpo").hidden = true;
+    $("leiBibResumo").hidden = true;
+    const p = document.createElement("p");
+    p.className = "nota lb-carregando";
+    p.setAttribute("role", "status");
+    p.textContent = t("lei_bib_chegando");
+    cx.append(p);
+  } else if (!lista.length && !mostraCorpo) {
     const p = document.createElement("p");
     p.className = "nota";
     p.textContent = t(leiBibFiltroAtivo() ? "led_vazio_filtro" : "lei_bib_vazio");

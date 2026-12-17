@@ -6568,6 +6568,11 @@ function leiIdentificar(texto, quantosArtigos) {
  * Depois de migrar, leisLerTudo devolve a cópia que já está em memória (leisIdbMigrar
  * carregou uma vez) e leisGravarTudo atualiza essa cópia na hora — quem chamou nunca
  * espera — e manda a gravação de verdade para o IndexedDB em segundo plano. Ver idb-leis.js. */
+/* (19.291.0) as leis ainda estão chegando do IndexedDB? (a leitura começou e não terminou) — a tela diz "carregando",
+ * não "nenhuma lei" */
+function leisChegando() {
+  try { return typeof IDB_GUARDA !== "undefined" && !!IDB_GUARDA.leis && !!IDB_GUARDA.leis.esperando; } catch (e) { return false; }
+}
 function leisLerTudo() {
   if (_leisCache) return _leisCache;
   try {
@@ -6603,7 +6608,14 @@ if (typeof leisIdbMigrar === "function") {
     /* (19.159.0) o leitor das discursivas também */
     try { if (typeof dsRepintarAposLeis === "function") dsRepintarAposLeis(); } catch (e) {}
     /* (19.239.0) o trilho do lote de uma lei: sem as leis, ele não sabia de que lote eram os cartões da bancada */
-    try { if (typeof bancAlvo !== "undefined" && bancAlvo && bancAlvo.lei && typeof bancAlvoPintar === "function") bancAlvoPintar(); } catch (e) {} });
+    try { if (typeof bancAlvo !== "undefined" && bancAlvo && bancAlvo.lei && typeof bancAlvoPintar === "function") bancAlvoPintar(); } catch (e) {}
+    /* (19.291.0) quanto as leis levaram para chegar (desde a abertura da página), e a biblioteca aberta "carregando"
+     * se redesenha sozinha (depois das migrações acima: desenha as leis já arrumadas) */
+    try {
+      const ms = typeof performance !== "undefined" && performance.now ? Math.round(performance.now()) : -1;
+      reg("DESEMPENHO", "leis chegaram do armazenamento", Object.keys(leisLerTudo()).length + " leis · " + ms + " ms desde a abertura da página");
+    } catch (e) {}
+    try { if (typeof leiBibPintar === "function" && $("dlgLeiBib") && $("dlgLeiBib").open) leiBibPintar(); } catch (e) {} });
 }
 
 function leisHojeISO() {

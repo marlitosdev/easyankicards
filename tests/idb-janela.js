@@ -185,6 +185,62 @@ async function testes() {
       ["pt", "en"].forEach((l) => { api.setLanguage(l); ok(api.t(k) && api.t(k) !== k, "X falta " + k + " em " + l); }));
     api.setLanguage("pt");
   }
+  /* (19.291.0) CB — A BIBLIOTECA ENQUANTO AS LEIS CHEGAM e A TROCA DE PASTA
+   *   CB1  aberta antes de as leis chegarem: "Carregando suas leis…", nunca "Nenhuma lei"
+   *   CB2  quando chegam, a biblioteca aberta se redesenha sozinha, e o registro anota o tempo
+   *   CB3  trocar de pasta: o chip acende e "Abrindo…" aparece NA HORA; o desenho vem depois (adiado)
+   *   CB4  cliques seguidos: só o último desenha; o tempo da pasta vai ao registro */
+  {
+    const idb = criarIdbFalso();
+    const e1 = rodar({ indexedDB: idb, lojaInicial: { eac_leis: JSON.stringify({ la: { id: "la", nome: "Lei A", texto: "Art. 1º Um.", topicos: [] }, lb: { id: "lb", nome: "Lei B", texto: "Art. 1º Um.", topicos: [] } }) } });
+    await espera();
+    const soltar = segurar(idb);
+    const { api } = rodar({ indexedDB: idb, lojaInicial: despejar(e1.api.loja) });
+    await espera(5);
+    const textoLista = () => (api.$("leiBibLista") ? api.$("leiBibLista").textContent : "");
+    api.leiBibAbrir();
+    ok(api.leisChegando() === true && /Carregando suas leis/.test(textoLista()) && !/Nenhuma lei/.test(textoLista()) && api.$("leiBibResumo").hidden === true,
+      "CB1 antes de as leis chegarem a lista diz que está carregando (não 'nenhuma lei'): " + textoLista());
+    /* CB5: na pasta de um edital, as Leis do edital NÃO são montadas com a biblioteca vazia (o resumo diria "0 leis" e a
+     * contagem do chip ficaria guardada errada) */
+    api.matIniciar(); api.edIniciar();
+    const dia = new Date(Date.now() + 60 * 864e5).toISOString().slice(0, 10);
+    const ed = api.edCriar("ED", ["# Concurso X | prova: " + dia + " | horas: 20", "@ Direito :: 5", "+ Atos :: 5"].join("\n"));
+    api.leiBibAbrirNoEdital(ed.id);
+    api.leiBibPintar();
+    ok(!!ed && api.$("ledTopo").hidden === true && /Carregando suas leis/.test(textoLista()) && api.$("leiBibLista").hidden === false,
+      "CB5 pasta de edital antes de as leis chegarem: nada de resumo do edital, só 'carregando': topo oculto=" + api.$("ledTopo").hidden);
+    api.leiBibEscolherPasta("");
+    soltar();
+    await espera();
+    const regTxt = () => api.loja.getItem("eac_registro") || "";
+    ok(api.leisChegando() === false && /Lei A/.test(textoLista()) && /Lei B/.test(textoLista()) && !/Carregando suas leis/.test(textoLista()),
+      "CB2 quando chegam, a biblioteca aberta se redesenha sozinha: " + textoLista().slice(0, 120));
+    ok(/leis chegaram do armazenamento/.test(regTxt()) && /2 leis/.test(regTxt()), "CB2b o registro anota quando as leis chegaram e quantas");
+
+    /* uma pasta livre com a Lei A */
+    const pid = (api.pasCriar("Minha pasta") || {}).id;
+    if (pid && api.pasAlternar) api.pasAlternar(pid, "lei", "la", true);
+    api.leiBibPintar();
+    const chip = (id) => api.$("leiBibPastas").querySelectorAll("button").filter((b) => b.getAttribute("data-pasta") === id)[0];
+    ok(!!pid && !!chip(pid) && !!chip(""), "CB3 cada chip da fileira sabe de qual pasta é (data-pasta)");
+    const antes = (regTxt().match(/pasta desenhada/g) || []).length;
+    api.segurarAdiados();
+    chip(pid).onclick();
+    const preso = api.adiadosPresos();
+    ok(preso > 0 && chip(pid).getAttribute("aria-pressed") === "true" && /mat-ligado/.test(chip(pid).className)
+      && chip("").getAttribute("aria-pressed") === "false" && !/mat-ligado/.test(chip("").className),
+      "CB3b o clique acende o chip escolhido NA HORA, antes de desenhar: presos=" + preso);
+    ok(/Abrindo Minha pasta/.test(textoLista()) && !/Lei B/.test(textoLista()), "CB3c e a lista diz 'Abrindo…' enquanto desenha: " + textoLista());
+    /* CB4: outro clique antes do desenho — só o último vale */
+    chip("").onclick();
+    api.soltarAdiados();
+    ok(/Lei A/.test(textoLista()) && /Lei B/.test(textoLista()) && api.leiBibPastaVer() === "" && api.leiBibPintarVezVer() >= 2,
+      "CB4 cliques seguidos: vale o último (todas as pastas): " + textoLista().slice(0, 120));
+    const nDesenhos = (regTxt().match(/pasta desenhada/g) || []).length - antes;
+    ok(nDesenhos === 1 && /pasta desenhada","extra":"[^"]*Todas as pastas · desenho \d+ ms · espera \d+ ms"/.test(regTxt()), "CB4b só um desenho, com o tempo no registro (" + nDesenhos + ")");
+    api.$("dlgLeiBib").close();
+  }
   return falhas;
 }
 

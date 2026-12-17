@@ -223,11 +223,12 @@ function pasFileira(o) {
     cx.append(b);
     return b;
   };
-  bt(t("pas_todas"), t("pas_todas_aj"), !o.sel, () => o.escolher(""));
+  /* (19.291.0) cada chip diz de qual pasta é (data-pasta): quem chama marca o escolhido NA HORA, antes de redesenhar */
+  bt(t("pas_todas"), t("pas_todas_aj"), !o.sel, () => o.escolher("")).setAttribute("data-pasta", "");
   let n = 0;
   const chip = (p, k) => {
     bt((p.edital ? "📋 " : "📁 ") + p.nome + " · " + k, t(p.edital ? (p.encerrado ? "pas_edital_enc_aj" : "pas_edital_aj") : "pas_livre_aj", { p: p.nome }), o.sel === p.id,
-      () => o.escolher(o.sel === p.id ? "" : p.id), p.edital ? "pas-edital" + (p.encerrado ? " pas-encerrado" : "") : "pas-livre");
+      () => o.escolher(o.sel === p.id ? "" : p.id), p.edital ? "pas-edital" + (p.encerrado ? " pas-encerrado" : "") : "pas-livre").setAttribute("data-pasta", p.id);
     n++;
   };
   /* pasta de edital sem nada deste tipo não ocupa lugar; a livre aparece sempre (é onde se põe) */
