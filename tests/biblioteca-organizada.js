@@ -70,7 +70,7 @@ async function testes() {
   ok(api.$("ledPendCorpo").hidden === true && api.$("ledTopo").hidden === false && api.$("leiBibFiltros").hidden === false, "O2a em Estudar: o topo e os filtros à vista, as pendências não");
   ok(api.$("btnLedPend") && !api.$("btnLedPend").getAttribute("aria-expanded"), "O2b a faixa do que falta não abre nada no lugar: ela leva à aba");
   aba("pend").onclick();
-  ok(api.$("ledPendCorpo").hidden === false && api.$("ledEstudo").hidden === true && api.$("ledTopo").hidden === true && api.$("leiBibFiltros").hidden === true,
+  ok(api.$("ledPendCorpo").hidden === false && api.$("ledEstudo").hidden === true && api.$("ledTopo").hidden === true && api.$("leiBibFiltros").hidden === true && api.$("leiBibFiltrosBox").hidden === true,
     "O2c em Pendências: só as pendências, sem a barra de filtros nem o topo");
   ok(/Faltam na biblioteca · 1/.test(api.$("ledLac").textContent) && api.$("ledLac").open === true, "O2d o primeiro bloco é o que falta incluir, aberto");
   /* 3. a que falta aparece uma vez */

@@ -5894,7 +5894,20 @@ const LEI_PALAVRAS_LIGACAO = ["de", "da", "do", "das", "dos", "e", "a", "o", "as
 const LEI_PALAVRAS_ESPECIE = ["lei", "complementar", "decreto", "decreto-lei",
   "emenda", "constitucional", "medida", "provisoria", "resolucao", "portaria"];
 
+/* (19.292.0) as siglas dependem só do nome: guardadas por nome. A pasta de um edital as pedia ~8.700 vezes por desenho
+ * (cada citação × cada lei). Devolve sempre uma cópia (quem recebe pode mexer). */
+const leiSiglasMemo = new Map();
 function leiSiglasDoNome(nome) {
+  const k = String(nome || "");
+  let r = leiSiglasMemo.get(k);
+  if (!r) {
+    r = leiSiglasDoNomeCalc(k);
+    if (leiSiglasMemo.size > 5000) leiSiglasMemo.clear();
+    leiSiglasMemo.set(k, r);
+  }
+  return r.slice();
+}
+function leiSiglasDoNomeCalc(nome) {
   const out = [];
   const palavras = (txt) => leiTxtChave(txt).split(/[^a-z0-9]+/)
     .filter((w) => w && !/\d/.test(w) && LEI_PALAVRAS_LIGACAO.indexOf(w) < 0);

@@ -50,6 +50,58 @@ async function testes() {
   api.edMenuFechar();
 
   ok(/pasta 📋/.test(api.t("lei_bib_ajuda")) && /📁/.test(api.t("lei_bib_ajuda")) && /tópico/.test(api.t("lei_bib_ajuda")), "BT4 a frase explica tópico, pasta do edital e pastas suas");
+  /* (19.292.0) BT5 OS FILTROS NUMA LINHA: recolhidos de início, a linha diz o que está escolhido (sem as contagens),
+   * abrir/recolher é lembrado */
+  {
+    const caixa = api.$("leiBibFiltrosBox"), sum = api.$("leiBibFiltrosSum");
+    ok(/<details class="lb-filtros-box" id="leiBibFiltrosBox">\s*<summary class="lb-filtros-sum" id="leiBibFiltrosSum"><\/summary>\s*<div class="lb-filtros" id="leiBibFiltros">/.test(dlgHtml)
+      && /\.lb-filtros-box\[open\] \.lb-filtros-mudar,\.lb-filtros-box:not\(\[open\]\) \.lb-filtros-fechar\{display:none\}/.test(html),
+      "BT5 os filtros moram numa caixa que abre (details), com 'mudar ▾' / 'recolher ▴'");
+    api.leiBibLimparFiltros && api.leiBibLimparFiltros();
+    api.leiBibPintar();
+    ok(!caixa.open && /^Filtros:/.test(sum.textContent) && /Todas/.test(sum.textContent) && !/·\s*\d/.test(sum.textContent.replace(/mudar.*$/, "")) && /mudar ▾/.test(sum.textContent)
+      && !/lb-filtros-ativo/.test(sum.className), "BT5b recolhidos de início; a linha mostra o escolhido sem contagem: " + sum.textContent);
+    api.$("btnLeiBibE_nao").onclick();
+    ok(/Não começadas/.test(api.$("leiBibFiltrosSum").textContent) && /lb-filtros-ativo/.test(api.$("leiBibFiltrosSum").className),
+      "BT5c escolher um filtro: a linha mostra e destaca: " + api.$("leiBibFiltrosSum").textContent);
+    caixa.open = true; caixa.ontoggle();
+    ok(api.loja.getItem("eac_lb_filtros_abertos") === "1" && /filtros abertos/.test(api.loja.getItem("eac_registro") || ""), "BT5d abrir fica lembrado e no registro");
+    api.leiBibLimparFiltros && api.leiBibLimparFiltros();
+    const r2 = rodar({ lojaInicial: { eac_lb_filtros_abertos: "1" } }).api;
+    r2.matIniciar(); r2.edIniciar(); r2.leiIniciar && r2.leiIniciar();
+    r2.leiGuardar({ id: "lx", nome: "Lei X", texto: "Art. 1º Um.", topicos: [] });
+    r2.leiBibAbrir();
+    ok(r2.$("leiBibFiltrosBox").open === true, "BT5e na próxima abertura do app, os filtros voltam abertos");
+    r2.$("dlgLeiBib").close();
+  }
+  /* (19.292.0) BT6 UMA ROLAGEM SÓ abaixo dos filtros: o resumo e a faixa das pendências sobem com a lista; a posição volta
+   * quando a pessoa volta da lei seca; outra pasta começa do topo */
+  {
+    const ini = dlgHtml.indexOf('<div id="leiBibRolagem" class="lb-rolagem">');
+    const dentro = dlgHtml.slice(ini);
+    ok(ini > dlgHtml.indexOf('id="leiBibFiltrosBox"') && ["leiBibResumo", "ledTopo", "leiBibLista", "ledCorpo"].every((id) => dentro.indexOf('id="' + id + '"') > 0)
+      && /dialog\.lb-dlg\[open\]>\.lb-rolagem\{flex:1 1 auto;min-height:0;overflow:auto/.test(html)
+      && /dialog\.lb-dlg\[open\] \.lb-rolagem #leiBibLista,dialog\.lb-dlg\[open\] \.lb-rolagem #ledCorpo\{flex:none;min-height:auto;max-height:none;overflow:visible/.test(html),
+      "BT6 abaixo dos filtros, uma caixa só rola: resumo, topo do edital, lista e corpo");
+    api.leiBibAbrir();
+    api.$("leiBibRolagem").scrollTop = 140;
+    const st = api.leiBibEstadoAgora();
+    api.$("dlgLeiBib").close();
+    api.$("leiBibRolagem").scrollTop = 0;
+    api.leiBibReabrir(st);
+    ok(st.rolCaixa === 140 && api.$("leiBibRolagem").scrollTop === 140, "BT6b voltar da lei seca: a rolagem volta onde estava (" + st.rolCaixa + ")");
+    /* como no navegador: esvaziar a lista encolhe a caixa e a rolagem vai a zero */
+    const lst = api.$("leiBibLista");
+    /* o DOM de teste põe o innerHTML no próprio elemento (espionável) */
+    const dsc = Object.getOwnPropertyDescriptor(lst, "innerHTML");
+    if (dsc && dsc.set) Object.defineProperty(lst, "innerHTML", { configurable: true, get() { return dsc.get.call(this); }, set(v) { api.$("leiBibRolagem").scrollTop = 0; dsc.set.call(this, v); } });
+    api.$("btnLeiBibE_nao").onclick();
+    ok(!!(dsc && dsc.set) && api.$("leiBibRolagem").scrollTop === 140, "BT6c mudar um filtro não joga para o topo (" + api.$("leiBibRolagem").scrollTop + ")");
+    if (dsc && dsc.set) Object.defineProperty(lst, "innerHTML", dsc);
+    api.leiBibEscolherPasta("");
+    ok(api.$("leiBibRolagem").scrollTop === 0, "BT6d trocar de pasta começa do topo");
+    api.leiBibLimparFiltros && api.leiBibLimparFiltros();
+  }
   api.$("dlgLeiBib").close();
   return Object.assign(falhas, { quantas: n });
 }

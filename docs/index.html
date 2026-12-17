@@ -1183,6 +1183,30 @@ dialog#dlgLeiLado .lei-lado-grade{max-height:calc(96vh - 260px);min-height:40vh}
 /* (19.291.0) "carregando" na biblioteca de leis: a resposta imediata, até a lista chegar */
 .lb-carregando{padding:var(--esp-4) var(--esp-3);color:var(--info);font-weight:var(--peso-m)}
 
+/* (19.292.0) o que o diagnóstico conserta com um toque */
+.diag-consertos{display:flex;flex-wrap:wrap;align-items:center;gap:var(--esp-2) var(--esp-3);margin:var(--esp-2) 0 var(--esp-3);padding:var(--esp-3);
+  border:1px solid color-mix(in srgb,var(--atencao) 55%,var(--borda));border-radius:var(--r-m);background:color-mix(in srgb,var(--atencao) 10%,var(--panel))}
+.diag-consertos[hidden]{display:none}
+.diag-conserto-txt{flex:1 1 260px;margin:0;color:var(--texto);font-size:var(--fs-3)}
+
+/* (19.292.0) a biblioteca de leis: uma rolagem só abaixo dos filtros (a lista e o corpo do edital não rolam sozinhos) */
+dialog.lb-dlg[open]>.lb-rolagem{flex:1 1 auto;min-height:0;overflow:auto;padding-right:var(--esp-1)}
+dialog.lb-dlg[open] .lb-rolagem #leiBibLista,dialog.lb-dlg[open] .lb-rolagem #ledCorpo{flex:none;min-height:auto;max-height:none;overflow:visible;padding-right:0}
+
+/* (19.292.0) os filtros da biblioteca de leis numa linha que abre */
+.lb-filtros-box{margin:0 0 var(--esp-2)}
+.lb-filtros-box[hidden]{display:none}
+.lb-filtros-sum{display:flex;flex-wrap:wrap;align-items:center;gap:var(--esp-1) var(--esp-2);list-style:none;cursor:pointer;
+  padding:var(--esp-2) var(--esp-3);border:1px solid var(--borda);border-radius:var(--r-m);background:var(--panel);font-size:var(--fs-3);color:var(--sutil)}
+.lb-filtros-sum::-webkit-details-marker{display:none}
+.lb-filtros-sum:hover,.lb-filtros-sum:focus-visible{border-color:var(--acao)}
+.lb-filtros-box[open]>.lb-filtros-sum{border-bottom-left-radius:0;border-bottom-right-radius:0;border-bottom-color:transparent}
+.lb-filtros-box[open]>.lb-filtros{border-top-left-radius:0;border-top-right-radius:0;border-top:0;margin-bottom:0}
+.lb-filtros-sel{flex:1 1 auto;min-width:0;color:var(--texto);font-weight:var(--peso-m)}
+.lb-filtros-sum.lb-filtros-ativo .lb-filtros-sel{color:var(--acao)}
+.lb-filtros-mudar,.lb-filtros-fechar{color:var(--acao);font-weight:var(--peso-m)}
+.lb-filtros-box[open] .lb-filtros-mudar,.lb-filtros-box:not([open]) .lb-filtros-fechar{display:none}
+
 /* (19.279.0) o bloco pela metade acima da lista, e o histórico numa janela */
 .qs-retomar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--esp-2);padding:var(--esp-2) var(--esp-3);margin:0 0 var(--esp-2);border:1px solid color-mix(in srgb,var(--atencao) 55%,var(--borda));border-radius:var(--r-m);background:color-mix(in srgb,var(--atencao) 10%,var(--panel))}
 .qs-retomar-txt{flex:1 1 220px;min-width:0;font-size:var(--fs-2);color:var(--texto)}
@@ -9742,7 +9766,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.291.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.292.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>
@@ -10578,6 +10602,8 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
       <button class="btn btn-cinza" id="btnDiagCompartilhar" data-i18n="diag_compartilhar" hidden></button>
     </div>
   </div>
+  <!-- (19.292.0) o que o app conserta com um toque, no alto (só aparece quando há) -->
+  <div class="diag-consertos" id="diagConsertos" hidden></div>
 
   <!-- UM SÓ MODELO DE FILTRO: assunto, período, gravidade. O que aparece
        na prévia abaixo é exatamente o que os botões de cima levam. -->
@@ -13912,6 +13938,10 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
   <div id="leiBibAbas" class="lb-abas" role="tablist" hidden></div>
   <!-- (19.140.0) a leitura; (19.230.0) uma barra de filtros só, com a contagem de cada opção: leitura · cobrança (no edital) ·
        ordem · agrupar (no edital) · limpar. Os filtros ficam lembrados por pasta. -->
+  <!-- (19.292.0) os filtros recolhidos numa linha ("Filtros: o que está escolhido · mudar ▾"): abertos, tomavam metade
+       de uma tela de 646 px de altura e sobrava pouco para a lista. Lembrado. -->
+  <details class="lb-filtros-box" id="leiBibFiltrosBox">
+  <summary class="lb-filtros-sum" id="leiBibFiltrosSum"></summary>
   <div class="lb-filtros" id="leiBibFiltros">
     <div class="lb-filtro-lin"><span class="lb-rot" data-i18n="lei_bib_rot_leitura"></span><div id="leiBibEstados" class="pas-fileira lb-estados" role="group"></div></div>
     <div class="lb-filtro-lin" id="leiBibLugarLin" hidden><span class="lb-rot" data-i18n="lei_bib_rot_lugar"></span><div id="leiBibLugar" class="pas-fileira" role="group"></div></div>
@@ -13920,6 +13950,10 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
       <span class="lb-rot lb-rot-dir" id="leiBibVistaRot" data-i18n="lei_bib_rot_agrupar" hidden></span><div id="leiBibVista" class="lb-vista" role="group" hidden></div>
       <button type="button" class="btn-link lb-limpar" id="btnLeiBibLimpar" hidden></button></div>
   </div>
+  </details>
+  <!-- (19.292.0) UMA ROLAGEM SÓ para tudo abaixo dos filtros: o resumo do edital e a faixa das pendências sobem junto
+       com a lista (eram fixos, e numa tela de 646 px a lista começava na metade) -->
+  <div id="leiBibRolagem" class="lb-rolagem">
   <p class="nota" id="leiBibResumo"></p>
   <div id="leiBibDup" hidden>
     <button class="btn-min btn-min-perigo" id="btnLeiBibDup"></button>
@@ -13934,6 +13968,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
   <div id="leiBibLista" class="lei-dup-lista lb-lista"></div>
   <!-- (19.204.0) a pasta de um edital, por disciplina (era a janela "Leis do edital") -->
   <div id="ledCorpo" hidden></div>
+  </div>
 </dialog>
 
 <!-- (19.204.0) a janela "Leis do edital" (dlgLeisEd) saiu: é a vista por disciplina da pasta do edital, na biblioteca -->

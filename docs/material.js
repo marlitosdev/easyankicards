@@ -69,13 +69,30 @@ function matChaveNormal(ch) {
   return String(ch || "").normalize("NFD").replace(/[̀-ͯ]/g, "")
     .toLowerCase().replace(/\s+/g, " ").trim();
 }
+/* (19.292.0) o índice "chave normalizada → chave" das gavetas: a pasta de um edital perguntava 533 vezes por desenho,
+ * e cada vez normalizava TODAS as chaves (~29 mil normalizações). Feito uma vez e refeito se o número de gavetas mudar;
+ * some no fim da rodada (microtarefa), para nunca ficar velho entre um toque e outro. */
+let matChaveIdx = null;
+function matChaveIdxDe() {
+  const ks = Object.keys(matResumos);
+  if (matChaveIdx && matChaveIdx.fonte === matResumos && matChaveIdx.n === ks.length) return matChaveIdx.m;
+  const m = new Map();
+  ks.forEach((k) => { const n = matChaveNormal(k); if (!m.has(n)) m.set(n, k); });
+  const novo = { fonte: matResumos, n: ks.length, m };
+  matChaveIdx = novo;
+  Promise.resolve().then(() => { if (matChaveIdx === novo) matChaveIdx = null; });
+  return m;
+}
 function matChaveViva(disciplina, topico) {
   const exata = matChave(disciplina, topico);
   if (matResumos[exata]) return exata;
   const alvo = matChaveNormal(exata);
-  const achada = Object.keys(matResumos)
-    .filter((k) => matChaveNormal(k) === alvo)[0];
-  return achada || exata;
+  const achada = matChaveIdxDe().get(alvo);
+  if (!achada) return exata;
+  if (matResumos[achada]) return achada;
+  /* o índice ficou para trás (uma gaveta trocou de nome nesta mesma rodada): o caminho de sempre */
+  const lenta = Object.keys(matResumos).filter((k) => matChaveNormal(k) === alvo)[0];
+  return lenta || exata;
 }
 
 /* CONSERTO DE CHAVES ÓRFÃS.

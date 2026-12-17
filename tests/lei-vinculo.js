@@ -104,6 +104,38 @@ async function testes() {
     try { api.$("dlgLeiSeca").close(); } catch (x) {}
   }
 
+  /* (19.292.0) V7: "Ligar todas" no alto do diagnóstico liga os pendentes de TODOS os editais em andamento, depois do "sim" */
+  {
+    const { api, l14 } = montar();
+    api.edCriar("TJ", ["# TJ | prova: 2027-08-01 | horas: 20", "@ Direito Administrativo :: 4", "+ Lei 14133 de 2021 :: 3"].join(NL));
+    const tique = () => new Promise((r) => setImmediate(r));
+    const cx = api.$("diagConsertos");
+    api.diagPintarConsertos();
+    const bt = () => cx.querySelectorAll("button").filter((b) => b.id === "btnDiagLigarTodas")[0];
+    ok(cx.hidden === false && bt() && /Ligar todas \(4\)/.test(bt().textContent) && /4 tópico\(s\)/.test(cx.textContent),
+      "V7a o diagnóstico mostra o aviso e 'Ligar todas (4)' (3 tópicos do ISS + 1 do TJ): " + cx.textContent);
+    ok(/"Ligar todas" no alto do diagnóstico/.test(api.lvLinhaDiagnostico().txt), "V7a2 a linha do relatório aponta o botão (não manda ir pasta por pasta)");
+    /* cancelar: nada muda */
+    let pr = bt().onclick(); await tique();
+    const msg = api.$("uiModalMsg") ? api.$("uiModalMsg").textContent : "";
+    api.uiModalResponder(false); await pr;
+    ok(/São 4 vínculo/.test(msg) && /\(ISS\)/.test(msg) && /\(TJ\)/.test(msg) && /Lei 8\.137/.test(msg), "V7b o 'sim' mostra a lista, dos dois editais: " + msg.slice(0, 200));
+    ok(api.lvParesPendentes().length === 4 && /ligar todas \(todos os editais\): cancelado/.test(api.loja.getItem("eac_registro") || ""), "V7c cancelar não liga nada (e fica no registro)");
+    /* confirmar */
+    pr = bt().onclick(); await tique(); api.uiModalResponder(true); await pr; await tique();
+    const reg = api.loja.getItem("eac_registro") || "";
+    ok(api.lvParesPendentes().length === 0 && api.leisDoTopico(api.matChave("Direito Administrativo", "Lei 14133 de 2021")).some((l) => l.id === id(l14)),
+      "V7d confirmar liga todos, inclusive o tópico do TJ");
+    ok(/4 vínculo\(s\) · todos os editais · diagnóstico/.test(reg), "V7e o registro diz quantos e de onde");
+    ok(cx.hidden === true && api.lvLinhaDiagnostico().tipo === "ok", "V7f depois de ligar, o quadro some e o relatório fica ✓");
+    api.$("uiModalMsg").textContent = "";
+    /* com limite de tempo: uma pergunta à toa ficaria esperando resposta para sempre */
+    const n0 = await Promise.race([api.lvLigarTodasPendentes("teste"), new Promise((r) => setTimeout(() => r("travou"), 300))]);
+    const perguntou = /vínculo/.test(api.$("uiModalMsg").textContent);
+    if (n0 === "travou") api.uiModalResponder(false);
+    ok(n0 === 0 && !perguntou, "V7g sem nada a ligar: não pergunta nada, só avisa: " + n0);
+  }
+
   /* V4: a ficha */
   {
     const { api, l14 } = montar();

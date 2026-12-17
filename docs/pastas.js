@@ -162,7 +162,21 @@ function pasEditaisDe(chaves, idx) {
   });
   return out;
 }
-function pasIndice() { try { return typeof matIndiceConcursos === "function" ? matIndiceConcursos() : new Map(); } catch (e) { return new Map(); } }
+/* (19.292.0) o índice relia e interpretava TODOS os editais a cada pedido (duas vezes por desenho da biblioteca); agora
+ * fica guardado enquanto o TEXTO de cada edital for o mesmo (é só dele que o índice sai: matIndiceConcursos) */
+let pasIndiceMemo = null;
+function pasIndiceTextos() {
+  try { return typeof editais !== "undefined" && Array.isArray(editais) ? editais.map((e) => String((e && e.texto) || "")) : []; }
+  catch (e) { return []; }
+}
+function pasIndice() {
+  const tx = pasIndiceTextos();
+  if (pasIndiceMemo && pasIndiceMemo.tx.length === tx.length && pasIndiceMemo.tx.every((s, i) => s === tx[i])) return pasIndiceMemo.idx;
+  let idx;
+  try { idx = typeof matIndiceConcursos === "function" ? matIndiceConcursos() : new Map(); } catch (e) { idx = new Map(); }
+  pasIndiceMemo = { tx, idx };
+  return idx;
+}
 /* (19.231.0) A ORDEM DAS PASTAS DE EDITAL: a prova mais próxima primeiro; as sem data, depois (pelo nome); as de prova já
  * passada, no fim (a mais recente primeiro). Era só pelo nome. */
 function pasEdOrdenar(lista) {

@@ -68,6 +68,45 @@ async function testes() {
   api.$("btnPasFechar").onclick();
 
   ok(JSON.parse(api.montarBackup().dados.material.eac_pastas_ed || "{}")[iss.id], "PE6 o que foi posto à mão vai no backup");
+
+  /* (19.292.0) DS — OS ATALHOS DO DESENHO DA BIBLIOTECA não podem mostrar coisa velha
+   *   DS1  o índice dos concursos fica guardado, mas muda quando o TEXTO de um edital muda (mesmo com o mesmo tamanho)
+   *   DS2  a chave viva do material: acha a gaveta com acento, a que nasceu agora, e a que não existe fica exata
+   *   DS3  as siglas guardadas por nome: quem recebe pode mexer sem estragar a próxima resposta */
+  {
+    const conc = () => [...api.pasIndice().values()].reduce((a, l) => a.concat(l), []);
+    const i1 = api.pasIndice();
+    ok(api.pasIndice() === i1 && conc().indexOf("ISS Caruaru") >= 0, "DS1 sem mudança, o mesmo índice (não relê os editais)");
+    iss.texto = iss.texto.replace("# ISS Caruaru", "# ISS Garanhu"); api.edSalvarLista();
+    ok(api.pasIndice() !== i1 && conc().indexOf("ISS Garanhu") >= 0 && conc().indexOf("ISS Caruaru") < 0, "DS1b texto do edital mudou (mesmo tamanho): o índice acompanha: " + [...new Set(conc())].join(","));
+    iss.texto = iss.texto.replace("# ISS Garanhu", "# ISS Caruaru"); api.edSalvarLista();
+
+    api.limparMaterialTeste();
+    api.matGravar(api.matChave("Licitações", "Lei 14.133"), "Resumo.", { disciplina: "Licitações", topico: "Lei 14.133" });
+    ok(api.matChaveViva("Licitacoes", "Lei 14.133") === api.matChave("Licitações", "Lei 14.133"), "DS2 acha a gaveta com acento: " + api.matChaveViva("Licitacoes", "Lei 14.133"));
+    ok(api.matChaveViva("Sem", "Gaveta") === api.matChave("Sem", "Gaveta"), "DS2b sem gaveta: a chave exata");
+    api.matGravar(api.matChave("Contábil", "Ativo"), "Resumo.", { disciplina: "Contábil", topico: "Ativo" });
+    ok(api.matChaveViva("Contabil", "Ativo") === api.matChave("Contábil", "Ativo"), "DS2c a gaveta que nasceu agora (mesma rodada) também é achada");
+    api.limparMaterialTeste();
+
+    const s1 = api.leiSiglasDoNome("Lei 5.172/1966 - Código Tributário Nacional");
+    s1.push("ZZZ");
+    const s2 = api.leiSiglasDoNome("Lei 5.172/1966 - Código Tributário Nacional");
+    ok(s2.indexOf("CTN") >= 0 && s2.indexOf("ZZZ") < 0, "DS3 as siglas guardadas não são estragadas por quem as recebe: " + s2.join(","));
+
+    /* DS4: redesenhar as Leis do edital (ex.: depois de "ligar todas") não leva a caixa que rola de volta ao topo — como no
+     * navegador, esvaziar o corpo zera a rolagem; o app a devolve */
+    api.leiBibAbrirNoEdital(iss.id);
+    api.leiBibPintar();
+    const caixa = api.$("leiBibRolagem"), corpo = api.$("ledCorpo");
+    const dsc = Object.getOwnPropertyDescriptor(corpo, "innerHTML");
+    Object.defineProperty(corpo, "innerHTML", { configurable: true, get() { return dsc.get.call(this); }, set(v) { caixa.scrollTop = 0; dsc.set.call(this, v); } });
+    caixa.scrollTop = 90;
+    api.ledPintar();
+    ok(caixa.scrollTop === 90, "DS4 redesenhar as Leis do edital mantém a rolagem da caixa (" + caixa.scrollTop + ")");
+    Object.defineProperty(corpo, "innerHTML", dsc);
+    api.$("dlgLeiBib").close();
+  }
   return Object.assign(falhas, { quantas: n });
 }
 

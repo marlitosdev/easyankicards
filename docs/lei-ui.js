@@ -7196,6 +7196,7 @@ function leiBibAbaTrocar(a) {
   try { leiReg("lei", "biblioteca de leis: aba", leiBibAba === "pend" ? "pendências" : "estudar"); } catch (e) {}
   leiBibPintar({ reusar: true });
   try { if ($("ledCorpo")) $("ledCorpo").scrollTop = 0; } catch (e) {}
+  try { if ($("leiBibRolagem")) $("leiBibRolagem").scrollTop = 0; } catch (e) {}
   return leiBibAba;
 }
 /* (19.230.0) o nome sem a sobra de separador no fim ("Lei Complementar 214/2025 -") */
@@ -7371,7 +7372,9 @@ function leiBibEstadoAgora() {
   return { rolCorpo: corpo && corpo.scrollTop ? corpo.scrollTop : 0, pasta: leiBibPasta, filtro: leiBibFiltro, estado: leiBibEstado, vista: leiBibVista, texto: leiBibTexto,
     aba: leiBibAba, ordem: leiBibOrdem, cob: leiBibCob,
     busca: $("leiBibBusca") ? String($("leiBibBusca").value || "") : "",
-    rolLista: lista && lista.scrollTop ? lista.scrollTop : 0, rolDlg: dlg && dlg.scrollTop ? dlg.scrollTop : 0 };
+    rolLista: lista && lista.scrollTop ? lista.scrollTop : 0, rolDlg: dlg && dlg.scrollTop ? dlg.scrollTop : 0,
+    /* (19.292.0) quem rola agora é a caixa abaixo dos filtros */
+    rolCaixa: $("leiBibRolagem") && $("leiBibRolagem").scrollTop ? $("leiBibRolagem").scrollTop : 0 };
 }
 function leiBibReabrir(st) {
   const s = st || {};
@@ -7394,6 +7397,7 @@ function leiBibReabrir(st) {
       if (s.rolLista && $("leiBibLista")) $("leiBibLista").scrollTop = s.rolLista;
       if (s.rolCorpo && $("ledCorpo")) $("ledCorpo").scrollTop = s.rolCorpo;
       if (s.rolDlg && $("dlgLeiBib")) $("dlgLeiBib").scrollTop = s.rolDlg;
+      if (s.rolCaixa && $("leiBibRolagem")) $("leiBibRolagem").scrollTop = s.rolCaixa;
     } catch (e) {}
   };
   rolar();
@@ -7412,6 +7416,29 @@ function leiBibTrocar(foco) {
 
 /* (19.98.0) tela cheia, lembrada neste aparelho */
 const LEI_BIB_CHEIA = "eac_lb_cheia";
+/* (19.292.0) a linha dos filtros: aberta ("1") ou recolhida (o padrão) */
+const LEI_BIB_FILTROS_ABERTOS = "eac_lb_filtros_abertos";
+/* "Filtros: Não começadas · Todos · peso no edital · por disciplina   mudar ▾" — o escolhido em cada linha visível, sem
+ * as contagens */
+function leiBibFiltrosResumoPintar() {
+  const sum = $("leiBibFiltrosSum");
+  if (!sum) return;
+  const partes = [];
+  [["leiBibEstados", ""], ["leiBibLugar", "leiBibLugarLin"], ["leiBibCob", "leiBibCobLin"], ["leiBibOrdem", ""], ["leiBibVista", "leiBibVista"]].forEach(([id, lin]) => {
+    if (lin && $(lin) && $(lin).hidden) return;
+    const cx = $(id);
+    if (!cx) return;
+    const b = Array.from(cx.children || []).find((x) => x.getAttribute && x.getAttribute("aria-pressed") === "true");
+    if (b) partes.push(String(b.textContent || "").replace(/\s*(?:·\s*\d+|\(\d+\))\s*$/, "").trim());
+  });
+  sum.innerHTML = "";
+  const mk = (cls, txt) => { const s = document.createElement("span"); s.className = cls; s.textContent = txt; return s; };
+  sum.append(mk("lb-filtros-rot", t("lei_bib_filtros_rot")), mk("lb-filtros-sel", partes.join(" · ")),
+    mk("lb-filtros-mudar", t("lei_bib_filtros_mudar")), mk("lb-filtros-fechar", t("lei_bib_filtros_fechar")));
+  const ativo = typeof leiBibFiltroAtivo === "function" && leiBibFiltroAtivo();
+  sum.className = "lb-filtros-sum" + (ativo ? " lb-filtros-ativo" : "");
+  sum.title = t("lei_bib_filtros_aj");
+}
 function leiBibCheiaTrocar(sim, lembrar) {
   const dlg = $("dlgLeiBib");
   if (!dlg) return false;
@@ -7459,7 +7486,9 @@ function leiBibEscolherPasta(id) {
     if (vez !== leiBibPintarVez) return;
     /* desenho = o trabalho de verdade; espera = até o navegador dar a vez (aba em segundo plano a estica) */
     const t1 = Date.now();
-    leiBibPintar();
+    leiBibPintar({ topo: true });
+    /* outra pasta começa do topo */
+    try { if ($("leiBibRolagem")) $("leiBibRolagem").scrollTop = 0; } catch (e) {}
     const ms = Date.now() - t1;
     try { reg("DESEMPENHO", "biblioteca de leis: pasta desenhada", (id ? leiBibPastaNome(id) : t("pas_todas")) + " · desenho " + ms + " ms · espera " + (t1 - t0) + " ms"); } catch (e) {}
   });
@@ -7500,6 +7529,9 @@ function leiBibPintar(opc) {
   if (chegando) o.carregando = true;
   const dlg = $("dlgLeiBib");
   const rolagem = dlg && dlg.scrollTop ? dlg.scrollTop : 0;
+  /* (19.292.0) a caixa que rola: mudar um filtro não leva a pessoa de volta ao topo */
+  const caixaRol = $("leiBibRolagem");
+  const rolCaixa = caixaRol && caixaRol.scrollTop ? caixaRol.scrollTop : 0;
   /* (19.204.0) o "ⓘ" do título guarda a explicação (era uma frase fixa no topo) */
   if ($("btnLeiBibAjuda") && $("leiBibAjuda")) {
     $("btnLeiBibAjuda").onclick = () => {
@@ -7590,6 +7622,17 @@ function leiBibPintar(opc) {
   }
   /* A BARRA DE FILTROS (só na aba Estudar): leitura · cobrança (no edital) · ordem · agrupar (no edital) · limpar */
   if ($("leiBibFiltros")) $("leiBibFiltros").hidden = pend;
+  /* (19.292.0) recolhidos numa linha; abertos ou não, como a pessoa deixou da última vez */
+  const caixaF = $("leiBibFiltrosBox");
+  if (caixaF) {
+    caixaF.hidden = pend;
+    /* cada abrir/recolher é gravado na hora (ontoggle): ler aqui sempre dá o estado em que a pessoa deixou */
+    try { caixaF.open = localStorage.getItem(LEI_BIB_FILTROS_ABERTOS) === "1"; } catch (e) {}
+    caixaF.ontoggle = () => {
+      try { localStorage.setItem(LEI_BIB_FILTROS_ABERTOS, caixaF.open ? "1" : "0"); } catch (e) {}
+      try { leiReg("lei", "biblioteca de leis: filtros " + (caixaF.open ? "abertos" : "recolhidos"), ""); } catch (e) {}
+    };
+  }
   const q = leiTxtChave(leiBibTexto);
   let contaEst = { todas: 0, nao: 0, lendo: 0, ok: 0 }, contaCob = null;
   if (M && typeof ledContar === "function") { const F = ledContar(M, q); contaEst = F.est; contaCob = F.cob; }
@@ -7670,6 +7713,7 @@ function leiBibPintar(opc) {
     $("btnLeiBibLimpar").textContent = t("lei_bib_limpar");
     $("btnLeiBibLimpar").onclick = () => leiBibLimparFiltros();
   }
+  leiBibFiltrosResumoPintar();
   /* O QUE APARECE: o topo do edital (resumo, faixa) na aba Estudar; o corpo (disciplinas ou pendências) ou a lista */
   const mostraCorpo = !!edVista && (pend || !emLista || !!o.carregando);
   if ($("ledCorpo")) $("ledCorpo").hidden = !mostraCorpo;
@@ -7719,6 +7763,7 @@ function leiBibPintar(opc) {
   }
   lista.forEach((it) => cx.append(it.falta && typeof ledFaltaEl === "function" && M ? ledFaltaEl(M, it.falta, "l") : leiBibCartao(it)));
   if (dlg && rolagem) dlg.scrollTop = rolagem;
+  if (caixaRol && rolCaixa && !o.topo) caixaRol.scrollTop = rolCaixa;
 }
 
 function leiBibCartao({ l, usos }) {

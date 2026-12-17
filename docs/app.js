@@ -29,7 +29,7 @@
  *     automática de que todo $("id") existe no index.html.
  */
 
-const VERSAO = "19.291.0";
+const VERSAO = "19.292.0";
 const $ = (id) => document.getElementById(id);
 let ultimoResult = null;
 let previewTimer = null;
@@ -5314,9 +5314,36 @@ async function abrirDiagnostico(opc) {
    * linhas. */
   if (g) g.open = false;
   montarPainelDiag();
+  diagPintarConsertos();
   reg("DIAGNOSTICO", "painel aberto",
       rtRelatorio(rtOpcoesAtuais()).n + " eventos, assunto: " + diagAssunto);
   abrirModal("dlgDiagnostico");
+}
+
+/* (19.292.0) O QUE O APP CONSERTA SOZINHO, no alto do diagnóstico: hoje, os tópicos que citam uma lei da biblioteca sem
+ * estar ligados a ela (o aviso "Vínculos de lei"). Um toque liga todos, de todos os editais em andamento. */
+function diagPintarConsertos() {
+  const cx = $("diagConsertos");
+  if (!cx) return;
+  cx.innerHTML = "";
+  let P = [];
+  try { P = typeof lvPendencias === "function" ? lvPendencias() : []; } catch (e) { P = []; }
+  cx.hidden = !P.length;
+  if (!P.length) return;
+  const p = document.createElement("p");
+  p.className = "diag-conserto-txt";
+  p.textContent = t("diag_lv_txt", { n: P.length });
+  const b = document.createElement("button");
+  b.type = "button";
+  b.id = "btnDiagLigarTodas";
+  b.className = "btn btn-verde";
+  const nPares = typeof lvParesPendentes === "function" ? lvParesPendentes().length : P.length;
+  b.textContent = t("diag_lv_bt", { n: nPares });
+  b.onclick = async () => {
+    const n = await lvLigarTodasPendentes("diagnóstico");
+    if (n) { montarPainelDiag(); diagPintarConsertos(); }
+  };
+  cx.append(p, b);
 }
 
 $("btnDiagnostico").onclick = () => abrirDiagnostico();

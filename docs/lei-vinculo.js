@@ -166,5 +166,26 @@ function lvLinhaDiagnostico() {
   if (!P.length) return { tipo: "ok", txt: "Vínculos de lei: nenhum tópico dos editais em andamento cita lei da biblioteca sem estar ligado a ela" };
   return { tipo: "aviso", txt: "Vínculos de lei: " + P.length + " tópico(s) citam lei da biblioteca sem vínculo — "
     + P.slice(0, 8).map((p) => p.topico.slice(0, 50) + " → " + p.leis.map((o) => o.lei.nome).join(", ") + " (" + p.edital + ")").join("; ")
-    + (P.length > 8 ? "; …" : "") + " · ligue pelas Leis do edital (\"ligar todas\")" };
+    + (P.length > 8 ? "; …" : "") + " · \"Ligar todas\" no alto do diagnóstico liga de uma vez" };
+}
+/* (19.292.0) LIGAR TODAS, DE TODOS OS EDITAIS, DE UMA VEZ. O aviso do diagnóstico mandava ir pasta por pasta às Leis do
+ * edital ("ligar todas" de cada uma) — mas o app já sabe quais são os pares. Os pares: cada tópico pendente com cada
+ * lei candidata dele. */
+function lvParesPendentes() {
+  const out = [];
+  lvPendencias().forEach((p) => p.leis.forEach((o) => out.push({ disciplina: p.disciplina, nome: p.topico, leiId: o.lei.id, lei: o.lei.nome, edital: p.edital })));
+  return out;
+}
+/* mostra a lista, pede o "sim", liga e diz quantos vínculos fez. Devolve quantos (0 = nada feito) */
+async function lvLigarTodasPendentes(origem) {
+  const pares = lvParesPendentes();
+  if (!pares.length) { try { toastMsg(t("lv_todas_nada"), 4000); } catch (e) {} return 0; }
+  const MAX = 15;
+  const lista = pares.slice(0, MAX).map((p) => "• " + p.nome.slice(0, 60) + " → " + p.lei + " (" + p.edital + ")").join("\n")
+    + (pares.length > MAX ? "\n" + t("lv_todas_mais", { n: pares.length - MAX }) : "");
+  const sim = await uiConfirm(t("lv_todas_conf", { n: pares.length, l: lista }), { ok: t("lv_todas_ok", { n: pares.length }) });
+  if (!sim) { try { reg("LEI", "ligar todas (todos os editais): cancelado", pares.length + " par(es)"); } catch (e) {} return 0; }
+  const n = lvLigarVarios(pares, "todos os editais" + (origem ? " · " + origem : ""));
+  try { toastMsg(t(n ? "lv_todas_feito" : "lv_todas_nada", { n }), 6000); } catch (e) {}
+  return n;
 }
