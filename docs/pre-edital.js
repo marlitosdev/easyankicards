@@ -450,6 +450,14 @@ function preCabecalhoVirada(txtAntes, txtNovo) {
     const partes = cab.replace(/^\s*#\s*/, "").split("|").map((x) => x.trim()).filter(Boolean);
     const fora = prova ? /^(?:prova|previsto|previsao|previsão)\s*:/i : /^prova\s*:/i;
     const ficam = partes.filter((x, i) => i === 0 || !fora.test(x));
+    /* (19.294.0) a escolha ("escolhas: Língua Estrangeira=…") só segue se o edital publicado ainda tem aquele grupo */
+    const iE = ficam.findIndex((x, i) => i > 0 && /^escolhas?\s*:/i.test(x));
+    if (iE > 0) {
+      const grupos = new Set(B.disciplinas.filter((d) => d.escolha).map((d) => preNormal(d.escolha)));
+      const esc = edLerEscolhas(ficam[iE].replace(/^[^:]*:/, ""));
+      Object.keys(esc).forEach((g) => { if (!grupos.has(preNormal(g))) delete esc[g]; });
+      if (Object.keys(esc).length) ficam[iE] = "escolhas: " + edEscolhasTexto(esc); else ficam.splice(iE, 1);
+    }
     if (prova) ficam.splice(1, 0, "prova: " + prova);
     cab = "# " + ficam.join(" | ");
   }

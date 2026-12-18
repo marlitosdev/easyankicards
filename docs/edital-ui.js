@@ -9455,6 +9455,9 @@ function cmIniciarTela() {
  * ===================================================================== */
 let vrCmp = null;
 let vrOrfaos = [];
+let vrConserto = "";      /* (19.294.0) o que foi consertado na resposta colada (a frase, para o quadro) */
+let vrConsertoDe = "";    /* …e o texto que saiu desse conserto: trocou o texto, a frase sai */
+let vrVazioDito = "";     /* o último texto sem tópicos que já foi para o registro (não repetir a cada tecla) */
 
 function vrEhPrevisto() {
   try { return lerEdital($("editalTexto").value).cfg.fase === "pre"; }
@@ -9475,9 +9478,80 @@ function vrAbrir() {
   if ($("vrPromptMsg")) { $("vrPromptMsg").textContent = ""; $("vrPromptMsg").className = "nota vr-prompt-msg"; }
   $("vrAviso").hidden = true;
   $("vrOrfaos").innerHTML = "";
-  vrCmp = null; vrOrfaos = [];
+  vrCmp = null; vrOrfaos = []; vrConserto = ""; vrVazioDito = ""; vrTamAntes = 0;
+  /* quem já copiou o pedido deste edital volta para trazer a resposta: abre direto no passo 2 */
+  const ed = edAberto();
+  const voltou = !!(ed && vrPedidoDe === ed.id);
+  vrPasso(voltou ? 2 : 1);
+  if (voltou && $("vrPromptMsg")) $("vrPromptMsg").textContent = t("vr_voltou");
   abrirModal("dlgVirada");
-  reg("VIRADA", "ritual aberto", (edAberto() && edAberto().nome) || "");
+  reg("VIRADA", "ritual aberto", ((ed && ed.nome) || "") + " · passo " + vrPassoAtual);
+}
+
+/* (19.294.0) UM PASSO POR VEZ. A janela mostrava os dois campos de colar juntos (o edital cru e a resposta da IA), e a mesma
+ * coisa era colada nos dois. Agora: 1 · o edital (só para montar o pedido) → 2 · a resposta da IA → 3 · conferir e aplicar.
+ * O "Aplicar" só existe no passo 3, que só abre com tópicos lidos. */
+let vrPassoAtual = 1;
+let vrPedidoDe = "";      /* o edital cujo pedido já foi copiado nesta sessão */
+let vrTamAntes = 0;
+let vrArqPasso = 1;
+function vrPasso(n) {
+  vrPassoAtual = n;
+  [1, 2, 3].forEach((k) => {
+    const li = $("vrP" + k);
+    if (li) li.className = "lei-nova-passo" + (k === n ? " atual" : k < n ? " feito" : "");
+  });
+  if ($("vrS1")) $("vrS1").hidden = n !== 1;
+  if ($("vrS2")) $("vrS2").hidden = n !== 2;
+  if ($("vrOrfaos")) $("vrOrfaos").hidden = n !== 3;
+  if ($("btnVrAplicar")) $("btnVrAplicar").hidden = n !== 3;
+  const v = $("btnVrVoltar");
+  if (v) { v.hidden = n === 1; v.textContent = t(n === 3 ? "vr_trocar" : "vr_voltar1"); }
+  if (n === 1 && $("vrAviso")) $("vrAviso").hidden = true;
+}
+function vrDizer(chave, vars, cls) {
+  const msg = $("vrPromptMsg");
+  if (!msg) return;
+  msg.textContent = chave ? t(chave, vars) : "";
+  msg.className = "nota vr-prompt-msg" + (cls ? " " + cls : "");
+}
+/* .txt, .md, .pdf, .docx e .htm → o campo do passo; um plano pronto aberto no passo 1 segue direto para a conferência */
+async function vrLerArquivo(file, passo) {
+  if (!file) return false;
+  const nome = String(file.name || "");
+  let tx = "", motivo = "";
+  vrDizer("vr_arq_lendo", { n: nome });
+  try {
+    const bytes = await file.arrayBuffer();
+    const r = /\.pdf$/i.test(nome) ? await leiTextoDePdf(bytes) : /\.docx$/i.test(nome) ? await leiTextoDeDocx(bytes)
+      : /\.html?$/i.test(nome) ? leiTextoDeArquivoHtml(bytes) : { texto: leiDecodificarArquivoHtml(bytes) };
+    tx = String((r && r.texto) || "").replace(/^\uFEFF/, "").replace(/~~/g, "");
+    motivo = (r && r.motivo) || "";
+  } catch (e) { motivo = String((e && e.message) || e); }
+  if (!tx.trim()) {
+    vrDizer("vr_arq_falhou", { n: nome }, "atencao");
+    reg("VIRADA", "arquivo não lido", nome + " · " + (motivo || "vazio"));
+    return false;
+  }
+  reg("VIRADA", "arquivo lido", nome + " · " + tx.length + " caracteres · passo " + passo);
+  vrDizer("vr_arq_lido", { n: nome, c: tx.length }, "ok");
+  if (passo === 1) { $("vrEdital").value = tx; vrEditalMudou(); }
+  else { $("vrTexto").value = tx; vrConferir(); }
+  return true;
+}
+function vrEscolherArquivo(passo) {
+  const a = $("vrArquivo");
+  if (!a) return;
+  vrArqPasso = passo;
+  a.value = "";
+  a.click();
+}
+/* colou (o texto cresceu de uma vez): compara na hora; digitando, espera o "Conferir" */
+function vrRespostaMudou(ev) {
+  const v = $("vrTexto").value, salto = v.length - vrTamAntes;
+  vrTamAntes = v.length;
+  const colou = !!ev && /^insertFrom(Paste|Drop)/.test(ev.inputType || "");
+  if (!v.trim() || colou || Math.abs(salto) > 30) vrConferir();
 }
 
 /* (19.101.0) O PEDIDO DA VIRADA: o MESMO bloco "FORMATO + REGRAS" do pedido do edital (blocos com mínimo, peso em
@@ -9529,6 +9603,8 @@ async function vrGerarPrompt() {
   }
   if (pub) toast("vr_prompt_copiado");
   else { try { toastMsg(t("vr_prompt_copiado_sem"), 6000); } catch (e) { toast("vr_prompt_copiado"); } }
+  vrPedidoDe = (edAberto() && edAberto().id) || "";
+  vrPasso(2);
   return true;
 }
 
@@ -9537,12 +9613,32 @@ function vrTextoFinal() {
   return preCabecalhoVirada($("editalTexto").value, $("vrTexto").value);
 }
 
+/* (19.294.0) O PASSO 1 RECEBEU A RESPOSTA. O passo 1 é o edital cru, que só serve para montar o pedido; quem cola nele o
+ * plano pronto da IA não precisa do pedido: vai direto para a conferência. */
+function vrEditalMudou() {
+  const v = String($("vrEdital").value || "");
+  if (!/^\s*\\?@/m.test(v)) return false;
+  const r = lerEdital(edConsertarColagem(v).texto);
+  if (edTextoSuspeito(v, r) || r.disciplinas.reduce((a, d) => a + d.topicos.length, 0) < 3) return false;
+  $("vrTexto").value = v;
+  $("vrEdital").value = "";
+  reg("VIRADA", "a resposta da IA veio no passo 1", v.length + " caracteres · seguiu para a conferência");
+  vrConferir();
+  vrDizer("vr_campo1_movido", null, "ok");
+  return true;
+}
+
 function vrConferir() {
+  /* (19.294.0) conserta a cópia da tela do chat antes de comparar, como a janela de colar o edital já fazia */
+  const cons = edConsertarCaixa($("vrTexto"));
   const bruto = $("vrTexto").value;
+  if (cons) { vrConserto = edConsertoTexto(cons); vrConsertoDe = bruto; }
+  else if (bruto !== vrConsertoDe) vrConserto = "";
   const av = $("vrAviso");
   const cx = $("vrOrfaos");
   cx.innerHTML = "";
-  if (!bruto.trim()) { av.hidden = true; vrCmp = null; return null; }
+  if (!bruto.trim()) { av.hidden = true; vrCmp = null; vrOrfaos = []; vrConserto = ""; vrTamAntes = 0; if (vrPassoAtual === 3) vrPasso(2); return null; }
+  vrTamAntes = bruto.length;
   const novo = vrTextoFinal();
 
   const c = preComparar($("editalTexto").value, novo, edProgresso, edDiario);
@@ -9558,6 +9654,32 @@ function vrConferir() {
     s.textContent = txt;
     d.append(s); av.append(d);
   };
+  if (vrConserto) linha("🔧 " + vrConserto, "vr-ok");
+  /* (19.294.0) NENHUM TÓPICO LIDO não é "todos saíram do edital": é um texto que o app não entendeu. Não compara, não deixa
+   * aplicar, e mostra uma linha que não foi lida. */
+  const lido = lerEdital(novo);
+  const foraDoFormato = lido.achados.filter((a) => a.tipo === "linha_ignorada");
+  c.vazio = !c.ficam.length && !c.surgem.length;
+  if (c.vazio) {
+    linha(t("vr_r_vazio"), "vr-perigo");
+    if (foraDoFormato.length) linha(t("vr_r_ignoradas", { n: foraDoFormato.length, x: foraDoFormato[0].txt }), "vr-atencao");
+    vrOrfaos = [];
+    if (vrVazioDito !== bruto) {
+      vrVazioDito = bruto;
+      reg("VIRADA", "nenhum tópico lido na resposta colada", bruto.length + " caracteres · " + foraDoFormato.length + " linha(s) não lida(s)"
+        + (foraDoFormato.length ? " · ex.: " + foraDoFormato[0].txt : ""));
+    }
+    /* sem nenhuma "@": é o edital cru, que é do passo 1 */
+    if (!lido.disciplinas.length && bruto.length > 200) {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "btn-min"; b.id = "btnVrEhEdital"; b.textContent = t("vr_eh_edital");
+      b.onclick = () => { $("vrEdital").value = $("vrTexto").value; $("vrTexto").value = ""; vrConferir(); vrPasso(1); vrDizer("vr_levado1", null, "ok"); };
+      av.append(b);
+    }
+    vrPasso(2);
+    return c;
+  }
+  if (vrPassoAtual !== 3) { vrPasso(3); vrDizer(""); }
   linha(t("vr_r_ficam", { n: c.ficam.length }), "vr-ok");
   linha(t("vr_r_surgem", { n: c.surgem.length }));
   if (c.somem.length) linha(t("vr_r_somem", { n: c.somem.length }), "vr-atencao");
@@ -9567,15 +9689,61 @@ function vrConferir() {
     linha(t("vr_r_estudados", { n: c.estudadosQueSomem.length,
       h: Math.round((c.minutosPerdidos / 60) * 10) / 10 }), "vr-atencao");
   if (c.pesos.length) linha(t("vr_r_pesos", { n: c.pesos.length }));
-  c.discSomem.forEach((d) => linha(t("vr_r_disc_sai", {
-    n: d.nome, c: d.confianca || t("vr_sem_confianca"), t: d.topicos }), "vr-perigo"));
+  c.discSomem.forEach((d) => {
+    /* (19.294.0) juntada ou renomeada (a IA disse para onde foram os tópicos dela) não é "saiu" */
+    const dela = c.somem.filter((x) => preNormal(x.disciplina) === preNormal(d.nome));
+    const idas = dela.map((x) => c.depara.filter((y) => preNormal(y.de.disciplina) === preNormal(x.disciplina) && preNormal(y.de.topico) === preNormal(x.topico)));
+    const foram = idas.filter((y) => y.length).length;
+    if (foram) {
+      const para = Array.from(new Set([].concat(...idas).map((y) => y.para.disciplina)));
+      if (foram === dela.length) linha(t("vr_r_disc_foi", { n: d.nome, p: para.join("; "), t: d.topicos }), "vr-ok");
+      else linha(t("vr_r_disc_parte", { n: d.nome, p: para.join("; "), f: foram, t: dela.length, s: dela.length - foram }), "vr-atencao");
+      return;
+    }
+    linha(t("vr_r_disc_sai", { n: d.nome, c: d.confianca || t("vr_sem_confianca"), t: d.topicos }), "vr-perigo");
+  });
   if (!c.temData) linha(t("vr_r_sem_data"), "vr-perigo");
-  if (c.depara.length) linha(t("vr_r_depara", { n: c.depara.length }), "vr-ok");
+  if (foraDoFormato.length) linha(t("vr_r_ignoradas", { n: foraDoFormato.length, x: foraDoFormato[0].txt }), "vr-atencao");
+  /* o plano tinha ramos e a resposta não tem nenhum: a cópia perdeu os "++" (viraram tópicos soltos) ou a IA os achatou */
+  const ramos = (String($("editalTexto").value).match(/^\s*\+\+/gm) || []).length;
+  if (ramos && !/^\s*\+\+/m.test(novo)) linha(t("vr_r_sem_ramos", { n: ramos }), "vr-perigo");
+  if (c.depara.length) linha(t("vr_r_depara", { n: new Set(c.depara.map((x) => preNormal(x.de.disciplina) + "›" + preNormal(x.de.topico))).size }), "vr-ok");
   /* (19.259.0) a ficha do concurso vai junto: dizer, para ninguém achar que precisa preencher de novo */
-  try { if (typeof gcFichaDoTexto === "function" && !gcFichaVazia(gcFichaDoTexto($("editalTexto").value))) linha(t("vr_r_ficha"), "vr-ok"); } catch (e) {}
+  try { if (typeof gcFichaDoTexto === "function" && !gcFichaVazia(gcFichaDoTexto($("editalTexto").value))) {
+      linha(t("vr_r_ficha"), "vr-ok");
+      /* (19.294.0) onde o seu dado e o do edital publicado discordam: fica o seu, mas você fica sabendo */
+      const fa = gcFichaDoTexto($("editalTexto").value), fn = gcFichaDoTexto(bruto);
+      const dif = GC_FICHA_CAMPOS.filter((k) => fa[k] && fn[k] && preNormal(fa[k]) !== preNormal(fn[k]));
+      if (dif.length) linha(t("vr_r_ficha_dif", { l: dif.map((k) => t("gc_f_" + k) + ": " + fa[k] + " (" + t("vr_no_edital") + ": " + fn[k] + ")").join("; ") }), "vr-atencao");
+    } } catch (e) {}
+  vrPintarListas(av, c);
 
   vrPintarOrfaos(novo, c);
   return c;
+}
+
+/* (19.294.0) OS NOMES, e não só os números: o que sai (e para onde a IA disse que foi) e o que entra, fechados até pedir */
+function vrPintarListas(av, c) {
+  const k = (d, tp) => preNormal(d) + "›" + preNormal(tp);
+  const para = {};
+  (c.depara || []).forEach((x) => { const ch = k(x.de.disciplina, x.de.topico); (para[ch] = para[ch] || []).push(x.para.disciplina + " › " + x.para.topico); });
+  const lista = (id, rot, itens) => {
+    if (!itens.length) return;
+    const d = document.createElement("details"), s = document.createElement("summary"), ul = document.createElement("ul");
+    d.className = "vr-lista"; d.id = id; s.textContent = rot;
+    itens.forEach((x) => {
+      const li = document.createElement("li");
+      li.textContent = x.disciplina + " › " + x.topico;
+      const p = document.createElement("span");
+      p.className = "vr-lista-para";
+      p.textContent = x.para ? " → " + x.para.join("; ") : "";
+      li.append(p); ul.append(li);
+    });
+    d.append(s, ul); av.append(d);
+  };
+  const somem = c.somem.map((x) => Object.assign({}, x, { para: para[x.chave] }));
+  lista("vrListaSaem", t("vr_l_saem", { n: somem.length, d: somem.filter((x) => x.para).length }), somem);
+  lista("vrListaEntram", t("vr_l_entram", { n: c.surgem.length }), c.surgem);
 }
 
 /* (19.101.0) UMA LINHA POR TÓPICO QUE SAIU, com tudo o que ele tem — o estudo, o resumo e os cartões, as leis, os
@@ -9688,6 +9856,7 @@ function vrPintarOrfaos(txtPos, c) {
 async function vrAplicar() {
   const c = vrConferir();
   if (!c) { uiAlert(t("vr_cole_antes")); return; }
+  if (c.vazio) { reg("VIRADA", "não aplicada: nenhum tópico lido", ""); uiAlert(t("vr_r_vazio")); return; }
   if (!c.temData && !(await uiConfirm(t("vr_conf_sem_data")))) return;
 
   const remanejar = vrOrfaos.filter((o) => o.destino);
@@ -9738,6 +9907,7 @@ async function vrAplicar() {
   $("editalTexto").value = preAplicar(novo, c).texto;
   rec.textoDepois = $("editalTexto").value;
   if (ed) vrReciboGuardar(rec);
+  vrPedidoDe = "";
 
   reg("VIRADA", "aplicada: " + (ed ? ed.nome : ""),
       c.ficam.length + " mantidos, " + c.somem.length + " saíram ("
@@ -9849,6 +10019,17 @@ function vrIniciar() {
   if ($("btnVrPrompt")) $("btnVrPrompt").onclick = vrGerarPrompt;
   if ($("btnVrAplicar")) $("btnVrAplicar").onclick = vrAplicar;
   if ($("btnVrFechar")) $("btnVrFechar").onclick = () => $("dlgVirada").close();
-  if ($("vrTexto")) $("vrTexto").addEventListener("input", vrConferir);
+  if ($("vrTexto")) $("vrTexto").addEventListener("input", vrRespostaMudou);
+  if ($("btnVrConferir")) $("btnVrConferir").onclick = () => { if (!vrConferir()) uiAlert(t("vr_cole_antes")); };
+  if ($("btnVrJaTenho")) $("btnVrJaTenho").onclick = () => { vrDizer(""); vrPasso(2); };
+  if ($("btnVrVoltar")) $("btnVrVoltar").onclick = () => {
+    vrDizer("");
+    if (vrPassoAtual === 3 && $("vrAviso")) $("vrAviso").hidden = true;
+    vrPasso(vrPassoAtual - 1);
+  };
+  if ($("btnVrArq1")) $("btnVrArq1").onclick = () => vrEscolherArquivo(1);
+  if ($("btnVrArq2")) $("btnVrArq2").onclick = () => vrEscolherArquivo(2);
+  if ($("vrArquivo")) $("vrArquivo").onchange = () => vrLerArquivo($("vrArquivo").files && $("vrArquivo").files[0], vrArqPasso);
+  if ($("vrEdital")) $("vrEdital").addEventListener("input", vrEditalMudou);
   vrAtualizarBotao();
 }

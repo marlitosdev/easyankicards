@@ -4398,7 +4398,12 @@ mark.mat-piscando{outline:3px solid #f5a524;outline-offset:2px;
   /* quem pediu menos movimento recebe o recado sem o deslocamento */
   .ed-item.ed-indo{animation:none;opacity:.35}
 }
-.vr-orfaos{max-height:34vh;overflow:auto;margin:8px 0}
+/* (19.294.0) sem rolagem própria: a janela já rola, e as duas barras lado a lado escondiam a lista */
+.vr-orfaos{margin:var(--esp-2) 0}
+.vr-lista{margin:var(--esp-2) 0 0;font-size:var(--fs-2)}
+.vr-lista>summary{cursor:pointer;color:var(--texto);text-decoration:underline;font-weight:var(--peso-m)}
+.vr-lista>ul{margin:var(--esp-1) 0 0;padding-left:var(--esp-5);color:var(--texto)}
+.vr-lista-para{color:var(--sutil)}
 /* (19.260.0) o texto divulgado (edital ou só os assuntos) colado ANTES de copiar o pedido */
 .vr-edital-rot{display:block;margin:var(--esp-2) 0 var(--esp-1);font-size:var(--fs-2);font-weight:var(--peso-f)}
 .vr-edital{width:100%;box-sizing:border-box;margin:0 0 var(--esp-2)}
@@ -9766,7 +9771,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.293.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.294.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>
@@ -11926,22 +11931,38 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
 </dialog>
 <dialog id="dlgVirada" class="ui-modal diag-modal">
   <h3 data-i18n="vr_titulo"></h3>
-  <p class="nota" data-i18n="vr_ajuda"></p>
-  <label class="vr-edital-rot" for="vrEdital" data-i18n="vr_edital_rot">1. Cole aqui o que foi divulgado</label>
-  <textarea id="vrEdital" class="vr-edital" rows="4" data-i18n-ph="vr_edital_ph" placeholder="O edital ou só a lista de assuntos (conteúdo programático) — vai dentro do pedido à IA"></textarea>
-  <div class="mc-passos">
-    <button class="btn btn-roxo" id="btnVrPrompt" data-i18n="vr_prompt_btn"></button>
-    <span class="mc-seta">›</span>
-    <span class="nota" data-i18n="vr_passo2"></span>
-  </div>
+  <!-- (19.294.0) um passo por vez, um campo por vez: edital → resposta da IA → conferência -->
+  <ol class="lei-nova-passos">
+    <li id="vrP1" data-i18n="vr_p1"></li>
+    <li id="vrP2" data-i18n="vr_p2"></li>
+    <li id="vrP3" data-i18n="vr_p3"></li>
+  </ol>
   <p class="nota vr-prompt-msg" id="vrPromptMsg" aria-live="polite"></p>
-  <textarea id="vrTexto" rows="7" style="width:100%;box-sizing:border-box"
-    placeholder="Cole aqui a resposta da IA, já no formato do app (# concurso / @ disciplina / + tópico / ++ ramo)"></textarea>
+  <section id="vrS1">
+    <p class="nota" data-i18n="vr_ajuda"></p>
+    <label class="vr-edital-rot" for="vrEdital" data-i18n="vr_edital_rot"></label>
+    <textarea id="vrEdital" class="vr-edital" rows="7" data-i18n-ph="vr_edital_ph"></textarea>
+    <div class="mc-passos">
+      <button type="button" class="btn btn-roxo" id="btnVrPrompt" data-i18n="vr_prompt_btn"></button>
+      <button type="button" class="btn-min" id="btnVrArq1" data-i18n="vr_arq"></button>
+      <button type="button" class="btn-min" id="btnVrJaTenho" data-i18n="vr_ja_tenho"></button>
+    </div>
+  </section>
+  <section id="vrS2" hidden>
+    <label class="vr-edital-rot" for="vrTexto" data-i18n="vr_passo2"></label>
+    <textarea id="vrTexto" class="vr-edital" rows="9" data-i18n-ph="vr_resp_ph"></textarea>
+    <div class="mc-passos">
+      <button type="button" class="btn btn-azul" id="btnVrConferir" data-i18n="vr_conferir"></button>
+      <button type="button" class="btn-min" id="btnVrArq2" data-i18n="vr_arq"></button>
+    </div>
+  </section>
+  <input type="file" id="vrArquivo" accept=".txt,.md,.pdf,.docx,.htm,.html,text/plain,application/pdf" hidden>
   <div id="vrAviso" class="ed-nao-cabe" hidden></div>
   <div id="vrOrfaos" class="vr-orfaos"></div>
   <div class="dlg-rodape">
-    <button class="btn btn-verde" id="btnVrAplicar" data-i18n="vr_aplicar"></button>
-    <button class="btn btn-cinza" id="btnVrFechar" data-i18n="cancel_btn"></button>
+    <button type="button" class="btn btn-cinza" id="btnVrVoltar" hidden></button>
+    <button type="button" class="btn btn-verde" id="btnVrAplicar" data-i18n="vr_aplicar" hidden></button>
+    <button type="button" class="btn btn-cinza" id="btnVrFechar" data-i18n="cancel_btn"></button>
   </div>
 </dialog>
 

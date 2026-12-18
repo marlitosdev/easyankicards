@@ -11,6 +11,11 @@
  *   VI8  o carimbo de pré-edital só pega os registros deste concurso
  *   VI9  (19.102.0) a virada guarda um recibo, e o ⋯ do topo oferece desfazer
  *   VI10 desfazer devolve tudo: texto, resumo, lei, citação e o carimbo; avisa se o plano mudou depois
+ *   VI12 (19.294.0) a resposta copiada da tela (sem "+" e sem "#", ou com "\\+") é consertada e comparada como a original
+ *   VI13 nenhum tópico lido: não diz que "todos saíram", não abre o passo 3 e não aplica
+ *   VI14 um passo por vez: edital → resposta → conferir; a resposta colada (ou aberta de um arquivo) no passo 1 segue direto
+ *   VI15 a conferência lista o que sai (com o destino da IA) e o que entra, e diz onde a ficha discorda do edital
+ *   VI16 a "escolhas:" de um grupo que o edital publicado não tem sai do cabeçalho
  *   VI11 (19.260.0) previsto com ramos: a regra dos "++" entra, com a ordem de mantê-los; o texto divulgado vai dentro do pedido
  */
 const { rodar } = require("./fumaca.js");
@@ -61,11 +66,11 @@ async function testes() {
     ok(/\[cole aqui o edital que saiu\]/.test(semR), "VI11c sem o texto, o lembrete fica");
     /* o botão: com o campo preenchido, copia com o texto e avisa em verde; vazio, avisa em âmbar onde colar */
     api.vrAbrir();
-    ok(api.$("vrEdital") && api.$("vrEdital").value === "" && api.$("vrPromptMsg").textContent === "", "VI11d abrir a janela limpa o campo e o aviso");
+    ok(api.$("vrEdital") && api.$("vrEdital").value === "" && api.vrPassoVer() === 2 && /já copiou o pedido/.test(api.$("vrPromptMsg").textContent), "VI11d reabrir depois de copiar o pedido: campo limpo, direto no passo da resposta");
     api.$("vrEdital").value = pub;
     janela.__area = "";
     await api.vrGerarPrompt();
-    ok((janela.__area || "").indexOf(pub) > 0 && /ok/.test(api.$("vrPromptMsg").className) && /com o texto divulgado dentro/.test(api.$("vrPromptMsg").textContent), "VI11e o botão leva o texto colado e confirma");
+    ok((janela.__area || "").indexOf(pub) > 0 && /ok/.test(api.$("vrPromptMsg").className) && /com o edital dentro/.test(api.$("vrPromptMsg").textContent), "VI11e o botão leva o texto colado e confirma");
     ok((api.registroAtual() || []).some((x) => x.tipo === "VIRADA" && /com o texto divulgado/.test(String(x.extra))), "VI11f o registro diz que o texto foi junto");
     api.$("vrEdital").value = "";
     await api.vrGerarPrompt();
@@ -168,6 +173,107 @@ async function testes() {
   ok(di2.every((x) => !x.fase && !x.faseVirada), "VI10f o carimbo saiu do diário");
   ok(api.$("editalTexto").value === PRE && api.vrEhPrevisto() === true && !api.vrReciboDe(e.id) && !api.hubTopoMenuItens().some((x) => x.id === "btnEdDesfazerVirada"),
     "VI10g o plano voltou a ser o previsto e o recibo foi usado");
+
+  /* ---- (19.294.0) VI12 a VI16 ---- */
+  {
+    const PRE2 = ["# Receita X | horas: 30 | previsto: " + ano + "-02.." + ano + "-04 | escolhas: Língua Estrangeira=Inglês",
+      "# ficha | banca: FGV | salario: R$ 24.000,00", "& Básicos | minimo: 50%",
+      "@ Português :: 10q", "+ Crase :: 3", "+ Sintaxe :: 4", "++ Orações :: 3",
+      "@ Inglês :: 2 | escolha: Língua Estrangeira", "+ Leitura :: 5", "@ Espanhol :: 2 | escolha: Língua Estrangeira", "+ Lectura :: 5",
+      "@ Estatística :: 3", "+ Séries temporais :: 2"].join("\n");
+    const POS2 = ["# Receita X 2026 | prova: " + ano + "-03-21 | horas: 20", "# ficha | banca: FGV | salario: R$ 22.000,00",
+      "& Básicos | minimo: 50%", "@ Português :: 10p", "+ Crase :: 3 :: item do programa", "+ Sintaxe :: 4", "++ Orações :: 3",
+      "@ Inglês :: 6p", "+ Leitura :: 5", "+ Vocabulário :: 4",
+      "@ Lógica e Estatística :: 6p", "+ Séries :: 2 :: tendência",
+      "= Estatística :: Séries temporais => Lógica e Estatística :: Séries"].join("\n");
+    const e2 = api.edCriar("Receita X", PRE2);
+    api.hubAbrirEdital(e2.id);
+    const tela = POS2.replace(/^\+ /gm, "").replace(/^# /gm, "");
+    const barras = POS2.replace(/^\+\+/gm, "\\+\\+").replace(/^([+#=@&])/gm, "\\$1");
+    ok(api.lerEdital(tela).disciplinas.every((d) => !d.topicos.length), "VI12 como veio da tela, o leitor não acha tópico nenhum (o motivo do conserto)");
+    const ct = api.edConsertarColagem(tela), cb = api.edConsertarColagem(barras);
+    ok(ct.texto === POS2 && ct.semMais === 5 && /5 tópico\(s\) que chegaram sem o/.test(api.edConsertoTexto(ct)), "VI12a sem '+' e sem '#': volta igual ao original: " + ct.texto.slice(0, 200));
+    ok(cb.texto === POS2 && cb.barras > 5, "VI12b com a barra na frente dos sinais: volta igual: " + cb.texto.slice(0, 120));
+    ok(!api.edConsertarColagem(ct.texto).mudou && !api.edConsertarColagem(POS2).mudou, "VI12c o texto certo não é mexido");
+    const soPesos = "@ Português :: 10q\n@ Inglês :: 6q";
+    ok(!api.edConsertarColagem(soPesos).mudou, "VI12d a resposta só com disciplinas e pesos não ganha tópicos");
+
+    /* VI14: abre no passo 1, um campo só */
+    api.vrAbrir();
+    ok(api.vrPassoVer() === 1 && api.$("vrS1").hidden === false && api.$("vrS2").hidden === true && api.$("btnVrAplicar").hidden === true && api.$("btnVrVoltar").hidden === true,
+      "VI14 abre no passo 1: só o campo do edital, sem o 'Aplicar'");
+    api.$("btnVrJaTenho").onclick();
+    ok(api.vrPassoVer() === 2 && api.$("vrS1").hidden === true && api.$("vrS2").hidden === false && api.$("btnVrAplicar").hidden === true, "VI14a 'já tenho a resposta' vai ao passo 2");
+    /* VI13: nada lido */
+    const cru = "EDITAL Nº 1 — CONTEÚDO PROGRAMÁTICO. " + "Língua Portuguesa: crase, sintaxe, pontuação. ".repeat(8);
+    api.$("vrTexto").value = cru;
+    api.vrRespostaMudou();
+    const av = () => api.$("vrAviso").textContent || "";
+    ok(/Não achei nenhum tópico/.test(av()) && !/saíram do edital/.test(av()) && /linha\(s\) não foram lidas/.test(av()) && api.vrPassoVer() === 2, "VI13 nada lido: diz isso, e não que os tópicos saíram: " + av().slice(0, 120));
+    ok((api.registroAtual() || []).some((x) => x.tipo === "VIRADA" && /nenhum tópico lido/.test(String(x.msg))), "VI13a fica no registro");
+    api.$("uiModalMsg").textContent = "";
+    const apl = api.vrAplicar();
+    await new Promise((r) => setImmediate(r));
+    const disse = api.$("uiModalMsg").textContent;
+    for (let i = 0; i < 3; i++) { api.uiModalResponder(true); await new Promise((r) => setImmediate(r)); }
+    await Promise.race([apl, new Promise((r) => setTimeout(r, 300))]);
+    ok(/Não achei nenhum tópico/.test(disse) && api.$("editalTexto").value === PRE2, "VI13b aplicar sem tópico lido é recusado e o plano fica intacto: " + disse.slice(0, 80));
+    const bEd = api.$("vrAviso").querySelectorAll("button").filter((b) => b.id === "btnVrEhEdital")[0];
+    ok(bEd, "VI13c o edital cru no passo 2 oferece levar ao passo 1");
+    if (bEd) bEd.onclick();
+    ok(api.vrPassoVer() === 1 && api.$("vrEdital").value === cru && api.$("vrTexto").value === "", "VI13d e leva");
+    /* digitar não compara a cada tecla; colar compara na hora */
+    api.vrPasso(2);
+    api.$("vrTexto").value = "@ Português :: 5"; api.vrRespostaMudou();
+    ok(api.vrPassoVer() === 2 && !/Não achei/.test(av().replace(/[\s\S]*/, (m) => (api.$("vrAviso").hidden ? "" : m))), "VI14b digitando, espera");
+    api.$("vrTexto").value = tela; api.vrRespostaMudou();
+    ok(api.vrPassoVer() === 3 && api.$("vrTexto").value === POS2 && api.$("vrS2").hidden === true && api.$("btnVrAplicar").hidden === false && api.$("vrOrfaos").hidden === false,
+      "VI14c colar a cópia da tela: conserta, compara e abre a conferência com o 'Aplicar'");
+    ok(/Consertei o texto colado/.test(av()) && /✓ 3 tópicos continuam/.test(av()) && !/não tem “prova/.test(av()), "VI14d o quadro diz o conserto e os números certos: " + av().slice(0, 200));
+    api.vrPasso(2); api.$("vrTexto").value = "@ Português :: 5"; api.vrRespostaMudou({ inputType: "insertFromPaste" });
+    ok(/Não achei nenhum tópico/.test(av()) && !/Consertei/.test(av()), "VI14j colar um texto menor por cima também compara (e não repete o conserto do anterior): " + av().slice(0, 100));
+    api.$("vrAviso").hidden = true;
+    api.$("vrTexto").value = "@ Português :: 6"; api.vrRespostaMudou({ inputType: "insertFromPaste" });
+    ok(api.$("vrAviso").hidden === false, "VI14k e colar um texto do mesmo tamanho também");
+    api.$("vrTexto").value = tela; api.vrRespostaMudou({ inputType: "insertFromPaste" });
+    /* VI15 */
+    const sa = api.$("vrAviso").querySelectorAll("details").filter((d) => d.id === "vrListaSaem")[0], en = api.$("vrAviso").querySelectorAll("details").filter((d) => d.id === "vrListaEntram")[0];
+    ok(sa && /Ver os 2 que saem \(1 com destino/.test(sa.textContent) && /Estatística › Séries temporais → Lógica e Estatística › Séries/.test(sa.textContent) && /Espanhol › Lectura/.test(sa.textContent), "VI15 a lista do que sai, com o destino: " + (sa && sa.textContent));
+    ok(en && /Ver os 2 que entram/.test(en.textContent) && /Inglês › Vocabulário/.test(en.textContent), "VI15a a lista do que entra");
+    ok(/Salário: R\$ 24\.000,00 \(no edital: R\$ 22\.000,00\)/.test(av()) && !/Banca:/.test(av()), "VI15b só o dado da ficha que discorda: " + av().slice(-300));
+    ok(/Estatística \(1 tópicos\) não some: passou para Lógica e Estatística/.test(av()) && /Sai a disciplina inteira: Espanhol/.test(av()) && !/inteira: Estatística/.test(av()), "VI15d disciplina juntada não é 'saiu'; a que saiu, sim");
+    api.$("btnVrVoltar").onclick();
+    ok(api.vrPassoVer() === 2 && api.$("vrTexto").value === POS2 && api.$("vrAviso").hidden === true, "VI14e 'trocar a resposta' volta com o texto no lugar");
+    api.$("vrTexto").value = POS2 + " ; Português :: Crase"; api.vrConferir();
+    ok(/A IA indicou 1 tópico/.test(av()), "VI15e um tópico dividido em dois conta como um");
+    /* parte da disciplina foi, parte saiu */
+    {
+      const guarda = api.$("editalTexto").value;
+      api.$("editalTexto").value = guarda + "\n+ Amostragem :: 2";
+      api.$("vrTexto").value = POS2; api.vrConferir();
+      ok(/Estatística: 1 de 2 tópicos passaram para Lógica e Estatística; 1 saíram/.test(av()) && !/inteira: Estatística/.test(av()), "VI15f parte foi e parte saiu: diz os dois números: " + av().slice(0, 400));
+      api.$("editalTexto").value = guarda;
+    }
+    /* o ramo perdido é avisado */
+    api.$("vrTexto").value = POS2.replace(/^\+\+ /gm, "+ "); api.vrConferir();
+    ok(/tem 1 ramos/.test(av()), "VI15c o plano tinha ramos e a resposta não tem: avisa");
+    /* VI14f: a resposta no passo 1, colada e por arquivo */
+    api.vrAbrir();
+    api.$("vrEdital").value = tela; api.vrEditalMudou();
+    ok(api.vrPassoVer() === 3 && api.$("vrEdital").value === "" && /já é a resposta da IA/.test(api.$("vrPromptMsg").textContent), "VI14f a resposta colada no passo 1 segue direto para a conferência");
+    api.vrAbrir();
+    const arq = (nome, txt) => ({ name: nome, arrayBuffer: async () => new TextEncoder().encode(txt).buffer });
+    ok(await api.vrLerArquivo(arq("plano.txt", "\uFEFF" + POS2), 1) === true && api.vrPassoVer() === 3, "VI14g o .txt da resposta aberto no passo 1 também");
+    api.vrAbrir();
+    ok(await api.vrLerArquivo(arq("edital.txt", cru), 1) === true && api.vrPassoVer() === 1 && api.$("vrEdital").value === cru && /caracteres lidos/.test(api.$("vrPromptMsg").textContent), "VI14h o edital aberto no passo 1 fica no campo, com aviso");
+    ok(await api.vrLerArquivo(arq("vazio.txt", "  "), 2) === false && /Não consegui ler/.test(api.$("vrPromptMsg").textContent), "VI14i arquivo sem texto: avisa");
+    /* VI16 */
+    ok(!/escolhas:/.test(api.preCabecalhoVirada(PRE2, POS2)), "VI16 o grupo de escolha que sumiu sai do cabeçalho: " + api.preCabecalhoVirada(PRE2, POS2).split("\n")[0]);
+    const comGrupo = POS2 + "\n@ Espanhol :: 2 | escolha: Língua Estrangeira\n+ Lectura :: 5";
+    ok(/escolhas: Língua Estrangeira=Inglês/.test(api.preCabecalhoVirada(PRE2, comGrupo)), "VI16a o grupo que continua fica");
+    api.$("dlgVirada").close();
+    api.edApagar(e2.id);
+  }
   api.edApagar(e.id); api.edApagar(outro.id); api.diarioPor([]);
   return Object.assign(falhas, { quantas: n });
 }

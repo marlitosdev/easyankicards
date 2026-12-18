@@ -3848,9 +3848,15 @@ function edHerdeirosDe(nomeAntigo, candidatos) {
  * ===================================================================== */
 function edConsertarColagem(txt) {
   const orig = String(txt || "");
-  const out = { texto: orig, mudou: false, linhas: 0, cabecalho: 0, topicos: 0, minimos: [] };
+  const out = { texto: orig, mudou: false, linhas: 0, cabecalho: 0, topicos: 0, semMais: 0, barras: 0, minimos: [] };
   if (!orig.trim()) return out;
   let L = orig.replace(/\r\n?/g, "\n").split("\n");
+  /* (19.294.0) "\+ Tópico", "\# Concurso": a barra que alguns chats põem para o sinal não virar lista nem título */
+  L = L.map((l) => {
+    if (!/^\s*\\[#@&+=*\-]/.test(l)) return l;
+    out.barras++;
+    return l.replace(/^(\s*)\\(?=[#@&+=*\-])/, "$1").replace(/^(\s*\+)\\(?=\+)/, "$1");
+  });
   const temMais = L.some((l) => /^\s*\+/.test(l));
   const renderizado = !temMais && L.some((l) => /^\s*[*•\-]\s+\S[^\n]*::/.test(l) || /\s(?:@|\+\+)\s+[^:\n]+::/.test(l));
   if (renderizado) {
@@ -3883,6 +3889,19 @@ function edConsertarColagem(txt) {
      * linha em branco entre cada um. */
     L = L.map((l) => { if (/^\s*[*•]\s+\S[^\n]*::/.test(l)) { out.topicos++; return l.replace(/^\s*[*•]\s+/, "+ "); } return l; });
     L = L.filter((l, i) => l.trim() || !(/^\s*\+/.test(L[i - 1] || "") && /^\s*\+/.test(L[i + 1] || "")));
+  }
+  /* (19.294.0) O TÓPICO SEM SINAL NENHUM. Copiado da tela, o "+ " vira marcador de lista e some de vez, enquanto "++", "@", "&"
+   * e "=" ficam (não são lista): o edital da Receita chegou assim na virada e foi lido com 0 tópicos. Sem nenhum tópico com
+   * sinal, a linha "Nome :: peso" que vem depois de uma "@" só pode ser tópico. */
+  if (L.some((l) => /^\s*@/.test(l)) && !L.some((l) => /^\s*(?:\+(?!\+)|[\-*·•]\s)/.test(l))) {
+    let dentro = false;
+    L = L.map((l) => {
+      if (/^\s*@/.test(l)) { dentro = true; return l; }
+      if (!dentro || !/^\s*[^\s#@&+=*·•\-|][^\n]*?::\s*\d/.test(l)) return l;
+      out.semMais++;
+      return "+ " + l.trim();
+    });
+    if (out.semMais) L = L.filter((l, i) => l.trim() || !(/^\s*\+/.test(L[i - 1] || "") && /^\s*\+/.test(L[i + 1] || "")));
   }
   /* o cabeçalho sem "#": a primeira linha com "| prova:"/"| horas:", a "discursiva |", a "ficha |" e a "fase 2:" */
   if (!L.some((l) => /^\s*#/.test(l))) {
@@ -3944,6 +3963,8 @@ function edConsertoTexto(c) {
   const p = [];
   if (c.linhas) p.push(t("ed_conserto_linhas", { n: c.linhas }));
   if (c.topicos) p.push(t("ed_conserto_topicos", { n: c.topicos }));
+  if (c.semMais) p.push(t("ed_conserto_mais", { n: c.semMais }));
+  if (c.barras) p.push(t("ed_conserto_barras", { n: c.barras }));
   if (c.cabecalho) p.push(t("ed_conserto_cab"));
   if (c.minimos.length) p.push(t("ed_conserto_min", { d: c.minimos.join(", ") }));
   return t("ed_conserto_feito", { l: p.join("; ") });
