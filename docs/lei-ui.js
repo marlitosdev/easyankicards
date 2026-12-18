@@ -1576,7 +1576,7 @@ function leiNomeCurto(l) {
   const nome = String((l && l.nome) || "").trim();
   let k = null;
   try { k = leiRotuloChave(nome); } catch (e) { k = null; }
-  if (k && k.especie === "constituicao" && /constitui/i.test(nome) && !/estad|municip|org[aâ]nica/i.test(nome)) return t("lei_nome_cf");
+  if (k && k.especie === "constituicao" && !k.local && /constitui/i.test(nome) && !/estad|municip|org[aâ]nica/i.test(nome)) return t("lei_nome_cf");
   const corte = nome.split(/\s+[-–—]\s+/)[0].trim() || nome;
   return corte.length > 30 ? corte.slice(0, 29).trim() + "…" : corte;
 }

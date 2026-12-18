@@ -3632,7 +3632,8 @@ function leiDiretivasDoArtigoProprio(seg, alvo, par) {
 /* o rótulo citado ("Lei Complementar nº 015") é a lei-alvo? */
 function leiRotuloEhDaLei(rotulo, l) {
   const k = leiRotuloChave(rotulo);
-  if (k.especie === "constituicao") return leiEspecieNorm(l.especie) === "cf";
+  if (k.local) return leisConstLocais(k, [l]).length === 1;
+  if (k.especie === "constituicao") return leiEspecieNorm(l.especie) === "cf" && !leiConstLocalDaLei(l);
   if (k.numero && l.numero) return leiNumeroNorm(k.numero) === leiNumeroNorm(l.numero);
   return false;
 }
@@ -5259,7 +5260,59 @@ const LEI_SUB = [
  * vira link se casar com um apelido guardado. */
 /* (v18.79.0) "LC N° 145/2024" (N maiúsculo + o sinal de grau) e "LC N.º 145" não eram lidos: a citação ficava sem lei — 56
  * linhas assim no material do CTM. O "nº" aceita N/n, ponto e espaço antes do sinal. */
+/* (19.298.0) A CONSTITUIÇÃO DO ESTADO NÃO É A FEDERAL. Todo rótulo que começava por "Constituição" valia como a CF: o
+ * tópico "Constituição do Estado de Pernambuco" ganhava a proposta de ligar a Constituição Federal, e "art. 30 da
+ * Constituição Estadual" abria o art. 30 da CF. Aqui se reconhece a do estado ("do Estado de X", "Estadual", "de X",
+ * "CE/PE"). "Estado Democrático de Direito" não é estado nenhum. (Os nomes por extenso: LEI_UFS só nasce mais abaixo.) */
+const LEI_UF_NOMES = "(?:Acre|Alagoas|Amap[áa]|Amazonas|Bahia|Cear[áa]|Esp[íi]rito\\s+Santo|Goi[áa]s|Maranh[ãa]o|Mato\\s+Grosso(?:\\s+do\\s+Sul)?|Minas(?:\\s+Gerais)?"
+  + "|Par[áa]|Para[íi]ba|Paran[áa]|Pernambuco|Piau[íi]|Rio\\s+de\\s+Janeiro|Rio\\s+Grande\\s+do\\s+(?:Norte|Sul)|Rond[ôo]nia|Roraima|Santa\\s+Catarina|S[ãa]o\\s+Paulo|Sergipe|Tocantins)(?![\\wÀ-ÿ])";
+const LEI_UF_SIGLAS = "(?:AC|AL|AP|AM|BA|CE|ES|GO|MA|MT|MS|MG|PA|PB|PR|PE|PI|RJ|RN|RS|RO|RR|SC|SP|SE|TO)(?![\\wÀ-ÿ])";
+const LEI_CONST_LOCAL = "constitui[çc][ãa]o\\s+(?:"
+  + "(?:do\\s+estado(?!\\s+(?:democr|de\\s+direito|brasileiro|nacional|federal|moderno|liberal|social))|estadual)(?![\\wÀ-ÿ])"
+  + "(?:\\s+d[eoa]\\s+(?:" + LEI_UF_NOMES + "|" + LEI_UF_SIGLAS + ")|\\s*[\\/(]\\s*" + LEI_UF_SIGLAS + "\\)?)?"
+  + "|d[eoa]\\s+" + LEI_UF_NOMES + ")";
+const LEI_RE_CONST_LOCAL = new RegExp("^" + LEI_CONST_LOCAL, "i");
+const LEI_RE_CE_UF = new RegExp("^CE\\s*\\/\\s*" + LEI_UF_SIGLAS);
+/* o rótulo é a constituição de um estado? { texto, uf } ("" quando não diz qual), senão null */
+function leiConstLocal(rotulo) {
+  const s = String(rotulo || "").replace(/\s+/g, " ").trim();
+  const m = s.match(LEI_RE_CONST_LOCAL) || s.match(LEI_RE_CE_UF);
+  if (!m) return null;
+  const x = m[0];
+  let uf = "";
+  const sg = x.match(/(?:[\/(]\s*|\sd[eoa]\s+)([A-Za-z]{2})\)?$/);
+  if (sg && LEI_UFS[sg[1].toUpperCase()]) uf = sg[1].toUpperCase();
+  else {
+    const n = leiTxtChave(x.replace(/^constitui\S+\s+(?:do\s+estado|estadual)?\s*(?:d[eoa]\s+)?/i, ""));
+    if (n === "minas") uf = "MG"; else if (n) uf = leiUfDe(n);
+  }
+  return { texto: x, uf };
+}
+/* esta lei da biblioteca é a constituição de um estado? Pelo nome, por como a pessoa a chama, pela esfera e, sem nome que
+ * diga, pela linha de título do texto. A Federal nunca é. */
+function leiConstLocalDaLei(l) {
+  if (!l) return null;
+  const nome = String(l.nome || ""), k = leiTxtChave(nome);
+  const com = (d) => ({ texto: d.texto, uf: d.uf || leiUfDe(l.uf) });
+  let d = leiConstLocal(nome);
+  if (d) return com(d);
+  if (l.numero || /federa|republica|brasil|^(?:cf|crfb|adct)\b|^(?:emenda|lei|decreto|codigo)\b/.test(k)) return null;
+  let ch = [];
+  try { ch = leiChamadasDe(l); } catch (e) { ch = []; }
+  for (const x of ch) if ((d = leiConstLocal(x))) return com(d);
+  if (l.esfera === "estadual" && /^constitui/.test(k)) return { texto: nome, uf: leiUfDe(l.uf) };
+  for (const x of String(l.texto || "").slice(0, 600).split("\n")) if (x.trim().length <= 90 && (d = leiConstLocal(x))) return com(d);
+  return null;
+}
+/* as leis da biblioteca que são ESSA constituição estadual; o estado só decide quando os dois lados o dizem */
+function leisConstLocais(loc, lista) {
+  const ls = (lista || leisLista()).map((l) => ({ l, d: leiConstLocalDaLei(l) })).filter((x) => x.d && (!loc.uf || !x.d.uf || x.d.uf === loc.uf));
+  const exatas = loc.uf ? ls.filter((x) => x.d.uf === loc.uf) : [];
+  return (exatas.length ? exatas : ls).map((x) => x.l);
+}
 const LEI_ROTULOS = [
+  new RegExp("^" + LEI_CONST_LOCAL, "i"),
+  new RegExp("^CE\\s*\\/\\s*" + LEI_UF_SIGLAS),
   /^constitui[çc][ãa]o(?:\s+federal)?(?:\s+de\s+\d{4})?/i,
   /^(?:CF|CRFB)\s*\/?\s*(?:88|1988)?(?![\wº])/,
   /^lei\s+complementar\s*[nN]?\.?\s*[ºo°]?\.?\s*\d[\d.]{0,8}(?:\s*\/\s*\d{2,4})?/i,
@@ -5879,6 +5932,8 @@ function leiRotuloChave(rotulo) {
    * exceção, e o caso real que motivou isto era exatamente esse: o
    * tópico já tinha a Constituição ligada, e o app oferecia "colar uma
    * lei nova" em vez de abrir a que já existia. */
+  const loc = leiConstLocal(rotulo);
+  if (loc) return { especie: "constituicao", numero: "", sigla: "", local: true, uf: loc.uf };
   if (/^(cf\b|cf\/|crfb|constitui|adct\b)/.test(s)) {
     return { especie: "constituicao", numero: "", sigla: "" };
   }
@@ -6257,7 +6312,9 @@ function leiCandidatosDoRotulo(rotulo, lista) {
     }
   }
 
-  if (alvo.especie === "constituicao") {
+  if (alvo.local) {
+    cand = leisConstLocais(alvo, ls);
+  } else if (alvo.especie === "constituicao") {
     /* O NOME NA BIBLIOTECA TAMBÉM PODE SER A SIGLA, sem a palavra
      * "Constituição" escrita por extenso em lugar nenhum — "CF 88",
      * "CF/88", "CRFB" são formas comuns de nomear a lei ao colá-la, e
@@ -6272,7 +6329,9 @@ function leiCandidatosDoRotulo(rotulo, lista) {
     cand = ls.filter((l) =>
       /constitui/.test(leiTxtChave(l.especie) + " " + leiTxtChave(l.nome))
       || /^(cf|crfb)/.test(leiTxtChave(l.apelido))
-      || leiRotuloChave(l.nome).especie === "constituicao");
+      || leiRotuloChave(l.nome).especie === "constituicao")
+      /* (19.298.0) a do estado nunca responde pela Federal, nem quando é a única guardada */
+      .filter((l) => !leiConstLocalDaLei(l));
     /* "CF", "CF/88", "CRFB", "Constituição Federal" são a FEDERAL. Com
      * mais de uma lei "constitucional" na biblioteca (a estadual, por
      * exemplo), fica a que se apresenta como federal — a menos que o
@@ -6528,8 +6587,18 @@ function leiIdentificar(texto, quantosArtigos) {
    * emendas antes do corpo, e foi justamente uma linha desse índice que
    * batizou a Constituição de "Emenda Constitucional 106/2020". Sendo o
    * título exato e ancorado, olhar mais longe aqui não custa precisão. */
-  const temCF = linhas.some((x) =>
-    /^constitui[çc][ãa]o\s+(da\s+rep[úu]blica|federal)/i.test(x));
+  const ehCF = (x) => /^constitui[çc][ãa]o\s+(da\s+rep[úu]blica|federal)/i.test(x);
+  const iCF = linhas.findIndex(ehCF);
+  /* (19.298.0) A DO ESTADO: a linha de título ("CONSTITUIÇÃO DO ESTADO DE PERNAMBUCO", nada depois além do ano), antes de
+   * qualquer linha da Federal — o PDF quebra "nos termos da / Constituição Federal…" e batizava a estadual de CF/88 */
+  const iLoc = linhas.findIndex((x) => { const d = leiConstLocal(x); return !!d && !!d.uf && /^[\s,.()–-]*(?:(?:de\s+)?(?:19|20)\d{2})?[\s.()]*$/.test(x.replace(/\s+/g, " ").trim().slice(d.texto.length)); });
+  if (iLoc >= 0 && (iCF < 0 || iLoc < iCF)) {
+    const uf = leiConstLocal(linhas[iLoc]).uf, nomeUf = LEI_UFS[uf];
+    const art = /^(?:BA|PB)$/.test(uf) ? "da" : /^(?:AC|AP|AM|CE|ES|MA|PA|PR|PI|RJ|RN|RS|TO)$/.test(uf) ? "do" : "de";
+    return { especie: "Constituição", numero: "", ano: (linhas[iLoc].match(/\b(?:19|20)\d{2}\b/) || [""])[0],
+             nome: "Constituição do Estado " + art + " " + nomeUf, curto: "CE/" + uf };
+  }
+  const temCF = iCF >= 0;
   if (temCF) {
     return { especie: "Constituição", numero: "", ano: "1988",
              nome: "Constituição Federal de 1988", curto: "CF/88" };
@@ -8068,6 +8137,7 @@ if (typeof module !== "undefined" && module.exports) {
     leiMigrarBlocos, leisMigrarBlocosDe, leiDiagnosticarLei,
     leiCitacoes, leiIdentificar, leiSubstituirArtigo, leiInserirArtigo,
     leiTxtChave, leiEspecieChave, leiRotuloAntes, leiCitacoesNoTexto,
+    leiConstLocal, leiConstLocalDaLei, leiRotuloEhDaLei,
     leiRotuloChave, leiCasarRotulo, leiCandidatosDoRotulo, leiApelidoChave,
     leiSiglasDoNome, leiApelidoAdicionar,
     leiDuplicados, leiSinaisDoArtigo, leiPalavrasDiferentes, leiAplicarDuplicados,

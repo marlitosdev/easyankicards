@@ -326,7 +326,9 @@ function ledNomesNoTexto(texto) {
     /* "Código Tributário Municipal e Lei Orgânica do Município": o "e" antes de outro nome de lei separa os dois
      * (e "Estatuto da Criança e do Adolescente" continua um nome só) */
     m[1].replace(/\s+/g, " ").trim().split(/\s+e\s+(?=(?:Lei|C[óo]digo|Estatuto|Regimento|Constitui)\b)/).forEach((parte) => {
-      const nome = parte.replace(/\s+(?:de|da|do|das|dos|e|para|à|ao|aos|às)$/i, "");
+      let nome = parte.replace(/\s+(?:de|da|do|das|dos|e|para|à|ao|aos|às)$/i, "");
+      /* (19.298.0) a constituição do estado tem leitura própria, logo abaixo */
+      if (/^Constitui/.test(nome)) return;
       /* "Lei de" / "Código de" sem nome próprio depois não é nome de lei */
       const resto = nome.split(" ").slice(1).filter((w) => !LED_NOME_VAZIAS.has(ledSemAcento(w)));
       if (!resto.length) return;
@@ -335,11 +337,28 @@ function ledNomesNoTexto(texto) {
       if (out.indexOf(nome) < 0) out.push(nome);
     });
   }
+  ledConstLocais(texto).forEach((nm) => { if (out.indexOf(nm) < 0) out.push(nm); });
+  return out;
+}
+/* (19.298.0) as constituições de estado que o texto nomeia: "Constituição do Estado de Pernambuco", "Constituição
+ * Estadual", "Constituição da Bahia", "da CE/PE". Com maiúscula (a "constituição do Estado" da teoria não é nome de lei) e
+ * dizendo o estado ou "Estadual" */
+function ledConstLocais(texto) {
+  const s = String(texto || ""), out = [];
+  const re = /(?:^|[^A-Za-zÀ-ú])(?:(?=C(?:onstitui[çc][ãa]o|ONSTITUI[ÇC][ÃA]O)\s)|(?:d?a|na|à|pela)\s+(?=CE\s*\/))/g;
+  let m;
+  while ((m = re.exec(s)) !== null) {
+    const ini = m.index + m[0].length, d = leiConstLocal(s.slice(ini, ini + 80));
+    if (re.lastIndex === m.index) re.lastIndex++;
+    if (d && (d.uf || /estadual$/i.test(d.texto)) && out.indexOf(d.texto) < 0) out.push(d.texto);
+  }
   return out;
 }
 function ledPalavrasNome(s) { return ledSemAcento(s).replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter((w) => w && !LED_NOME_VAZIAS.has(w)); }
 /* a lei da biblioteca com esse nome (todas as palavras do nome citado no nome/apelido/começo do texto dela) */
 function ledCasarPorNome(nome, lista) {
+  const loc = leiConstLocal(nome);
+  if (loc) { const ls = leisConstLocais(loc, lista || []); return ls.length === 1 ? ls[0] : null; }
   const ps = ledPalavrasNome(nome);
   if (ps.length < 2) return null;
   const cands = [];
@@ -356,7 +375,12 @@ function ledCasarPorNome(nome, lista) {
   if (cands.length > 1 && cands[0].noNome === cands[1].noNome && cands[0].sobra === cands[1].sobra) return null;
   return cands[0].l;
 }
-function ledChaveNome(nome) { const ps = ledPalavrasNome(nome); return ps.length >= 2 ? "nome:" + ps.join("_") : ""; }
+function ledChaveNome(nome) {
+  /* (19.298.0) "Constituição de Pernambuco", "CE/PE" e "Constituição do Estado de Pernambuco" são a mesma lei que falta */
+  const loc = leiConstLocal(nome);
+  if (loc) return "nome:constituicao_" + (loc.uf ? "estado_" + ledPalavrasNome(LEI_UFS[loc.uf]).join("_") : "estadual");
+  const ps = ledPalavrasNome(nome); return ps.length >= 2 ? "nome:" + ps.join("_") : "";
+}
 
 /* =====================================================================
  * (19.164.0) "LEIS CITADAS NO EDITAL": todas as leis que o edital cita, por número ou pelo nome, numa lista só, cada
@@ -638,7 +662,18 @@ function ledMencoes(texto) {
   const re = new RegExp(LED_RE_MENCAO.source, "g");
   let m;
   /* (19.210.0) "Lei Complementar Municipal nº 147/2025" é a "Lei Complementar nº 147/2025": a esfera sai do rótulo */
-  while ((m = re.exec(String(texto || ""))) !== null) out.push(String(m[1]).replace(/\s+(?:Municipal|Estadual|Federal)(?=\s|$)/i, ""));
+  const txt = String(texto || "");
+  while ((m = re.exec(txt)) !== null) {
+    /* (19.298.0) a constituição do ESTADO não é menção à Federal: ela entra pelo nome (ledNomesNoTexto). Em "Constituição
+     * Estadual e Federal" a Federal também foi citada */
+    const ini = m.index + m[0].length - m[1].length;
+    const loc = /^Constitui/i.test(m[1]) ? leiConstLocal(txt.slice(ini, ini + 80)) : null;
+    if (loc) {
+      if (/^\s*(?:,|e|ou|e\/ou)\s+(?:d?a\s+)?Federal(?![\wÀ-ú])/i.test(txt.slice(ini + loc.texto.length))) out.push("Constituição Federal");
+      continue;
+    }
+    out.push(String(m[1]).replace(/\s+(?:Municipal|Estadual|Federal)(?=\s|$)/i, ""));
+  }
   return out;
 }
 
@@ -1804,6 +1839,7 @@ function ledChaveLacuna(rot) {
   let k = null;
   try { k = leiRotuloChave(rot); } catch (e) { k = null; }
   if (!k) return "";
+  if (k.local) return "";   /* (19.298.0) a do estado é lei citada pelo nome: ledChaveNome */
   if (k.especie === "constituicao") return "constituicao:";
   if (!k.especie || !k.numero) return "";
   /* (19.231.0) a infralegal leva o órgão na chave: "Resolução CGIBS 6" e "Resolução CMN 6" são normas diferentes */

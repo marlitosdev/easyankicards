@@ -826,7 +826,7 @@ function rodar(opc) {
     leiTextoDoTopico, leiAvisoNomePintar, leiRelatorioVinculos, leiAlvosCtx, leiAlvoEscolher, leiAlteracoesRecebidas, leiAlteracoesDe, leiChipsRecebidos, leiFaixaAlvoPintar, leiLacunaChip, leiLacunaClique, leiConsultaAbrir, leiCitacaoHtml, leiLacunasRegAtual: () => leiLacunasReg, leiAlvoCtxAtual: () => leiAlvoCtx, leiSecoes, leiArtigosDaSecao, leiAlvosCandidatos, leiArtigoDoAlvo, leiDispositivos, leiDescreverLacuna, leiLacunasDoBloco, leiArtigoParaConsulta, leiIdentidadeTela, leiIdentidadeDesfazerTela, leiIdentBotoes, leiIdentidadeDivergente, leiIdentidadesDivergentes, leiCorrigirIdentidades, leiIdentidadesDesfazer, leiIdentidadesRecibo, leiAplicarNoTopico, leiEtiquetaDe, leiDoTopicoAtual,
     leiPintar, leiIrArtigo, leiAbrirNoArtigo, leiIrAbrir, leiNovaAbrir,
     leiTxtChave, leiEspecieChave, leiRotuloAntes, leiCitacoesNoTexto,
-    leiRotuloChave, leiCasarRotulo, leiCandidatosDoRotulo, leiApelidoChave,
+    leiConstLocal, leiConstLocalDaLei, leiRotuloEhDaLei, ledChaveNome, leiRotuloChave, leiCasarRotulo, leiCandidatosDoRotulo, leiApelidoChave,
     leiDuplicados, leiSinaisDoArtigo, leiPalavrasDiferentes, leiAplicarDuplicados,
     leiSepararColagem,
     leiPreprocessar, leiAplicarPreprocesso, leiRepetidosNoArtigo, leiSugerirEntre,

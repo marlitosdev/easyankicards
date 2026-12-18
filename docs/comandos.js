@@ -737,6 +737,13 @@ eacComando("questoes.adicionar", {
 });
 
 /* ---- leis ---- */
+/* (19.298.0) a proposta liga a Constituição Federal a um tópico que pede só a do estado? (as feitas antes da correção ainda
+ * podem estar no painel) */
+function eacPedeEstadual(l, onde) {
+  const k = leiRotuloChave(l.nome), nome = String(onde || "").split(" › ").pop();
+  if (k.especie !== "constituicao" || k.local || leiConstLocalDaLei(l)) return false;
+  return ledConstLocais(nome).length > 0 && !ledMencoes(nome).some((m) => leiRotuloChave(m).especie === "constituicao");
+}
 eacComando("leis.ligar", {
   descricao: "Propõe ligar leis da biblioteca aos tópicos. Com lei, disciplina e topico: aquela ligação. Sem eles: todas as leis que o edital cita em tópicos a que ainda não estão ligadas.",
   altera: true, tipo: "lei",
@@ -767,7 +774,7 @@ eacComando("leis.ligar", {
     if (!planos.length) return { recusa: t("eac_nada_a_ligar"), resumo };
     return { resumo, planos };
   },
-  conferir: (p, it) => (!leiDe(p.dados.lei) ? "sem_lei" : leisDoTopico(it.k).some((l) => l.id === p.dados.lei) ? "repetida" : ""),
+  conferir: (p, it) => (!leiDe(p.dados.lei) ? "sem_lei" : leisDoTopico(it.k).some((l) => l.id === p.dados.lei) ? "repetida" : eacPedeEstadual(leiDe(p.dados.lei), it.onde) ? "estadual" : ""),
   aplicar: (p, itens) => { itens.forEach((it) => leiLigar(p.dados.lei, it.k)); return { chaves: itens.map((x) => x.k) }; },
   desfazer: (p) => { p.recibo.chaves.forEach((ch) => leiDesligar(p.dados.lei, ch)); return { ok: true }; },
 });
