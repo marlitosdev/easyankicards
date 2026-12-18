@@ -96,7 +96,9 @@ const BK_CHAVES = {
              /* (19.139.0) as leis do edital: as lacunas dispensadas e a última conferência da IA, por edital */
              "eac_led_dispensadas", "eac_led_ia",
              /* (v19.102.0) o recibo da virada do edital: o backup leva junto o que permite desfazê-la */
-             "eac_virada_recibos"],
+             "eac_virada_recibos",
+             /* (19.295.0) as propostas da IA que esperam avaliação (esteira.js); as decididas ficam no aparelho */
+             "eac_esteira"],
   /* O HISTÓRICO DAS CÓPIAS FICA DE FORA, de propósito.
    *
    * Ele é sobre ESTE aparelho: quais arquivos existem na pasta de
@@ -159,6 +161,7 @@ function bkAguardarGravacoes() {
   try { if (typeof _matGravando !== "undefined" && _matGravando) p.push(_matGravando); } catch (e) {}
   try { if (typeof _cmReciboGravando !== "undefined" && _cmReciboGravando) p.push(_cmReciboGravando); } catch (e) {}
   try { if (typeof _rsGravando !== "undefined" && _rsGravando) p.push(_rsGravando); } catch (e) {}
+  try { if (typeof _estGravando !== "undefined" && _estGravando) p.push(_estGravando); } catch (e) {}
   try { if (typeof _fatosGravando !== "undefined" && _fatosGravando) p.push(_fatosGravando); } catch (e) {}
   return Promise.all(p).then(() => p.length, () => p.length);
 }
@@ -175,6 +178,7 @@ function montarBackup() {
         : k === "eac_tinta" ? (typeof tnParaBackup === "function" ? tnParaBackup() : null)
         : k === "eac_rascunhos" ? (typeof rsNoIdb === "function" && rsNoIdb() ? JSON.stringify(rsLerTudo()) : bkLer(k))
         : k === "eac_fatos" ? (typeof fatosParaBackup === "function" ? fatosParaBackup() : null)
+        : k === "eac_esteira" ? (typeof estParaBackup === "function" ? estParaBackup() : null)
         : k === "eac_figuras" ? (typeof figsParaBackup === "function" ? figsParaBackup() : null) : bkLer(k);
       if (v !== null) dados[grupo][k] = v;
     });
@@ -260,6 +264,8 @@ function resumirBackup(dados) {
         + conta((o[k] || {}).texto, /^\s*Art\.?\s*\d/gmi), 0);
     })(),
     juris: jsonN(e.eac_juris),
+    /* (19.295.0) as propostas da IA esperando avaliação */
+    propostas: jsonN(m.eac_esteira),
   };
 }
 
@@ -293,6 +299,7 @@ const BK_ROTULOS = {
   /* os três que a tabela calava — ver resumirBackup */
   questoes: "questões", figuras: "figuras das questões", leis: "leis guardadas",
   artigos: "artigos de lei", juris: "julgados",
+  propostas: "propostas da IA para conferir",
 };
 function compararBackup(bk) {
   const agora = resumoAtual();
@@ -317,6 +324,8 @@ function compararBackup(bk) {
   Object.keys(rotulos).forEach((k) => {
     const a = agora[k] || 0, b = dele[k] || 0;
     if (!a && !b) return;
+    /* um arquivo de antes da esteira não traz as propostas, e o restauro não mexe nelas: "0" seria lido como perda */
+    if (k === "propostas" && bk && bk.dados && (bk.dados.material || {}).eac_esteira === undefined) return;
     linhas.push({ chave: k, rotulo: rotulos[k], agora: a, backup: b,
       perde: b < a, ganha: b > a });
   });
@@ -381,6 +390,7 @@ const BK_PARTES = {
   eac_questoes: "questões", eac_figuras: "figuras das questões", eac_edital_diario: "diário de estudos",
   eac_leis: "leis", eac_decisoes: "decisões na lei seca", eac_juris: "julgados", eac_tinta: "marcas do lápis",
   eac_disc_redacoes: "redações da discursiva", eac_disc_propostas: "propostas da discursiva",
+  eac_esteira: "propostas da IA para conferir",
 };
 /* as chaves do edital aberto e da bancada são contadas edital por edital (bkMudancasDeConteudo.editais) */
 const BK_PARTES_DO_EDITAL = ["eac_editais", "eac_edital_texto", "eac_edital_progresso", "eac_edital_atual", "eac_edital_texto_de"];
@@ -501,6 +511,10 @@ const BK_ESPECIAIS = {
   /* (19.132.0) as figuras das questões */
   eac_figuras: { pode: () => typeof figSuportado === "function" && figSuportado(), ler: () => figsParaBackup(), vazio: () => [], serve: Array.isArray,
     gravar: (o) => { figsDefinirTudo(o); } },
+  /* (19.295.0) as propostas pendentes: moram na fila da esteira, nunca soltas no localStorage */
+  eac_esteira: { pode: () => typeof estRestaurar === "function", vazio: () => [], serve: Array.isArray,
+    /* fila ainda não lida: "null" = não sei o que havia, e desfazer o restauro não mexe nela (em vez de esvaziá-la) */
+    ler: () => estParaBackup() || "null", gravar: (o) => { if (o) estRestaurar(o); } },
   /* as marcas do lápis nunca vão ao localStorage; o "ler" pega as guardadas mesmo com a opção de backup desligada */
   eac_tinta: { pode: () => true, ler: () => bkLerTintaToda(), gravar: (o) => { if (typeof tnRestaurarTudo === "function") tnRestaurarTudo(o); }, vazio: () => ({}), serve: bkEhObjeto },
 };
@@ -722,6 +736,9 @@ async function bkEsperarDados() {
   /* (v19.19.0) e leis, julgados e decisões (idb-guarda.js) */
   let pend = [];
   try { if (typeof idbGuardaPronto === "function") pend = await idbGuardaPronto(); } catch (e) {}
+  /* (19.295.0) as propostas da esteira, se a fila ainda não chegou. Com prazo: a fila que não responde não impede o
+   * backup do material (o arquivo sai sem essa parte) */
+  if (typeof estEsperarFila === "function") { const p = estEsperarFila(); if (p) await p; }
   if (pend && pend.length) throw new Error((typeof t === "function" ? t("bk_err_gaveta_nao_chegou", { g: pend.map(idbGuardaRotulo).join(", ") }) : "não carregaram: " + pend.join(", ")));
   if (typeof qsIdbEstado === "function") {
     const e = qsIdbEstado();

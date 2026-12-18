@@ -1207,6 +1207,64 @@ dialog.lb-dlg[open] .lb-rolagem #leiBibLista,dialog.lb-dlg[open] .lb-rolagem #le
 .lb-filtros-mudar,.lb-filtros-fechar{color:var(--acao);font-weight:var(--peso-m)}
 .lb-filtros-box[open] .lb-filtros-mudar,.lb-filtros-box:not([open]) .lb-filtros-fechar{display:none}
 
+/* (19.295.0) A ESTEIRA: o que a IA propõe. O topo e o rodapé ficam parados; só a lista rola. */
+.esr-btn{font-size:var(--fs-2);padding:0 var(--esp-1)}
+.esr-btn.esr-tem{font-weight:var(--peso-f);color:var(--texto);border:1px solid var(--atencao);border-radius:var(--r-pilula);padding:2px var(--esp-2);
+  background:color-mix(in srgb,var(--atencao) 16%,transparent);text-decoration:none}
+dialog.esr-dlg[open]{display:flex;flex-direction:column;width:min(96vw,980px);max-width:none;max-height:92vh;max-height:92dvh;overflow:hidden;box-sizing:border-box}
+dialog.esr-dlg[open]>*{flex:0 0 auto}
+dialog.esr-dlg #estLista{flex:1 1 auto;min-height:0;overflow:auto;color-scheme:light dark}
+.esr-resumo{margin:var(--esp-1) 0}
+.esr-filtros{display:flex;flex-wrap:wrap;gap:var(--esp-1) var(--esp-2);margin-bottom:var(--esp-2)}
+.esr-chip{border-radius:var(--r-pilula)}
+.esr-lista{padding-right:var(--esp-1)}
+.esr-tipo{margin:var(--esp-3) 0 var(--esp-1);font-size:var(--fs-3)}
+.esr-prop{border:1px solid var(--borda);border-radius:var(--r-m);margin-bottom:var(--esp-2);padding:var(--esp-2) var(--esp-3)}
+.esr-prop-l1{display:flex;flex-wrap:wrap;align-items:center;gap:var(--esp-2)}
+.esr-prop-cab{flex:1 1 300px;min-width:0;display:flex;align-items:center;gap:var(--esp-2);flex-wrap:wrap;background:none;border:0;padding:var(--esp-1) 0;color:var(--texto);font:inherit;text-align:left;cursor:pointer}
+.esr-prop-tx{display:flex;flex-direction:column;flex:1 1 200px;min-width:0;font-size:var(--fs-3);overflow-wrap:anywhere}
+.esr-seta{color:var(--sutil)}
+.esr-era{border-style:dashed}
+.esr-sutil{color:var(--sutil);font-size:var(--fs-2)}
+.esr-meta{margin:var(--esp-1) 0}
+.esr-motivo{font-size:var(--fs-3);margin-bottom:var(--esp-2);overflow-wrap:anywhere}
+.esr-acoes{display:flex;flex-wrap:wrap;gap:var(--esp-2)}
+.esr-item{border-top:1px solid var(--borda);padding:var(--esp-2) 0}
+.esr-item-cab{display:flex;flex-wrap:wrap;align-items:center;gap:var(--esp-1) var(--esp-2);margin-bottom:var(--esp-1);font-size:var(--fs-2)}
+.esr-marca{display:inline-flex;align-items:center;gap:var(--esp-1);cursor:pointer;font-weight:var(--peso-m)}
+.esr-aviso{font-size:var(--fs-2);border-radius:var(--r-p);padding:2px var(--esp-2);color:var(--texto);background:color-mix(in srgb,var(--atencao) 18%,transparent)}
+.esr-selo{font-size:var(--fs-2);border:1px solid var(--borda);border-radius:var(--r-pilula);padding:1px var(--esp-2);color:var(--sutil)}
+.esr-aplicada{color:var(--ok);border-color:var(--ok)}
+.esr-recusada{color:var(--erro);border-color:var(--erro)}
+.esr-parado .esr-lados{opacity:.6}
+.esr-lados{display:grid;grid-template-columns:1fr 1fr;gap:var(--esp-2)}
+.esr-lados.esr-so-novo{grid-template-columns:minmax(110px,1fr) 4fr}
+.esr-lado{min-width:0;border:1px solid var(--borda);border-radius:var(--r-p);padding:var(--esp-2);background:var(--campo);font-size:var(--fs-3);overflow-wrap:anywhere}
+.esr-fica{border-color:color-mix(in srgb,var(--ok) 55%,var(--borda))}
+.esr-rot{font-size:var(--fs-1);font-weight:var(--peso-f);color:var(--sutil);margin-bottom:var(--esp-1)}
+.esr-rot-par{font-size:var(--fs-2);color:var(--sutil);margin:var(--esp-1) 0}
+.esr-vazio{color:var(--sutil);font-size:var(--fs-2)}
+.esr-cartao+.esr-rot-par{border-top:1px dashed var(--borda);padding-top:var(--esp-1)}
+.esr-caminho{font-size:var(--fs-2);color:var(--sutil)}
+.esr-campo{margin-top:var(--esp-1)}
+.esr-campo>b{font-size:var(--fs-1);color:var(--sutil)}
+.esr-valor{white-space:pre-wrap}
+.esr-opcao{padding-left:var(--esp-2)}
+.esr-certa{color:var(--ok);font-weight:var(--peso-m)}
+.esr-tags{display:flex;flex-wrap:wrap;gap:var(--esp-1);margin-top:var(--esp-1)}
+.esr-tag{font-size:var(--fs-1);color:var(--sutil);border:1px solid var(--borda);border-radius:var(--r-pilula);padding:0 var(--esp-2)}
+.esr-lugar{font-weight:var(--peso-m)}
+.esr-novo{color:var(--ok)}
+.esr-texto{white-space:pre-wrap;max-height:40vh;overflow:auto}
+.esr-linha{display:block;min-height:1em}
+.esr-lado del{color:var(--erro);text-decoration:line-through}
+.esr-lado ins{color:var(--ok);text-decoration:underline;font-weight:var(--peso-m)}
+.esr-ajuste{width:100%;box-sizing:border-box;font:inherit;background:var(--bg);color:var(--texto);border:1px solid var(--borda);border-radius:var(--r-p);padding:var(--esp-2)}
+.esr-bt-ajuste{margin-top:var(--esp-2)}
+.esr-nada{text-align:center;color:var(--sutil);padding:var(--esp-5) var(--esp-3)}
+.esr-rodape{justify-content:space-between}
+@media (max-width:640px){.esr-lados,.esr-lados.esr-so-novo{grid-template-columns:1fr}.esr-prop-l1>.esr-acoes{width:100%}
+  .esr-filtros{flex-wrap:nowrap;overflow-x:auto;padding-bottom:var(--esp-1)}.esr-filtros>*{flex:0 0 auto}}
 /* (19.279.0) o bloco pela metade acima da lista, e o histórico numa janela */
 .qs-retomar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--esp-2);padding:var(--esp-2) var(--esp-3);margin:0 0 var(--esp-2);border:1px solid color-mix(in srgb,var(--atencao) 55%,var(--borda));border-radius:var(--r-m);background:color-mix(in srgb,var(--atencao) 10%,var(--panel))}
 .qs-retomar-txt{flex:1 1 220px;min-width:0;font-size:var(--fs-2);color:var(--texto)}
@@ -9771,7 +9829,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.294.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.295.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>
@@ -9802,6 +9860,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
     <button type="button" class="selo-base" id="seloBase"></button>
     <button type="button" id="btnSeloAjuda" class="selo-ajuda" title="?">?</button>
     <button type="button" id="btnDiagnostico" class="link-tec" data-i18n="diag_btn"></button>
+    <button type="button" id="btnEsteira" class="link-tec esr-btn" data-i18n-title="est_botao_aj">📥</button>
     <button type="button" id="btnLixeira" class="link-tec lix-btn" data-i18n-title="lix_botao_aj" aria-label="lixeira">🗑️</button>
   </div>
 </header>
@@ -13890,6 +13949,21 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
   </div>
 </dialog>
 
+<!-- (19.295.0) A ESTEIRA (esteira.js): o que a IA propõe, com "como era" e "como fica". Nada entra sem o seu aceite. -->
+<dialog id="dlgEsteira" class="ui-modal diag-modal esr-dlg">
+  <div class="vka-cab">
+    <h3 data-i18n="est_titulo"></h3>
+    <button type="button" class="dlg-x" id="btnEsteiraX" data-i18n-title="help_close" aria-label="Fechar">✖</button>
+  </div>
+  <p class="nota esr-resumo" id="estResumo"></p>
+  <div class="esr-filtros" id="estFiltros"></div>
+  <div id="estLista" class="esr-lista"></div>
+  <div class="dlg-rodape esr-rodape">
+    <button type="button" class="btn-min" id="btnEstSugerir" data-i18n="est_sugerir" data-i18n-title="est_sugerir_aj"></button>
+    <button type="button" class="btn-min btn-min-ok" id="btnEstTudo" hidden></button>
+  </div>
+</dialog>
+
 <!-- LIXEIRA (lixeira.js): o que você apaga vem para cá antes de sumir de vez. -->
 <!-- (19.92.0) um só fechar (o ✖); busca; a seleção de vários; "esvaziar" sozinho no rodapé, longe do fechar -->
 <dialog id="dlgLixeira" class="ui-modal diag-modal lix-dlg">
@@ -15836,6 +15910,7 @@ window.__sqlPromise = initSqlJs({
 <script src="lei-vigencia.js"></script>
 <script src="lei-pre-ia.js"></script>
 <script src="modos.js"></script>
+<script src="esteira.js"></script>
 <script src="comandos.js"></script>
 <script>
 /* Separados de propósito: se a tela do edital falhar, a barra de modos ainda
@@ -15883,6 +15958,7 @@ try { abasIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao
 /* (19.128.0) o retrato da abertura e a conferência de integridade */
 try { jcfIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao iniciar a conferência de julgados: " + (e && e.message)); } catch (x) {} }
 try { ledIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao iniciar as leis do edital: " + (e && e.message)); } catch (x) {} }
+try { estIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao iniciar a esteira: " + (e && e.message), ""); } catch (x) {} }
 try { intIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao iniciar a conferência de integridade: " + (e && e.message)); } catch (x) {} }
 try { montarBarraModos(); } catch (e) { console.error(e);
   try { reg("ERRO", "falha ao iniciar montarBarraModos: " + (e && e.message),

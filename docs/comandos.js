@@ -11,50 +11,65 @@
  *   eac.comandos()                                   a lista, com descrição e esquema JSON de cada um
  *   await eac.executar("editais.listar")             leitura: devolve direto
  *   await eac.simular("questoes.adicionar", {...})   escrita: diz o que VAI mudar, sem mudar nada
- *   await eac.executar("questoes.adicionar", {...})  escrita: guarda a cópia de antes, aplica e registra
- *   await eac.executar(nome, args, { perguntar: true })  idem, mas mostra o resumo e espera o "OK" da pessoa
+ *   await eac.executar("questoes.adicionar", {...})  escrita: deixa uma PROPOSTA na esteira (esteira.js); nada muda ainda
+ *   await eac.executar(nome, args, { perguntar: true })  idem, e já abre a esteira para a pessoa avaliar
+ *
+ * (v19.295.0) O COMANDO NÃO GRAVA MAIS. Quem decide é a pessoa, na esteira: vê "como era" e "como fica" de cada item e
+ * aceita, ajusta ou recusa. Só o aceite guarda a cópia de antes e aplica.
  *
  * Toda resposta é { ok, comando, ... }. Erro nunca lança: volta { ok: false, erro: "<código>", mensagem }.
  *
  * ┌── MAPA DO ARQUIVO ───────────────────────────────────────────────┐
  * │ eacComando()     registra um comando (nome, descrição, esquema,  │
- * │                  altera, simular, aplicar)                       │
+ * │                  altera, simular, conferir, aplicar, desfazer)   │
  * │ eacValidar()     confere os argumentos contra o esquema          │
- * │ eacExecutar()    valida → simula → (cópia de antes) → aplica     │
+ * │ eacExecutar()    valida → simula → deixa a proposta na esteira   │
  * │ window.eac       a API pública (congelada)                       │
- * │ os comandos      leitura primeiro, depois os que acrescentam     │
+ * │ os comandos      leitura primeiro, depois os que propõem         │
  * └──────────────────────────────────────────────────────────────────┘
  *
  * REGRAS DE OURO ao mexer aqui:
  *  1. COMANDO NÃO TEM LÓGICA PRÓPRIA. Ele só chama a função de negócio que a tela também chama (qsLerResposta,
  *     matGravarCartoes, bancadaAnexar…). Se a lógica só existe dentro de um handler de tela, primeiro ela sai de lá
  *     (como bancadaAnexar saiu de colarMaisTexto) e depois vira comando — nunca uma cópia.
- *  2. NADA MUDA SEM SIMULAR. Comando que altera dado tem simular() que diz, com números, o que vai mudar, e que pode
- *     RECUSAR ({ recusa: "motivo" }) — texto que não forma nenhum cartão, questões que ainda não carregaram.
- *  3. A CÓPIA DE ANTES É OBRIGATÓRIA. Antes de aplicar, bkGuardarAntes() — a mesma cópia completa do restaurar. Se ela
- *     não puder ser tirada (dados ainda carregando), o comando é RECUSADO: sem volta, não se mexe.
- *  4. SÓ ACRESCENTAR, POR ENQUANTO. Apagar, restaurar backup e mexer em chave de API ficam fora desta lista, de
- *     propósito: são da tela, com a pessoa olhando.
+ *  2. NADA MUDA SEM A PESSOA. O comando que altera tem simular(), que devolve { planos: [{ titulo, onde, itens, dados }],
+ *     resumo, detalhes } ou RECUSA ({ recusa: "motivo" }); os itens vão para a esteira. aplicar(p, itens) só é chamado
+ *     pelo aceite, e devolve o recibo que desfazer(p) usa.
+ *  3. conferir(p, item) DIZ SE O ITEM AINDA VALE na hora do aceite ("" = vale; senão, o código do motivo: "mudou",
+ *     "repetida", "aberto"…). O material pode ter mudado desde a proposta.
+ *  4. APAGAR DE VEZ, restaurar backup, mudar configuração e mexer em chave de API ficam fora desta lista, de propósito:
+ *     são da tela, com a pessoa olhando. E a IA nunca digita texto de lei: ela aponta a que falta, o arquivo é oficial.
  *  5. NOME DE COMANDO É CONTRATO. Renomear quebra quem usa. Para mudar, crie o novo e mantenha o velho apontando
  *     para ele até a próxima versão maior.
  * ===================================================================== */
 
-const EAC_FORMATO = "comandos/1";
+const EAC_FORMATO = "comandos/2";
 const EAC_TEXTO_MAX = 300000;          /* texto acima disto é recusado: ninguém cola meio megabyte de cartões de uma vez */
 const EAC_LISTA_MAX = 500;             /* teto das listas devolvidas (questões, diário) */
 const EAC_COMANDOS = {};
-let eacFila = Promise.resolve();       /* as escritas rodam UMA de cada vez, na ordem em que chegaram */
+const EAC_ITENS_MAX = 200;             /* teto de itens numa proposta de edição ou de mudança de lugar */
+let eacFila = Promise.resolve();       /* as propostas entram UMA de cada vez, na ordem em que chegaram */
+/* o que todo comando que altera aceita a mais: aparece para a pessoa, junto da proposta */
+const EAC_EXTRAS = {
+  motivo: { type: "string", maxLength: 600, description: "por que propõe isto; a pessoa lê antes de decidir" },
+  fonte: { type: "string", maxLength: 300, description: "de onde veio (o resumo, a lei, o edital…)" },
+  trabalho: { type: "string", maxLength: 120, description: "o nome do trabalho, para reconhecer as propostas do mesmo pedido" },
+};
 
 function eacComando(nome, def) {
   if (!/^[a-z]+(\.[a-zA-Z]+)+$/.test(nome)) throw new Error("nome de comando inválido: " + nome);
   if (EAC_COMANDOS[nome]) throw new Error("comando repetido: " + nome);
   if (typeof def.simular !== "function") throw new Error("comando sem simular(): " + nome);
-  if (def.altera && typeof def.aplicar !== "function") throw new Error("comando que altera sem aplicar(): " + nome);
-  EAC_COMANDOS[nome] = Object.assign({ esquema: { type: "object", properties: {} } }, def);
+  if (def.altera) ["conferir", "aplicar", "desfazer"].forEach((k) => {
+    if (typeof def[k] !== "function") throw new Error("comando que altera sem " + k + "(): " + nome);
+  });
+  const c = Object.assign({ esquema: { type: "object", properties: {} } }, def);
+  if (c.altera) c.esquema = Object.assign({}, c.esquema, { properties: Object.assign({}, c.esquema.properties, EAC_EXTRAS) });
+  EAC_COMANDOS[nome] = c;
 }
 
 /* Um validador de JSON Schema PEQUENO, do tamanho do que os esquemas daqui usam: objeto, required, tipos simples,
- * enum, maxLength, minimum/maximum. Propriedade desconhecida é ERRO — um agente que escreveu "topic" em vez de
+ * enum, maxLength, minimum/maximum e lista (maxItems, com o esquema de cada item). Propriedade desconhecida é ERRO — um agente que escreveu "topic" em vez de
  * "topico" precisa saber, não ver o argumento ignorado em silêncio. */
 function eacValidar(esquema, args) {
   if (!args || typeof args !== "object" || Array.isArray(args)) return "os argumentos precisam ser um objeto";
@@ -75,6 +90,14 @@ function eacValidar(esquema, args) {
     if (p.maxLength && String(v).length > p.maxLength) return k + " passa de " + p.maxLength + " caracteres";
     if (p.minimum !== undefined && v < p.minimum) return k + " precisa ser no mínimo " + p.minimum;
     if (p.maximum !== undefined && v > p.maximum) return k + " precisa ser no máximo " + p.maximum;
+    if (tipo === "array") {
+      if (!v.length) return k + " está vazio";
+      if (p.maxItems && v.length > p.maxItems) return k + " passa de " + p.maxItems + " itens";
+      for (let i = 0; p.items && i < v.length; i++) {
+        const e = p.items.type === "object" ? eacValidar(p.items, v[i]) : typeof v[i] !== p.items.type ? "precisa ser " + p.items.type : "";
+        if (e) return k + "[" + i + "]: " + e;
+      }
+    }
   }
   return "";
 }
@@ -83,11 +106,6 @@ function eacErro(nome, erro, mensagem, extra) {
   return Object.assign({ ok: false, comando: nome, erro, mensagem: String(mensagem || erro) }, extra || {});
 }
 function eacMsg(e) { return (e && e.message) || String(e); }
-
-/* o resumo que a pessoa lê na confirmação: "chave: valor" por linha */
-function eacResumoTexto(resumo) {
-  return Object.keys(resumo || {}).map((k) => k + ": " + resumo[k]).join("\n");
-}
 
 async function eacExecutar(nome, args, opc) {
   const o = opc || {};
@@ -102,30 +120,33 @@ async function eacExecutar(nome, args, opc) {
     catch (e) { return eacErro(nome, "falhou", eacMsg(e)); }
   }
 
-  /* daqui para baixo, escrita: uma de cada vez */
+  /* daqui para baixo, proposta: uma de cada vez */
+  const extras = {}, puros = {};
+  Object.keys(a).forEach((k) => { (EAC_EXTRAS[k] ? extras : puros)[k] = a[k]; });
   const vez = eacFila.then(async () => {
     let plano;
-    try { plano = await c.simular(a); }
+    /* com o material ainda chegando, "não existe" seria mentira: espera, ou recusa */
+    try { await bkEsperarDados(); } catch (e) { return eacErro(nome, "recusado", eacMsg(e)); }
+    try { plano = await c.simular(puros); }
     catch (e) { return eacErro(nome, "falhou", eacMsg(e)); }
     if (plano && plano.recusa) return eacErro(nome, "recusado", plano.recusa, { plano: plano.resumo || null });
-    const resumo = (plano && plano.resumo) || {};
+    const resumo = plano.resumo || {};
     if (o.simular) return { ok: true, comando: nome, simulado: true, resumo, detalhes: plano.detalhes || null };
 
-    if (o.perguntar) {
-      const sim = await uiConfirm(t("eac_confirmar", { c: c.descricao, r: eacResumoTexto(resumo) }));
-      if (!sim) return eacErro(nome, "nao_confirmado", t("eac_nao_confirmado"));
-    }
-    try { await bkGuardarAntes(t("eac_motivo_copia", { c: nome })); }
-    catch (e) { return eacErro(nome, "sem_copia", t("eac_sem_copia", { e: eacMsg(e) })); }
-
-    let resultado;
-    try { resultado = await c.aplicar(a, plano); }
-    catch (e) {
-      try { reg("ERRO", "comando " + nome + " falhou ao aplicar", eacMsg(e)); } catch (x) {}
-      return eacErro(nome, "falhou", eacMsg(e));
-    }
-    try { reg("COMANDO", nome, JSON.stringify(resumo)); } catch (x) {}
-    return { ok: true, comando: nome, resumo, resultado: resultado === undefined ? null : resultado };
+    const ids = [];
+    let jaEstavam = 0, cheia = false;
+    try {
+      for (const pl of plano.planos) {
+        const r = await estPropor(nome, c.tipo, pl, extras);
+        if (r.cheia) { cheia = true; break; }
+        if (r.repetida) jaEstavam++; else ids.push(r.id);
+      }
+    } catch (e) { return eacErro(nome, "falhou", eacMsg(e)); }
+    if (ids.length) { try { estAvisarChegada(ids.length); } catch (e) {} }
+    if (cheia) return eacErro(nome, "esteira_cheia", t("eac_esteira_cheia"), { ids });
+    if (!ids.length) return eacErro(nome, "recusado", t("eac_ja_na_esteira"), { plano: resumo });
+    if (o.perguntar) { try { await estAbrir(); } catch (e) {} }
+    return { ok: true, comando: nome, proposto: true, ids, jaEstavam, resumo, detalhes: plano.detalhes || null, mensagem: t("eac_proposto", { n: ids.length }) };
   });
   eacFila = vez.catch(() => null);
   return vez;
@@ -162,6 +183,25 @@ function eacContarCartoes(texto) {
   return { cartoes: r.cards.length, avisos: r.warnings.length, listaAvisos: r.warnings.slice(0, 20) };
 }
 
+/* o tópico pedido, com o nome e a chave que o app já usa (acento ou maiúscula diferente não cria outra gaveta) */
+function eacTopico(disciplina, topico) {
+  const alvo = matChaveNormal(matChave(disciplina, topico));
+  let d = String(disciplina).trim(), tp = String(topico).trim(), conhecido = false;
+  (typeof editais !== "undefined" && Array.isArray(editais) ? editais : []).some((e) => lerEdital(e.texto || "").disciplinas.some((x) => x.topicos.some((y) => {
+    if (matChaveNormal(matChave(x.nome, y.nome)) !== alvo) return false;
+    d = x.nome; tp = y.nome; conhecido = true;
+    return true;
+  })));
+  const chave = matChaveViva(d, tp), m = matObter(chave);
+  if (m && m.disciplina && m.topico) { d = m.disciplina; tp = m.topico; }
+  return { chave, disciplina: d, topico: tp, conhecido: conhecido || !!m, onde: d + " › " + tp };
+}
+function eacEditalObrigatorio(id) {
+  const e = eacEditalPorId(id);
+  if (!e) throw new Error(id ? "edital não encontrado: " + id : "não há edital cadastrado");
+  return e;
+}
+
 /* ---------------------------------------------------------------------
  * COMANDOS DE LEITURA (não alteram nada)
  * ------------------------------------------------------------------- */
@@ -192,8 +232,7 @@ eacComando("topicos.listar", {
   esquema: { type: "object", properties: {
     edital: { type: "string", description: "id do edital (de editais.listar). Sem ele: o edital aberto, ou o primeiro." } } },
   simular: ({ edital }) => {
-    const e = eacEditalPorId(edital);
-    if (!e) throw new Error(edital ? "edital não encontrado: " + edital : "não há edital cadastrado");
+    const e = eacEditalObrigatorio(edital);
     const r = lerEdital(e.texto || "");
     return {
       edital: { id: e.id, nome: e.nome || r.cfg.concurso || "" },
@@ -210,7 +249,7 @@ eacComando("material.ler", {
   esquema: { type: "object", required: ["disciplina", "topico"], properties: {
     disciplina: { type: "string" }, topico: { type: "string" } } },
   simular: ({ disciplina, topico }) => {
-    const chave = matChave(disciplina, topico);
+    const chave = eacTopico(disciplina, topico).chave;
     const m = matObter(chave);
     if (!m) return { chave, existe: false };
     return {
@@ -267,74 +306,407 @@ eacComando("cartoes.ler", {
   },
 });
 
-/* ---------------------------------------------------------------------
- * COMANDOS QUE ACRESCENTAM (passam por simular → cópia de antes → aplicar)
- * ------------------------------------------------------------------- */
-eacComando("cartoes.anexar", {
-  descricao: "Acrescenta cartões (formato Frente :: Verso, o mesmo da bancada) ao fim da bancada, sem tocar no que já está lá.",
-  altera: true,
-  esquema: { type: "object", required: ["texto"], properties: {
-    texto: { type: "string", maxLength: EAC_TEXTO_MAX, description: "cartões no formato da bancada (ver README)" } } },
-  simular: ({ texto }) => {
-    const n = eacContarCartoes(texto);
-    if (!n.cartoes) return { recusa: t("eac_sem_cartoes"), resumo: { cartoes: 0, avisos: n.avisos } };
-    return { resumo: { cartoes: n.cartoes, avisos: n.avisos, naBancadaAntes: eacContarCartoes($("editor").value).cartoes },
-             detalhes: { avisos: n.listaAvisos } };
-  },
-  aplicar: ({ texto }) => {
-    const r = bancadaAnexar(texto);
-    return { primeiraLinha: r.linha, naBancadaDepois: eacContarCartoes($("editor").value).cartoes };
+/* (v19.295.0) o que existe e o que falta: com isto o agente sabe por onde começar, sem ler o material inteiro */
+eacComando("cobertura.edital", {
+  descricao: "Tópico por tópico de um edital: tamanho do resumo, quantos cartões, questões e leis ligadas. Com 'falta', só os que não têm aquilo.",
+  esquema: { type: "object", properties: {
+    edital: { type: "string", description: "id do edital. Sem ele: o aberto, ou o primeiro." },
+    disciplina: { type: "string" },
+    falta: { type: "string", enum: ["tudo", "resumo", "cartoes", "questoes", "leis"], description: "tudo = sem resumo, cartão, questão nem lei" } } },
+  simular: ({ edital, disciplina, falta }) => {
+    const e = eacEditalObrigatorio(edital);
+    const nq = new Map(), nl = new Map();
+    qsTodas().forEach((q) => { const k = matChaveNormal(q.chave); nq.set(k, (nq.get(k) || 0) + 1); });
+    leisLista().forEach((l) => (l.topicos || []).forEach((c) => { const k = matChaveNormal(c); nl.set(k, (nl.get(k) || 0) + 1); }));
+    const topicos = [];
+    let total = 0;
+    lerEdital(e.texto || "").disciplinas.forEach((d) => {
+      if (disciplina && matChaveNormal(d.nome) !== matChaveNormal(disciplina)) return;
+      d.topicos.forEach((tp) => {
+        total++;
+        const chave = matChaveViva(d.nome, tp.nome), k = matChaveNormal(chave);
+        const x = { disciplina: d.nome, topico: tp.nome, chave, peso: tp.peso, resumo: String((matObter(chave) || {}).texto || "").length,
+                    cartoes: matContarCartoes(chave), questoes: nq.get(k) || 0, leis: nl.get(k) || 0 };
+        if (!falta || (falta === "tudo" ? !x.resumo && !x.cartoes && !x.questoes && !x.leis : !x[falta])) topicos.push(x);
+      });
+    });
+    return { edital: { id: e.id, nome: e.nome || "" }, total, listados: topicos.length, topicos };
   },
 });
 
+eacComando("cartoes.listar", {
+  descricao: "Os cartões guardados (material e bancada), com o id que cartoes.editar e cartoes.mover usam e o nível de qualidade (fraco, medio, bom). O id muda quando o cartão muda.",
+  esquema: { type: "object", properties: {
+    disciplina: { type: "string" }, topico: { type: "string", description: "exige disciplina" },
+    busca: { type: "string" }, nivel: { type: "string", enum: ["fraco", "medio", "bom"] },
+    pular: { type: "integer", minimum: 0, description: "para ler em partes" },
+    limite: { type: "integer", minimum: 1, maximum: EAC_LISTA_MAX, description: "padrão 100" } } },
+  simular: (a) => {
+    if (a.topico && !a.disciplina) throw new Error("topico exige disciplina");
+    const ch = a.topico ? eacTopico(a.disciplina, a.topico).chave : "";
+    const d = a.disciplina ? matChaveNormal(a.disciplina) : "", b = a.busca ? cmNormal(a.busca) : "";
+    const todos = estNotas().filter((n) => (!ch || n.chave === ch) && (!d || matChaveNormal(n.disciplina) === d)
+      && (!b || cmNormal([n.card.front, n.card.back, n.card.more].join(" ")).indexOf(b) >= 0))
+      .filter((n) => { if (!a.nivel) return true; n.av = ceAvaliar(n.card); return n.av.nivel === a.nivel; });
+    const de = a.pular || 0;
+    return { total: todos.length, cartoes: todos.slice(de, de + (a.limite || 100)).map((n) => {
+      const av = n.av || ceAvaliar(n.card);
+      return { id: n.id, disciplina: n.disciplina, topico: n.topico, chave: n.chave, texto: estBlocoDoCard(n.card), nivel: av.nivel, faltas: av.falhas };
+    }) };
+  },
+});
+
+eacComando("leis.listar", {
+  descricao: "As leis guardadas: id, nome, tamanho do texto, endereço da fonte e os tópicos a que estão ligadas.",
+  simular: () => leisLista().map((l) => ({ id: l.id, nome: l.nome || "", caracteres: String(l.texto || "").length, fonte: l.url || l.fonte || "", topicos: (l.topicos || []).slice() })),
+});
+
+eacComando("leis.faltantes", {
+  descricao: "As leis que o edital cobra e que não estão na biblioteca, com os tópicos que as citam. O texto da lei não é digitado por agente: a pessoa traz o arquivo oficial.",
+  esquema: { type: "object", properties: { edital: { type: "string", description: "id do edital. Sem ele: o aberto, ou o primeiro." } } },
+  simular: ({ edital }) => {
+    const e = eacEditalObrigatorio(edital);
+    const L = ((ledModelo(e.id) || {}).lacunas || []).filter((x) => !x.dispensada);
+    return { edital: { id: e.id, nome: e.nome || "" }, total: L.length, leis: L.map((x) => ({
+      nome: x.rotulo, disciplinas: x.disciplinas.slice(), citadaNoEdital: !!x.noEdital,
+      topicos: x.topicos.map((y) => ({ disciplina: y.disciplina, topico: y.nome })) })) };
+  },
+});
+
+eacComando("esteira.listar", {
+  descricao: "As propostas na esteira e o que a pessoa decidiu. Leia antes de propor de novo o que já foi recusado.",
+  esquema: { type: "object", properties: {
+    estado: { type: "string", enum: ["pendente", "aplicada", "recusada"] }, trabalho: { type: "string" } } },
+  simular: async ({ estado, trabalho }) => {
+    await estCarregar();
+    const L = estLista.filter((p) => (!estado || p.estado === estado) && (!trabalho || p.trabalho === trabalho));
+    return { total: L.length, propostas: L.map((p) => ({ id: p.id, comando: p.comando, estado: p.estado, titulo: p.titulo, onde: p.onde, trabalho: p.trabalho,
+      quando: p.q, decidida: p.decidida || null, itens: p.itens.length, aceitos: p.aceitos ? p.aceitos.length : 0 })) };
+  },
+});
+
+/* ---------------------------------------------------------------------
+ * COMANDOS QUE PROPÕEM (simular → esteira; a pessoa aceita → aplicar)
+ * ------------------------------------------------------------------- */
+
+/* ---- cartões novos: para a bancada ou para um tópico ---- */
+function eacCartoesNovos(texto, chave, tags, avisosGerais) {
+  const lido = parseText(String(texto || ""), []);
+  const notas = estNotas(), par = estParecidos(lido.cards, notas), jaTem = estFrentes(cqTexto(chave));
+  const itens = [];
+  let repetidos = 0;
+  lido.cards.forEach((c, i) => {
+    const f = gerFrenteChave(c.raw || c.front);
+    if (jaTem.has(f)) { repetidos++; return; }
+    jaTem.add(f);
+    const avisos = avisosGerais.concat((c.issues || []).map((x) => ({ c: "leitor", x: String(x) })));
+    const it = { k: "c" + i, forma: "cartao", antes: "", depois: estBlocoComTags(c, tags), avisos };
+    if (par[i]) { it.parecido = { onde: estOnde(par[i]), bloco: estBlocoDoCard(par[i].card) }; avisos.push({ c: "parecido" }); }
+    itens.push(it);
+  });
+  return { itens, repetidos, lidos: lido.cards.length, avisosDoTexto: lido.warnings.slice(0, 20) };
+}
+function eacPlanoCartoes(n, plano) {
+  const resumo = Object.assign({ cartoes: n.itens.length, repetidos: n.repetidos, comAlerta: n.itens.filter((x) => x.avisos.length).length }, plano.resumo);
+  if (!n.lidos) return { recusa: t("eac_sem_cartoes"), resumo };
+  if (!n.itens.length) return { recusa: t("eac_cartoes_repetidos", { n: n.repetidos }), resumo };
+  return { resumo, detalhes: { avisos: n.avisosDoTexto },
+           planos: [{ titulo: t(n.itens.length === 1 ? "est_tit_novo1" : "est_tit_novos", { n: n.itens.length }), onde: plano.onde, itens: n.itens, dados: plano.dados }] };
+}
+/* o mesmo aceite e o mesmo desfazer para os dois: muda só por onde o texto entra */
+const EAC_CARTAO_NOVO = {
+  conferir: (p, it) => {
+    const tem = estFrentes(cqTexto(p.dados.chave));
+    return estBlocos(it.depois).some((b) => tem.has(gerFrenteChave(b.card.raw || b.card.front))) ? "repetida" : "";
+  },
+  desfazer: (p) => {
+    const v = estTextosVoltar(p.recibo.textos);
+    return v.ok ? v : estBlocosTirar(p.dados.chave, p.recibo.blocos);
+  },
+};
+eacComando("cartoes.anexar", {
+  descricao: "Propõe cartões novos (formato Frente :: Verso, o mesmo da bancada) para o fim da bancada, sem tocar no que já está lá.",
+  altera: true, tipo: "cartao_novo",
+  esquema: { type: "object", required: ["texto"], properties: {
+    texto: { type: "string", maxLength: EAC_TEXTO_MAX, description: "cartões no formato da bancada (ver README)" } } },
+  simular: ({ texto }) => eacPlanoCartoes(eacCartoesNovos(texto, CQ_BANCADA, [], []),
+    { onde: t("cq_bancada_disc"), dados: { chave: CQ_BANCADA }, resumo: { naBancadaAntes: eacContarCartoes(cqTexto(CQ_BANCADA)).cartoes } }),
+  conferir: EAC_CARTAO_NOVO.conferir,
+  aplicar: (p, itens) => {
+    const antes = estTextosAntes([CQ_BANCADA]), blocos = itens.map((x) => x.depois);
+    bancadaAnexar(blocos.join("\n"));
+    return { textos: estTextosRecibo(antes), blocos };
+  },
+  desfazer: EAC_CARTAO_NOVO.desfazer,
+});
+
 eacComando("material.anexarCartoes", {
-  descricao: "Acrescenta cartões ao material de um tópico (os cartões guardados junto do resumo), sem apagar os que já estão lá.",
-  altera: true,
+  descricao: "Propõe cartões novos para o material de um tópico (os cartões guardados junto do resumo). As etiquetas de disciplina, tópico e concurso entram sozinhas.",
+  altera: true, tipo: "cartao_novo",
   esquema: { type: "object", required: ["disciplina", "topico", "texto"], properties: {
     disciplina: { type: "string" }, topico: { type: "string" },
     texto: { type: "string", maxLength: EAC_TEXTO_MAX, description: "cartões no formato da bancada" } } },
   simular: ({ disciplina, topico, texto }) => {
-    const chave = matChave(disciplina, topico);
-    const n = eacContarCartoes(texto);
-    if (!n.cartoes) return { recusa: t("eac_sem_cartoes"), resumo: { cartoes: 0, avisos: n.avisos } };
-    return { chave, resumo: { topico: chave, cartoesNovos: n.cartoes, avisos: n.avisos, cartoesAntes: matContarCartoes(chave),
-             topicoNovo: !matObter(chave) }, detalhes: { avisos: n.listaAvisos } };
+    const T = eacTopico(disciplina, topico);
+    /* a última etiqueta diz de onde o cartão nasceu (resumo ou questão): aqui ninguém sabe, então ela não entra */
+    const tags = matEtiquetasTopico(T.disciplina, T.topico, matConcursoDoTopico(T.disciplina, T.topico, concursoAtual().nome), "").filter((x) => x !== "de_resumo");
+    return eacPlanoCartoes(eacCartoesNovos(texto, T.chave, tags, T.conhecido ? [] : [{ c: "fora_edital" }]),
+      { onde: T.onde, dados: { chave: T.chave, disciplina: T.disciplina, topico: T.topico }, resumo: { topico: T.chave, cartoesAntes: matContarCartoes(T.chave), topicoNovo: !matObter(T.chave) } });
   },
-  aplicar: ({ disciplina, topico, texto }, plano) => {
-    const antigo = String((matObter(plano.chave) || {}).cartoes || "").replace(/\s+$/, "");
-    const novo = String(texto).replace(/^\s+/, "");
-    matGravarCartoes(plano.chave, antigo ? antigo + "\n\n" + novo : novo, { disciplina, topico });
-    return { chave: plano.chave, cartoesDepois: matContarCartoes(plano.chave) };
+  conferir: EAC_CARTAO_NOVO.conferir,
+  aplicar: (p, itens) => {
+    const antes = estTextosAntes([p.dados.chave]), blocos = itens.map((x) => x.depois), velho = cqTexto(p.dados.chave).replace(/\s+$/, "");
+    cqGravar(p.dados.chave, (velho ? velho + "\n\n" : "") + blocos.join("\n"), { disciplina: p.dados.disciplina, topico: p.dados.topico });
+    return { textos: estTextosRecibo(antes), blocos };
+  },
+  desfazer: EAC_CARTAO_NOVO.desfazer,
+});
+
+/* ---- cartões que já existem ---- */
+/* o cartão da proposta, do jeito que as funções do gerenciador esperam */
+function eacNotaDoItem(it) { return { chave: it.chave, disciplina: it.disciplina, topico: it.topico, card: { raw: it.raw, line: it.line, front: it.front } }; }
+/* continua lá, igual ao que a pessoa está vendo? */
+function eacAindaIgual(x, bloco) { return estBlocoGuardado(eacNotaDoItem(x)) === bloco; }
+function eacDadosDaNota(n) { return { chave: n.chave, disciplina: n.disciplina, topico: n.topico, raw: String(n.card.raw || ""), line: n.card.line, front: n.card.front }; }
+function eacNotaPorId(mapa, id) {
+  const n = mapa.get(id);
+  if (!n) throw new Error("cartão não encontrado: " + id + " (o id muda quando o cartão muda; leia cartoes.listar de novo)");
+  return n;
+}
+
+eacComando("cartoes.editar", {
+  descricao: "Propõe um texto novo para cartões que já existem (ids de cartoes.listar). As etiquetas do original ficam se o texto novo não trouxer outras.",
+  altera: true, tipo: "cartao_alterado",
+  esquema: { type: "object", required: ["edicoes"], properties: {
+    edicoes: { type: "array", maxItems: EAC_ITENS_MAX, items: { type: "object", required: ["id", "texto"], properties: {
+      id: { type: "string" }, texto: { type: "string", maxLength: 20000, description: "o cartão inteiro: frente, verso e as linhas '+'" } } } } } },
+  simular: ({ edicoes }) => {
+    const mapa = estNotasPorId(), porTopico = new Map();
+    let iguais = 0, alertas = 0;
+    edicoes.forEach((e, i) => {
+      const n = eacNotaPorId(mapa, e.id);
+      const antes = estBlocoGuardado(n), novos = estBlocos(e.texto);
+      if (!novos.length) throw new Error("edicoes[" + i + "]: " + t("eac_sem_cartoes"));
+      const depois = novos.map((b) => estBlocoComTags(b.card, (b.card.tags || []).length ? [] : (n.card.tags || []).map(String))).join("\n");
+      if (antes === null || depois === antes || depois === estBlocoDoCard(n.card)) { iguais++; return; }
+      const avisos = [].concat(...novos.map((b) => (b.card.issues || []).map((x) => ({ c: "leitor", x: String(x) }))));
+      const p = coberturaConteudo(antes, depois).pct;
+      if (p < 60) avisos.push({ c: "perde", p: 100 - p });
+      if (avisos.length) alertas++;
+      const L = porTopico.get(n.chave) || porTopico.set(n.chave, { onde: estOnde(n), itens: [] }).get(n.chave);
+      if (L.itens.some((x) => x.k === n.id)) throw new Error("edicoes[" + i + "]: o mesmo cartão duas vezes");
+      L.itens.push(Object.assign(eacDadosDaNota(n), { k: n.id, forma: "cartao", antes, depois, avisos }));
+    });
+    const resumo = { cartoes: edicoes.length - iguais, semMudanca: iguais, comAlerta: alertas, topicos: porTopico.size };
+    if (!porTopico.size) return { recusa: t("eac_nada_muda"), resumo };
+    return { resumo, planos: [...porTopico.values()].map((L) => ({ titulo: t(L.itens.length === 1 ? "est_tit_edita1" : "est_tit_edita", { n: L.itens.length }), onde: L.onde, itens: L.itens })) };
+  },
+  conferir: (p, it) => (eacAindaIgual(it, it.antes) ? "" : "mudou"),
+  aplicar: (p, itens) => {
+    const antes = estTextosAntes(itens.map((x) => x.chave));
+    cqVersaoBancada("antes de aceitar a esteira", itens.map((x) => x.chave));
+    itens.forEach((it) => {
+      const novo = ceSubstituir(cqTexto(it.chave), { raw: it.raw, line: it.line }, it.depois);
+      if (novo !== null) cqGravar(it.chave, novo, { disciplina: it.disciplina, topico: it.topico });
+    });
+    return { textos: estTextosRecibo(antes) };
+  },
+  desfazer: (p) => estTextosVoltar(p.recibo.textos),
+});
+
+eacComando("cartoes.mover", {
+  descricao: "Propõe mudar cartões (ids de cartoes.listar) para o material de outro tópico. O cartão vai inteiro, com título e saiba mais.",
+  altera: true, tipo: "lugar",
+  esquema: { type: "object", required: ["ids", "disciplina", "topico"], properties: {
+    ids: { type: "array", maxItems: EAC_ITENS_MAX, items: { type: "string" } },
+    disciplina: { type: "string", description: "o destino" }, topico: { type: "string", description: "o destino" } } },
+  simular: ({ ids, disciplina, topico }) => {
+    const T = eacTopico(disciplina, topico), mapa = estNotasPorId();
+    const notas = [...new Set(ids)].map((id) => eacNotaPorId(mapa, id));
+    const pv = gerPrevisaoMover(notas, T.chave);
+    const itens = pv.validos.filter((n) => !gerPrevisaoMover([n], T.chave).repetidos).map((n) => Object.assign(eacDadosDaNota(n), {
+      k: n.id, forma: "lugar", antes: estOnde(n), depois: T.onde, bloco: estBlocoGuardado(n), avisos: T.conhecido ? [] : [{ c: "fora_edital" }] }));
+    const resumo = { cartoes: itens.length, jaNoDestino: pv.jaNoDestino, repetidosNoDestino: pv.repetidos, destino: T.chave };
+    if (!itens.length) return { recusa: t("eac_nada_a_mover"), resumo };
+    return { resumo, planos: [{ titulo: t(itens.length === 1 ? "est_tit_move1" : "est_tit_move", { n: itens.length }), onde: "→ " + T.onde, itens, dados: { chave: T.chave, disciplina: T.disciplina, topico: T.topico } }] };
+  },
+  conferir: (p, it) => (!eacAindaIgual(it, it.bloco) ? "mudou" : gerPrevisaoMover([eacNotaDoItem(it)], p.dados.chave).repetidos ? "repetida" : ""),
+  aplicar: (p, itens) => {
+    const antes = estTextosAntes([p.dados.chave].concat(itens.map((x) => x.chave)));
+    const nomes = {};
+    itens.forEach((x) => { nomes[x.chave] = x; });
+    gerMover(itens.map(eacNotaDoItem), p.dados.chave, matConcursoDoTopico(p.dados.disciplina, p.dados.topico, ""), { disciplina: p.dados.disciplina, topico: p.dados.topico });
+    return { textos: estTextosRecibo(antes, nomes) };
+  },
+  desfazer: (p) => estTextosVoltar(p.recibo.textos),
+});
+
+eacComando("cartoes.juntarRepetidos", {
+  descricao: "Procura cartões repetidos no material e na bancada e propõe ficar com o mais completo, levando para ele o que só os outros têm. Os que saem vão para a lixeira.",
+  altera: true, tipo: "repetido",
+  esquema: { type: "object", properties: {
+    disciplina: { type: "string", description: "só os grupos com cartão desta disciplina" },
+    limite: { type: "integer", minimum: 1, maximum: EAC_ITENS_MAX, description: "quantos grupos, no máximo (padrão 50)" } } },
+  simular: ({ disciplina, limite }) => {
+    const notas = estNotas(), ign = cqIgnorados(), d = disciplina ? matChaveNormal(disciplina) : "";
+    const grupos = cqRelatorio(notas).grupos.filter((g) => !ign.has(cqAssinatura(notas, g.itens)) && (!d || g.itens.some((i) => matChaveNormal(notas[i].disciplina) === d)));
+    const por = new Map();
+    let saem = 0, n = 0;
+    grupos.slice(0, limite || 50).forEach((g) => {
+      const fica = notas[g.melhor], outros = g.itens.filter((i) => i !== g.melhor), novas = [];
+      outros.forEach((i) => cqAcrescimos(fica.card, notas[i].card).forEach((l) => { if (novas.indexOf(l) < 0) novas.push(l); }));
+      const lista = [g.melhor].concat(outros).map((i) => Object.assign(eacDadosDaNota(notas[i]), { id: notas[i].id, onde: estOnde(notas[i]), bloco: estBlocoGuardado(notas[i]) }));
+      if (lista.some((x) => x.bloco === null)) return;
+      saem += outros.length; n++;
+      const L = por.get(fica.disciplina) || por.set(fica.disciplina, []).get(fica.disciplina);
+      const avisos = [];
+      if (outros.some((i) => !cqMesmaResposta(fica.card, notas[i].card))) avisos.push({ c: "resposta" });
+      if (lista.some((x) => x.chave !== fica.chave && !cqEhBancada(x.chave))) avisos.push({ c: "outro_topico" });
+      L.push({ k: fica.id, forma: "repetido", onde: estOnde(fica), lista, depois: cqInserirSaibaMais(lista[0].bloco, { raw: fica.card.raw }, novas) || lista[0].bloco, avisos });
+    });
+    const resumo = { grupos: n, cartoesQueSaem: saem, encontrados: grupos.length };
+    if (!por.size) return { recusa: t("eac_sem_repetidos"), resumo };
+    return { resumo, planos: [...por.entries()].map(([nome, itens]) => ({ titulo: t(itens.length === 1 ? "est_tit_junta1" : "est_tit_junta", { n: itens.length }), onde: nome, itens })) };
+  },
+  conferir: (p, it) => (it.lista.every((x) => eacAindaIgual(x, x.bloco)) ? "" : "mudou"),
+  aplicar: async (p, itens) => {
+    const notas = estNotas(), pos = new Map(), nomes = {};
+    notas.forEach((n, i) => pos.set(n.id, i));
+    itens.forEach((it) => it.lista.forEach((x) => { nomes[x.chave] = x; }));
+    const antes = estTextosAntes(Object.keys(nomes));
+    const grupos = itens.map((it) => ({ melhor: pos.get(it.lista[0].id), itens: it.lista.map((x) => pos.get(x.id)) }));
+    if (grupos.some((g) => g.itens.some((i) => i === undefined))) throw new Error(t("est_imp_mudou"));
+    await cqResolverLote(notas, grupos, { mesclar: true });
+    return { textos: estTextosRecibo(antes, nomes), lixIds: (cqRecibo() || {}).lixIds || [] };
+  },
+  desfazer: (p) => {
+    const v = estTextosVoltar(p.recibo.textos);
+    if (v.ok) lixRemoverIds(p.recibo.lixIds);
+    return v;
   },
 });
 
+/* ---- resumo ---- */
+/* o texto que o resumo passa a ter; com ramos, o que veio entra no fim da parte certa (a regra é a da tela do resumo) */
+function eacResumoNovo(d, atual) {
+  const ramos = riaRamosDoTopico(d.disciplina, d.topico, []) || [];
+  const r = riaLerResposta(d.texto, ramos, "");
+  if (r.vazio || r.ehPedido || r.ehRamos) return "";
+  if (d.modo === "substituir" || !atual.trim()) return d.texto;
+  return riaAplicarTexto(atual, r, "acrescentar", ramos).trim();
+}
+eacComando("resumo.escrever", {
+  descricao: "Propõe o resumo de um tópico. modo 'acrescentar' (padrão) põe no fim, na parte certa quando o tópico tem ramos; 'substituir' troca o resumo inteiro.",
+  altera: true, tipo: "resumo",
+  esquema: { type: "object", required: ["disciplina", "topico", "texto"], properties: {
+    disciplina: { type: "string" }, topico: { type: "string" }, modo: { type: "string", enum: ["acrescentar", "substituir"] },
+    texto: { type: "string", maxLength: EAC_TEXTO_MAX } } },
+  simular: ({ disciplina, topico, texto, modo }) => {
+    const T = eacTopico(disciplina, topico), antes = String((matObter(T.chave) || {}).texto || "").trim();
+    const dados = { chave: T.chave, disciplina: T.disciplina, topico: T.topico };
+    const depois = eacResumoNovo(Object.assign({ modo: modo || "acrescentar", texto: String(texto).trim() }, dados), antes);
+    const avisos = T.conhecido ? [] : [{ c: "fora_edital" }];
+    const resumo = { topico: T.chave, caracteresAntes: antes.length, caracteresDepois: depois.length, modo: modo || "acrescentar" };
+    if (!depois || depois === antes) return { recusa: t("eac_nada_muda"), resumo };
+    if (antes && modo === "substituir") {
+      const p = coberturaConteudo(antes, depois).pct, ma = riaContarMarcas(antes).marcas, md = riaContarMarcas(depois).marcas;
+      if (p < COBERTURA_MIN) avisos.push({ c: "perde", p: 100 - p });
+      if (md < ma) avisos.push({ c: "marcas", n: ma - md });
+    }
+    return { resumo, planos: [{ titulo: t(!antes ? "est_tit_res_novo" : modo === "substituir" ? "est_tit_res_troca" : "est_tit_res_mais"), onde: T.onde, dados,
+             itens: [{ k: "r", forma: "texto", antes, depois, avisos }] }] };
+  },
+  conferir: (p, it) => {
+    if (matEditorAberto(p.dados.chave)) return "aberto";
+    return String((matObter(p.dados.chave) || {}).texto || "").trim() === it.antes ? "" : "mudou";
+  },
+  aplicar: (p, itens) => {
+    const d = p.dados;
+    matGravar(d.chave, itens[0].depois, { disciplina: d.disciplina, topico: d.topico });
+    return { antes: itens[0].antes, depois: String((matObter(d.chave) || {}).texto || "") };
+  },
+  desfazer: (p) => {
+    const d = p.dados;
+    if (matEditorAberto(d.chave)) return { ok: false, motivo: "aberto" };
+    if (String((matObter(d.chave) || {}).texto || "") !== p.recibo.depois) return { ok: false, motivo: "mudou" };
+    matGravar(d.chave, p.recibo.antes, { disciplina: d.disciplina, topico: d.topico });
+    return { ok: true };
+  },
+});
+
+/* ---- questões ---- */
 eacComando("questoes.adicionar", {
-  descricao: "Lê questões no formato do app (\"? CE :: banca :: enunciado\" / \"= C :: comentário\", ou ME com A) B) C)) e grava no banco, ligadas ao tópico. Repetidas são recusadas.",
-  altera: true,
+  descricao: "Lê questões no formato do app (\"? CE :: banca :: enunciado\" / \"= C :: comentário\", ou ME com A) B) C)) e propõe para o banco, ligadas ao tópico. Repetidas não entram.",
+  altera: true, tipo: "questao",
   esquema: { type: "object", required: ["disciplina", "topico", "texto"], properties: {
     disciplina: { type: "string" }, topico: { type: "string" },
     concurso: { type: "string", description: "padrão: o concurso do edital aberto" },
     texto: { type: "string", maxLength: EAC_TEXTO_MAX, description: "questões no formato canônico de questoes.js" } } },
   simular: ({ disciplina, topico, concurso, texto }) => {
-    if (typeof qsIdbEstado === "function") {
-      const e = qsIdbEstado();
-      if (e.noIdb && (e.esperando || e.falhou)) return { recusa: t("eac_qs_carregando") };
-    }
-    const ctx = { disciplina, topico, chave: matChave(disciplina, topico),
-                  concurso: concurso || (typeof concursoAtual === "function" ? concursoAtual().nome : "") };
-    const lido = qsLerResposta(texto, ctx);
-    const achados = lido.achados || [];
-    const repetidas = achados.filter((q) => qsTodas().some((v) => qsIgual(v, q))).length;
-    const resumo = { topico: ctx.chave, lidas: achados.length, repetidas, novas: achados.length - repetidas,
-                     ignoradas: (lido.ignoradas || []).length };
+    const T = eacTopico(disciplina, topico);
+    const ctx = { disciplina: T.disciplina, topico: T.topico, chave: T.chave, concurso: concurso || concursoAtual().nome };
+    const lido = qsLerResposta(texto, ctx), achados = lido.achados || [], itens = [];
+    let repetidas = 0;
+    achados.forEach((q, i) => {
+      const s = qsSemelhante(q);
+      if ((s && s.como === "igual") || itens.some((x) => qsIgual(x.dado, q))) { repetidas++; return; }
+      const it = { k: "q" + i, forma: "questao", dado: q, depois: q.enunciado, avisos: T.conhecido ? [] : [{ c: "fora_edital" }] };
+      if (s) {
+        const v = s.existente;
+        it.parecida = { score: s.score, tipo: v.tipo, banca: v.banca, enunciado: v.enunciado, opcoes: v.opcoes, gabarito: v.gabarito, comentario: v.comentario };
+        it.avisos.push({ c: "q_parecida" });
+      }
+      itens.push(it);
+    });
+    const resumo = { topico: T.chave, lidas: achados.length, repetidas, novas: itens.length, ignoradas: (lido.ignoradas || []).length };
     if (!achados.length) return { recusa: t("eac_sem_questoes"), resumo };
-    if (!resumo.novas) return { recusa: t("eac_qs_todas_repetidas", { n: repetidas }), resumo };
-    return { achados, resumo, detalhes: { ignoradas: (lido.ignoradas || []).slice(0, 20) } };
+    if (!itens.length) return { recusa: t("eac_qs_todas_repetidas", { n: repetidas }), resumo };
+    return { resumo, detalhes: { ignoradas: (lido.ignoradas || []).slice(0, 20) },
+             planos: [{ titulo: t(itens.length === 1 ? "est_tit_q1" : "est_tit_q", { n: itens.length }), onde: T.onde, itens }] };
   },
-  aplicar: (a, plano) => {
-    const r = qsAplicar(plano.achados);
-    return { gravadas: r.novas, repetidas: r.repetidas, ids: r.ids, lote: r.lote };
+  conferir: (p, it) => (qsTodas().some((v) => qsIgual(v, it.dado)) ? "repetida" : ""),
+  aplicar: (p, itens) => ({ ids: qsAplicar(itens.map((x) => Object.assign({}, x.dado))).ids }),
+  desfazer: (p) => {
+    if (qsTodas().some((q) => p.recibo.ids.indexOf(q.id) >= 0 && (q.tentativas || []).length)) return { ok: false, motivo: "respondida" };
+    qsDesfazer({ ids: p.recibo.ids });
+    return { ok: true };
   },
+});
+
+/* ---- leis ---- */
+eacComando("leis.ligar", {
+  descricao: "Propõe ligar leis da biblioteca aos tópicos. Com lei, disciplina e topico: aquela ligação. Sem eles: todas as leis que o edital cita em tópicos a que ainda não estão ligadas.",
+  altera: true, tipo: "lei",
+  esquema: { type: "object", properties: {
+    lei: { type: "string", description: "id (de leis.listar)" }, disciplina: { type: "string" }, topico: { type: "string" },
+    edital: { type: "string", description: "sem lei: só este edital (padrão: todos)" } } },
+  simular: async ({ lei, disciplina, topico, edital }) => {
+    const alvos = new Map();   /* id da lei → tópicos */
+    const junta = (id, T) => { const L = alvos.get(id) || alvos.set(id, []).get(id); if (!L.some((x) => matChaveNormal(x.chave) === matChaveNormal(T.chave))) L.push(T); };
+    if (lei || disciplina || topico) {
+      if (!lei || !disciplina || !topico) throw new Error("para uma ligação só, informe lei, disciplina e topico");
+      if (!leiDe(lei)) throw new Error("lei não encontrada: " + lei);
+      const T = eacTopico(disciplina, topico);
+      if (!leisDoTopico(T.chave).some((l) => l.id === lei)) junta(lei, T);
+    } else {
+      const eds = edital ? [eacEditalObrigatorio(edital)] : typeof editais !== "undefined" && Array.isArray(editais) ? editais : [];
+      for (const e of eds) {
+        ((ledModelo(e.id) || {}).semLigacao || []).forEach((x) => x.topicos.forEach((T) => junta(x.id, { chave: T.chave, onde: T.disciplina + " › " + T.nome, conhecido: true })));
+        await new Promise((r) => setTimeout(r, 0));     /* a tela respira entre um edital e outro */
+      }
+    }
+    const planos = [...alvos.entries()].map(([id, L]) => ({ titulo: t(L.length === 1 ? "est_tit_lei1" : "est_tit_lei", { l: leiDe(id).nome || id, n: L.length }), onde: L.length === 1 ? L[0].onde : "",
+      dados: { lei: id }, itens: L.map((T) => {
+        const ja = leisDoTopico(T.chave).map((l) => l.nome || l.id);
+        return { k: T.chave, forma: "lei", onde: T.onde, antes: ja.join("\n"), depois: ja.concat([leiDe(id).nome || id]).join("\n"), avisos: T.conhecido ? [] : [{ c: "fora_edital" }] };
+      }) }));
+    const resumo = { leis: planos.length, vinculos: planos.reduce((s, p) => s + p.itens.length, 0) };
+    if (!planos.length) return { recusa: t("eac_nada_a_ligar"), resumo };
+    return { resumo, planos };
+  },
+  conferir: (p, it) => (!leiDe(p.dados.lei) ? "sem_lei" : leisDoTopico(it.k).some((l) => l.id === p.dados.lei) ? "repetida" : ""),
+  aplicar: (p, itens) => { itens.forEach((it) => leiLigar(p.dados.lei, it.k)); return { chaves: itens.map((x) => x.k) }; },
+  desfazer: (p) => { p.recibo.chaves.forEach((ch) => leiDesligar(p.dados.lei, ch)); return { ok: true }; },
 });
 
 /* ---------------------------------------------------------------------

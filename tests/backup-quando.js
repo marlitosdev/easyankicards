@@ -25,8 +25,9 @@ async function testes() {
   const conduzir = async (api, promessa) => {
     let pronto = false;
     promessa.then(() => { pronto = true; }, () => { pronto = true; });
-    for (let i = 0; i < 12 && !pronto; i++) {
-      await Promise.resolve();
+    /* uma volta do relógio por vez: contar microtarefas quebrava a cada espera nova no caminho do backup */
+    for (let i = 0; i < 60 && !pronto; i++) {
+      await new Promise((r) => setImmediate(r));
       try { api._uiFechar(true); } catch (e) {}
     }
     return promessa;

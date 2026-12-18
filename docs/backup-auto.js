@@ -133,6 +133,8 @@ function bkaEncolheu(antes, novo) {
      * pausava no meio da sessão (02/12, 23:27) — com os 24 cartões salvos no tópico. A bancada esvaziar só conta quando
      * os cartões salvos nos tópicos também caíram (ou quando a cópia de antes não sabia quantos eram, é rascunho: não
      * pausa). A perda no acervo de verdade é vigiada pela linha "cartões salvos nos tópicos", com a regra de sempre. */
+    /* (19.295.0) A ESTEIRA EXISTE PARA ESVAZIAR: conferir as propostas leva a conta a zero, e isso não é perda. */
+    if (k === "propostas") return;
     if (k === "cartoes" && N.cartoesTopicos != null && (A.cartoesTopicos == null || Number(N.cartoesTopicos) >= Number(A.cartoesTopicos))) return;
     /* (19.261.0) a cópia de antes contou disciplinas/tópicos com a bancada (o edital aberto, em dobro): comparar com a
      * conta nova acusaria uma queda que não houve. Essas duas linhas voltam a valer a partir da próxima cópia gravada. */

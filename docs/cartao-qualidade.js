@@ -62,6 +62,29 @@ function cqIguais(x, y) {
   return cqNormal(cqRevelado(x)) === cqNormal(cqRevelado(y)) && cqNormal(cqRevelado(x)) !== "";
 }
 
+/* (19.295.0) O DISPOSITIVO que abre a frente de um cartão de letra de lei: "Art. 170, § 3º, V Os créditos…" → ["170","§3","v"].
+ * Os incisos de um mesmo artigo repetem quase todas as palavras, e o que os separa ("V", "I") é curto demais para contar
+ * na semelhança: num material real, 12 de 83 grupos de "repetidos" juntavam incisos diferentes. */
+function cqDispositivo(c) {
+  const m = cqRevelado(c).match(/^\W*[Aa]rt(?:igo|\.)?\s*(\d[\d.]*)\s*[ºo°]?(-[A-Z]\b)?((?:[\s,;.]*(?:§+\s*\d+\s*[ºo°]?|[Pp]arágrafo único|[Ii]nciso|[IVXLC]+\b(?:\s*,\s*[a-z]\b)?|[Aa]línea|["'“][a-z]["'”]|[a-z]\)))*)/);
+  if (!m) return [];
+  const resto = (m[3].match(/§+\s*\d+|[Pp]arágrafo único|\b[IVXLC]+\b|["'“][a-z]["'”]|[a-z]\)|,\s*[a-z]\b/g) || []).map((x) => x.toLowerCase().replace(/[\s"'“”),]/g, ""));
+  return [m[1].replace(/\.$/, "") + (m[2] || "").toLowerCase()].concat(resto);
+}
+/* podem ser o mesmo? Sem dispositivo num dos lados, ou um contido no outro ("art. 170" e "art. 170, V"), sim. */
+function cqMesmoDispositivo(a, b) {
+  for (let i = 0; i < Math.min(a.length, b.length); i++) if (a[i] !== b[i]) return false;
+  return true;
+}
+
+/* A resposta de `outro` está em `fica`? (o que a lacuna esconde; sem lacuna, o verso). Número que não está lá = não. */
+function cqMesmaResposta(fica, outro) {
+  const pal = (s) => { const r = new Set(); cqNormal(s).split(" ").forEach((w) => { if ((w.length > 2 || /\d/.test(w)) && !CQ_STOP.has(w)) r.add(w); }); return r; };
+  const lac = [...String(outro.front || "").matchAll(/\{\{c\d+::([\s\S]*?)(?:::[\s\S]*?)?\}\}/g)].map((m) => m[1]).join(" ");
+  const resp = pal(lac || outro.back), tudo = pal([cqRevelado(fica), fica.back, fica.more].join(" "));
+  return cqContido(resp, tudo) >= 0.6 && ![...resp].some((w) => /\d/.test(w) && !tudo.has(w));
+}
+
 /* Agrupa cartões parecidos. Devolve [[i, j, ...], ...] (só grupos com 2+),
  * do maior para o menor. Não compara todos com todos: um índice de palavras
  * só apresenta os cartões que dividem palavras raras, então milhares de
@@ -72,7 +95,15 @@ function cqAgrupar(cards) {
   const vs = cards.map((c) => cqTokens(c && c.back));
   const pai = cards.map((_, i) => i);
   const acha = (x) => { while (pai[x] !== x) { pai[x] = pai[pai[x]]; x = pai[x]; } return x; };
-  const une = (a, b) => { const ra = acha(a), rb = acha(b); if (ra !== rb) pai[Math.max(ra, rb)] = Math.min(ra, rb); };
+  /* os dispositivos de cada grupo: um cartão sem "Art. …" não pode servir de ponte entre dois incisos */
+  const disp = cards.map((c) => { const d = cqDispositivo(c); return d.length ? [d] : []; });
+  const une = (a, b) => {
+    const ra = acha(a), rb = acha(b);
+    if (ra === rb || disp[ra].some((x) => disp[rb].some((y) => !cqMesmoDispositivo(x, y)))) return;
+    const r = Math.min(ra, rb);
+    pai[Math.max(ra, rb)] = r;
+    disp[r] = disp[ra].concat(disp[rb]);
+  };
 
   const df = new Map();
   fr.forEach((s) => s.forEach((w) => df.set(w, (df.get(w) || 0) + 1)));

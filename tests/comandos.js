@@ -1,16 +1,15 @@
 /* =====================================================================
- * OS COMANDOS PARA AGENTES — window.eac (19.280.0)
+ * OS COMANDOS PARA AGENTES — window.eac (19.280.0; desde a 19.295.0 eles PROPÕEM)
  *
  * O QUE PRECISA SER VERDADE:
  *  1. A lista é a mesma que está documentada no AGENTS.md: cada comando tem descrição, esquema JSON e diz se altera.
- *  2. Argumento errado nunca passa calado: comando desconhecido, argumento a mais, a menos ou do tipo errado voltam
- *     { ok: false, erro } — e nada lança exceção para fora.
- *  3. Simular NÃO MUDA NADA. Executar um comando que altera guarda antes a cópia completa (bkGuardarAntes); se a cópia
- *     não sai, o comando é recusado e nada muda.
- *  4. Texto que não forma cartão/questão é recusado, sem mexer em nada; questões repetidas não entram de novo.
- *  5. Com { perguntar: true }, "Cancelar" não aplica; "OK" aplica.
- *  6. Duas escritas ao mesmo tempo entram as duas, na ordem.
- *  7. A tela ("Colar mais") e o comando usam a MESMA bancadaAnexar.
+ *  2. Argumento errado nunca passa calado: comando desconhecido, argumento a mais, a menos ou do tipo errado (também
+ *     dentro de listas) voltam { ok: false, erro } — e nada lança exceção para fora.
+ *  3. Nem simular nem EXECUTAR mudam o material: executar deixa uma proposta na esteira e diz isso ao agente.
+ *  4. Texto que não forma cartão/questão é recusado; repetido não entra; a mesma proposta não entra duas vezes.
+ *  5. O agente não tem como aceitar a própria proposta.
+ *  6. O tópico escrito sem acento ou com outra caixa cai na gaveta que já existe.
+ * O aceite, o desfazer e a tela estão em tests/esteira.js.
  * ===================================================================== */
 const { rodar } = require("./fumaca.js");
 
@@ -23,180 +22,144 @@ const EDITAL = [
 async function testes() {
   const falhas = [];
   const ok = (c, m) => { if (!c) falhas.push(m); };
-
-  /* uma loja de "cópias de antes" em memória, para contar quantas foram tiradas */
-  const lojaAntes = (falhar) => {
-    const L = { copias: [], ler: async () => L.copias, gravar: async (l) => { if (falhar) throw new Error("disco cheio"); L.copias = l; } };
-    return L;
-  };
-  const preparar = (opc) => {
-    const r = rodar({ lojaInicial: Object.assign({
+  const preparar = () => {
+    const r = rodar({ lojaInicial: {
       eac_editais: JSON.stringify([{ id: "ed1", nome: "Concurso Teste", texto: EDITAL, progresso: {} }]),
       eac_edital_atual: "ed1",
       eac_edital_diario: JSON.stringify([
         { d: "2026-12-01", c: "direito tributário›princípios", n: "Princípios", disc: "Direito Tributário", m: 40, a: "estudo" },
         { d: "2026-12-10", c: "português›crase", n: "Crase", disc: "Português", m: 25, a: "revisão" },
       ]),
-    }, (opc && opc.loja) || {}) });
-    const antes = lojaAntes(opc && opc.copiaFalha);
+    } });
+    const antes = { copias: [], ler: async () => antes.copias, gravar: async (l) => { antes.copias = l; } };
     r.api.bkAntesLojaDefinir(antes);
-    /* o que o index.html faz ao abrir: o material e o edital (com o diário) carregam */
     r.api.matIniciar(); r.api.edIniciar(); r.api.hubIniciar();
     return Object.assign(r, { eac: r.janela.eac, antes, ed: r.doc.getElementById("editor") });
-  };
-  /* responde o diálogo de confirmação enquanto a promessa não resolve */
-  const conduzir = async (api, promessa, resp) => {
-    let pronto = false;
-    Promise.resolve(promessa).then(() => { pronto = true; }, () => { pronto = true; });
-    for (let i = 0; i < 80 && !pronto; i++) {
-      await new Promise((r) => setImmediate(r));
-      try { api._uiFechar(resp); } catch (e) {}
-    }
-    return await promessa;
   };
 
   /* 1. a lista */
   {
     const { eac } = preparar();
-    ok(eac && eac.formato === "comandos/1", "C1: window.eac não existe ou formato diferente de comandos/1");
+    ok(eac && eac.formato === "comandos/2", "C1: window.eac não existe ou formato diferente de comandos/2");
     const lista = eac.comandos();
     const nomes = lista.map((c) => c.nome).join(",");
-    ok(nomes === "cartoes.anexar,cartoes.ler,diario.listar,editais.listar,estado.resumo,material.anexarCartoes,material.ler,questoes.adicionar,questoes.listar,topicos.listar",
+    ok(nomes === "cartoes.anexar,cartoes.editar,cartoes.juntarRepetidos,cartoes.ler,cartoes.listar,cartoes.mover,cobertura.edital,diario.listar,editais.listar,"
+      + "estado.resumo,esteira.listar,leis.faltantes,leis.ligar,leis.listar,material.anexarCartoes,material.ler,questoes.adicionar,questoes.listar,resumo.escrever,topicos.listar",
       "C1: a lista de comandos mudou (atualize o AGENTS.md junto): " + nomes);
+    const guia = require("fs").readFileSync(require("path").join(__dirname, "..", "AGENTS.md"), "utf8");
+    lista.forEach((c) => ok(guia.indexOf("`" + c.nome + "`") >= 0, "C1: " + c.nome + " não está no AGENTS.md"));
+    ok(guia.indexOf("comandos/2") >= 0, "C1: o AGENTS.md não fala do formato comandos/2");
     ok(lista.every((c) => c.descricao && c.esquema && c.esquema.type === "object"), "C1: comando sem descrição ou sem esquema de objeto");
-    const escrita = lista.filter((c) => c.altera).map((c) => c.nome).join(",");
-    ok(escrita === "cartoes.anexar,material.anexarCartoes,questoes.adicionar", "C1: os comandos que alteram não são os esperados: " + escrita);
+    const escrita = lista.filter((c) => c.altera);
+    ok(escrita.map((c) => c.nome).join(",") === "cartoes.anexar,cartoes.editar,cartoes.juntarRepetidos,cartoes.mover,leis.ligar,material.anexarCartoes,questoes.adicionar,resumo.escrever",
+      "C1: os comandos que propõem não são os esperados: " + escrita.map((c) => c.nome).join(","));
+    ok(escrita.every((c) => c.esquema.properties.motivo && c.esquema.properties.fonte && c.esquema.properties.trabalho), "C1: comando que propõe sem motivo/fonte/trabalho");
+    ok(!eac.descrever("material.ler").esquema.properties.motivo, "C1: leitura aceitando motivo");
     ok(eac.descrever("questoes.adicionar").esquema.required.join(",") === "disciplina,topico,texto", "C1: descrever() não devolve o esquema");
-    ok(Object.isFrozen(eac), "C1: window.eac precisa ser congelado (ninguém troca um comando por fora)");
+    /* 5. não há porta para o agente aceitar */
+    ok(Object.isFrozen(eac) && Object.keys(eac).sort().join(",") === "comandos,descrever,executar,formato,simular,versao", "C5: window.eac ganhou uma porta nova: " + Object.keys(eac));
+    ok(!lista.some((c) => /aceit|aplic|desfaz/i.test(c.nome)), "C5: há comando para aceitar proposta");
   }
 
   /* 2. argumentos */
   {
     const { eac } = preparar();
-    const r1 = await eac.executar("nao.existe");
-    ok(!r1.ok && r1.erro === "comando_desconhecido", "C2: comando desconhecido não deu erro comando_desconhecido");
-    const r2 = await eac.executar("material.ler", { disciplina: "X", topic: "Y" });
-    ok(!r2.ok && r2.erro === "argumentos" && /topic/.test(r2.mensagem), "C2: argumento desconhecido (topic) passou calado");
-    const r3 = await eac.executar("material.ler", { disciplina: "X" });
-    ok(!r3.ok && r3.erro === "argumentos" && /topico/.test(r3.mensagem), "C2: faltou topico e não deu erro");
-    const r4 = await eac.executar("questoes.listar", { limite: "10" });
-    ok(!r4.ok && r4.erro === "argumentos", "C2: limite como texto passou");
-    const r5 = await eac.executar("questoes.listar", { tipo: "vf" });
-    ok(!r5.ok && r5.erro === "argumentos", "C2: tipo fora do enum passou");
-    const r6 = await eac.executar("material.ler", "texto");
-    ok(!r6.ok && r6.erro === "argumentos", "C2: argumentos que não são objeto passaram");
-    const r7 = await eac.executar("diario.listar", { de: "01/12/2026" });
-    ok(!r7.ok && r7.erro === "falhou", "C2: data fora do formato AAAA-MM-DD passou");
+    const erro = async (nome, args, cod, re, m) => { const r = await eac.executar(nome, args); ok(!r.ok && r.erro === cod && (!re || re.test(r.mensagem)), "C2: " + m + ": " + JSON.stringify(r)); };
+    await erro("nao.existe", undefined, "comando_desconhecido", null, "comando desconhecido");
+    await erro("material.ler", { disciplina: "X", topic: "Y" }, "argumentos", /topic/, "argumento desconhecido passou calado");
+    await erro("material.ler", { disciplina: "X" }, "argumentos", /topico/, "faltou topico");
+    await erro("questoes.listar", { limite: "10" }, "argumentos", null, "limite como texto passou");
+    await erro("questoes.listar", { tipo: "vf" }, "argumentos", null, "tipo fora do enum passou");
+    await erro("material.ler", "texto", "argumentos", null, "argumentos que não são objeto passaram");
+    await erro("diario.listar", { de: "01/12/2026" }, "falhou", null, "data fora do formato passou");
+    await erro("cartoes.editar", { edicoes: [] }, "argumentos", /vazio/, "lista vazia passou");
+    await erro("cartoes.editar", { edicoes: [{ id: "a", texto: "A :: B" }, { id: "b", text: "A :: B" }] }, "argumentos", /edicoes\[1\].*text/, "argumento errado dentro da lista passou");
+    await erro("cartoes.mover", { ids: ["a", 3], disciplina: "D", topico: "T" }, "argumentos", /ids\[1\]/, "número numa lista de textos passou");
+    await erro("cartoes.mover", { ids: new Array(201).fill("a"), disciplina: "D", topico: "T" }, "argumentos", /200/, "lista acima do teto passou");
+    await erro("cartoes.mover", { ids: ["nao-tem"], disciplina: "D", topico: "T" }, "falhou", /não encontrado/, "id inexistente passou");
+    await erro("leis.ligar", { lei: "x" }, "falhou", /disciplina/, "ligação pela metade passou");
   }
 
   /* leituras */
   {
-    const { eac } = preparar();
-    const ed = await eac.executar("editais.listar");
-    ok(ed.ok && ed.resultado.length === 1 && ed.resultado[0].disciplinas === 2 && ed.resultado[0].topicos === 3 && ed.resultado[0].aberto
-      && ed.resultado[0].prova === "2027-03-14",
-      "leitura: editais.listar não trouxe o edital com 2 disciplinas e 3 tópicos: " + JSON.stringify(ed));
-    const tp = await eac.executar("topicos.listar");
-    const crase = tp.ok && tp.resultado.disciplinas[1].topicos[0];
-    ok(crase && crase.chave === "português›crase", "leitura: topicos.listar não deu a chave disciplina›tópico: " + JSON.stringify(crase));
+    const { eac, api, ed: ed0 } = preparar();
+    const le = async (n, a) => { const r = await eac.executar(n, a); ok(r.ok, "leitura " + n + " falhou: " + r.mensagem); return r.resultado; };
+    const ed = await le("editais.listar");
+    ok(ed.length === 1 && ed[0].disciplinas === 2 && ed[0].topicos === 3 && ed[0].aberto && ed[0].prova === "2027-03-14", "leitura: editais.listar: " + JSON.stringify(ed));
+    const tp = await le("topicos.listar");
+    ok(tp.disciplinas[1].topicos[0].chave === "português›crase", "leitura: topicos.listar não deu a chave");
     const tpX = await eac.executar("topicos.listar", { edital: "nao-existe" });
     ok(!tpX.ok && tpX.erro === "falhou", "leitura: edital inexistente não deu erro");
-    const di = await eac.executar("diario.listar", { de: "2026-12-05" });
-    ok(di.ok && di.resultado.total === 1 && di.resultado.sessoes[0].minutos === 25, "leitura: diario.listar não filtrou pela data: " + JSON.stringify(di));
-    const di2 = await eac.executar("diario.listar");
-    ok(di2.ok && di2.resultado.sessoes[0].data === "2026-12-10", "leitura: diario.listar não veio do mais novo para o mais antigo");
-    const res = await eac.executar("estado.resumo");
-    ok(res.ok && res.resultado.resumo.editais === 1, "leitura: estado.resumo não contou o edital");
-    const ml = await eac.executar("material.ler", { disciplina: "Português", topico: "Crase" });
-    ok(ml.ok && ml.resultado.existe === false, "leitura: material.ler de tópico sem material não disse existe:false");
+    const di = await le("diario.listar", { de: "2026-12-05" });
+    ok(di.total === 1 && di.sessoes[0].minutos === 25, "leitura: diario.listar não filtrou pela data");
+    ok((await le("diario.listar")).sessoes[0].data === "2026-12-10", "leitura: diario.listar não veio do mais novo");
+    ok((await le("estado.resumo")).resumo.editais === 1, "leitura: estado.resumo não contou o edital");
+    ok((await le("material.ler", { disciplina: "Português", topico: "Crase" })).existe === false, "leitura: tópico sem material não disse existe:false");
+
+    ed0.value = "";
+    api.matGravar("português›crase", "Crase é a fusão de a + a.", { disciplina: "Português", topico: "Crase" });
+    api.cqGravar("português›crase", "Crase antes de verbo? :: Nunca\nO quê :: é", { disciplina: "Português", topico: "Crase" });
+    api.leiGuardar({ id: "ctn", nome: "CTN", texto: "Art. 1º Texto.", topicos: ["português›crase"] });
+    const cob = await le("cobertura.edital");
+    const cr = cob.topicos.find((x) => x.topico === "Crase");
+    ok(cob.total === 3 && cr.resumo > 10 && cr.cartoes === 2 && cr.leis === 1 && cr.questoes === 0, "leitura: cobertura.edital errou a conta: " + JSON.stringify(cr));
+    ok((await le("cobertura.edital", { falta: "tudo" })).listados === 2, "leitura: cobertura.edital falta=tudo não trouxe os 2 vazios");
+    ok((await le("cobertura.edital", { falta: "questoes" })).listados === 3, "leitura: cobertura.edital falta=questoes não trouxe os 3");
+    const cs = await le("cartoes.listar", { disciplina: "Portugues", topico: "crase" });
+    ok(cs.total === 2 && cs.cartoes[0].id && cs.cartoes[0].id !== cs.cartoes[1].id && /Nunca/.test(cs.cartoes[0].texto) && cs.cartoes[0].nivel, "C6: cartoes.listar sem acento não achou os 2: " + JSON.stringify(cs));
+    ok((await le("cartoes.listar", { busca: "verbo" })).total === 1, "leitura: cartoes.listar não buscou");
+    ok((await le("cartoes.listar", { pular: 1 })).cartoes.length === 1, "leitura: cartoes.listar não pulou");
+    const nv = await Promise.all(["fraco", "medio", "bom"].map((nivel) => le("cartoes.listar", { nivel })));
+    ok(nv[0].total + nv[1].total + nv[2].total === 2, "leitura: os níveis não somam o total");
+    const lei = (await le("leis.listar"))[0];
+    ok(lei.id === "ctn" && lei.topicos.length === 1 && lei.caracteres > 5, "leitura: leis.listar: " + JSON.stringify(lei));
   }
 
-  /* 3 e 7. cartoes.anexar: simular não muda; executar guarda a cópia, anexa pelo mesmo caminho da tela e registra */
+  /* 3. nem simular nem executar mudam o material */
   {
-    const { eac, api, antes, ed, doc } = preparar();
-    ed.value = "Velho :: cartão";
-    const antesTxt = ed.value;
-    const s = await eac.simular("cartoes.anexar", { texto: "A :: B\nC :: D" });
-    ok(s.ok && s.simulado && s.resumo.cartoes === 2, "C3: simular cartoes.anexar não contou 2 cartões: " + JSON.stringify(s));
-    ok(ed.value === antesTxt && antes.copias.length === 0, "C3: SIMULAR mudou a bancada ou tirou cópia");
-    const r = await eac.executar("cartoes.anexar", { texto: "A :: B\nC :: D" });
-    ok(r.ok && r.resultado.naBancadaDepois === 3, "C3: executar cartoes.anexar não deixou 3 cartões: " + JSON.stringify(r));
-    ok(ed.value === "Velho :: cartão\n\nA :: B\nC :: D", "C7: o texto não foi anexado com uma linha em branco: " + JSON.stringify(ed.value));
-    ok(antes.copias.length === 1 && /cartoes\.anexar/.test(antes.copias[0].motivo), "C3: não guardou a cópia de antes com o nome do comando");
-    ok(!doc.getElementById("btnDesfazerColagem").disabled, "C7: o 'Desfazer colagem' não ficou disponível depois do comando");
+    const { eac, api, antes, ed } = preparar();
+    ed.value = "Velho :: cartão guardado";
+    const s = await eac.simular("cartoes.anexar", { texto: "Capital da França :: Paris\nCapital da Itália :: Roma" });
+    ok(s.ok && s.simulado && s.resumo.cartoes === 2 && api.estPendentes().length === 0, "C3: simular não contou 2 ou deixou proposta: " + JSON.stringify(s));
+    const r = await eac.executar("cartoes.anexar", { texto: "Capital da França :: Paris\nCapital da Itália :: Roma", motivo: "faltava geografia", fonte: "atlas", trabalho: "geo" });
+    ok(r.ok && r.proposto === true && r.ids.length === 1 && /esteira/.test(r.mensagem) && r.resultado === undefined, "C3: executar não devolveu a proposta: " + JSON.stringify(r));
+    ok(ed.value === "Velho :: cartão guardado" && antes.copias.length === 0, "C3: EXECUTAR mudou a bancada (ou tirou cópia) sem a pessoa");
+    const p = api.estPendentes()[0];
+    ok(p && p.motivo === "faltava geografia" && p.fonte === "atlas" && p.trabalho === "geo" && p.tipo === "cartao_novo" && p.itens.length === 2, "C3: a proposta não guardou motivo, fonte e trabalho");
+    /* 4. de novo: não duplica */
+    const r2 = await eac.executar("cartoes.anexar", { texto: "Capital da França :: Paris\nCapital da Itália :: Roma" });
+    ok(!r2.ok && r2.erro === "recusado" && api.estPendentes().length === 1, "C4: a mesma proposta entrou duas vezes");
     const nada = await eac.executar("cartoes.anexar", { texto: "isto não é cartão" });
-    ok(!nada.ok && nada.erro === "recusado", "C4: texto sem cartão não foi recusado: " + JSON.stringify(nada));
-    ok(ed.value === "Velho :: cartão\n\nA :: B\nC :: D" && antes.copias.length === 1, "C4: a recusa mexeu na bancada ou tirou cópia");
-    /* o salvamento automático (400 ms) grava a bancada */
-    await new Promise((res) => setTimeout(res, 500));
-    ok(api.loja.getItem("eac_texto") === ed.value, "C7: a bancada anexada não foi salva");
+    ok(!nada.ok && nada.erro === "recusado", "C4: texto sem cartão não foi recusado");
+    const rep = await eac.executar("cartoes.anexar", { texto: "Velho :: outro verso" });
+    ok(!rep.ok && rep.erro === "recusado" && rep.plano.repetidos === 1, "C4: cartão com a pergunta que já está lá não foi recusado: " + JSON.stringify(rep));
+    const l = await eac.executar("esteira.listar", { estado: "pendente" });
+    ok(l.ok && l.resultado.total === 1 && l.resultado.propostas[0].itens === 2 && l.resultado.propostas[0].trabalho === "geo", "leitura: esteira.listar: " + JSON.stringify(l));
   }
 
-  /* 3. sem cópia, sem mudança */
+  /* duas ao mesmo tempo entram as duas, na ordem */
   {
-    const { eac, ed } = preparar({ copiaFalha: true });
-    ed.value = "X :: Y";
-    const r = await eac.executar("cartoes.anexar", { texto: "A :: B" });
-    ok(!r.ok && r.erro === "sem_copia", "C3: falha ao guardar a cópia não recusou o comando: " + JSON.stringify(r));
-    ok(ed.value === "X :: Y", "C3: sem cópia de antes, a bancada mudou mesmo assim");
+    const { eac, api } = preparar();
+    const [a, b] = await Promise.all([eac.executar("cartoes.anexar", { texto: "Primeiro assunto :: resposta um" }), eac.executar("cartoes.anexar", { texto: "Segundo tema :: resposta dois" })]);
+    ok(a.ok && b.ok && api.estPendentes().map((p) => p.id).join() === a.ids[0] + "," + b.ids[0], "propostas simultâneas se atropelaram");
   }
 
-  /* 5. perguntar */
+  /* questões: repetidas não entram; perguntar abre a esteira */
   {
-    const { eac, api, ed } = preparar();
-    ed.value = "X :: Y";
-    const nao = await conduzir(api, eac.executar("cartoes.anexar", { texto: "A :: B" }, { perguntar: true }), false);
-    ok(!nao.ok && nao.erro === "nao_confirmado" && ed.value === "X :: Y", "C5: 'Cancelar' na confirmação aplicou o comando: " + JSON.stringify(nao));
-    const sim = await conduzir(api, eac.executar("cartoes.anexar", { texto: "A :: B" }, { perguntar: true }), true);
-    ok(sim.ok && ed.value === "X :: Y\n\nA :: B", "C5: 'OK' na confirmação não aplicou: " + JSON.stringify(sim));
-  }
-
-  /* 6. duas escritas ao mesmo tempo */
-  {
-    const { eac, ed } = preparar();
-    ed.value = "";
-    const [a, b] = await Promise.all([
-      eac.executar("cartoes.anexar", { texto: "Um :: 1" }),
-      eac.executar("cartoes.anexar", { texto: "Dois :: 2" }),
-    ]);
-    ok(a.ok && b.ok && ed.value === "Um :: 1\n\nDois :: 2", "C6: escritas simultâneas se atropelaram: " + JSON.stringify(ed.value));
-  }
-
-  /* material.anexarCartoes: acumula, não substitui */
-  {
-    const { eac } = preparar();
-    const a = { disciplina: "Português", topico: "Crase" };
-    const r1 = await eac.executar("material.anexarCartoes", Object.assign({ texto: "Crase antes de casa? :: Só se especificada" }, a));
-    ok(r1.ok && r1.resumo.topicoNovo === true && r1.resultado.cartoesDepois === 1, "material: primeiro anexo não criou o tópico com 1 cartão: " + JSON.stringify(r1));
-    const r2 = await eac.executar("material.anexarCartoes", Object.assign({ texto: "Crase antes de verbo? :: Nunca\nCrase antes de hora? :: Sim" }, a));
-    ok(r2.ok && r2.resumo.cartoesAntes === 1 && r2.resultado.cartoesDepois === 3, "material: o segundo anexo SUBSTITUIU em vez de acumular: " + JSON.stringify(r2));
-    const ml = await eac.executar("material.ler", a);
-    ok(ml.ok && ml.resultado.existe && ml.resultado.nCartoes === 3 && /especificada[\s\S]*Nunca/.test(ml.resultado.cartoes),
-      "material: material.ler não mostra os 3 cartões em ordem");
-  }
-
-  /* questoes.adicionar e questoes.listar */
-  {
-    const { eac } = preparar();
-    const a = { disciplina: "Direito Tributário", topico: "Princípios",
+    const { eac, api, doc } = preparar();
+    const a = { disciplina: "direito tributario", topico: "PRINCÍPIOS",
       texto: "? CE :: FGV :: A anterioridade nonagesimal se aplica ao imposto de renda.\n= E :: O IR é exceção à noventena.\n\n? CE :: CEBRASPE :: A legalidade tributária exige lei para instituir tributo.\n= C :: Art. 150, I, da CF." };
     const s = await eac.simular("questoes.adicionar", a);
-    ok(s.ok && s.resumo.lidas === 2 && s.resumo.novas === 2, "questões: simular não leu as 2: " + JSON.stringify(s));
-    const vazio = await eac.executar("questoes.listar");
-    ok(vazio.ok && vazio.resultado.total === 0, "questões: simular gravou questões");
-    const r = await eac.executar("questoes.adicionar", a);
-    ok(r.ok && r.resultado.gravadas === 2 && r.resultado.ids.length === 2, "questões: não gravou as 2: " + JSON.stringify(r));
-    const l = await eac.executar("questoes.listar", { disciplina: "Direito Tributário", topico: "Princípios" });
-    ok(l.ok && l.resultado.total === 2 && l.resultado.questoes[0].chave === "direito tributário›princípios"
-      && l.resultado.questoes[0].concurso === "Concurso Teste", "questões: listar pelo tópico não trouxe as 2 com chave e concurso: " + JSON.stringify(l.resultado.questoes[0]));
-    const fgv = await eac.executar("questoes.listar", { banca: "FGV" });
-    ok(fgv.ok && fgv.resultado.total === 1 && fgv.resultado.questoes[0].gabarito === "E", "questões: filtro por banca falhou");
-    const rep = await eac.executar("questoes.adicionar", a);
-    ok(!rep.ok && rep.erro === "recusado" && rep.plano && rep.plano.repetidas === 2, "C4: questões repetidas não foram recusadas: " + JSON.stringify(rep));
+    ok(s.ok && s.resumo.lidas === 2 && s.resumo.novas === 2 && s.resumo.topico === "direito tributário›princípios", "C6: questões não caíram no tópico do edital: " + JSON.stringify(s));
+    const r = await eac.executar("questoes.adicionar", a, { perguntar: true });
+    ok(r.ok && api.qsTodas().length === 0 && doc.getElementById("dlgEsteira").open, "C3: questoes.adicionar gravou sem a pessoa, ou perguntar não abriu a esteira");
+    api.qsAplicar([Object.assign({}, api.estPendentes()[0].itens[0].dado)]);
+    const s2 = await eac.simular("questoes.adicionar", a);
+    ok(s2.ok && s2.resumo.repetidas === 1 && s2.resumo.novas === 1, "C4: a questão que já está no banco não foi contada como repetida: " + JSON.stringify(s2));
+    const l = await eac.executar("questoes.listar", { banca: "FGV" });
+    ok(l.ok && l.resultado.total === 1 && l.resultado.questoes[0].gabarito === "E" && l.resultado.questoes[0].concurso === "Concurso Teste", "questões: listar por banca falhou");
     const lixo = await eac.executar("questoes.adicionar", { disciplina: "D", topico: "T", texto: "só uma frase solta" });
     ok(!lixo.ok && lixo.erro === "recusado", "C4: texto sem questão não foi recusado");
-    const total = await eac.executar("questoes.listar");
-    ok(total.resultado.total === 2, "C4: a recusa gravou alguma questão");
   }
 
   return falhas;

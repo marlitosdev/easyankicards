@@ -16,9 +16,17 @@ eac.comandos()                                       // a lista: nome, descriç�
 eac.descrever("questoes.adicionar")                  // um só
 await eac.executar("topicos.listar")                 // leitura: devolve direto
 await eac.simular("questoes.adicionar", { ... })     // escrita: diz o que VAI mudar, sem mudar nada
-await eac.executar("questoes.adicionar", { ... })    // escrita: guarda a cópia de antes, aplica, registra
-await eac.executar(nome, args, { perguntar: true })  // idem, mas a pessoa vê o resumo e confirma
+await eac.executar("questoes.adicionar", { ... })    // escrita: deixa uma PROPOSTA na esteira; nada muda ainda
+await eac.executar(nome, args, { perguntar: true })  // idem, e já abre a esteira para a pessoa
 ```
+
+**Desde a v19.295.0, escrever é propor.** O comando põe a proposta na **esteira** (`docs/esteira.js`), a tela que o botão
+"📥 N para conferir", no topo do app, abre. Lá a pessoa vê, por tipo de alteração, **como era** e **como fica** cada
+item, marca o que entra, ajusta o texto se quiser, aceita ou recusa, e pode desfazer depois. O agente não tem como
+aceitar a própria proposta. Para saber o que foi decidido, use `esteira.listar`; não proponha de novo o que foi recusado.
+
+Todo comando que propõe aceita também `motivo` (por que propõe), `fonte` (de onde tirou) e `trabalho` (o nome do pedido).
+A pessoa lê isso antes de decidir: preencha sempre.
 
 Toda resposta é um objeto. **Nada lança exceção para fora.**
 
@@ -26,15 +34,15 @@ Toda resposta é um objeto. **Nada lança exceção para fora.**
 |---|---|
 | `{ ok: true, comando, resultado }` | leitura |
 | `{ ok: true, comando, simulado: true, resumo, detalhes }` | `eac.simular(...)` |
-| `{ ok: true, comando, resumo, resultado }` | escrita aplicada |
+| `{ ok: true, comando, proposto: true, ids, resumo, mensagem }` | proposta na esteira, esperando a pessoa |
 | `{ ok: false, comando, erro, mensagem }` | qualquer falha; `erro` é um dos códigos abaixo |
 
 Códigos de erro: `comando_desconhecido`, `argumentos` (faltou, sobrou ou tipo errado — argumento desconhecido é erro,
-não é ignorado), `recusado` (o comando olhou e não há o que fazer: texto sem cartão, questões todas repetidas, banco
-ainda carregando), `nao_confirmado` (a pessoa cancelou), `sem_copia` (não deu para guardar a cópia de antes, então
-nada mudou), `falhou` (o resto, com a mensagem).
+não é ignorado), `recusado` (o comando olhou e não há o que propor: texto sem cartão, tudo repetido, texto igual ao que
+já existe, proposta que já está na esteira, dados ainda carregando), `esteira_cheia` (mais de 300 propostas esperando),
+`falhou` (o resto, com a mensagem).
 
-### Os comandos (comandos/1)
+### Os comandos (comandos/2)
 
 **Leitura** — não mudam nada:
 
@@ -47,17 +55,35 @@ nada mudou), `falhou` (o resto, com a mensagem).
 | `questoes.listar` | `disciplina?`, `topico?`, `banca?`, `tipo?` (`ce`/`me`), `soErradas?`, `soIneditas?`, `busca?`, `limite?` | total e as questões, com gabarito e tentativas |
 | `diario.listar` | `de?`, `ate?` (AAAA-MM-DD), `limite?` | sessões de estudo, da mais nova para a mais antiga |
 | `cartoes.ler` | — | o texto da bancada e quantos cartões e avisos ele tem |
+| `cobertura.edital` | `edital?`, `disciplina?`, `falta?` (`tudo`/`resumo`/`cartoes`/`questoes`/`leis`) | o que cada tópico já tem e o que falta: **comece por aqui** |
+| `cartoes.listar` | `disciplina?`, `topico?`, `busca?`, `nivel?` (`fraco`/`medio`/`bom`), `pular?`, `limite?` | os cartões com **id**, texto e o que falta em cada um |
+| `leis.listar` | — | as leis guardadas e os tópicos a que estão ligadas |
+| `leis.faltantes` | `edital?` | as leis que o edital cobra e não estão na biblioteca |
+| `esteira.listar` | `estado?`, `trabalho?` | as propostas e o que a pessoa decidiu |
 
-**Escrita** — só **acrescentam**; passam por simular → cópia de antes → aplicar → registro:
+**Escrita** — todas viram proposta na esteira; aceitam também `motivo`, `fonte` e `trabalho`:
 
-| comando | argumentos | o que faz |
+| comando | argumentos | o que propõe |
 |---|---|---|
-| `cartoes.anexar` | `texto` | anexa cartões ao fim da bancada (o mesmo caminho do botão "Colar mais texto") |
-| `material.anexarCartoes` | `disciplina`, `topico`, `texto` | anexa cartões ao material do tópico, sem apagar os que já estão lá |
-| `questoes.adicionar` | `disciplina`, `topico`, `texto`, `concurso?` | lê as questões e grava no banco, ligadas ao tópico; repetidas não entram |
+| `cartoes.anexar` | `texto` | cartões novos no fim da bancada |
+| `material.anexarCartoes` | `disciplina`, `topico`, `texto` | cartões novos no tópico, já com as etiquetas dele |
+| `cartoes.editar` | `edicoes: [{ id, texto }]` (até 200) | texto novo para cartões que existem |
+| `cartoes.mover` | `ids`, `disciplina`, `topico` | mudar cartões de tópico |
+| `cartoes.juntarRepetidos` | `disciplina?`, `limite?` | juntar repetidos no mais completo; os outros vão para a lixeira |
+| `resumo.escrever` | `disciplina`, `topico`, `texto`, `modo?` (`acrescentar`/`substituir`) | resumo novo, acréscimo ou troca |
+| `questoes.adicionar` | `disciplina`, `topico`, `texto`, `concurso?` | questões novas, ligadas ao tópico |
+| `leis.ligar` | nada, ou `edital`, ou `lei` + `disciplina` + `topico` | ligar leis da biblioteca aos tópicos que as citam |
 
-Fora desta lista **de propósito**: apagar, restaurar backup, chaves de API, mudar configurações. São da tela, com a
-pessoa olhando.
+O que o app confere sozinho: o que já existe não entra; cartão ou questão parecidos com um que a pessoa já tem, reescrita
+que perde conteúdo e tópico fora dos editais nascem **desmarcados**, com o alerta à vista; e, na hora do aceite, o item
+cujo original mudou é pulado. O `id` de um cartão muda quando o cartão muda: leia de novo antes de editar.
+
+Um trabalho bem feito: `cobertura.edital` → escolher poucos tópicos → `material.ler` → `material.anexarCartoes` com
+`motivo` e `fonte` → esperar a decisão → `esteira.listar`.
+
+Fora desta lista **de propósito**: aceitar propostas, apagar de vez, restaurar backup, registrar estudo ou responder
+questão no lugar da pessoa, chaves de API e configurações. **Texto de lei não se digita nem se resume de memória**:
+`leis.faltantes` diz qual falta, e a pessoa traz o arquivo oficial.
 
 ### Os formatos de texto (o protocolo com a IA)
 
@@ -140,14 +166,17 @@ doc }`. Ele **não** roda a inicialização do `index.html`: chame o que precisa
 
 1. Se a lógica só existe dentro de um clique, tire-a de lá primeiro para uma função de negócio (foi o que aconteceu com
    `bancadaAnexar`, que saiu de `colarMaisTexto`). O comando chama essa função; a tela também. Nunca copie lógica.
-2. Registre em `docs/comandos.js` com `eacComando(nome, { descricao, esquema, altera, simular, aplicar })`.
-   `simular` diz com números o que vai mudar e pode recusar (`{ recusa: "motivo" }`).
+2. Registre em `docs/comandos.js` com `eacComando(nome, { descricao, esquema, altera, tipo, simular, conferir, aplicar,
+   desfazer })`. `simular` devolve `{ resumo, planos: [{ titulo, onde, itens, dados }] }` ou recusa
+   (`{ recusa: "motivo" }`); `conferir` diz se o item ainda vale na hora do aceite; `aplicar` devolve o recibo que
+   `desfazer` usa. Cada item tem `antes` e `depois`, e `forma` diz como a esteira o desenha.
 3. Nome de comando é contrato: não renomeie; crie um novo.
-4. Mensagens novas em `i18n.js` (pt e en), teste em `tests/comandos.js` e uma linha na tabela acima.
+4. Mensagens novas em `i18n.js` (pt e en), teste em `tests/comandos.js` e `tests/esteira.js`, e uma linha na tabela acima.
 
 ### Próximos passos possíveis (ainda não feitos)
 
-- `estudo.registrar`: depende de tirar a lógica de `confirmarRegistro` (edital-ui.js), que hoje lê os campos da tela.
+- Incluir na esteira a lei que falta, a partir do arquivo oficial (a lógica de `leiGravar` ainda lê os campos da tela).
+- Propor ramos de um tópico e a virada de um edital.
 - Uma "pasta de pedidos" na pasta do backup automático, para uma IA de fora deixar pedidos que o app aplica ao abrir.
 - Links diretos (`#cmd=...`) que abrem o app já num comando, com confirmação.
 - Expor os mesmos comandos pelo WebMCP do Chrome quando ele sair da fase experimental.
