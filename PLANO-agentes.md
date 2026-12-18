@@ -140,7 +140,24 @@ Cada etapa é uma versão, com testes e sabotagem, e pode ser usada sozinha. Tud
 
 **Na tela:** tudo chega à esteira, agrupado pelo nome do trabalho.
 
-### Etapa 3 · Leis por etapas e "precisa de você" (avaliada em 18/12/2026; a construir)
+### Etapa 3 · Leis por etapas e "precisa de você" — FEITA (19.297.0)
+
+**Como ficou**, e o que mudou em relação ao desenho abaixo:
+
+- **Onde fica:** no botão "📥 N para conferir · 🙋 N" do topo. "🙋 Precisa de você" é o primeiro grupo. A lei que falta entra
+  por "🤖 Pedir à IA › 📜 Leis que faltam", ou pelo botão "📥 Incluir pelo painel (N)" nas Leis do edital.
+- **Quatro passos, e não cinco:** arquivo oficial → o app lê e limpa → você confere → incluída e ligada.
+- **O arquivo é sempre entregue por você.** A IA dá só o endereço da página. Um botão recebe vários arquivos de uma vez, e
+  cada um vai para a lei que ele é.
+- **Trabalho não virou uma ficha à parte.** Cada item leva o nome do `trabalho` e a `etapa`, e `trabalhos.listar` soma tudo.
+  Assim não há segunda lista para cuidar, e `trabalho.abrir` ficou desnecessário.
+- **Muita decisão, pouca rolagem:** grupos que dobram, seis propostas por vez, só uma aberta, "Uma por vez" (uma decisão na
+  tela) e "Deixar para depois".
+- **Texto rápido:** "📋 Copiar as decisões" copia o que falta decidir, numerado; o 📋 de cada item copia só ele, com detalhe.
+- **Ficou de fora:** a IA opinar nas linhas duvidosas (a pessoa decide, ou usa "Fazer eu mesmo", que tem a ajuda da IA); e as
+  leis que alteram outra, que continuam no leitor de leis.
+
+**O desenho original:**
 
 **O que muda na ideia.** Hoje o painel só guarda propostas prontas. Passa a guardar três coisas, na mesma lista:
 
@@ -217,7 +234,7 @@ Critério: entra o que **pode esperar**, tem **como era e como fica** e hoje obr
 
 | Ordem | Onde está hoje | O que iria para o painel | No seu material hoje |
 |---|---|---|---|
-| 1 | Leis do edital | As que faltam, como trabalhos da Etapa 3 | 56 |
+| 1 | Leis do edital | As que faltam: **feito na 19.297.0** | 56 |
 | 2 | "Vínculos sugeridos" entre editais | Cada par "é o mesmo assunto?", com aceite em lote | 22 |
 | 3 | Conferir a resposta da IA: "Preparar o tópico", "Melhorar cartões", questões, resumo, jurisprudência | Um botão "Deixar para depois" que manda a conferência ao painel. Não achei, nessas telas, nada que guarde a conferência se o app for fechado no meio | a cada uso |
 | 4 | Virar o edital | Os tópicos sem destino certo (o material que ficaria sem tópico); o resto da virada continua na tela dela | 0 |
@@ -243,12 +260,12 @@ você. Não se constrói agora. O que se faz agora é não criar nada que precis
 
 | Regra desde já | Por que serve ao servidor | Situação |
 |---|---|---|
-| Comando recebe e devolve só dados (JSON), sem depender de janela | O mesmo comando vira chamada remota (API ou MCP) | Feito nos atuais; falta nas leis (Etapa 3) |
+| Comando recebe e devolve só dados (JSON), sem depender de janela | O mesmo comando vira chamada remota (API ou MCP) | Feito, inclusive nas leis |
 | Proposta guarda a marca do original e confere antes de gravar | Duas pontas mexendo no mesmo cartão não se atropelam | Feito |
 | Decidir duas vezes o mesmo item não faz nada na segunda | Rede falha e repete pedidos | Feito |
 | Quem aceita é a pessoa, nunca o agente | No servidor, isso vira permissão de conta | Feito como regra do app |
-| Todo item diz quem criou, quem decidiu, em que aparelho e quando | Auditoria, e mais de um agente | Falta; entra na Etapa 3 |
-| Trabalho guarda a etapa e pode ser retomado por outro | O agente cai ou troca, e nada recomeça | Entra na Etapa 3 |
+| Todo item diz quem criou, quem decidiu, em que aparelho e quando | Auditoria, e mais de um agente | Aparelho e hora: feito. Qual agente propôs: falta, precisa de login |
+| Trabalho guarda a etapa e pode ser retomado por outro | O agente cai ou troca, e nada recomeça | Feito (`trabalhos.listar`, `ajuda.ler`) |
 
 O que o servidor traz e hoje não existe: agente trabalhando com o app fechado, o mesmo material em todos os aparelhos e
 aviso no celular quando algo precisa de você. O que ele exige, e por isso é decisão à parte: login, banco de dados,

@@ -54,8 +54,10 @@ const EAC_EXTRAS = {
   motivo: { type: "string", maxLength: 600, description: "por que propõe isto; a pessoa lê antes de decidir" },
   fonte: { type: "string", maxLength: 300, description: "de onde veio (o resumo, a lei, o edital…)" },
   trabalho: { type: "string", maxLength: 120, description: "o nome do trabalho, para reconhecer as propostas do mesmo pedido" },
+  etapa: { type: "string", maxLength: 60, description: "em que ponto do trabalho isto está (ex.: 2 de 4, conferência)" },
 };
 
+/* def.precisa(p): true enquanto só a pessoa destrava (vai para "Precisa de você") · def.umaAUma: nunca no aceite em lote */
 function eacComando(nome, def) {
   if (!/^[a-z]+(\.[a-zA-Z]+)+$/.test(nome)) throw new Error("nome de comando inválido: " + nome);
   if (EAC_COMANDOS[nome]) throw new Error("comando repetido: " + nome);
@@ -387,6 +389,53 @@ eacComando("leis.faltantes", {
   },
 });
 
+/* PEDIR AJUDA (19.297.0): o agente parou e não deve adivinhar. A pergunta espera em "Precisa de você"; a resposta volta
+ * por ajuda.ler, quando a pessoa puder. Nenhum agente precisa ficar esperando com a página aberta. */
+eacComando("ajuda.pedir", {
+  descricao: "Pergunta algo à pessoa quando não dá para seguir sem ela. Fica em 'Precisa de você'; ela responde escolhendo uma opção, escrevendo ou mandando um arquivo. Leia a resposta com ajuda.ler.",
+  altera: true, tipo: "ajuda", umaAUma: true, precisa: () => true,
+  esquema: { type: "object", required: ["pergunta"], properties: {
+    pergunta: { type: "string", maxLength: 400, description: "uma pergunta só, que se entenda sozinha" },
+    tentei: { type: "string", maxLength: 1500, description: "o que já foi tentado e por que parou" },
+    opcoes: { type: "array", maxItems: 6, items: { type: "string" }, description: "respostas prontas, para decidir num toque" },
+    onde: { type: "string", maxLength: 200, description: "de que assunto, lei ou edital se trata" } } },
+  simular: ({ pergunta, tentei, opcoes, onde }) => ({ resumo: { perguntas: 1 }, planos: [{ titulo: pergunta.trim(), onde: onde || "",
+    dados: { tentei: tentei || "", opcoes: (opcoes || []).map((x) => x.trim().slice(0, 200)).filter(Boolean) }, itens: [{ k: "pergunta", forma: "ajuda", antes: "", depois: pergunta.trim() }] }] }),
+  conferir: () => "sem_resposta",        /* não se aceita: se responde (estResponder) */
+  aplicar: () => { throw new Error("pedido de ajuda se responde, não se aceita"); },
+  desfazer: (p) => { if (p.lida) return { ok: false, motivo: "lida" }; delete p.resposta; delete p.lida; return { ok: true }; },
+});
+eacComando("ajuda.ler", {
+  descricao: "As respostas da pessoa aos pedidos de ajuda que ainda não foram lidas (todas: true traz também as já lidas). Ler marca como lida.",
+  esquema: { type: "object", properties: { trabalho: { type: "string" }, todas: { type: "boolean" } } },
+  simular: async ({ trabalho, todas }) => {
+    await estCarregar();
+    const serve = (p) => p.tipo === "ajuda" && (!trabalho || p.trabalho === trabalho);
+    const L = estLista.filter((p) => serve(p) && p.resposta && (todas || !p.lida));
+    const ids = new Set(L.filter((p) => !p.lida).map((p) => p.id));
+    if (ids.size) await estMudar((lista) => { lista.forEach((p) => { if (ids.has(p.id) && p.resposta) p.lida = true; }); });
+    return { total: L.length, esperando: estLista.filter((p) => serve(p) && p.estado === "pendente").length, recusadas: estLista.filter((p) => serve(p) && p.estado === "recusada").map((p) => p.id),
+      respostas: L.map((p) => ({ id: p.id, pergunta: p.titulo, trabalho: p.trabalho, opcao: p.resposta.opcao || null, texto: p.resposta.texto || "", arquivo: p.resposta.arquivo || null,
+        pessoaAssumiu: !!p.resposta.assumo, quando: p.resposta.quando })) };
+  },
+});
+eacComando("trabalhos.listar", {
+  descricao: "Em que pé está cada trabalho (pelo nome em 'trabalho'): o que espera, o que precisa da pessoa, o que ela aceitou ou recusou e a última etapa. Serve para retomar de onde parou.",
+  simular: async () => {
+    await estCarregar();
+    const m = new Map();
+    estLista.forEach((p) => {
+      const k = p.trabalho || "(sem nome)", x = m.get(k) || m.set(k, { trabalho: k, esperando: 0, precisaDaPessoa: 0, paraDepois: 0, aceitas: 0, recusadas: 0, respostasNaoLidas: 0, ultimaEtapa: "", ultimaVez: "" }).get(k);
+      if (p.estado === "pendente") { x.esperando++; if (p.adiada) x.paraDepois++; if (estPrecisa(p)) x.precisaDaPessoa++; }
+      else if (p.estado === "recusada") x.recusadas++;
+      else if (p.tipo !== "ajuda") x.aceitas++;
+      if (p.lida === false) x.respostasNaoLidas++;
+      const q = p.decidida || p.q;
+      if (String(q) >= x.ultimaVez) { x.ultimaVez = q; if (p.etapa) x.ultimaEtapa = p.etapa; }
+    });
+    return { total: m.size, trabalhos: [...m.values()].sort((a, b) => b.ultimaVez.localeCompare(a.ultimaVez)) };
+  },
+});
 eacComando("esteira.listar", {
   descricao: "As propostas na esteira e o que a pessoa decidiu. Leia antes de propor de novo o que já foi recusado.",
   esquema: { type: "object", properties: {
@@ -394,8 +443,8 @@ eacComando("esteira.listar", {
   simular: async ({ estado, trabalho }) => {
     await estCarregar();
     const L = estLista.filter((p) => (!estado || p.estado === estado) && (!trabalho || p.trabalho === trabalho));
-    return { total: L.length, propostas: L.map((p) => ({ id: p.id, comando: p.comando, estado: p.estado, titulo: p.titulo, onde: p.onde, trabalho: p.trabalho,
-      quando: p.q, decidida: p.decidida || null, itens: p.itens.length, aceitos: p.aceitos ? p.aceitos.length : 0 })) };
+    return { total: L.length, propostas: L.map((p) => ({ id: p.id, comando: p.comando, estado: p.estado, titulo: p.titulo, onde: p.onde, trabalho: p.trabalho, etapa: p.etapa || "", precisaDaPessoa: estPrecisa(p), paraDepois: !!p.adiada,
+      quando: p.q, decidida: p.decidida || null, criadaEm: p.criadaEm || "", decididaEm: p.decididaEm || "", itens: p.itens.length, aceitos: p.aceitos ? p.aceitos.length : 0 })) };
   },
 });
 

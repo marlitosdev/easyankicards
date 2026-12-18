@@ -1214,7 +1214,7 @@ dialog.lb-dlg[open] .lb-rolagem #leiBibLista,dialog.lb-dlg[open] .lb-rolagem #le
 dialog.esr-dlg[open]{display:flex;flex-direction:column;width:min(96vw,980px);max-width:none;max-height:92vh;max-height:92dvh;overflow:hidden;box-sizing:border-box}
 dialog.esr-dlg[open]>*{flex:0 0 auto}
 dialog.esr-dlg #estLista{flex:1 1 auto;min-height:0;overflow:auto;color-scheme:light dark}
-.esr-resumo{margin:var(--esp-1) 0}
+.esr-resumo{margin:var(--esp-1) 0;font-size:var(--fs-3)}
 .esr-filtros{display:flex;flex-wrap:wrap;gap:var(--esp-1) var(--esp-2);margin-bottom:var(--esp-2)}
 .esr-chip{border-radius:var(--r-pilula)}
 .esr-lista{padding-right:var(--esp-1)}
@@ -1298,6 +1298,26 @@ dialog.pia-dlg #piaCorpo{flex:1 1 auto;min-height:0;overflow:auto;color-scheme:l
 .pia-nada{text-align:center;color:var(--sutil);padding:var(--esp-5) var(--esp-3)}
 .pia-rodape{flex-wrap:wrap;justify-content:space-between}
 .esr-pedir{font-weight:var(--peso-f)}
+/* (19.297.0) MUITA DECISÃO, POUCA ROLAGEM: grupos que dobram (o cabeçalho fica à vista), "ver mais" e "uma por vez". */
+.esr-gr-cab{display:flex;flex-wrap:wrap;align-items:center;gap:var(--esp-1) var(--esp-2);margin:0 0 var(--esp-2);padding:var(--esp-1) 0;position:sticky;top:0;z-index:1;background:var(--panel)}
+.esr-gr-bt{flex:1 1 200px;min-width:0;display:flex;align-items:center;gap:var(--esp-2);background:none;border:0;padding:var(--esp-1) 0;color:var(--texto);font:inherit;font-size:var(--fs-3);text-align:left;cursor:pointer}
+.esr-gr-precisa{border-left:3px solid var(--atencao);padding-left:var(--esp-2)}
+.esr-prop{scroll-margin-top:3.2em}
+.esr-resposta{min-height:0;margin:var(--esp-2) 0;font-size:var(--fs-3)}
+.esr-mais{display:block;margin:0 0 var(--esp-3)}
+.esr-modo{font-weight:var(--peso-m)}
+.esr-um-nav{display:flex;align-items:center;justify-content:center;gap:var(--esp-3);margin-bottom:var(--esp-2)}
+.esr-um-item{display:flex;flex-wrap:wrap;align-items:center;gap:var(--esp-2);padding:var(--esp-2) 0;border-top:1px solid var(--borda);font-size:var(--fs-3)}
+/* (19.297.0) A LEI QUE FALTA, por etapas, dentro do painel (lei-etapas.js) */
+.lea-passos{justify-content:flex-start}
+.lea-feito>b{border-color:var(--ok);color:var(--ok)}
+.lea-link{text-decoration:none}
+.lea-campos{display:flex;flex-wrap:wrap;gap:var(--esp-2);margin-bottom:var(--esp-2)}
+.lea-campo{flex:1 1 220px;min-width:0;display:flex;flex-direction:column;gap:2px}
+.lea-campo input{width:100%;box-sizing:border-box;font-size:var(--fs-3)}
+.lea-ver{margin-bottom:var(--esp-2);font-size:var(--fs-3)}
+.lea-ver>summary{cursor:pointer;padding:var(--esp-1) 0}
+.lea-era{color:var(--sutil)}
 /* (19.279.0) o bloco pela metade acima da lista, e o histórico numa janela */
 .qs-retomar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--esp-2);padding:var(--esp-2) var(--esp-3);margin:0 0 var(--esp-2);border:1px solid color-mix(in srgb,var(--atencao) 55%,var(--borda));border-radius:var(--r-m);background:color-mix(in srgb,var(--atencao) 10%,var(--panel))}
 .qs-retomar-txt{flex:1 1 220px;min-width:0;font-size:var(--fs-2);color:var(--texto)}
@@ -9862,7 +9882,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.296.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.297.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>
@@ -13993,6 +14013,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
   <div id="estLista" class="esr-lista"></div>
   <div class="dlg-rodape esr-rodape">
     <button type="button" class="btn-min esr-pedir" id="btnEstPedir" data-i18n="pia_titulo" data-i18n-title="pia_botao_aj"></button>
+    <button type="button" class="btn-min" id="btnEstCopiar" data-i18n="est_copiar" data-i18n-title="est_copiar_aj" hidden></button>
     <button type="button" class="btn-min" id="btnEstSugerir" data-i18n="est_sugerir" data-i18n-title="est_sugerir_aj"></button>
     <button type="button" class="btn-min btn-min-ok" id="btnEstTudo" hidden></button>
   </div>
@@ -15962,6 +15983,7 @@ window.__sqlPromise = initSqlJs({
 <script src="esteira.js"></script>
 <script src="comandos.js"></script>
 <script src="pedir-ia.js"></script>
+<script src="lei-etapas.js"></script>
 <script>
 /* Separados de propósito: se a tela do edital falhar, a barra de modos ainda
    tem de subir — senão o app inteiro fica preso num estado sem modo, com o

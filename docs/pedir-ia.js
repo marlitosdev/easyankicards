@@ -159,12 +159,13 @@ async function piaMandar(r, fonte) {
 
 /* ---------------- o último pedido ---------------- */
 function piaLembrar() {
+  if (pia.leis) { try { localStorage.setItem(PIA_CHAVE, JSON.stringify({ quando: Date.now(), editalId: pia.editalId, leis: [...pia.sel] })); } catch (e) {} return; }
   try { localStorage.setItem(PIA_CHAVE, JSON.stringify({ quando: Date.now(), editalId: pia.editalId, disciplina: pia.T.disciplina, topico: pia.T.topico, partes: pia.partes, fonte: pia.fonte })); } catch (e) {}
 }
 function piaLembrado() {
   try {
     const v = JSON.parse(localStorage.getItem(PIA_CHAVE) || "null");
-    return v && v.disciplina && v.topico && Date.now() - v.quando < PIA_VALE ? v : null;
+    return v && (Array.isArray(v.leis) || (v.disciplina && v.topico)) && Date.now() - v.quando < PIA_VALE ? v : null;
   } catch (e) { return null; }
 }
 function piaEsquecer() { try { localStorage.removeItem(PIA_CHAVE); } catch (e) {} }
@@ -193,13 +194,30 @@ function piaEscolher(T) {
   pia.T = T;
   if (T && (!pia.fonteMao || (pia.fonte === "resumo" && !piaResumoDe(T.chave)))) pia.fonte = piaFonteNatural(T.chave, pia.partes);
 }
-/* opc.chave: já abre naquele tópico */
+/* (19.297.0) "Leis que faltam" (lei-etapas.js) é um pedido à parte: sem tópico nem fonte, com a lista de leis no lugar */
+function piaPodePedir() { return !!pia && (pia.leis ? leaPiaEscolhidas().length > 0 : !!pia.T); }
+function piaModoLeis(sim) {
+  pia.leis = !!sim; pia.copiado = pia.mandou = pia.colando = pia.verPedido = false; pia.continua = "";
+  if (pia.leis) leaPiaCarregar();
+  else if (!pia.topicos.length && pia.editalId) piaTrocarEdital(pia.editalId);
+}
+/* o seletor de edital, quando há mais de um (aoTrocar: o que reler) */
+function piaEditalEl(aoTrocar) {
+  if (piaEditais().length < 2) return null;
+  const sel = document.createElement("select");
+  sel.id = "piaEdital"; sel.className = "pia-edital"; sel.setAttribute("aria-label", t("pia_edital"));
+  piaEditais().forEach((e) => { const o = document.createElement("option"); o.value = e.id; o.textContent = e.nome || e.id; if (e.id === pia.editalId) o.selected = true; sel.append(o); });
+  sel.value = pia.editalId;
+  sel.onchange = () => { pia.busca = ""; pia.copiado = false; piaTrocarEdital(sel.value); if (aoTrocar) aoTrocar(); piaDizer(""); piaPintar(); };
+  return sel;
+}
+/* opc.chave: já abre naquele tópico; opc.leis: já abre nas leis que faltam (de opc.editalId) */
 async function piaAbrir(opc) {
   if (!$("dlgPedirIA")) return false;
   const o = opc || {};
   try { await bkEsperarDados(); } catch (e) { uiAlert((e && e.message) || String(e)); return false; }
-  const v = o.chave ? null : piaLembrado();
-  pia = { editalId: "", T: null, topicos: [], partes: { cartoes: true, resumo: false, questoes: false }, fonte: "anexo", fonteMao: false, busca: "", verPedido: false, colando: false, msg: null, continua: "", mandou: false, copiado: false };
+  const v = o.chave || o.leis ? null : piaLembrado();
+  pia = { editalId: "", T: null, topicos: [], partes: { cartoes: true, resumo: false, questoes: false }, fonte: "anexo", fonteMao: false, busca: "", verPedido: false, colando: false, msg: null, continua: "", mandou: false, copiado: false, leis: false, lacunas: [], sel: new Set(), leisMais: 8 };
   const e = (v && piaEditais().find((x) => x.id === v.editalId)) || eacEditalPorId(o.editalId || "");
   if (v && v.partes) pia.partes = { cartoes: !!v.partes.cartoes, resumo: !!v.partes.resumo, questoes: !!v.partes.questoes };
   if (e) {
@@ -213,10 +231,15 @@ async function piaAbrir(opc) {
       pia.msg = { txt: t("pia_volta", { tp: T.topico }), tipo: "espera" };
     }
   }
+  if (e && (o.leis || (v && v.leis))) {
+    await estCarregar();      /* as que já estão no painel não se pedem de novo */
+    piaModoLeis(true);
+    if (v && v.leis) { pia.sel = new Set(v.leis); pia.copiado = piaPodePedir(); if (pia.copiado) pia.msg = { txt: t("lea_pia_volta"), tipo: "espera" }; else leaPiaCarregar(); }
+  }
   piaPintar();
   abrirModal("dlgPedirIA");
   $("piaCorpo").scrollTop = 0;
-  try { reg("PEDIR IA", "tela aberta", (pia.T ? pia.T.topico : "sem tópico") + (v ? " · voltou de um pedido" : "")); } catch (x) {}
+  try { reg("PEDIR IA", "tela aberta", (pia.leis ? "leis que faltam" : pia.T ? pia.T.topico : "sem tópico") + (v ? " · voltou de um pedido" : "")); } catch (x) {}
   return true;
 }
 function piaRadio(nome, id, marcado, aoMudar, filhos) {
@@ -253,7 +276,7 @@ function piaPintar() {
   cx.innerHTML = "";
   const tem = !!pia.topicos.length;
   if ($("piaPassos")) { $("piaPassos").innerHTML = ""; $("piaPassos").append(piaPassosEl(1)); }
-  ["btnPiaCopiar", "btnPiaColar"].forEach((id) => { if ($(id)) $(id).disabled = !tem || !pia.T; });
+  ["btnPiaCopiar", "btnPiaColar"].forEach((id) => { if ($(id)) $(id).disabled = !tem || !piaPodePedir(); });
   /* um botão em destaque por vez: o do próximo passo */
   if ($("btnPiaCopiar")) $("btnPiaCopiar").className = "btn " + (pia.copiado ? "btn-cinza" : "btn-azul");
   if ($("btnPiaColar")) $("btnPiaColar").className = "btn " + (pia.copiado ? "btn-azul" : "btn-cinza");
@@ -262,28 +285,27 @@ function piaPintar() {
   const s1 = estEl("section", "pia-sec"); s1.append(estEl("h4", "", t("pia_q_que")));
   const l1 = estEl("div", "pia-chips");
   PIA_PARTES.forEach((p) => {
-    const b = estBt(t("pia_c_" + p), "btn-min pia-chip" + (pia.partes[p] ? " mat-ligado" : ""), () => {
+    const b = estBt(t("pia_c_" + p), "btn-min pia-chip" + (pia.partes[p] && !pia.leis ? " mat-ligado" : ""), () => {
+      if (pia.leis) { piaModoLeis(false); PIA_PARTES.forEach((x) => { pia.partes[x] = x === p; }); if (pia.T) piaEscolher(pia.T); piaDizer(""); piaPintar(); return; }
       const novo = Object.assign({}, pia.partes, { [p]: !pia.partes[p] });
       if (!PIA_PARTES.some((x) => novo[x])) { piaDizer(t("pia_escolha_um"), "atencao"); return; }
       pia.partes = novo;
       if (pia.T && !pia.fonteMao) piaEscolher(pia.T);
       piaPintar();
     }, "btnPiaC_" + p);
-    b.setAttribute("aria-pressed", pia.partes[p] ? "true" : "false");
+    b.setAttribute("aria-pressed", pia.partes[p] && !pia.leis ? "true" : "false");
     l1.append(b);
   });
+  const bl = estBt(t("lea_c"), "btn-min pia-chip" + (pia.leis ? " mat-ligado" : ""), async () => { if (pia.leis) return; await estCarregar(); piaModoLeis(true); piaDizer(""); piaPintar(); }, "btnPiaC_leis");
+  bl.setAttribute("aria-pressed", pia.leis ? "true" : "false"); bl.title = t("lea_pia_aj");
+  l1.append(bl);
   s1.append(l1);
+  if (pia.leis) { cx.append(s1); leaPiaPintar(cx); piaPintarFim(cx); piaPintarMsg(); return; }
   /* 2. de qual tópico */
   const s2 = estEl("section", "pia-sec"), c2 = estEl("div", "pia-cab");
   c2.append(estEl("h4", "", t("pia_q_topico")));
-  if (piaEditais().length > 1) {
-    const sel = document.createElement("select");
-    sel.id = "piaEdital"; sel.className = "pia-edital"; sel.setAttribute("aria-label", t("pia_edital"));
-    piaEditais().forEach((e) => { const o = document.createElement("option"); o.value = e.id; o.textContent = e.nome || e.id; if (e.id === pia.editalId) o.selected = true; sel.append(o); });
-    sel.value = pia.editalId;
-    sel.onchange = () => { pia.busca = ""; piaTrocarEdital(sel.value); piaDizer(""); piaPintar(); };
-    c2.append(sel);
-  }
+  const sel = piaEditalEl();
+  if (sel) c2.append(sel);
   const bu = document.createElement("input");
   bu.type = "search"; bu.id = "piaBusca"; bu.className = "pia-busca"; bu.placeholder = t("pia_busca"); bu.value = pia.busca; bu.setAttribute("aria-label", t("pia_busca"));
   bu.oninput = () => { pia.busca = bu.value; piaPintarTopicos(); };
@@ -300,7 +322,13 @@ function piaPintar() {
   });
   s3.append(l3);
   cx.append(s1, s2, s3);
-  if (pia.T) {
+  piaPintarFim(cx);
+  piaPintarTopicos();
+  piaPintarMsg();
+}
+/* o fim da tela, igual nos dois modos: ver o pedido e a caixa de colar */
+function piaPintarFim(cx) {
+  if (piaPodePedir()) {
     const pe = estEl("div", "pia-ver");
     pe.append(estBt(t(pia.verPedido ? "pia_esconder" : "pia_ver"), "btn-link", () => { pia.verPedido = !pia.verPedido; piaPintar(); }, "btnPiaVer"));
     if (pia.verPedido) {
@@ -319,13 +347,14 @@ function piaPintar() {
     s4.append(ta, estBt(t("pia_ler"), "btn-min", () => piaReceber(ta.value), "btnPiaLer"));
     cx.append(s4);
   }
-  piaPintarTopicos();
-  piaPintarMsg();
 }
-function piaPedidoAtual() { return piaPedido(piaContexto(pia.T, pia.editalId), pia.partes, pia.fonte); }
+function piaPedidoAtual() {
+  if (pia.leis) return leaPiaPedido();
+  return piaPedido(piaContexto(pia.T, pia.editalId), pia.partes, pia.fonte);
+}
 
 async function piaCopiar(texto, chaveMsg) {
-  if (!pia || !pia.T) return "";
+  if (!piaPodePedir()) return "";
   const txt = texto || piaPedidoAtual();
   let copiou = false;
   try { await navigator.clipboard.writeText(txt); copiou = true; } catch (e) { copiou = false; }
@@ -335,13 +364,13 @@ async function piaCopiar(texto, chaveMsg) {
   if (!copiou && !texto) pia.verPedido = true;
   piaPintar();
   if (!copiou && !texto) { try { $("piaPedidoTxt").focus(); $("piaPedidoTxt").select(); } catch (e) {} }
-  const n = pia.fonte === "resumo" && !texto ? piaResumoDe(pia.T.chave).length : 0;
-  piaDizer(t(!copiou ? "pia_copie_mao" : chaveMsg || (pia.fonte === "anexo" ? "pia_copiado_anexo" : "pia_copiado")) + (n > PREP_TEXTO_MAX ? " " + t("prep_fonte_cortada", { n, m: PREP_TEXTO_MAX }) : ""), copiou ? "ok" : "atencao");
-  try { reg("PEDIR IA", texto ? "pedido de continuação copiado" : "pedido copiado", pia.T.topico + " · " + PIA_PARTES.filter((p) => pia.partes[p]).join(", ") + " · fonte: " + pia.fonte + " · " + txt.length + " caracteres" + (copiou ? "" : " · cópia recusada pelo navegador")); } catch (e) {}
+  const n = !pia.leis && pia.fonte === "resumo" && !texto ? piaResumoDe(pia.T.chave).length : 0;
+  piaDizer(t(!copiou ? "pia_copie_mao" : chaveMsg || (pia.leis ? "lea_copiado" : pia.fonte === "anexo" ? "pia_copiado_anexo" : "pia_copiado")) + (n > PREP_TEXTO_MAX ? " " + t("prep_fonte_cortada", { n, m: PREP_TEXTO_MAX }) : ""), copiou ? "ok" : "atencao");
+  try { reg("PEDIR IA", texto ? "pedido de continuação copiado" : "pedido copiado", (pia.leis ? "leis que faltam: " + leaPiaEscolhidas().length : pia.T.topico) + " · " + PIA_PARTES.filter((p) => pia.partes[p]).join(", ") + " · fonte: " + pia.fonte + " · " + txt.length + " caracteres" + (copiou ? "" : " · cópia recusada pelo navegador")); } catch (e) {}
   return txt;
 }
 async function piaColar() {
-  if (!pia || !pia.T) return null;
+  if (!piaPodePedir()) return null;
   let txt = null;
   try { txt = await navigator.clipboard.readText(); } catch (e) { txt = null; }
   if (txt === null) {
@@ -355,6 +384,7 @@ async function piaColar() {
 /* a resposta chegou: lê, manda para a esteira e diz o que houve */
 let piaOcupado = false;
 async function piaReceber(txt) {
+  if (pia && pia.leis) return leaPiaReceber(txt);
   if (!pia || !pia.T || piaOcupado) return null;
   piaOcupado = true;
   try {

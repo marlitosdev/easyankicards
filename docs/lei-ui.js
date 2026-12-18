@@ -5207,6 +5207,20 @@ function leiMapaAbrir(repintar) {
  * GRAVAR, COLAR E VINCULAR
  * ------------------------------------------------------------------ */
 
+/* (19.297.0) A LEI NASCE AQUI, sem tela: do leitor (leiGravar) e da esteira (lei-etapas.js). Id sempre livre: nunca por
+ * cima do registro de outra lei. o = { nome, ente, texto, topicos, ident, alteracoes, ajustesRecusados, repetidosOk, anexos, apelido, fonte } */
+function leiCriarRegistro(o) {
+  return leiGuardar(Object.assign({ id: leiIdLivre(o.nome, o.ente),
+    nome: o.nome, texto: o.texto, topicos: o.topicos || [], consultadaEm: leisHojeISO() },
+    o.ente ? { ente: o.ente } : {},
+    (o.ajustesRecusados && Object.keys(o.ajustesRecusados).length) ? { ajustesRecusados: o.ajustesRecusados } : {},
+    Object.keys(o.alteracoes || {}).length ? { alteracoes: o.alteracoes } : {},
+    (o.repetidosOk && o.repetidosOk.length) ? { repetidosOk: o.repetidosOk } : {},
+    (o.anexos && o.anexos.length) ? { anexos: o.anexos } : {},
+    o.ident ? { especie: o.ident.especie, numero: o.ident.numero, ano: o.ident.ano } : {},
+    o.fonte ? { fonte: o.fonte } : {},
+    o.apelido ? { chamadas: leiChamadasDoTexto(o.apelido) } : {}));
+}
 function leiGravar(opc) {
   if (!leiAtual) return;
   const txt = String($("leiTexto").value || "");
@@ -5311,16 +5325,8 @@ function leiGravar(opc) {
     const alteracoes = (opc && opc.alteracoes) || {};
     /* um id LIVRE, sempre: se o id do nome já é de outra lei (mesmo número em
      * outra cidade), esta nasce com outro — nunca por cima do registro alheio */
-    l = leiGuardar(Object.assign({ id: leiIdLivre(nome, ente),
-      nome, texto: txt, topicos: [leiAtual.chave],
-      consultadaEm: leisHojeISO() },
-      ente ? { ente } : {},
-      (opc && opc.ajustesRecusados && Object.keys(opc.ajustesRecusados).length) ? { ajustesRecusados: opc.ajustesRecusados } : {},
-      Object.keys(alteracoes).length ? { alteracoes } : {},
-      (opc && opc.repetidosOk && opc.repetidosOk.length) ? { repetidosOk: opc.repetidosOk } : {},
-      (opc && opc.anexos && opc.anexos.length) ? { anexos: opc.anexos } : {},
-      ident ? { especie: ident.especie, numero: ident.numero, ano: ident.ano } : {},
-      escolhido && escolhido.apelido ? { chamadas: leiChamadasDoTexto(escolhido.apelido) } : {}));
+    l = leiCriarRegistro({ nome, ente, texto: txt, topicos: [leiAtual.chave], ident, alteracoes,
+      ajustesRecusados: opc && opc.ajustesRecusados, repetidosOk: opc && opc.repetidosOk, anexos: opc && opc.anexos, apelido: escolhido && escolhido.apelido });
     if (!l) return;
     leiIdAtual = l.id;
     /* (19.162.0) as decisões da colagem desta lei nasceram como "(lei nova)": passam a ter o nome dela */
@@ -5745,9 +5751,10 @@ function leiSepLigar() {
 /* guardar a substituída como texto original só faz sentido na CRIAÇÃO, em
  * grupo de duas ocorrências onde a escolhida traz "Redação dada pela…" e a
  * outra não (ver leiAplicarDuplicados) */
-function leiDupPodeOriginal(g, indice) {
-  if (!leiDupCtx || leiDupCtx.modo === "atualizar" || g.intra || g.candidatos.length !== 2) return false;
-  if (leiDupCtx.protegidos && leiDupCtx.protegidos[g.num]) return false;
+function leiDupPodeOriginal(g, indice, ctx) {
+  const c = ctx || leiDupCtx;
+  if (!c || c.modo === "atualizar" || g.intra || g.candidatos.length !== 2) return false;
+  if (c.protegidos && c.protegidos[g.num]) return false;
   const esc = g.candidatos.filter((c) => c.indice === indice)[0];
   const outro = g.candidatos.filter((c) => c.indice !== indice)[0];
   return !!(esc && outro && esc.sinais.tipo === "redacao" && outro.sinais.tipo !== "redacao");
@@ -5763,17 +5770,23 @@ function leiDupSoConferir(g, modo) {
 }
 let leiDupConferAberto = false;
 
+/* (19.297.0) as decisões que o app toma sozinho, fora da tela: a esteira (lei-etapas.js) usa as mesmas. O grupo sem
+ * indício fica SEM decisão — quem chama decide o que fazer com ele */
+function leiDupDecisoesPadrao(c) {
+  const d = {};
+  c.grupos.forEach((g) => {
+    if (g.confianca === "forte" || g.confianca === "media") {
+      d[g.num] = { manter: g.sugerido, original: leiDupPodeOriginal(g, g.sugerido, c) };
+    } else if (leiDupSoConferir(g, c.modo)) {
+      d[g.num] = { manter: "todas", original: false, auto: true };
+    }
+  });
+  return d;
+}
 function leiDupSugestoes() {
   const c = leiDupCtx;
   if (!c) return;
-  c.decisoes = {};
-  c.grupos.forEach((g) => {
-    if (g.confianca === "forte" || g.confianca === "media") {
-      c.decisoes[g.num] = { manter: g.sugerido, original: leiDupPodeOriginal(g, g.sugerido) };
-    } else if (leiDupSoConferir(g, c.modo)) {
-      c.decisoes[g.num] = { manter: "todas", original: false, auto: true };
-    }
-  });
+  c.decisoes = leiDupDecisoesPadrao(c);
 }
 
 function leiDuplicadosAbrir(ctx) {
@@ -8215,11 +8228,12 @@ function leiRevisarColagemAbrir(ctx) {
 }
 
 /* tudo começa ACEITO — é a sugestão do app —, e anexos começam "separar" */
+function leiPreDecisaoPadrao(m) { return m.grupo === "anexo" ? "separar" : !m.mantido; }
 function leiPreSugestoes() {
   const c = leiPreCtx;
   if (!c) return;
   c.decisoes = {};
-  c.pre.mudancas.forEach((m) => { c.decisoes[m.id] = m.grupo === "anexo" ? "separar" : !m.mantido; });
+  c.pre.mudancas.forEach((m) => { c.decisoes[m.id] = leiPreDecisaoPadrao(m); });
 }
 
 function leiPreAceita(c, m) {

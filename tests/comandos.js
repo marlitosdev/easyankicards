@@ -43,15 +43,15 @@ async function testes() {
     ok(eac && eac.formato === "comandos/2", "C1: window.eac não existe ou formato diferente de comandos/2");
     const lista = eac.comandos();
     const nomes = lista.map((c) => c.nome).join(",");
-    ok(nomes === "cartoes.anexar,cartoes.editar,cartoes.juntarRepetidos,cartoes.ler,cartoes.listar,cartoes.mover,cobertura.edital,diario.listar,editais.listar,"
-      + "estado.resumo,esteira.listar,leis.faltantes,leis.ligar,leis.listar,material.anexarCartoes,material.ler,questoes.adicionar,questoes.listar,resumo.escrever,topicos.listar",
+    ok(nomes === "ajuda.ler,ajuda.pedir,cartoes.anexar,cartoes.editar,cartoes.juntarRepetidos,cartoes.ler,cartoes.listar,cartoes.mover,cobertura.edital,diario.listar,editais.listar,"
+      + "estado.resumo,esteira.listar,leis.analisar,leis.dispensar,leis.faltantes,leis.incluir,leis.ligar,leis.listar,material.anexarCartoes,material.ler,questoes.adicionar,questoes.listar,resumo.escrever,topicos.listar,trabalhos.listar",
       "C1: a lista de comandos mudou (atualize o AGENTS.md junto): " + nomes);
     const guia = require("fs").readFileSync(require("path").join(__dirname, "..", "AGENTS.md"), "utf8");
     lista.forEach((c) => ok(guia.indexOf("`" + c.nome + "`") >= 0, "C1: " + c.nome + " não está no AGENTS.md"));
     ok(guia.indexOf("comandos/2") >= 0, "C1: o AGENTS.md não fala do formato comandos/2");
     ok(lista.every((c) => c.descricao && c.esquema && c.esquema.type === "object"), "C1: comando sem descrição ou sem esquema de objeto");
     const escrita = lista.filter((c) => c.altera);
-    ok(escrita.map((c) => c.nome).join(",") === "cartoes.anexar,cartoes.editar,cartoes.juntarRepetidos,cartoes.mover,leis.ligar,material.anexarCartoes,questoes.adicionar,resumo.escrever",
+    ok(escrita.map((c) => c.nome).join(",") === "ajuda.pedir,cartoes.anexar,cartoes.editar,cartoes.juntarRepetidos,cartoes.mover,leis.dispensar,leis.incluir,leis.ligar,material.anexarCartoes,questoes.adicionar,resumo.escrever",
       "C1: os comandos que propõem não são os esperados: " + escrita.map((c) => c.nome).join(","));
     ok(escrita.every((c) => c.esquema.properties.motivo && c.esquema.properties.fonte && c.esquema.properties.trabalho), "C1: comando que propõe sem motivo/fonte/trabalho");
     ok(!eac.descrever("material.ler").esquema.properties.motivo, "C1: leitura aceitando motivo");

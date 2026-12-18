@@ -1472,6 +1472,13 @@ function ledPendEl(M, V0) {
   alt.append(ledEl("span", "led-pend-ver", " " + t("led_pend_ver")));
   alt.onclick = () => { if (typeof leiBibAbaTrocar === "function") leiBibAbaTrocar("pend"); };
   lin.append(alt);
+  /* (19.297.0) as que faltam, para a esteira: a IA acha o endereço oficial, você entrega o arquivo, o app lê e confere */
+  if (P.nLac && typeof piaAbrir === "function") {
+    const bi = ledEl("button", "btn-min", t("lea_bt_edital", { n: P.nLac }));
+    bi.type = "button"; bi.id = "btnLedEsteira"; bi.title = t("lea_bt_edital_aj");
+    bi.onclick = () => piaAbrir({ leis: true, editalId: M.edId });
+    lin.append(bi);
+  }
   if (V.pend.length && typeof lvLigarVarios === "function") {
     const bt = ledEl("button", "btn-min btn-min-ok", t("led_pend_ligar", { n: V.pend.length }));
     bt.type = "button"; bt.id = "btnLedCitLigarTodas";
@@ -1998,6 +2005,11 @@ function ledIncluir(G) {
   return leiNovaAbrir({ volta: (id) => ledIncluida(G, id), manterBib: true });
 }
 
+/* os tópicos que pedem a lei que falta: os que a citam e os que a pedem pelo assunto */
+function ledTopicosDaLacuna(G) {
+  return G.topicos.concat((G.porAssunto || []).filter((A) => A.topico && !G.topicos.some((T) => T.nome === A.topico && T.disciplina === A.disciplina))
+    .map((A) => ({ disciplina: A.disciplina, nome: A.topico })));
+}
 /* a lei nova ficou pronta: se ela É a que faltava, liga aos tópicos que a citam; senão, só avisa */
 function ledIncluida(G, id) {
   const l = leiDe(id);
@@ -2007,8 +2019,7 @@ function ledIncluida(G, id) {
   if (!casou && G.porNome && l) casou = ledCasarPorNome(G.rotulo, [l]);
   let n = 0;
   /* (19.221.0) a lei pedida pelo assunto ("Licitações") é ligada aos tópicos do assunto também */
-  const tops = G.topicos.concat((G.porAssunto || []).filter((A) => A.topico && !G.topicos.some((T) => T.nome === A.topico && T.disciplina === A.disciplina))
-    .map((A) => ({ disciplina: A.disciplina, nome: A.topico })));
+  const tops = ledTopicosDaLacuna(G);
   if (l && casou && casou.id === id && tops.length) {
     tops.forEach((T) => { try { if (leiLigar(id, typeof matChaveViva === "function" ? matChaveViva(T.disciplina, T.nome) : matChave(T.disciplina, T.nome))) n++; } catch (e) {} });
     try { toastMsg(t("led_inc_ligada", { l: l.nome, n }), 6000); } catch (e) {}

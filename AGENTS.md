@@ -28,8 +28,12 @@ aceitar a própria proposta. Para saber o que foi decidido, use `esteira.listar`
 Uma IA **fora** do navegador chega à mesma esteira pela tela "🤖 Pedir à IA" (`docs/pedir-ia.js`, v19.296.0): a pessoa copia
 o pedido, cola na IA e traz a resposta. Quem está no navegador usa os comandos abaixo, não essa tela.
 
-Todo comando que propõe aceita também `motivo` (por que propõe), `fonte` (de onde tirou) e `trabalho` (o nome do pedido).
-A pessoa lê isso antes de decidir: preencha sempre.
+Todo comando que propõe aceita também `motivo` (por que propõe), `fonte` (de onde tirou), `trabalho` (o nome do pedido) e
+`etapa` (em que ponto ele está). A pessoa lê isso antes de decidir: preencha sempre.
+
+**Parou? Pergunte, não adivinhe** (v19.297.0). `ajuda.pedir` deixa a pergunta em "🙋 Precisa de você", o primeiro grupo do
+painel. A pessoa responde quando puder (uma opção, um texto, um arquivo ou "eu resolvo isto") e o agente lê com `ajuda.ler`,
+inclusive em outra sessão. `trabalhos.listar` diz em que pé está cada `trabalho`, para retomar de onde parou.
 
 Toda resposta é um objeto. **Nada lança exceção para fora.**
 
@@ -62,9 +66,12 @@ já existe, proposta que já está na esteira, dados ainda carregando), `esteira
 | `cartoes.listar` | `disciplina?`, `topico?`, `busca?`, `nivel?` (`fraco`/`medio`/`bom`), `pular?`, `limite?` | os cartões com **id**, texto e o que falta em cada um |
 | `leis.listar` | — | as leis guardadas e os tópicos a que estão ligadas |
 | `leis.faltantes` | `edital?` | as leis que o edital cobra e não estão na biblioteca |
+| `leis.analisar` | `proposta` ou `lei` (id) | o que o app leu da lei: artigos, anexos, dúvidas e alertas; nunca o texto |
 | `esteira.listar` | `estado?`, `trabalho?` | as propostas e o que a pessoa decidiu |
+| `ajuda.ler` | `trabalho?`, `todas?` | as respostas da pessoa ainda não lidas (ler marca como lida) |
+| `trabalhos.listar` | — | cada trabalho: o que espera, o que precisa da pessoa, o que foi aceito ou recusado, a última etapa |
 
-**Escrita** — todas viram proposta na esteira; aceitam também `motivo`, `fonte` e `trabalho`:
+**Escrita** — todas viram proposta na esteira; aceitam também `motivo`, `fonte`, `trabalho` e `etapa`:
 
 | comando | argumentos | o que propõe |
 |---|---|---|
@@ -76,6 +83,9 @@ já existe, proposta que já está na esteira, dados ainda carregando), `esteira
 | `resumo.escrever` | `disciplina`, `topico`, `texto`, `modo?` (`acrescentar`/`substituir`) | resumo novo, acréscimo ou troca |
 | `questoes.adicionar` | `disciplina`, `topico`, `texto`, `concurso?` | questões novas, ligadas ao tópico |
 | `leis.ligar` | nada, ou `edital`, ou `lei` + `disciplina` + `topico` | ligar leis da biblioteca aos tópicos que as citam |
+| `leis.incluir` | `leis: [{ nome, endereco?, observacao? }]` (até 40), `edital?` | a lei que falta, à espera do arquivo oficial que a pessoa entrega |
+| `leis.dispensar` | `leis` (nomes), `edital?` | tirar leis da lista das que faltam |
+| `ajuda.pedir` | `pergunta`, `tentei?`, `opcoes?` (até 6), `onde?` | nada: pergunta à pessoa e espera |
 
 O que o app confere sozinho: o que já existe não entra; cartão ou questão parecidos com um que a pessoa já tem, reescrita
 que perde conteúdo e tópico fora dos editais nascem **desmarcados**, com o alerta à vista; e, na hora do aceite, o item
@@ -86,7 +96,8 @@ Um trabalho bem feito: `cobertura.edital` → escolher poucos tópicos → `mate
 
 Fora desta lista **de propósito**: aceitar propostas, apagar de vez, restaurar backup, registrar estudo ou responder
 questão no lugar da pessoa, chaves de API e configurações. **Texto de lei não se digita nem se resume de memória**:
-`leis.faltantes` diz qual falta, e a pessoa traz o arquivo oficial.
+`leis.faltantes` diz qual falta, `leis.incluir` leva o nome e o endereço da página oficial ao painel (não há argumento para o
+texto), a pessoa entrega o arquivo ali, e o app lê, limpa, confere e liga aos tópicos (`docs/lei-etapas.js`).
 
 ### Os formatos de texto (o protocolo com a IA)
 
@@ -172,13 +183,14 @@ doc }`. Ele **não** roda a inicialização do `index.html`: chame o que precisa
 2. Registre em `docs/comandos.js` com `eacComando(nome, { descricao, esquema, altera, tipo, simular, conferir, aplicar,
    desfazer })`. `simular` devolve `{ resumo, planos: [{ titulo, onde, itens, dados }] }` ou recusa
    (`{ recusa: "motivo" }`); `conferir` diz se o item ainda vale na hora do aceite; `aplicar` devolve o recibo que
-   `desfazer` usa. Cada item tem `antes` e `depois`, e `forma` diz como a esteira o desenha.
+   `desfazer` usa. Cada item tem `antes` e `depois`, e `forma` diz como a esteira o desenha (quem não é
+   "como era / como fica" registra o próprio desenho em `estDesenhos`). `precisa(p)` põe o item em "Precisa de você";
+   `umaAUma: true` o deixa fora do aceite em lote.
 3. Nome de comando é contrato: não renomeie; crie um novo.
 4. Mensagens novas em `i18n.js` (pt e en), teste em `tests/comandos.js` e `tests/esteira.js`, e uma linha na tabela acima.
 
 ### Próximos passos possíveis (ainda não feitos)
 
-- Incluir na esteira a lei que falta, a partir do arquivo oficial (a lógica de `leiGravar` ainda lê os campos da tela).
 - Propor ramos de um tópico e a virada de um edital.
 - Uma "pasta de pedidos" na pasta do backup automático, para uma IA de fora deixar pedidos que o app aplica ao abrir.
 - Links diretos (`#cmd=...`) que abrem o app já num comando, com confirmação.
