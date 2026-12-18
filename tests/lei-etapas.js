@@ -14,11 +14,15 @@
  *  L5. Vários arquivos: cada um na sua lei; o que ninguém pediu vira item novo.
  *  L6. "Leis que faltam" no Pedir à IA: pede só endereço, lê LEI/DUVIDA, e a que a IA não achou também vai ao painel.
  *  L7. Dispensar tira da lista das que faltam, e desfazer devolve.
+ *  L9. A lei federal conhecida já vem com a página do Planalto, sem IA; a de outro ano, do estado ou do município, não.
+ *  L10. A leitura não perde o começo da lei: página em UTF-16, artigo fora do bloco, "Art . 1º", remissão na margem.
+ *  L11. A lei citada pelo nome e pelo número é um pedido só, o arquivo acha os dois, e nenhum continua faltando.
  *  L8. As leis reais do acervo passam pelo caminho inteiro com os artigos certos (quando a pasta existe).
  * ===================================================================== */
 const fs = require("fs");
 const path = require("path");
 const { rodar } = require("./fumaca.js");
+const utf16 = (t) => { const b = Buffer.from("\ufeff" + t, "utf16le"); return new Uint8Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); };
 
 const EDITAL = [
   "# Concurso Teste | prova: 2027-03-14 | horas: 20",
@@ -36,8 +40,8 @@ const FRUTAS = ["abacate", "banana", "caju", "damasco", "embaúba", "figo", "goi
 async function testes() {
   const falhas = [];
   const ok = (c, m) => { if (!c) falhas.push(m); };
-  const preparar = async () => {
-    const r = rodar({ lojaInicial: { eac_editais: JSON.stringify([{ id: "ed1", nome: "Concurso Teste", texto: EDITAL, progresso: {} }]), eac_edital_atual: "ed1" } });
+  const preparar = async (edital) => {
+    const r = rodar({ lojaInicial: { eac_editais: JSON.stringify([{ id: "ed1", nome: "Concurso Teste", texto: edital || EDITAL, progresso: {} }]), eac_edital_atual: "ed1" } });
     const { api, janela } = r;
     const antes = { copias: [], ler: async () => antes.copias, gravar: async (l) => { antes.copias = l; } };
     api.bkAntesLojaDefinir(antes);
@@ -157,7 +161,10 @@ async function testes() {
     ok(r.ok && r.ids.length === 2, "L1 a mesma lei entrou duas vezes: " + JSON.stringify(r));
     const p = est(r.ids[0]), p2 = est(r.ids[1]);
     ok(p.dados.endereco === "https://www.planalto.gov.br/l9784.htm" && !p.itens[0].avisos.length, "L1 endereço: " + p.dados.endereco);
-    ok(p2.itens[0].avisos.some((a) => a.c === "nao_oficial"), "L1 site particular sem alerta");
+    ok(!p2.itens[0].avisos.length && /planalto\.gov\.br\/ccivil_03\/leis\/l8429/.test(api.leaOnde(p2.dados).u), "L1 site particular ficou no lugar do Planalto: " + api.leaOnde(p2.dados).u);
+    const p3 = est((await exec("leis.incluir", { leis: [{ nome: "Lei 6.771/2006", endereco: "http://blogdoconcurso.com/6771" }] })).ids[0]);
+    ok(p3.itens[0].avisos.some((a) => a.c === "nao_oficial") && api.leaOnde(p3.dados).u === "http://blogdoconcurso.com/6771", "L1 site particular sem alerta");
+    await api.estRecusar([p3.id]);
     ok(api.leaEndereco("javascript:alert(1)") === "" && !api.leaOficial("https://planalto.gov.br.golpe.com/x") && !api.leaOficial("https://planalto.gov.br@golpe.com/x") && api.leaOficial("https://www.al.pb.leg.br:443/lei"), "L1 endereço perigoso passou");
     ok(api.estPrecisa(p) && p.dados.topicos.length === 2, "L1 devia precisar da pessoa, com 2 tópicos: " + JSON.stringify(p.dados.topicos));
     ok((await api.estAceitar([p.id])).propostas === 0 && !api.leisLista().length, "L1 aceitou sem arquivo");
@@ -189,7 +196,7 @@ async function testes() {
     /* a mesma lei, já na biblioteca, vinda por outro arquivo */
     await api.leaReceber(p2.id, { nome: "errado.txt", texto: L9784 });
     ok((await api.estAceitar([p2.id])).propostas === 0 && api.leisLista().length === 1, "L2 criou a lei em dobro");
-    ok(fila.lista.length === 2, "L2 a fila");
+    ok(fila.lista.filter((x) => x.id !== p3.id).length === 2, "L2 a fila");
   }
   /* L3, dúvida e nome */
   {
@@ -233,26 +240,120 @@ async function testes() {
   }
   /* L6 */
   {
-    const c = await preparar(), { api, el, exec, janela } = c;
-    await exec("leis.incluir", { leis: [{ nome: "Lei 8.429/1992" }] });
+    const c = await preparar(EDITAL.replace("Processo administrativo", "Rito").replace(/9\.784/g, "9.785").replace(/8\.429/g, "8.430")), { api, el, exec, janela } = c;
+    await exec("leis.incluir", { leis: [{ nome: "Lei 8.430/1992" }] });
     await api.piaAbrir({ leis: true, editalId: "ed1" });
     ok(api.piaEstado().leis && api.leaPiaEscolhidas().length === 1, "L6 a que já está no painel foi pedida de novo: " + api.leaPiaEscolhidas().map((x) => x.nome));
     await api.piaCopiar();
     const ped = String(janela.__area || "");
-    ok(/9\.784/.test(ped) && !/8\.429/.test(ped) && /NÃO escreva o texto da lei/.test(ped) && /planalto\.gov\.br/.test(ped), "L6 o pedido: " + ped.slice(0, 300));
+    ok(/9\.785/.test(ped) && !/8\.430/.test(ped) && /NÃO escreva o texto da lei/.test(ped) && /planalto\.gov\.br/.test(ped), "L6 o pedido: " + ped.slice(0, 300));
     ok((await api.piaReceber(ped)) === null && /Isto é o pedido/.test(el("piaMsg").textContent || (el("piaMsg").children || []).map((x) => x.textContent).join(" ")), "L6 o pedido colado no lugar da resposta");
     await api.piaReceber("Claro! Aqui vai.");
     ok(api.estPendentes().length === 1 && api.piaEstado().colando, "L6 resposta sem linhas devia explicar");
     /* volta depois de fechar */
     await api.piaAbrir();
     ok(api.piaEstado().leis && api.piaEstado().copiado && api.leaPiaEscolhidas().length === 1, "L6 não lembrou o pedido das leis");
-    const l = api.leaPiaLer("Segue:\n- **LEI**: 1. Lei 9.784/1999 | [abrir](https://www.planalto.gov.br/ccivil_03/leis/l9784.htm) | vigente\nDÚVIDA: Lei 9.784/1999 | Federal ou estadual? | Federal; Estadual\nLEI: Lei 1.234/1950 | https://x.gov.br | não pedi");
+    const l = api.leaPiaLer("Segue:\n- **LEI**: 1. Lei 9.785/1999 | [abrir](https://www.planalto.gov.br/ccivil_03/leis/l9785.htm) | vigente\nDÚVIDA: Lei 9.785/1999 | Federal ou estadual? | Federal; Estadual\nLEI: Lei 1.234/1950 | https://x.gov.br | não pedi");
     const ch = Object.keys(l.achados)[0];
-    ok(l.achados[ch] && /l9784\.htm$/.test(l.achados[ch].endereco) && l.duvidas.length === 1 && l.duvidas[0].opcoes.length === 2 && l.estranhas === 1, "L6 leitura: " + JSON.stringify(l));
-    await api.piaReceber("LEI: Lei 9.784/1999 |  | não achei\nDUVIDA: Lei 9.784/1999 | Federal ou estadual? | Federal; Estadual");
-    const P = api.estPendentes(), nv = P.find((p) => p.tipo === "lei_nova" && /9\.784/.test(p.titulo)), aj = P.find((p) => p.tipo === "ajuda");
+    ok(l.achados[ch] && /l9785\.htm$/.test(l.achados[ch].endereco) && l.duvidas.length === 1 && l.duvidas[0].opcoes.length === 2 && l.estranhas === 1, "L6 leitura: " + JSON.stringify(l));
+    await api.piaReceber("LEI: Lei 9.785/1999 |  | não achei\nDUVIDA: Lei 9.785/1999 | Federal ou estadual? | Federal; Estadual");
+    const P = api.estPendentes(), nv = P.find((p) => p.tipo === "lei_nova" && /9\.785/.test(p.titulo)), aj = P.find((p) => p.tipo === "ajuda");
     ok(nv && !nv.dados.endereco && /não achei/.test(nv.dados.nota) && aj && aj.dados.opcoes.length === 2 && aj.trabalho === nv.trabalho, "L6 no painel: " + JSON.stringify(P.map((p) => p.titulo)));
     ok(el("dlgEsteira").open, "L6 a esteira não abriu");
+  }
+  /* L9 */
+  {
+    const c = await preparar(), { api, el, exec, est, janela } = c;
+    const ch = Object.keys(api.LPA_ONDE);
+    ok(ch.length > 150 && ch.every((k) => { const n = k.split(":")[1], v = api.LPA_ONDE[k].split(" "); return /^(?:19|20)\d{2}$/.test(v[0]) && v.length === 2 && v[1].replace(/\D*$/, "").replace(/\./g, "").indexOf(n) > 0 && /\.htm$/.test(v[1]) && (!/_ato/.test(v[1]) || v[1].indexOf("/" + v[0] + "/") > 0); }), "L9 linha torta na tabela");
+    ok(Object.values(api.LPA_NOMES).every((k) => api.LPA_ONDE[k]), "L9 nome que aponta para lei fora da tabela");
+    const e = (x) => (api.lpaEndereco(x) || {}).nome || "";
+    [["Lei 12.016/2009", "Lei 12.016/2009"], ["LC 64/90", "Lei Complementar 64/1990"], ["Lei nº 9.784, de 29 de janeiro de 1999", "Lei 9.784/1999"], ["CPP", "Decreto-Lei 3.689/1941"],
+      ["Código Penal Parte Especial", "Decreto-Lei 2.848/1940"], ["Estatuto do Idoso", "Lei 10.741/2003"], ["Código de Defesa do Contribuinte LC", "Lei Complementar 225/2026"], ["Lei 11.343", "Lei 11.343/2006"],
+      ["Código Penal Militar", ""], ["Código de Processo Penal Militar", ""], ["Lei 12.016/2006", ""], ["Decreto 11.462/2013", ""], ["Lei Estadual 8.112/1990", ""], ["Lei 8.112/1990 (AL)", ""], ["Lei 8.112/1990 do Estado de Alagoas", ""],
+      ["Resolução TJPB 20", ""], ["Lei Orgânica do TCE", ""], ["constructor", ""], ["", ""]].forEach(([x, y]) => ok(e(x) === y, "L9 " + x + " → " + e(x)));
+    ok(api.lpaEndereco("Lei 11.343").semAno && !api.lpaEndereco("Lei 11.343/2006").semAno && !api.lpaEndereco("CPP").semAno, "L9 sem ano");
+    ok((await exec("leis.faltantes", {})).resultado.leis.every((x) => /^https:\/\/www\.planalto\.gov\.br\/ccivil_03\//.test(x.enderecoOficial)), "L9 leis.faltantes sem o endereço");
+    /* todas conhecidas: nada de IA, um toque manda ao painel */
+    api.estIniciar();
+    await api.piaAbrir({ leis: true, editalId: "ed1" });
+    ok(!api.piaPodePedir() && el("btnPiaCopiar").disabled === true && /Mandar 2 ao painel/.test(el("btnPiaLeisDireto").textContent) && /btn-azul/.test(el("btnPiaLeisDireto").className) && !/btn-azul/.test(el("btnPiaCopiar").className), "L9 o botão em destaque devia ser o do painel");
+    ok(/endereço pronto/.test(el("piaCorpo").textContent) && /Não precisa da IA/.test(el("piaCorpo").textContent), "L9 a tela não diz que já sabe");
+    await el("btnPiaLeisDireto").onclick(); await new Promise((r) => setTimeout(r, 5));
+    const P = api.estPendentes(), p = P.find((x) => /9\.784/.test(x.titulo));
+    ok(P.length === 2 && el("dlgEsteira").open && !p.dados.nota, "L9 não mandou as duas: " + P.length);
+    if (!el("lnkLea_" + p.id)) el("btnEstAbre_" + p.id).onclick();
+    ok(el("lnkLea_" + p.id).href === "https://www.planalto.gov.br/ccivil_03/leis/l9784.htm" && /site%3Agov\.br/.test(el("lnkLeaBusca_" + p.id).href) && /O app já sabe onde está: Lei 9\.784\/1999/.test(el("estLista").textContent), "L9 o item sem o link do Planalto");
+    await api.leaReceber(p.id, { nome: "a.htm", texto: L9784 });
+    await api.estAceitar([p.id]);
+    ok(api.leisLista()[0].fonte === "https://www.planalto.gov.br/ccivil_03/leis/l9784.htm", "L9 a lei criada sem a fonte: " + api.leisLista()[0].fonte);
+    /* sem ano no edital: avisa que é a federal; o arquivo de outro ano não leva o endereço */
+    const s = (await exec("leis.incluir", { leis: [{ nome: "Lei 8.666" }, { nome: "Lei 8.429/2002" }] })).ids;
+    await api.estAbrir();
+    if (!el("lnkLea_" + s[0])) el("btnEstAbre_" + s[0]).onclick();
+    ok(/não diz o ano/.test(el("estLista").textContent), "L9 sem ano, sem aviso");
+    await api.leaReceber(s[0], { nome: "b.txt", texto: L8666.replace("JUNHO DE 1993", "JUNHO DE 2005") });
+    await api.leaReceber(s[1], { nome: "c.txt", texto: L8429 });
+    ok(est(s[1]).itens[0].avisos.some((a) => a.c === "outro_ano"), "L9 outro ano sem alerta: " + JSON.stringify(est(s[1]).itens[0].avisos));
+    await api.estAceitar([s[0]]);
+    ok(api.leisLista().some((l) => /8\.666/.test(l.nome) && !l.fonte), "L9 a lei de outro ano levou o endereço da federal");
+  }
+  {
+    /* metade conhecida: o pedido leva só a outra, e as duas vão ao painel */
+    const c = await preparar(EDITAL.replace(/8\.429/g, "8.430")), { api, exec, janela, el } = c;
+    api.estIniciar();
+    await api.piaAbrir({ leis: true, editalId: "ed1" });
+    await api.piaCopiar();
+    const ped = String(janela.__area || "");
+    ok(/8\.430/.test(ped) && !/9\.784/.test(ped) && /1 das 2 marcadas/.test(el("piaCorpo").textContent), "L9 o pedido levou a que o app já sabe");
+    await api.piaReceber("LEI: Lei 8.430/1992 |  | não achei");
+    const P = api.estPendentes();
+    ok(P.length === 2 && P.every((p) => (/9\.784/.test(p.titulo) ? !p.dados.nota && api.leaOnde(p.dados).app : /não achei/.test(p.dados.nota))), "L9 as duas no painel: " + JSON.stringify(P.map((p) => [p.titulo, p.dados.nota])));
+  }
+  /* L11 */
+  {
+    const c = await preparar(EDITAL + "\n@ Direito Penal :: 5q\n+ Estatuto do Desarmamento :: 2\n+ Crimes da Lei 10.826 :: 2\n+ Código Penal Parte Especial :: 2\n+ Estatuto do Idoso :: 1"), { api, exec, est, arq } = c;
+    const falta = async () => (await exec("leis.faltantes", {})).resultado.leis.map((x) => x.nome);
+    const f0 = await falta();
+    ok(f0.some((x) => /Desarmamento/.test(x)) && f0.some((x) => /10\.?826/.test(x)) && f0.some((x) => /Idoso/.test(x)) && f0.some((x) => /Penal/.test(x)), "L11 preparo: " + f0);
+    await api.piaAbrir({ leis: true, editalId: "ed1" });
+    const arma = api.piaEstado().lacunas.filter((x) => x.chave === "lei:10826");
+    ok(arma.length === 1 && arma[0].n === 2 && arma[0].tem, "L11 o nome e o número deviam ser uma linha só, com 2 tópicos: " + JSON.stringify(arma));
+    const r = await exec("leis.incluir", { leis: [{ nome: "Estatuto do Desarmamento" }, { nome: "Lei 10.826" }, { nome: "Estatuto do Idoso" }, { nome: "Código Penal Parte Especial" }] });
+    ok(r.ids.length === 3 && est(r.ids[0]).dados.topicos.length === 2, "L11 dois pedidos da mesma lei: " + r.ids.length);
+    const L10826 = lei("10.826", "22 DE DEZEMBRO DE 2003", 12, "Dispõe sobre registro, posse e comercialização de armas de fogo e munição."), CP = lei("2.848", "7 DE DEZEMBRO DE 1940", 12, "Regras penais.").replace("LEI Nº", "DECRETO-LEI Nº");
+    const L10741 = lei("10.741", "1º DE OUTUBRO DE 2003", 12, "Dispõe sobre o Estatuto da Pessoa Idosa e dá outras providências.");
+    const d = await api.leaDistribuir([arq("a.txt", L10826), arq("b.txt", CP), arq("c.txt", L10741)]);
+    ok(d.casados === 3 && !d.novos && !d.fora.length, "L11 o arquivo não achou a lei pedida pelo nome: " + JSON.stringify(d));
+    ok(r.ids.every((id) => !est(id).itens[0].avisos.length), "L11 alerta falso: " + JSON.stringify(r.ids.map((id) => est(id).itens[0].avisos)));
+    await api.estAceitar(r.ids);
+    const f1 = await falta();
+    ok(api.leisLista().length === 3 && !f1.some((x) => /Desarmamento|10\.?826|Idoso|Penal/.test(x)), "L11 continuam faltando depois de incluídas: " + f1);
+    ok(api.leisLista().find((l) => /10\.826/.test(l.nome)).topicos.length === 2, "L11 não ligou aos dois tópicos");
+    /* ano e ente têm de bater */
+    ok(!api.lpaLeiDoNome("Estatuto do Idoso", [{ nome: "Lei 10.741/1995" }, { nome: "Lei 10.741/2003 (AL)" }]) && api.lpaLeiDoNome("Estatuto do Idoso", [{ nome: "Lei 10.741/2003" }]), "L11 lei de outro ano ou estado");
+  }
+  /* L10 */
+  {
+    const { api } = await preparar();
+    const art = (a, z, m) => Array.from({ length: z - a + 1 }, (_, i) => "<p>Art" + (m || "") + ". " + (a + i) + (a + i < 10 ? "º" : "") + " Regra própria de número " + (a + i) + ", completa e distinta das outras.</p>").join("\n");
+    const pag = (dentro) => "<html><head><title>x</title></head><body><p>LEI Nº 8.397, DE 6 DE JANEIRO DE 1992.</p>" + dentro + "</body></html>";
+    const ler = (h) => api.leaAnalisar({ nome: "Lei 8.397/1992", texto: api.leiTextoDeArquivoHtml(h).texto, dec: {} });
+    const a1 = ler(pag(art(1, 2) + "<div><font>" + art(3, 20) + "</font></div>"));
+    ok(a1.artigos === 20 && /8\.397/.test(a1.nome) && !a1.avisos.length, "L10 os artigos fora do bloco sumiram: " + JSON.stringify([a1.artigos, a1.primeiro, a1.nome, a1.avisos]));
+    const b1 = api.leiTextoDeArquivoHtml("<html><body><div>Fale conosco 0800 Política de privacidade</div><div><p>LEI Nº 8.397, DE 6 DE JANEIRO DE 1992.</p>" + art(1, 3).replace("Regra própria de número 1,", "Regra própria de número 1, " + "longa ".repeat(400)) + "<font>" + art(4, 30) + "</font></div></body></html>").texto;
+    ok(/de número 2,/.test(b1) && /de número 30,/.test(b1) && !/Fale conosco/.test(b1), "L10 o bloco não cresceu até o art. 1º, ou trouxe o menu: " + b1.slice(0, 120));
+    const a2 = ler(pag(art(1, 4, " ") + "<div><font>" + art(5, 30, " ") + "</font></div>"));
+    ok(a2.artigos === 30, "L10 'Art . 1º' fora do bloco sumiu: " + a2.artigos);
+    const a3 = ler(utf16(pag(art(1, 12))));
+    ok(a3.artigos === 12 && /Regra própria/.test(a3.texto), "L10 página em UTF-16: " + a3.artigos);
+    const a4 = api.leaAnalisar({ nome: "", texto: "Constituição Federal, art. 5º, inciso LVIII\n" + L8429, dec: {} });
+    ok(/8\.429/.test(a4.nome), "L10 a remissão na margem virou o nome: " + a4.nome);
+    const a5 = api.leaAnalisar({ nome: "", texto: L8429.replace(/Art\. [123]º.*\n/g, ""), dec: {} });
+    ok(a5.avisos.some((x) => x.c === "comeco" && /^4/.test(x.a)), "L10 lei sem o começo, sem alerta: " + JSON.stringify(a5.avisos));
+    /* a moldura do site continua de fora */
+    const a6 = api.leiTextoDeArquivoHtml("<html><body><div>Fale conosco 0800 Política de privacidade. Veja o art. 99 do regulamento.</div><div>" + art(1, 20) + "</div></body></html>");
+    ok(!/Fale conosco/.test(a6.texto), "L10 a moldura do site voltou");
   }
   /* L7 */
   {

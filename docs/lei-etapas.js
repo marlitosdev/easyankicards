@@ -34,12 +34,13 @@ const LEA_SO_LEITURA = ["tocado", "parei", "pareiEm", "consultadaEm"];
 let leaCache = {};             /* id da proposta → { ch, a } : a análise custa até 1 s numa lei grande */
 
 /* ---------------- o que falta ---------------- */
-function leaChave(nome) { return ledChaveLacuna(nome) || ledChaveNome(nome) || "x:" + cmNormal(nome); }
+/* o nome conhecido vale pelo número: "Estatuto do Desarmamento" e "Lei 10.826" são um pedido só, e o arquivo acha os dois */
+function leaChave(nome) { return ledChaveLacuna(nome) || (lpaEndereco(nome) || {}).chave || ledChaveNome(nome) || "x:" + cmNormal(nome); }
 /* as lacunas de um edital, sem as dispensadas */
 function leaLacunas(editalId) { return ((ledModelo(editalId) || {}).lacunas || []).filter((G) => !G.dispensada); }
-function leaTopicos(G) {
+function leaTopicos(...Gs) {
   const vistos = new Set();
-  return ledTopicosDaLacuna(G).map((T) => ({ chave: matChaveViva(T.disciplina, T.nome), onde: T.disciplina + " › " + T.nome })).filter((T) => !vistos.has(T.chave) && vistos.add(T.chave));
+  return Gs.flatMap((G) => ledTopicosDaLacuna(G)).map((T) => ({ chave: matChaveViva(T.disciplina, T.nome), onde: T.disciplina + " › " + T.nome })).filter((T) => !vistos.has(T.chave) && vistos.add(T.chave));
 }
 /* a lei já está na biblioteca? */
 function leaNaBiblioteca(nome) {
@@ -59,6 +60,16 @@ function leaHost(u) {
   const h = m ? m[1].split("@").pop().replace(/:\d*$/, "").toLowerCase() : "";
   return /^[a-z0-9.-]+\.[a-z]{2,}$/.test(h) ? h : "";
 }
+/* (19.299.0) de onde sai a lei deste item: o endereço dado (pessoa, agente ou IA); se não houver, ou se for de site
+ * particular, o do Planalto que o app já conhece. app = o registro da tabela, quando o endereço é dele */
+function leaOnde(d) {
+  const dado = leaEndereco(d.endereco);
+  if (dado && leaOficial(dado)) return { u: dado, app: null };
+  const app = lpaEndereco(d.nome);
+  return app ? { u: app.u, app } : { u: dado, app: null };
+}
+const LEA_BUSCA_SITES = "(site:gov.br OR site:leg.br OR site:jus.br OR site:tc.br OR site:mp.br)";
+function leaBusca(nome) { return "https://www.google.com/search?q=" + encodeURIComponent(nome + " " + t("lea_busca_texto") + " " + LEA_BUSCA_SITES); }
 function leaOficial(u) { return LEA_RE_OFICIAL.test(leaHost(u)); }
 
 /* ---------------- a leitura: do texto bruto à lei pronta ---------------- */
@@ -87,7 +98,12 @@ function leaAnalisar(d) {
     const a = ledChaveLacuna(d.nome), b = ident ? ledChaveLacuna(ident.nome) : "";
     if (a && b ? a !== b : !ledCasarPorNome(d.nome, [{ id: "x", nome: nomeLido, apelido: "", texto }])) av.unshift({ c: a && b ? "outra_lei" : "nao_confirmei", l: nomeLido });
   }
+  /* mesmo número, outro ano: o edital errou, ou é a lei de outro ente */
+  const anoPedido = d.nome && ledChaveLacuna(d.nome) ? lpaAno(d.nome) : "";
+  if (anoPedido && ident && ident.ano && String(ident.ano) !== anoPedido && !av.some((x) => x.c === "outra_lei")) av.unshift({ c: "outro_ano", a: anoPedido, b: String(ident.ano) });
   if (!arts.length) av.unshift({ c: "sem_artigos" });
+  /* a lei que não começa no artigo 1º perdeu o começo em algum lugar (o site, a cópia, a leitura) */
+  else if (!/^1(?:\D|$)/.test(String(arts[0].numCru || arts[0].num))) av.unshift({ c: "comeco", a: arts[0].numCru || arts[0].num });
   if (semIndicio.length) av.push({ c: "sem_indicio", n: semIndicio.length });
   const graves = arts.length >= LEI_NUMERACAO_MIN_ARTIGOS && !alteradora ? leiNumeracao(arts).graves : [];
   if (graves.length) av.push({ c: "numeracao", n: graves.length });
@@ -126,7 +142,7 @@ eacComando("leis.incluir", {
   esquema: { type: "object", required: ["leis"], properties: {
     leis: { type: "array", maxItems: LEA_MAX, items: { type: "object", required: ["nome"], properties: {
       nome: { type: "string", maxLength: 200, description: "como o edital cita, ou espécie, número e ano" },
-      endereco: { type: "string", maxLength: 600, description: "página oficial (planalto.gov.br, al.…leg.br…)" },
+      endereco: { type: "string", maxLength: 600, description: "página oficial (planalto.gov.br, al.…leg.br…). Sem ele, o app usa o do Planalto quando já o conhece (veja enderecoOficial em leis.faltantes)" },
       observacao: { type: "string", maxLength: 400 } } } },
     edital: { type: "string", description: "id do edital cujos tópicos pedem a lei. Sem ele: o aberto." } } },
   simular: ({ leis, edital }) => {
@@ -138,11 +154,11 @@ eacComando("leis.incluir", {
       vistas.add(chave);
       const tem = leaNaBiblioteca(nome);
       if (tem) { jaTem.push(nome); return; }
-      const G = lac.find((g) => g.chave === chave || leaChave(g.rotulo) === chave), topicos = G ? leaTopicos(G) : [];
+      const topicos = leaTopicos(...lac.filter((g) => g.chave === chave || leaChave(g.rotulo) === chave));
       const endereco = leaEndereco(x.endereco);
       planos.push({ titulo: t("lea_tit", { l: nome }), onde: topicos.length === 1 ? topicos[0].onde : topicos.length ? t("lea_pedem", { n: topicos.length, e: e.nome || "" }) : "",
         dados: { nome, chave, endereco, nota: String(x.observacao || "").trim(), topicos, editalId: e ? e.id : "", texto: "", arquivo: "", dec: {}, fora: [] },
-        itens: [{ k: chave, forma: "lei_nova", antes: "", depois: nome, avisos: endereco && !leaOficial(endereco) ? [{ c: "nao_oficial", h: leaHost(endereco) }] : [], marcado: true }] });
+        itens: [{ k: chave, forma: "lei_nova", antes: "", depois: nome, avisos: endereco && !leaOficial(leaOnde({ nome, endereco }).u) ? [{ c: "nao_oficial", h: leaHost(endereco) }] : [], marcado: true }] });
     });
     const resumo = { leis: planos.length, jaNaBiblioteca: jaTem };
     if (!planos.length) return { recusa: t("lea_ja_tem", { l: jaTem.join(", ") }), resumo };
@@ -154,9 +170,11 @@ eacComando("leis.incluir", {
     return !a.texto.trim() ? "sem_arquivo" : leaIgual(a) ? "ja_existe" : "";
   },
   aplicar: (p) => {
-    const a = leaAnalise(p), d = p.dados;
+    const a = leaAnalise(p), d = p.dados, onde = leaOnde(d);
+    /* o endereço é da lei pedida: não vale se o arquivo é de outra, nem o do Planalto se a lei lida é de outro ano */
+    const fonte = a.avisos.some((x) => x.c === "outra_lei" || x.c === "outro_ano") || (onde.app && String((a.ident || {}).ano || "") !== onde.app.ano) ? "" : onde.u;
     const l = leiCriarRegistro({ nome: a.nome, ente: a.ente, texto: a.texto, topicos: leaTopicosEscolhidos(d).map((T) => T.chave), ident: a.ident, alteracoes: a.alteracoes,
-      anexos: a.anexos, apelido: d.apelido || "", fonte: a.avisos.some((x) => x.c === "outra_lei") ? "" : d.endereco || "" });      /* o endereço é da lei pedida, não desta */
+      anexos: a.anexos, apelido: d.apelido || "", fonte });
     if (!l) throw new Error(t("lea_nao_gravou"));
     try { reg("LEI", "lei incluída pelo painel", l.nome + " · " + a.artigos + " artigos · " + a.anexos.length + " anexo(s) · " + l.topicos.length + " tópico(s) · arquivo " + d.arquivo); } catch (e) {}
     return { lei: l.id, marca: leaMarca(leiDe(l.id)) };
@@ -178,7 +196,7 @@ eacComando("leis.analisar", {
       await estCarregar();
       const p = estDe(proposta);
       if (!p || p.tipo !== "lei_nova") throw new Error("não há lei no painel com este id: " + proposta);
-      return p.dados.texto ? Object.assign({ falta: "" }, leaResumo(leaAnalise(p))) : { falta: "arquivo", nome: p.dados.nome, endereco: p.dados.endereco };
+      return p.dados.texto ? Object.assign({ falta: "" }, leaResumo(leaAnalise(p))) : { falta: "arquivo", nome: p.dados.nome, endereco: leaOnde(p.dados).u };
     }
     const l = leiDe(lei);
     if (!l) throw new Error("lei não encontrada: " + (lei || "informe proposta ou lei"));
@@ -193,7 +211,7 @@ eacComando("leis.dispensar", {
   esquema: { type: "object", required: ["leis"], properties: { leis: { type: "array", maxItems: LEA_MAX, items: { type: "string" } }, edital: { type: "string" } } },
   simular: ({ leis, edital }) => {
     const e = eacEditalObrigatorio(edital), lac = leaLacunas(e.id), Gs = [];
-    leis.forEach((n) => { const G = lac.find((g) => g.chave === leaChave(n) || cmNormal(g.rotulo) === cmNormal(n)); if (G && Gs.indexOf(G) < 0) Gs.push(G); });
+    leis.forEach((n) => { const G = lac.find((g) => cmNormal(g.rotulo) === cmNormal(n)) || lac.find((g) => leaChave(g.rotulo) === leaChave(n)); if (G && Gs.indexOf(G) < 0) Gs.push(G); });
     if (!Gs.length) return { recusa: t("lea_nao_falta") };
     return { resumo: { leis: Gs.length }, planos: [{ titulo: t(Gs.length === 1 ? "lea_tit_disp1" : "lea_tit_disp", { n: Gs.length, l: Gs[0].rotulo }), onde: e.nome || "", dados: { editalId: e.id },
       itens: Gs.map((G) => ({ k: G.chave, forma: "texto", onde: G.rotulo, antes: t("lea_disp_era", { l: G.rotulo }), depois: t("lea_disp_fica", { l: G.rotulo }) })) }] };
@@ -261,7 +279,7 @@ async function leaDistribuir(files) {
       if (!arq) { r.fora.push(f.name + ": " + t("lea_fora_leitura")); continue; }
       const i = leiIdentificar(arq.texto), nome = (i && i.nome) || leiNomeDoTitulo(arq.texto), ch = leaChave(nome);
       const esperam = estPendentes().filter((p) => p.tipo === "lei_nova" && !p.dados.texto);
-      let p = esperam.find((x) => x.dados.chave === ch);
+      let p = esperam.find((x) => leaChave(x.dados.nome) === ch);
       if (!p) { const porNome = esperam.filter((x) => !ledChaveLacuna(x.dados.nome) && ledCasarPorNome(x.dados.nome, [{ id: "x", nome, apelido: "", texto: arq.texto }])); p = porNome.length === 1 ? porNome[0] : null; }
       if (p) { await leaReceber(p.id, arq); r.casados++; continue; }
       const x = await eacExecutar("leis.incluir", { leis: [{ nome: nome.slice(0, 200) }], trabalho: t("lea_trab_arq") });
@@ -328,11 +346,13 @@ function leaCaixa(id, marcado, aoMudar, filhos, inativo) {
   return l;
 }
 function leaCorpoPedido(p, el) {
-  const d = p.dados, l = estEl("div", "esr-acoes");
+  const d = p.dados, l = estEl("div", "esr-acoes"), o = leaOnde(d);
   el.append(leaPassosEl(1));
-  el.append(estEl("p", "esr-motivo", t(d.endereco ? "lea_peca_end" : "lea_peca_sem")));
-  if (d.endereco) l.append(leaLink(d.endereco, t("lea_abrir", { h: leaHost(d.endereco) }), "lnkLea_" + p.id));
-  else l.append(leaLink("https://www.google.com/search?q=" + encodeURIComponent(d.nome + " " + t("lea_busca_texto")), t("lea_procurar"), "lnkLea_" + p.id));
+  el.append(estEl("p", "esr-motivo", t(o.app ? "lea_peca_app" : o.u ? "lea_peca_end" : "lea_peca_sem", { l: o.app ? o.app.nome : "" })));
+  if (o.app && o.app.semAno) el.append(estEl("p", "pia-sutil", "⚠ " + t("lea_sem_ano")));
+  if (o.u) l.append(leaLink(o.u, t("lea_abrir", { h: leaHost(o.u) }), "lnkLea_" + p.id));
+  /* com endereço também: a página pode ter mudado de lugar, ou a lei ser a do estado */
+  l.append(leaLink(leaBusca(d.nome), t(o.u ? "lea_procurar_outra" : "lea_procurar"), (o.u ? "lnkLeaBusca_" : "lnkLea_") + p.id));
   el.append(l);
 }
 function leaCorpoLido(p, el) {
@@ -381,7 +401,7 @@ function leaCorpoLido(p, el) {
 estDesenhos.lei_nova = {
   texto: (p) => {
     const d = p.dados;
-    if (!d.texto) return [t("lea_r_falta"), d.endereco, d.nota].filter(Boolean).join(" · ");
+    if (!d.texto) return [t("lea_r_falta"), leaOnde(d).u, d.nota].filter(Boolean).join(" · ");
     if (p.estado !== "pendente") return "";
     const a = leaAnalise(p);
     return [t("lea_r_lida", { l: a.nome, n: a.artigos }), a.duvidas.length ? t("lea_duvidas", { n: a.duvidas.length }) : ""].filter(Boolean).join(" · ");
@@ -418,28 +438,39 @@ function leaBtAssumir(p) { const b = estBt(t("lea_assumir"), "btn-min", () => le
 /* ---------------- "LEIS QUE FALTAM" dentro do Pedir à IA ---------------- */
 /* as que ainda não estão no painel vêm primeiro; as dez primeiras já marcadas */
 function leaPiaCarregar() {
-  const no = new Set(estPendentes().filter((p) => p.tipo === "lei_nova").map((p) => p.dados.chave));
-  pia.lacunas = pia.editalId ? leaLacunas(pia.editalId).map((G) => ({ nome: G.rotulo, chave: leaChave(G.rotulo), n: leaTopicos(G).length, onde: (G.disciplinas || []).join(", "), noPainel: no.has(leaChave(G.rotulo)) })) : [];
+  const no = new Set(estPendentes().filter((p) => p.tipo === "lei_nova").map((p) => leaChave(p.dados.nome)));
+  /* a mesma lei citada pelo número e pelo nome é uma linha só, com os tópicos das duas */
+  const grupos = new Map();
+  (pia.editalId ? leaLacunas(pia.editalId) : []).forEach((G) => { const k = leaChave(G.rotulo); grupos.set(k, (grupos.get(k) || []).concat(G)); });
+  pia.lacunas = Array.from(grupos, ([chave, Gs]) => ({ nome: Gs[0].rotulo, chave, n: leaTopicos(...Gs).length, onde: Array.from(new Set(Gs.flatMap((G) => G.disciplinas || []))).join(", "),
+    noPainel: no.has(chave), tem: Gs.some((G) => lpaEndereco(G.rotulo)) }));
   pia.lacunas.sort((a, b) => a.noPainel - b.noPainel);
   pia.sel = new Set(pia.lacunas.filter((x) => !x.noPainel).slice(0, LEA_MARCADAS).map((x) => x.chave));
   pia.leisMais = 8;
 }
 function leaPiaEscolhidas() { return (pia.lacunas || []).filter((x) => pia.sel.has(x.chave) && !x.noPainel).slice(0, LEA_MAX); }
+/* as que precisam da IA: o app não sabe o endereço */
+function leaPiaParaIa() { return leaPiaEscolhidas().filter((x) => !x.tem); }
 function leaPiaPedido() {
   const e = eacEditalPorId(pia.editalId);
-  return t("lea_p", { e: (e && e.nome) || "", l: leaPiaEscolhidas().map((x, i) => (i + 1) + ". " + x.nome + (x.onde ? " (" + x.onde + ")" : "")).join("\n") });
+  return t("lea_p", { e: (e && e.nome) || "", l: leaPiaParaIa().map((x, i) => (i + 1) + ". " + x.nome + (x.onde ? " (" + x.onde + ")" : "")).join("\n") });
 }
 function leaPiaPintar(cx) {
   const L = pia.lacunas || [], livres = L.filter((x) => !x.noPainel), s = estEl("section", "pia-sec"), cab = estEl("div", "pia-cab");
   cab.append(estEl("h4", "", t("lea_pia_q", { n: livres.length })));
   const sel = piaEditalEl(() => { leaPiaCarregar(); });
   if (sel) cab.append(sel);
-  s.append(cab, estEl("p", "pia-sutil", t("lea_pia_aj")));
+  const esc = leaPiaEscolhidas().length, ia = leaPiaParaIa().length, sabeTodas = !!esc && !ia;
+  const direto = estBt(t(sabeTodas ? "lea_pia_direto_ja" : "lea_pia_direto", { n: esc }), sabeTodas ? "btn btn-azul" : "btn-min", () => leaPiaMandar({}, []), "btnPiaLeisDireto");
+  direto.title = t("lea_pia_direto_aj"); direto.disabled = !esc;
+  s.append(cab, estEl("p", "pia-sutil", t(sabeTodas ? "lea_pia_sabe_todas" : "lea_pia_aj")));
+  /* o app já sabe todas: o próximo passo é este, e fica à vista, antes da lista */
+  if (sabeTodas) { const d = estEl("div", "pia-chips"); d.append(direto); s.append(d); }
   if (!L.length) { s.append(estEl("p", "pia-nada", t("lea_pia_nada"))); cx.append(s); return; }
   const ops = estEl("div", "pia-ops");
   L.slice(0, pia.leisMais).forEach((x, i) => {
     const tx = estEl("span", "pia-tx");
-    tx.append(estEl("b", "", x.nome), estEl("span", "pia-sutil", [x.noPainel ? t("lea_pia_ja") : "", x.onde, t("lea_pia_top", { n: x.n })].filter(Boolean).join(" · ")));
+    tx.append(estEl("b", "", x.nome), estEl("span", "pia-sutil", [x.noPainel ? t("lea_pia_ja") : x.tem ? t("lea_pia_tem") : "", x.onde, t("lea_pia_top", { n: x.n })].filter(Boolean).join(" · ")));
     ops.append(leaCaixa("piaLei_" + i, x.noPainel || pia.sel.has(x.chave), (sim) => { if (sim) pia.sel.add(x.chave); else pia.sel.delete(x.chave); pia.copiado = false; piaPintar(); }, [tx], x.noPainel));
   });
   s.append(ops);
@@ -448,9 +479,8 @@ function leaPiaPintar(cx) {
   if (livres.length) {
     const todas = livres.slice(0, LEA_MAX).every((x) => pia.sel.has(x.chave));
     l.append(estBt(t(todas ? "lea_pia_nenhuma" : "lea_pia_todas", { n: Math.min(LEA_MAX, livres.length) }), "btn-min", () => { pia.sel = new Set(todas ? [] : livres.slice(0, LEA_MAX).map((x) => x.chave)); pia.copiado = false; piaPintar(); }, "btnPiaLeisTodas"));
-    const b = estBt(t("lea_pia_direto"), "btn-min", () => leaPiaMandar({}, []), "btnPiaLeisDireto");
-    b.title = t("lea_pia_direto_aj"); b.disabled = !leaPiaEscolhidas().length;
-    l.append(b);
+    if (ia && ia < esc) s.append(estEl("p", "pia-sutil", t("lea_pia_sabe", { n: esc - ia, m: esc, k: ia })));
+    if (!sabeTodas) l.append(direto);
   }
   s.append(l);
   cx.append(s);
@@ -482,7 +512,7 @@ async function leaPiaMandar(achados, duvidas) {
     const extras = { trabalho: t("lea_trab", { e: (e && e.nome) || "" }).slice(0, 120) };
     const x = await eacExecutar("leis.incluir", Object.assign({ edital: pia.editalId, leis: L.map((y) => {
       const a = achados[y.chave] || {};
-      return { nome: y.nome.slice(0, 200), endereco: (a.endereco || "").slice(0, 600), observacao: (a.observacao || (daIa && !a.endereco ? t("lea_ia_nao_achou") : "")).slice(0, 400) };
+      return { nome: y.nome.slice(0, 200), endereco: (a.endereco || "").slice(0, 600), observacao: (a.observacao || (daIa && !a.endereco && !y.tem ? t("lea_ia_nao_achou") : "")).slice(0, 400) };
     }) }, extras, daIa ? { fonte: t("lea_fonte_ia") } : {}));
     if (!x.ok) { piaDizer(x.mensagem, "atencao"); return x; }
     let nd = 0;
@@ -490,9 +520,9 @@ async function leaPiaMandar(achados, duvidas) {
       const y = await eacExecutar("ajuda.pedir", Object.assign({ pergunta: (q.nome + ": " + q.pergunta).slice(0, 400), onde: (e && e.nome) || "" }, q.opcoes.length ? { opcoes: q.opcoes } : {}, extras));
       if (y.ok) nd++;
     }
-    const com = L.filter((y) => (achados[y.chave] || {}).endereco).length;
+    const com = L.filter((y) => y.tem || (achados[y.chave] || {}).endereco).length;
     try { reg("PEDIR IA", "leis que faltam: no painel", x.ids.length + " lei(s) · " + com + " com endereço · " + nd + " dúvida(s)"); } catch (z) {}
-    pia.msg = { txt: t(daIa ? "lea_foi_ia" : "lea_foi", { n: x.ids.length, c: com }) };
+    pia.msg = { txt: t(com ? "lea_foi_ia" : "lea_foi", { n: x.ids.length, c: com }) };
     await piaIrConferir();
     return x;
   } finally { piaOcupado = false; }

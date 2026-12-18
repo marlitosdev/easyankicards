@@ -1714,6 +1714,9 @@ function leiCharsetDoHtml(bytes) {
 }
 function leiDecodificarArquivoHtml(bytes) {
   const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  /* (19.299.0) o Planalto tem página em UTF-16 (a Lei Maria da Penha): a marca dos dois primeiros bytes diz qual */
+  if (u8[0] === 0xFF && u8[1] === 0xFE) return new TextDecoder("utf-16le").decode(u8);
+  if (u8[0] === 0xFE && u8[1] === 0xFF) return new TextDecoder("utf-16be").decode(u8);
   const cs = leiCharsetDoHtml(u8);
   if (cs) { try { return new TextDecoder(cs).decode(u8); } catch (e) { /* charset que o navegador não conhece: cai abaixo */ } }
   try { return new TextDecoder("utf-8", { fatal: true }).decode(u8); } catch (e) { return new TextDecoder("windows-1252").decode(u8); }
@@ -1742,7 +1745,7 @@ function leiHtmlBlocoDaLei(html) {
   while ((m = re.exec(s))) {
     if (m[4] !== undefined) {
       if (pulando) continue;
-      const n = (m[4].match(/\bArt(?:igo)?\.?\s*\d/g) || []).length;
+      const n = (m[4].match(/\bArt(?:igo)?\s*\.?\s*\d/g) || []).length;
       const tam = m[4].replace(/\s+/g, " ").trim().length;
       for (let e = atual; e; e = e.pai) { e.arts += n; e.txt += tam; }
       continue;
@@ -1778,14 +1781,24 @@ function leiHtmlBlocoDaLei(html) {
   })(raiz, 0);
   const inteira = (e) => !e || e === raiz || e.tag === "html" || e.tag === "body";
   if (inteira(b)) return null;
+  /* (19.299.0) ARTIGO DO LADO DE FORA. O Planalto deixa <font> sem fechar: o bloco com 80% dos artigos era um pedaço, e o
+   * começo da lei sumia sem aviso (o CPP perdia os arts. 1 a 144, a LAI os 1 a 8, a Lei 8.397 os 1 e 2). Se há, fora do
+   * bloco, linha que COMEÇA por um artigo que o bloco não tem, o bloco cresce; se ele já é quase a página, vale a página. */
+  const artsDe = (tx) => new Set((tx.match(/^[ \t~"“]*Art(?:igo)?\s*\.?\s*\d[\d.]*(?:\s*[º°oª])?(?:\s*-\s*[A-Z]{1,2}(?![a-zà-ú]))?/gim) || []).map((x) => x.replace(/^[^A-Za-z]*art(?:igo)?\s*\.?\s*/i, "").replace(/[.\sº°oª]/g, "").toUpperCase()));
+  const perde = (ini, fim, e) => {
+    const dentro = artsDe(leiHtmlParaTexto(s.slice(e.ini, e.fim)));
+    return Array.from(artsDe(leiHtmlParaTexto(s.slice(ini, e.ini) + "<div></div>" + s.slice(e.fim, fim)))).some((n) => !dentro.has(n));
+  };
   const fora = (p, e) => leiHtmlParaTexto(s.slice(p.ini, e.ini) + "<div></div>" + s.slice(e.fim, p.fim));
   while (b.pai && !inteira(b.pai)) {
     const p = b.pai;
+    if (p.arts > b.arts && perde(p.ini, p.fim, b)) { b = p; continue; }
     const f = fora(p, b);
     if (LEI_RE_MOLDURA_SITE.test(f)) break;
     if (p.txt - b.txt <= 1500 || /\bANEXO\b/.test(f)) { b = p; continue; }
     break;
   }
+  if (raiz.arts > b.arts && perde(0, s.length, b)) return null;
   /* dentro do bloco: os trechos de navegação (caminho de páginas, "Voltar", "Compartilhar:", botões) sem artigo nenhum */
   const lixo = [];
   (function achar(e) { e.filhos.forEach((f) => { if (f.lixo && !f.arts) lixo.push([f.ini, f.fim]); else achar(f); }); })(b);
@@ -6587,7 +6600,7 @@ function leiIdentificar(texto, quantosArtigos) {
    * emendas antes do corpo, e foi justamente uma linha desse índice que
    * batizou a Constituição de "Emenda Constitucional 106/2020". Sendo o
    * título exato e ancorado, olhar mais longe aqui não custa precisão. */
-  const ehCF = (x) => /^constitui[çc][ãa]o\s+(da\s+rep[úu]blica|federal)/i.test(x);
+  const ehCF = (x) => /^constitui[çc][ãa]o\s+(da\s+rep[úu]blica|federal)(?!\s*,?\s*(?:no\s+)?art)/i.test(x);   /* "Constituição Federal, art. 5º" é remissão na margem */
   const iCF = linhas.findIndex(ehCF);
   /* (19.298.0) A DO ESTADO: a linha de título ("CONSTITUIÇÃO DO ESTADO DE PERNAMBUCO", nada depois além do ano), antes de
    * qualquer linha da Federal — o PDF quebra "nos termos da / Constituição Federal…" e batizava a estadual de CF/88 */
@@ -6598,7 +6611,10 @@ function leiIdentificar(texto, quantosArtigos) {
     return { especie: "Constituição", numero: "", ano: (linhas[iLoc].match(/\b(?:19|20)\d{2}\b/) || [""])[0],
              nome: "Constituição do Estado " + art + " " + nomeUf, curto: "CE/" + uf };
   }
-  const temCF = iCF >= 0;
+  /* (19.299.0) com o título de outra lei ANTES, "Constituição Federal." é só o fim da ementa quebrado em duas linhas (a Lei
+   * 12.037/2009 nascia "Constituição Federal de 1988"). A Constituição do Planalto só traz emendas antes do título dela. */
+  const iOutra = linhas.findIndex((x) => /^[\s*#>_-]*(?:LEI|LEI\s+COMPLEMENTAR|DECRETO|DECRETO[\s-]LEI|MEDIDA\s+PROVIS[ÓO]RIA)\s+N[ºo°.]*\s*[\d.]+\s*,\s*DE\s+\d/i.test(x));
+  const temCF = iCF >= 0 && !(iOutra >= 0 && iOutra < iCF);
   if (temCF) {
     return { especie: "Constituição", numero: "", ano: "1988",
              nome: "Constituição Federal de 1988", curto: "CF/88" };

@@ -157,6 +157,12 @@ Cada etapa é uma versão, com testes e sabotagem, e pode ser usada sozinha. Tud
 - **Ficou de fora:** a IA opinar nas linhas duvidosas (a pessoa decide, ou usa "Fazer eu mesmo", que tem a ajuda da IA); e as
   leis que alteram outra, que continuam no leitor de leis.
 
+**19.299.0 · o endereço oficial sem IA.** `docs/leis-planalto.js` guarda a página do Planalto de 193 normas federais, cada uma
+aberta e conferida (número e ano no título) em 18/12/2026. A lei conhecida chega ao painel com "Abrir www.planalto.gov.br", e
+o pedido à IA leva só as outras. Na cópia de 18/12, 50 das 66 faltas já têm endereço. Lei citada pelo nome e pelo número é um pedido só. Lei estadual, municipal, de tribunal ou
+de outro ano não recebe endereço: fica a busca, restrita a sites oficiais. `leis.faltantes` devolve `enderecoOficial`.
+O app não consegue baixar a página: o Planalto não libera a leitura por outro site.
+
 **O desenho original:**
 
 **O que muda na ideia.** Hoje o painel só guarda propostas prontas. Passa a guardar três coisas, na mesma lista:

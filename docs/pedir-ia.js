@@ -195,7 +195,7 @@ function piaEscolher(T) {
   if (T && (!pia.fonteMao || (pia.fonte === "resumo" && !piaResumoDe(T.chave)))) pia.fonte = piaFonteNatural(T.chave, pia.partes);
 }
 /* (19.297.0) "Leis que faltam" (lei-etapas.js) é um pedido à parte: sem tópico nem fonte, com a lista de leis no lugar */
-function piaPodePedir() { return !!pia && (pia.leis ? leaPiaEscolhidas().length > 0 : !!pia.T); }
+function piaPodePedir() { return !!pia && (pia.leis ? leaPiaParaIa().length > 0 : !!pia.T); }
 function piaModoLeis(sim) {
   pia.leis = !!sim; pia.copiado = pia.mandou = pia.colando = pia.verPedido = false; pia.continua = "";
   if (pia.leis) leaPiaCarregar();
@@ -278,7 +278,7 @@ function piaPintar() {
   if ($("piaPassos")) { $("piaPassos").innerHTML = ""; $("piaPassos").append(piaPassosEl(1)); }
   ["btnPiaCopiar", "btnPiaColar"].forEach((id) => { if ($(id)) $(id).disabled = !tem || !piaPodePedir(); });
   /* um botão em destaque por vez: o do próximo passo */
-  if ($("btnPiaCopiar")) $("btnPiaCopiar").className = "btn " + (pia.copiado ? "btn-cinza" : "btn-azul");
+  if ($("btnPiaCopiar")) $("btnPiaCopiar").className = "btn " + (pia.copiado || (pia.leis && !piaPodePedir()) ? "btn-cinza" : "btn-azul");
   if ($("btnPiaColar")) $("btnPiaColar").className = "btn " + (pia.copiado ? "btn-azul" : "btn-cinza");
   if (!tem) { cx.append(estEl("p", "pia-nada", t("pia_sem_edital"))); piaPintarMsg(); return; }
   /* 1. o quê */
@@ -366,7 +366,7 @@ async function piaCopiar(texto, chaveMsg) {
   if (!copiou && !texto) { try { $("piaPedidoTxt").focus(); $("piaPedidoTxt").select(); } catch (e) {} }
   const n = !pia.leis && pia.fonte === "resumo" && !texto ? piaResumoDe(pia.T.chave).length : 0;
   piaDizer(t(!copiou ? "pia_copie_mao" : chaveMsg || (pia.leis ? "lea_copiado" : pia.fonte === "anexo" ? "pia_copiado_anexo" : "pia_copiado")) + (n > PREP_TEXTO_MAX ? " " + t("prep_fonte_cortada", { n, m: PREP_TEXTO_MAX }) : ""), copiou ? "ok" : "atencao");
-  try { reg("PEDIR IA", texto ? "pedido de continuação copiado" : "pedido copiado", (pia.leis ? "leis que faltam: " + leaPiaEscolhidas().length : pia.T.topico) + " · " + PIA_PARTES.filter((p) => pia.partes[p]).join(", ") + " · fonte: " + pia.fonte + " · " + txt.length + " caracteres" + (copiou ? "" : " · cópia recusada pelo navegador")); } catch (e) {}
+  try { reg("PEDIR IA", texto ? "pedido de continuação copiado" : "pedido copiado", (pia.leis ? "leis que faltam: " + leaPiaParaIa().length : pia.T.topico) + " · " + PIA_PARTES.filter((p) => pia.partes[p]).join(", ") + " · fonte: " + pia.fonte + " · " + txt.length + " caracteres" + (copiou ? "" : " · cópia recusada pelo navegador")); } catch (e) {}
   return txt;
 }
 async function piaColar() {

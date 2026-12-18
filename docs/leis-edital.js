@@ -359,6 +359,8 @@ function ledPalavrasNome(s) { return ledSemAcento(s).replace(/[^a-z0-9 ]/g, " ")
 function ledCasarPorNome(nome, lista) {
   const loc = leiConstLocal(nome);
   if (loc) { const ls = leisConstLocais(loc, lista || []); return ls.length === 1 ? ls[0] : null; }
+  const certa = lpaLeiDoNome(nome, lista);      /* (19.299.0) nome conhecido: vale a lei de número e ano certos */
+  if (certa) return certa;
   const ps = ledPalavrasNome(nome);
   if (ps.length < 2) return null;
   const cands = [];

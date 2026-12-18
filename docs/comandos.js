@@ -378,13 +378,13 @@ eacComando("leis.listar", {
 });
 
 eacComando("leis.faltantes", {
-  descricao: "As leis que o edital cobra e que não estão na biblioteca, com os tópicos que as citam. O texto da lei não é digitado por agente: a pessoa traz o arquivo oficial.",
+  descricao: "As leis que o edital cobra e que não estão na biblioteca, com os tópicos que as citam. O texto da lei não é digitado por agente: a pessoa traz o arquivo oficial. enderecoOficial é a página do Planalto que o app já conferiu; vazio, é preciso procurar.",
   esquema: { type: "object", properties: { edital: { type: "string", description: "id do edital. Sem ele: o aberto, ou o primeiro." } } },
   simular: ({ edital }) => {
     const e = eacEditalObrigatorio(edital);
     const L = ((ledModelo(e.id) || {}).lacunas || []).filter((x) => !x.dispensada);
     return { edital: { id: e.id, nome: e.nome || "" }, total: L.length, leis: L.map((x) => ({
-      nome: x.rotulo, disciplinas: x.disciplinas.slice(), citadaNoEdital: !!x.noEdital,
+      nome: x.rotulo, disciplinas: x.disciplinas.slice(), citadaNoEdital: !!x.noEdital, enderecoOficial: (lpaEndereco(x.rotulo) || {}).u || "",
       topicos: x.topicos.map((y) => ({ disciplina: y.disciplina, topico: y.nome })) })) };
   },
 });
