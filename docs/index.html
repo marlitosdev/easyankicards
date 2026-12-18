@@ -1265,6 +1265,39 @@ dialog.esr-dlg #estLista{flex:1 1 auto;min-height:0;overflow:auto;color-scheme:l
 .esr-rodape{justify-content:space-between}
 @media (max-width:640px){.esr-lados,.esr-lados.esr-so-novo{grid-template-columns:1fr}.esr-prop-l1>.esr-acoes{width:100%}
   .esr-filtros{flex-wrap:nowrap;overflow-x:auto;padding-bottom:var(--esp-1)}.esr-filtros>*{flex:0 0 auto}}
+/* (19.296.0) PEDIR À IA: os passos, o recado e os dois botões ficam parados; só o miolo rola. */
+dialog.pia-dlg[open]{display:flex;flex-direction:column;width:min(96vw,760px);max-width:none;max-height:92vh;max-height:92dvh;overflow:hidden;box-sizing:border-box}
+dialog.pia-dlg[open]>*{flex:0 0 auto}
+dialog.pia-dlg #piaCorpo{flex:1 1 auto;min-height:0;overflow:auto;color-scheme:light dark}
+.pia-corpo{padding-right:var(--esp-1)}
+.pia-passos{display:flex;flex-wrap:wrap;justify-content:center;gap:var(--esp-1) var(--esp-4);list-style:none;margin:0 0 var(--esp-2);padding:0;font-size:var(--fs-3);color:var(--sutil)}
+.pia-passo{display:inline-flex;align-items:center;gap:var(--esp-1)}
+.pia-passo>b{display:inline-flex;align-items:center;justify-content:center;width:1.6em;height:1.6em;border-radius:var(--r-pilula);border:1px solid var(--borda);font-size:var(--fs-2)}
+.pia-passo-agora{color:var(--texto);font-weight:var(--peso-m)}
+.pia-passo-agora>b{border-color:var(--ok);color:var(--ok)}
+.pia-sec{margin-bottom:var(--esp-3)}
+.pia-sec h4{margin:0 0 var(--esp-1);font-size:var(--fs-3)}
+.pia-cab{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--esp-1) var(--esp-2);margin-bottom:var(--esp-1)}
+.pia-edital{max-width:100%;font-size:var(--fs-2)}
+.pia-busca{width:100%;box-sizing:border-box;margin-bottom:var(--esp-1);font-size:var(--fs-3)}
+.pia-chips{display:flex;flex-wrap:wrap;gap:var(--esp-2)}
+.pia-chip{border-radius:var(--r-pilula)}
+.pia-ops{display:flex;flex-direction:column;gap:var(--esp-1)}
+.pia-op{display:flex;align-items:flex-start;gap:var(--esp-2);border:1px solid var(--borda);border-radius:var(--r-p);padding:var(--esp-1) var(--esp-2);cursor:pointer;font-size:var(--fs-3)}
+.pia-op-sim{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 8%,transparent)}
+.pia-tx{display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere}
+.pia-sutil{color:var(--sutil);font-size:var(--fs-2);margin:0}
+.pia-ver{margin-bottom:var(--esp-2)}
+.pia-caixa{display:block;min-height:0;max-height:32vh;width:100%;box-sizing:border-box;margin:var(--esp-1) 0;font:inherit;font-size:var(--fs-2);background:var(--campo);color:var(--texto);border:1px solid var(--borda);border-radius:var(--r-p);padding:var(--esp-2)}
+.pia-msg{display:flex;flex-wrap:wrap;align-items:center;gap:var(--esp-1) var(--esp-2);margin-top:var(--esp-2);padding:var(--esp-2);border:1px solid var(--borda);border-radius:var(--r-p);font-size:var(--fs-3);max-height:30vh;overflow:auto}
+.pia-msg[hidden]{display:none}
+.pia-msg>span{flex:1 1 240px;min-width:0;overflow-wrap:anywhere}
+.pia-ok{border-color:var(--ok)}
+.pia-atencao{border-color:var(--atencao)}
+.pia-espera{border-color:var(--info)}
+.pia-nada{text-align:center;color:var(--sutil);padding:var(--esp-5) var(--esp-3)}
+.pia-rodape{flex-wrap:wrap;justify-content:space-between}
+.esr-pedir{font-weight:var(--peso-f)}
 /* (19.279.0) o bloco pela metade acima da lista, e o histórico numa janela */
 .qs-retomar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--esp-2);padding:var(--esp-2) var(--esp-3);margin:0 0 var(--esp-2);border:1px solid color-mix(in srgb,var(--atencao) 55%,var(--borda));border-radius:var(--r-m);background:color-mix(in srgb,var(--atencao) 10%,var(--panel))}
 .qs-retomar-txt{flex:1 1 220px;min-width:0;font-size:var(--fs-2);color:var(--texto)}
@@ -9829,7 +9862,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.295.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.296.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>
@@ -13959,8 +13992,24 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
   <div class="esr-filtros" id="estFiltros"></div>
   <div id="estLista" class="esr-lista"></div>
   <div class="dlg-rodape esr-rodape">
+    <button type="button" class="btn-min esr-pedir" id="btnEstPedir" data-i18n="pia_titulo" data-i18n-title="pia_botao_aj"></button>
     <button type="button" class="btn-min" id="btnEstSugerir" data-i18n="est_sugerir" data-i18n-title="est_sugerir_aj"></button>
     <button type="button" class="btn-min btn-min-ok" id="btnEstTudo" hidden></button>
+  </div>
+</dialog>
+
+<!-- (19.296.0) PEDIR À IA (pedir-ia.js): monta o pedido, lê a resposta e manda para a esteira -->
+<dialog id="dlgPedirIA" class="ui-modal diag-modal pia-dlg">
+  <div class="vka-cab">
+    <h3 data-i18n="pia_titulo"></h3>
+    <button type="button" class="dlg-x" id="btnPiaX" data-i18n-title="help_close" aria-label="Fechar">✖</button>
+  </div>
+  <div id="piaPassos"></div>
+  <div id="piaCorpo" class="pia-corpo"></div>
+  <div id="piaMsg" class="pia-msg" role="status" aria-live="polite" hidden></div>
+  <div class="dlg-rodape pia-rodape">
+    <button type="button" class="btn btn-azul" id="btnPiaCopiar" data-i18n="pia_copiar"></button>
+    <button type="button" class="btn btn-cinza" id="btnPiaColar" data-i18n="pia_colar"></button>
   </div>
 </dialog>
 
@@ -15912,6 +15961,7 @@ window.__sqlPromise = initSqlJs({
 <script src="modos.js"></script>
 <script src="esteira.js"></script>
 <script src="comandos.js"></script>
+<script src="pedir-ia.js"></script>
 <script>
 /* Separados de propósito: se a tela do edital falhar, a barra de modos ainda
    tem de subir — senão o app inteiro fica preso num estado sem modo, com o
@@ -15959,6 +16009,7 @@ try { abasIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao
 try { jcfIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao iniciar a conferência de julgados: " + (e && e.message)); } catch (x) {} }
 try { ledIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao iniciar as leis do edital: " + (e && e.message)); } catch (x) {} }
 try { estIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao iniciar a esteira: " + (e && e.message), ""); } catch (x) {} }
+try { piaIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao iniciar o pedir à IA: " + (e && e.message), ""); } catch (x) {} }
 try { intIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao iniciar a conferência de integridade: " + (e && e.message)); } catch (x) {} }
 try { montarBarraModos(); } catch (e) { console.error(e);
   try { reg("ERRO", "falha ao iniciar montarBarraModos: " + (e && e.message),

@@ -25,6 +25,9 @@ await eac.executar(nome, args, { perguntar: true })  // idem, e já abre a estei
 item, marca o que entra, ajusta o texto se quiser, aceita ou recusa, e pode desfazer depois. O agente não tem como
 aceitar a própria proposta. Para saber o que foi decidido, use `esteira.listar`; não proponha de novo o que foi recusado.
 
+Uma IA **fora** do navegador chega à mesma esteira pela tela "🤖 Pedir à IA" (`docs/pedir-ia.js`, v19.296.0): a pessoa copia
+o pedido, cola na IA e traz a resposta. Quem está no navegador usa os comandos abaixo, não essa tela.
+
 Todo comando que propõe aceita também `motivo` (por que propõe), `fonte` (de onde tirou) e `trabalho` (o nome do pedido).
 A pessoa lê isso antes de decidir: preencha sempre.
 

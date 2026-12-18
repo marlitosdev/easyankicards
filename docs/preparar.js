@@ -58,7 +58,7 @@ function prepPedido(o) {
   L.push(t("prep_p_contexto", { d: o.disciplina || "?", tp: o.topico || "?", c: o.concurso || "?" }));
   L.push("");
   /* (19.131.0) o PDF vai anexado: a fonte é ele (fórmulas, tabelas e gráficos como estão na página) */
-  L.push(t(o.pdf ? "prep_p_fonte_pdf" : "prep_p_fonte_" + (PREP_FONTES.indexOf(o.fonte) >= 0 ? o.fonte : "anexo")));
+  L.push(t(o.pdf ? "prep_p_fonte_pdf" : o.fonte === "saber" ? "pia_p_fonte_saber" : "prep_p_fonte_" + (PREP_FONTES.indexOf(o.fonte) >= 0 ? o.fonte : "anexo")));
   /* (19.125.0) o texto vai dividido em trechos numerados, e cada questão diz de qual saiu */
   if (o.numerada) L.push(t(o.pdf ? "prep_p_numerada_pdf" : "prep_p_numerada"));
   L.push("");

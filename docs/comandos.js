@@ -107,6 +107,19 @@ function eacErro(nome, erro, mensagem, extra) {
 }
 function eacMsg(e) { return (e && e.message) || String(e); }
 
+/* avisos que quem chama acrescenta (pedir-ia.js): { todos: [c], ultimo: [c] }. O de "todos" não desmarca o item (senão a
+ * pessoa marcaria um por um), mas tira a proposta do "aceitar tudo sem alerta"; o do último, que pode ter vindo pela
+ * metade, desmarca. Só acrescenta cuidado: não há como tirar aviso por aqui. */
+function eacAvisosExtras(pl, av) {
+  if (!av) return;
+  pl.itens.forEach((it, i) => {
+    const velhos = it.avisos || [], ult = i === pl.itens.length - 1 ? av.ultimo || [] : [];
+    const novos = (av.todos || []).concat(ult);
+    if (!novos.length) return;
+    it.marcado = !velhos.length && !ult.length;
+    it.avisos = velhos.concat(novos.map((c) => ({ c })));
+  });
+}
 async function eacExecutar(nome, args, opc) {
   const o = opc || {};
   const c = EAC_COMANDOS[nome];
@@ -137,6 +150,7 @@ async function eacExecutar(nome, args, opc) {
     let jaEstavam = 0, cheia = false;
     try {
       for (const pl of plano.planos) {
+        eacAvisosExtras(pl, o.avisos);
         const r = await estPropor(nome, c.tipo, pl, extras);
         if (r.cheia) { cheia = true; break; }
         if (r.repetida) jaEstavam++; else ids.push(r.id);
@@ -644,7 +658,7 @@ eacComando("questoes.adicionar", {
     texto: { type: "string", maxLength: EAC_TEXTO_MAX, description: "questões no formato canônico de questoes.js" } } },
   simular: ({ disciplina, topico, concurso, texto }) => {
     const T = eacTopico(disciplina, topico);
-    const ctx = { disciplina: T.disciplina, topico: T.topico, chave: T.chave, concurso: concurso || concursoAtual().nome };
+    const ctx = { disciplina: T.disciplina, topico: T.topico, chave: T.chave, concurso: concurso || concursoAtual().nome, ramos: riaRamosDoTopico(T.disciplina, T.topico, []) || [] };
     const lido = qsLerResposta(texto, ctx), achados = lido.achados || [], itens = [];
     let repetidas = 0;
     achados.forEach((q, i) => {

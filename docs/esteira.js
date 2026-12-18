@@ -378,7 +378,7 @@ async function estAbrir() {
   if (!$("dlgEsteira")) return false;
   estFiltro = ""; estAba = "espera"; estMarc = {}; estAjustando = ""; estCopiaFeita = false;
   await estCarregar();
-  const p0 = estPendentes()[0];
+  const p0 = estVisiveis()[0];     /* a primeira da tela, não a mais antiga */
   estAbertas = new Set(p0 ? [p0.id] : []);
   estPintar();
   abrirModal("dlgEsteira");
@@ -564,7 +564,8 @@ function estPintarLista() {
   const L = estVisiveis();
   if (!L.length) {
     const v = estEl("div", "esr-nada");
-    v.append(estEl("p", "", t(estAba === "espera" ? "est_nada" : "est_nada_hist")));
+    if (estAba === "espera") v.append(piaPassosEl(0), estEl("p", "", t("est_nada")), estBt(t("pia_titulo"), "btn btn-azul", () => piaAbrir(), "btnEstPedirVazio"));
+    else v.append(estEl("p", "", t("est_nada_hist")));
     cx.append(v);
   }
   let tipo = "";
@@ -602,7 +603,20 @@ function estPintar() {
     if (tipos.length > 1) tipos.forEach((k) => fx.append(estBt(t("est_t_" + k) + " " + c[k], "btn-min esr-chip" + (estFiltro === k ? " mat-ligado" : ""), () => { estFiltro = estFiltro === k ? "" : k; estPintar(); }, "btnEstF_" + k)));
   }
   $("btnEstSugerir").hidden = estAba !== "espera";
+  $("btnEstPedir").hidden = estAba !== "espera" || !pend.length;     /* vazia, o botão grande do meio já é este */
   estPintarLista();
+}
+
+/* os três passos, com as mesmas palavras em todas as telas; agora = o passo em que se está (0 = nenhum) */
+function piaPassosEl(agora) {
+  const ol = estEl("ol", "pia-passos");
+  [1, 2, 3].forEach((n) => {
+    const li = estEl("li", "pia-passo" + (n === agora ? " pia-passo-agora" : ""));
+    if (n === agora) li.setAttribute("aria-current", "step");
+    li.append(estEl("b", "", String(n)), estEl("span", "", t("pia_passo" + n)));
+    ol.append(li);
+  });
+  return ol;
 }
 
 /* ---------------- as ações da tela ---------------- */

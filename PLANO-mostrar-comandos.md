@@ -2,7 +2,7 @@
 
 Objetivo: quem nunca ouviu falar em "comando" ou "agente" consegue pedir algo à IA, conferir e aceitar, sem manual.
 
-Escrito em 18/12/2026, sobre a versão 19.295.0 (a esteira).
+Escrito em 18/12/2026, sobre a versão 19.295.0 (a esteira). **A Etapa 1 está feita na 19.296.0.**
 
 ---
 
@@ -43,7 +43,7 @@ O usuário nunca vê o nome de um comando. Ele vê o que quer fazer:
 
 | Jeito | Para quem | Como funciona | Situação |
 |---|---|---|---|
-| **Copiar e colar** | Qualquer IA, sem chave e sem instalar nada | O app monta o pedido; a pessoa cola na IA e traz a resposta de volta | Falta o leitor da resposta |
+| **Copiar e colar** | Qualquer IA, sem chave e sem instalar nada | O app monta o pedido; a pessoa cola na IA e traz a resposta de volta | Feito (19.296.0) |
 | **Gemini no app** | Quem já guardou a chave | Um toque: o app pede e a resposta cai na esteira | O app já consulta o Gemini na análise do estudo; falta ligar à esteira |
 | **Agente no navegador** | Quem usa uma IA que controla o navegador | A pessoa copia uma instrução pronta, e o agente usa os comandos | Os comandos existem; falta a instrução e o teste com um agente real |
 
@@ -145,11 +145,15 @@ velha.
 
 Cada etapa é uma versão com testes, sabotagem e conferência no navegador.
 
-### Etapa 1 · Pedir e colar (a que destrava o uso)
+### Etapa 1 · Pedir e colar — FEITA (19.296.0)
 
-- Tela "Pedir à IA" com cartões, resumo e questões, sugestão de tópico e cópia do pedido.
-- Leitor da resposta, que transforma o texto em propostas na esteira.
-- A esteira vazia com os três passos.
+- Tela "Pedir à IA": cartões, resumo e questões, juntos ou separados; o tópico que mais precisa já vem marcado.
+- De onde a IA tira o conteúdo: o resumo do tópico, o material que você manda junto, ou o que ela já sabe. Neste último,
+  tudo chega com alerta e fica fora do "Aceitar tudo sem alerta".
+- A primeira linha da resposta diz o tópico: se você trocar de tópico no app, ela vai para o lugar certo.
+- A resposta cortada entra até onde veio, com o último item desmarcado, e o app monta o pedido de continuação.
+- A esteira vazia mostra os três passos e o botão.
+- Falta verificar: uma resposta real de ChatGPT, Claude ou Gemini. Os testes usam respostas escritas para eles.
 
 ### Etapa 2 · Aprender fazendo
 
@@ -169,17 +173,20 @@ Cada etapa é uma versão com testes, sabotagem e conferência no navegador.
 
 ## 6. O formato da resposta
 
-A IA devolve blocos de texto, no formato de cartões e questões que o app já lê:
+São os mesmos blocos do "Preparar o tópico", com uma linha a mais no começo. Assim há um formato só no app, e a mesma
+resposta serve nas duas telas.
 
 ```
-### CARTOES | disciplina: Direito Tributário | topico: Obrigação tributária
+TOPICO: Direito Tributário › Obrigação tributária
+[CARTOES]
+## Ramo — Fato gerador
 Pergunta :: Resposta
 + Saiba mais
-### FIM
+[/CARTOES]
 ```
 
 Blocos de texto, e não JSON: IAs erram menos, dá para ler a olho nu, e um erro num cartão não derruba a resposta inteira.
-O `### FIM` mostra se a resposta veio cortada.
+O fechamento do bloco mostra se a resposta veio cortada.
 
 ---
 

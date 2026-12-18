@@ -125,6 +125,7 @@ Cada etapa é uma versão, com testes e sabotagem, e pode ser usada sozinha. Tud
 - Comandos que propõem: `cartoes.anexar`, `material.anexarCartoes`, `cartoes.editar`, `cartoes.mover`,
   `cartoes.juntarRepetidos`, `resumo.escrever`, `questoes.adicionar`, `leis.ligar`.
 - Comandos de consulta novos: `cobertura.edital`, `cartoes.listar`, `leis.listar`, `leis.faltantes`, `esteira.listar`.
+- **19.296.0:** "🤖 Pedir à IA" leva à esteira também a resposta de uma IA de fora do app (ver `PLANO-mostrar-comandos.md`).
 - Corrigido no caminho: o app tratava como repetidos os incisos diferentes de um mesmo artigo (12 de 83 grupos). Valia
   também para a tela "Cartões repetidos".
 
@@ -139,27 +140,120 @@ Cada etapa é uma versão, com testes e sabotagem, e pode ser usada sozinha. Tud
 
 **Na tela:** tudo chega à esteira, agrupado pelo nome do trabalho.
 
-### Etapa 3 · Leis que faltam
+### Etapa 3 · Leis por etapas e "precisa de você" (avaliada em 18/12/2026; a construir)
+
+**O que muda na ideia.** Hoje o painel só guarda propostas prontas. Passa a guardar três coisas, na mesma lista:
+
+| No painel | O que é | O que você faz |
+|---|---|---|
+| 📥 **Proposta** (já existe) | Está pronto: como era e como fica | Aceita, ajusta ou recusa |
+| 🙋 **Precisa de você** (novo) | A IA ou o app parou e não deve adivinhar | Escolhe, escreve, entrega o arquivo ou assume |
+| ⏳ **Trabalho** (novo) | Uma tarefa de várias etapas, e em qual está | Acompanha, pausa ou cancela |
+
+**Onde aparece:** no mesmo botão "📥 N para conferir" do topo. "Precisa de você" vem primeiro na lista, porque há um
+trabalho parado esperando por ele.
+
+```
+ 📥 Esteira: o que a IA propõe
+ [Para conferir 6]  [🙋 Precisa de você 2]  [Decididas]
+
+ 🙋 Lei 5.810/1994 · TJ PB 2026                    etapa 1 de 5
+    Achei dois arquivos e não sei qual usar.
+    O que já fiz: procurei no Planalto e no site da Assembleia.
+    ○ Texto atualizado até 2024     ○ Texto original de 1994
+    [Enviar outro arquivo]  [Responder por escrito]
+    [✓ Responder e continuar]   [Assumir eu mesmo]   [Deixar para depois]
+```
+
+#### As cinco etapas de uma lei
+
+| Etapa | Quem faz | Fica pendente para você quando |
+|---|---|---|
+| 1. Achar o arquivo oficial | A IA traz o endereço ou o arquivo | Não achou, há duas versões, o site pede login ou o endereço não é oficial |
+| 2. Ler e identificar | O app | O nome não bate com a lei pedida, não há número, ou a lei já existe |
+| 3. Conferir o texto | O app limpa; a IA opina só nas dúvidas | Há linha duvidosa, artigo repetido sem sugestão ou salto grave de numeração |
+| 4. Incluir | **Você aceita** | Sempre: nome, artigos, anexos, começo e fim do texto, o que foi limpo |
+| 5. Ligar aos tópicos e às leis que alteram | O app propõe | Sempre, e pode ir junto com o aceite da etapa 4 |
+
+- **O texto da lei nunca é digitado pela IA.** Ela entrega o endereço ou o arquivo; o app lê. O navegador não deixa o
+  app baixar sozinho uma página do Planalto: quem usa só copiar e colar abre o link, salva e solta o arquivo no item.
+- **"Assumir eu mesmo"** abre a tela que já existe ("Incluir lei", limpeza, repetidos) com o arquivo carregado e na etapa
+  em que parou. Nenhuma tela sai do app.
+- **Ajustar:** nome, apelido e tópicos se corrigem no próprio item.
+
+**Medido com 4 leis reais do acervo de teste** (duas do Planalto, uma do LegisWeb e um PDF): o app limpou 195 pontos, com 16 de dúvida,
+e nenhum artigo repetido ficou sem sugestão nem houve salto grave de numeração. Cada lei levou menos de 1 segundo. Ou
+seja, as etapas 2 e 3 andam quase sozinhas; o trabalho humano fica na 1 e na 4. Com leis estaduais e municipais em PDF
+ruim, é de esperar mais paradas.
+
+**O tamanho do trabalho:** 56 leis faltando nos 4 editais em andamento (TJ PB 36, Receita 8, OAB 7, SEFAZ 5).
+
+#### Os comandos
 
 | Comando | O que faz |
 |---|---|
-| `leis.analisar` | Lê o arquivo e diz nome, artigos, falhas de numeração, se já existe e qual falta atende |
-| `leis.incluir` | Propõe a lei lida do arquivo e a ligação aos tópicos que a citam |
+| `trabalho.abrir` / `trabalhos.listar` | Começa um trabalho com etapas; lista o que está aberto, para outro agente retomar |
+| `ajuda.pedir` | Deixa a pergunta: o que tentou, o que precisa, opções, e se aceita texto, arquivo ou endereço |
+| `ajuda.ler` | Devolve as respostas ainda não usadas, e o trabalho continua dali |
+| `leis.analisar` | Etapas 2 e 3: nome, artigos, dúvidas, se já existe e qual falta atende |
+| `leis.incluir` | Etapa 4: a proposta com o texto lido do arquivo e os tópicos |
 | `leis.dispensar` | Propõe marcar como desnecessária, com motivo |
 
-A proposta nasce com alerta quando: o nome não bate com a lei pedida, há salto grave de numeração, há artigo
-repetido, a lei já existe, ou o endereço não é oficial.
-**Na tela:** "📥 Arquivos para incluir" na Biblioteca de leis, aceitando vários arquivos de uma vez. Serve para o
-agente e para você.
+#### O que precisa mudar no código
+
+1. `leiGravar` mistura decidir com abrir janela: em quatro pontos (linha única, limpeza, repetidos e "já existe") ela para
+   e abre uma tela. Separar em "analisar" (devolve as decisões) e "gravar" (recebe as decisões). As telas passam a usar as
+   mesmas duas funções, com um teste que compara o resultado antes e depois.
+2. O texto da lei pendente fica guardado à parte da lista (uma lei pode passar de 300 mil letras) e vai no backup.
+3. Limites: 1 pergunta por etapa, 20 trabalhos abertos, e a pergunta repetida não entra de novo.
 
 ### Etapa 4 · Organizar o resto
 
 `pastas.criar`, `ramos.definir`, `vinculos.sugerir`, `vinculos.confirmar`, `edital.comparar` e `edital.virar`.
 
-### Etapa 5 · Agente trabalhando sem a tela (decidir depois)
+#### O que mais cabe no painel (levantado no código em 18/12/2026)
 
-Uma pasta de pedidos ao lado do backup automático: o agente deixa os arquivos, o app mostra ao abrir e você aceita. Só
-vale a pena se o uso pelo navegador se mostrar limitado.
+Critério: entra o que **pode esperar**, tem **como era e como fica** e hoje obriga a decidir tudo na hora, numa janela.
+
+| Ordem | Onde está hoje | O que iria para o painel | No seu material hoje |
+|---|---|---|---|
+| 1 | Leis do edital | As que faltam, como trabalhos da Etapa 3 | 56 |
+| 2 | "Vínculos sugeridos" entre editais | Cada par "é o mesmo assunto?", com aceite em lote | 22 |
+| 3 | Conferir a resposta da IA: "Preparar o tópico", "Melhorar cartões", questões, resumo, jurisprudência | Um botão "Deixar para depois" que manda a conferência ao painel. Não achei, nessas telas, nada que guarde a conferência se o app for fechado no meio | a cada uso |
+| 4 | Virar o edital | Os tópicos sem destino certo (o material que ficaria sem tópico); o resto da virada continua na tela dela | 0 |
+| 5 | Incluir e atualizar lei | Lei que altera parada na fila, alteração nova apontada pela vigência, lei com nome divergente, duas leis iguais | 0 |
+| 6 | Jurisprudência | Julgado escrito de memória ou com campo a conferir | 1 |
+| 7 | Ramos do tópico | Divisão sugerida e questões sem ramo | 0 |
+
+Cartões repetidos (70 grupos) e leis citadas sem ligação já estão no painel desde a 19.295.0.
+
+**Não deve ir para o painel:**
+
+- O que é estudo: a revisão do dia, a nota do cartão, responder questão, o que fica fora da agenda.
+- O que precisa de resposta imediata: restaurar backup, aviso de perda de dados, apagar.
+- A escolha de 1 clique que já se resolve onde está.
+
+Cuidado: painel com tudo vira outra lista que ninguém abre. Por isso ele agrupa por trabalho, põe "Precisa de você" no
+topo e mantém o número do botão só com o que espera decisão.
+
+### Etapa 5 · Agente trabalhando sem a tela (futuro: o app num servidor)
+
+Objetivo declarado em 18/12/2026, **para o futuro**: o app hospedado num servidor, operado a distância por agentes ou por
+você. Não se constrói agora. O que se faz agora é não criar nada que precise ser refeito:
+
+| Regra desde já | Por que serve ao servidor | Situação |
+|---|---|---|
+| Comando recebe e devolve só dados (JSON), sem depender de janela | O mesmo comando vira chamada remota (API ou MCP) | Feito nos atuais; falta nas leis (Etapa 3) |
+| Proposta guarda a marca do original e confere antes de gravar | Duas pontas mexendo no mesmo cartão não se atropelam | Feito |
+| Decidir duas vezes o mesmo item não faz nada na segunda | Rede falha e repete pedidos | Feito |
+| Quem aceita é a pessoa, nunca o agente | No servidor, isso vira permissão de conta | Feito como regra do app |
+| Todo item diz quem criou, quem decidiu, em que aparelho e quando | Auditoria, e mais de um agente | Falta; entra na Etapa 3 |
+| Trabalho guarda a etapa e pode ser retomado por outro | O agente cai ou troca, e nada recomeça | Entra na Etapa 3 |
+
+O que o servidor traz e hoje não existe: agente trabalhando com o app fechado, o mesmo material em todos os aparelhos e
+aviso no celular quando algo precisa de você. O que ele exige, e por isso é decisão à parte: login, banco de dados,
+cópia de segurança do servidor, regra para quando o aparelho estiver sem internet, custo mensal e cuidado com dados
+pessoais (LGPD). O app de hoje é um site estático no GitHub Pages, que não guarda nada.
 
 ---
 
