@@ -105,11 +105,13 @@ function ledSemAcento(s) { return String(s || "").normalize("NFD").replace(/[̀-
  * sem citar a lei; ninguém duvida de que a Lei 14.133 e a Lei 8.429 caem. Esta lista (curta e conservadora: só assunto
  * que aponta UMA lei sem ambiguidade) reconhece o assunto no texto dos tópicos; a lei da biblioteca entra no tópico
  * como "pelo assunto", e a que falta vira lacuna "pelo assunto". Os padrões valem sobre o texto sem acento e minúsculo.
- * O "processo administrativo" fiscal, tributário, disciplinar, previdenciário ou sancionador não é a Lei 9.784. */
+ * O "processo administrativo" fiscal, tributário, disciplinar, previdenciário ou sancionador não é a Lei 9.784.
+ * (19.301.0) O terceiro campo é a DISCIPLINA em que o assunto quer dizer outra coisa: em Administração, "processo
+ * administrativo" é planejar, organizar, dirigir e controlar. A lei citada pelo número continua valendo em qualquer uma. */
 const LED_ASSUNTOS = [
   ["Lei 14.133/2021", [/\blicitac(?:ao|oes)\b/, /\bcontratos? administrativos?\b/]],
   ["Lei 8.429/1992", [/\bimprobidade administrativa\b/]],
-  ["Lei 9.784/1999", [/\bprocesso administrativo\b(?! (?:fiscal|tribut|disciplinar|previdenci|sancionador))/]],
+  ["Lei 9.784/1999", [/\bprocesso administrativo\b(?! (?:fiscal|tribut|disciplinar|previdenci|sancionador))/], /^(?!.*\bdireito\b).*\badministracao\b/],
   ["Lei Complementar 101/2000", [/\bresponsabilidade fiscal\b/]],
   ["Lei 6.830/1980", [/\bexecuc(?:ao|oes) fisca(?:l|is)\b/]],
   ["Lei 12.527/2011", [/\bacesso a informac(?:ao|oes)\b/]],
@@ -150,11 +152,13 @@ function ledSemAcentoMesmo(s) {
   return out;
 }
 /* [{canon, assunto}] — o assunto como está escrito no edital */
-function ledAssuntosNoTexto(texto) {
+function ledAssuntosNoTexto(texto, disciplina) {
   const orig = String(texto || "").normalize("NFC");
   const s = ledSemAcentoMesmo(orig);
   const out = [];
-  LED_ASSUNTOS.forEach(([canon, res]) => {
+  const disc = ledSemAcentoMesmo(disciplina);
+  LED_ASSUNTOS.forEach(([canon, res, fora]) => {
+    if (fora && disc && fora.test(disc)) return;
     for (const re of res) {
       const m = re.exec(s);
       if (m) { out.push({ canon, assunto: orig.slice(m.index, m.index + m[0].length) }); break; }
@@ -920,7 +924,7 @@ function ledModelo(edId) {
       /* (19.221.0) PELO ASSUNTO: o tópico pede "Licitações" sem citar a Lei 14.133. A lei da biblioteca entra no tópico
        * (como a nomeada) e fica marcada "provável pelo assunto", com o trecho do edital; a que falta vira lacuna com a
        * mesma marca. Não é "citada": não entra em "leis citadas no edital" nem no pedido à IA. */
-      ledAssuntosNoTexto(txt).forEach(({ canon, assunto }) => {
+      ledAssuntosNoTexto(txt, d.nome).forEach(({ canon, assunto }) => {
         const l = casar(canon);
         if (l) {
           if (!achadas[l.id]) achadas[l.id] = new Set();

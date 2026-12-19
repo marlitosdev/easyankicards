@@ -192,7 +192,9 @@ function edSituacao(e, hoje) {
    * exatamente no mês em que ela precisa aparecer todos os dias. */
   if (cfg.fase2 && cfg.fase2.prova && prova) {
     const zero = (d) => new Date(d + "T00:00:00");
-    const agora = hoje ? new Date(hoje) : new Date();
+    /* (19.301.0) DIA contra dia. Com a hora junto, a manhã da objetiva já era "depois" dela (a tela contava os dias da
+     * discursiva no dia da prova), e na manhã da discursiva o edital saía como encerrado. */
+    const agora = leiHojeZero(hoje);
     if (zero(prova) < agora && zero(cfg.fase2.prova) >= agora) {
       prova = cfg.fase2.prova;
       fase = 2;

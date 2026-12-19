@@ -96,6 +96,25 @@ function gcFichaGravar(raw, f) {
   return L.join("\n");
 }
 
+/* (19.301.0) O MESMO DADO ESCRITO DE OUTRO JEITO NÃO É DIFERENÇA: "R$ 22.921,71" e "22921,71", "4/2/2027" e "2027-02-04" */
+function gcNumero(v) {
+  const s = String(v || "").replace(/r\$|reais|\s/gi, "");
+  if (!/^\d[\d.,]*$/.test(s)) return null;
+  const n = Number(s.indexOf(",") >= 0 ? s.replace(/\./g, "").replace(",", ".") : /^\d{1,3}(?:\.\d{3})+$/.test(s) ? s.replace(/\./g, "") : s);
+  return isFinite(n) ? n : null;
+}
+function gcMesmoDado(campo, a, b) {
+  if (gcNormal(a) === gcNormal(b)) return true;
+  if (campo === "inscricoes") return !!gcDataIso(a) && gcDataIso(a) === gcDataIso(b);
+  if (campo !== "salario" && campo !== "taxa" && campo !== "vagas") return false;
+  const x = gcNumero(a), y = gcNumero(b);
+  return x !== null && x === y;
+}
+/* onde as duas fichas têm o campo e dizem coisas diferentes: [{ k, velho, novo }] */
+function gcFichaDiferencas(a, b) {
+  return GC_FICHA_CAMPOS.filter((k) => a[k] && b[k] && !gcMesmoDado(k, a[k], b[k])).map((k) => ({ k, velho: a[k], novo: b[k] }));
+}
+
 /* (19.258.0) A REVISÃO COM IA NÃO APAGA A FICHA. O plano corrigido substitui o texto inteiro; se a IA devolver sem a linha
  * "# ficha" (ou com campos a menos), o que a pessoa já tinha preenchido sumiria. O que JÁ está no plano manda — pode ter
  * sido digitado à mão no guia —, e a resposta da IA só completa os campos vazios. PURA.

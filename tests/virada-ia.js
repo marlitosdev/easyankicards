@@ -62,9 +62,9 @@ async function testes() {
     const PRER = PRE + "\n@ Direito Administrativo :: 4\n+ Licitações :: 5\n++ Contratação direta :: 4\n++ Modalidades :: 5";
     const semR = api.vrPrompt(PRE), comR = api.vrPrompt(PRER);
     ok(!/RAMIFICAÇÕES/.test(semR) && !/JÁ TEM RAMOS/.test(semR), "VI11 previsto sem ramos: o pedido não fala de ramos");
-    const nR = (comR.match(/\n(\d+)\. RAMIFICAÇÕES/) || [])[1], nM = (comR.match(/\n(\d+)\. O SEU PLANO JÁ TEM RAMOS/) || [])[1], nN = (comR.match(/\n(\d+)\. OS NOMES DO PREVISTO VALEM/) || [])[1];
-    ok(nR && nM && nN && Number(nM) === Number(nR) + 1 && Number(nN) === Number(nM) + 1 && /NUNCA os transforme em tópicos "\+"/.test(comR) && /\n\+\+ Contratação direta :: 4/.test(comR),
-      "VI11a com ramos: a regra dos ramos e a de mantê-los entram numeradas antes dos nomes, e o previsto leva os '++': " + [nR, nM, nN].join("/"));
+    const nR = (comR.match(/\n(\d+)\. RAMIFICAÇÕES/) || [])[1], nM = (comR.match(/\n(\d+)\. O SEU PLANO JÁ TEM RAMOS/) || [])[1], nD = (comR.match(/\n(\d+)\. PROVA DISCURSIVA/) || [])[1], nN = (comR.match(/\n(\d+)\. OS NOMES DO PREVISTO VALEM/) || [])[1];
+    ok(nR && nM && nD && nN && Number(nM) === Number(nR) + 1 && Number(nD) === Number(nM) + 1 && Number(nN) === Number(nD) + 1 && /NUNCA os transforme em tópicos "\+"/.test(comR) && /\n\+\+ Contratação direta :: 4/.test(comR),
+      "VI11a com ramos: a regra dos ramos e a de mantê-los, e a da discursiva (19.301.0), entram numeradas antes dos nomes, e o previsto leva os '++': " + [nR, nM, nD, nN].join("/"));
     const pub = "ANEXO II — CONTEÚDO PROGRAMÁTICO\nDireito Tributário: 1. Obrigação tributária. 2. ISS.";
     const comPub = api.vrPrompt(PRE, pub);
     ok(comPub.indexOf(pub) > comPub.indexOf("EDITAL PUBLICADO:") && !/\[cole aqui o edital que saiu\]/.test(comPub), "VI11b o texto divulgado vai dentro do pedido, no lugar do lembrete");

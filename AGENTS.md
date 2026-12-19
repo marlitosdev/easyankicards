@@ -40,7 +40,7 @@ Toda resposta é um objeto. **Nada lança exceção para fora.**
 | resposta | quando |
 |---|---|
 | `{ ok: true, comando, resultado }` | leitura |
-| `{ ok: true, comando, simulado: true, resumo, detalhes }` | `eac.simular(...)` |
+| `{ ok: true, comando, simulado: true, resumo, detalhes, previa }` | `eac.simular(...)`; `previa.propostas` traz cada item com o lugar, como era, como fica e os alertas (confira antes de propor) |
 | `{ ok: true, comando, proposto: true, ids, resumo, mensagem }` | proposta na esteira, esperando a pessoa |
 | `{ ok: false, comando, erro, mensagem }` | qualquer falha; `erro` é um dos códigos abaixo |
 
@@ -57,7 +57,8 @@ já existe, proposta que já está na esteira, dados ainda carregando), `esteira
 |---|---|---|
 | `estado.resumo` | — | versão e os números do app (cartões, editais, questões, leis…) |
 | `editais.listar` | — | id, nome, se está aberto, data da prova, quantas disciplinas e tópicos |
-| `topicos.listar` | `edital?` (id) | disciplinas e tópicos com peso e **chave** |
+| `edital.ler` | `edital?` (id) | ficha, data da prova, quanto cada disciplina vale, blocos com nota mínima, formato da discursiva e o que `falta` |
+| `topicos.listar` | `edital?` (id) | disciplinas (peso e quanto `vale` na prova) e tópicos com peso e **chave** |
 | `material.ler` | `disciplina`, `topico` | o resumo e os cartões guardados do tópico |
 | `questoes.listar` | `disciplina?`, `topico?`, `banca?`, `tipo?` (`ce`/`me`), `soErradas?`, `soIneditas?`, `busca?`, `limite?` | total e as questões, com gabarito e tentativas |
 | `diario.listar` | `de?`, `ate?` (AAAA-MM-DD), `limite?` | sessões de estudo, da mais nova para a mais antiga |
@@ -82,6 +83,7 @@ já existe, proposta que já está na esteira, dados ainda carregando), `esteira
 | `cartoes.juntarRepetidos` | `disciplina?`, `limite?` | juntar repetidos no mais completo; os outros vão para a lixeira |
 | `resumo.escrever` | `disciplina`, `topico`, `texto`, `modo?` (`acrescentar`/`substituir`) | resumo novo, acréscimo ou troca |
 | `questoes.adicionar` | `disciplina`, `topico`, `texto`, `concurso?` | questões novas, ligadas ao tópico |
+| `edital.ajustar` | `fonte` (obrigatória), `edital?`, `ficha?`, `pesos?: [{ disciplina, vale }]`, `blocos?: [{ nome, minimo, disciplinas }]`, `discursiva?` | corrigir dados do edital pelo documento oficial; não mexe em tópicos, data da prova nem progresso |
 | `leis.ligar` | nada, ou `edital`, ou `lei` + `disciplina` + `topico` | ligar leis da biblioteca aos tópicos que as citam |
 | `leis.incluir` | `leis: [{ nome, endereco?, observacao? }]` (até 40), `edital?` | a lei que falta, à espera do arquivo oficial que a pessoa entrega |
 | `leis.dispensar` | `leis` (nomes), `edital?` | tirar leis da lista das que faltam |
@@ -93,6 +95,13 @@ cujo original mudou é pulado. O `id` de um cartão muda quando o cartão muda: 
 
 Um trabalho bem feito: `cobertura.edital` → escolher poucos tópicos → `material.ler` → `material.anexarCartoes` com
 `motivo` e `fonte` → esperar a decisão → `esteira.listar`.
+
+Corrigir um edital pelo documento oficial: `edital.ler` → comparar com o PDF → `edital.ajustar` só com o que muda:
+```js
+await eac.executar("edital.ajustar", { fonte: "Edital 1/2026, itens 2.1 e 12", ficha: { salario: "R$ 22.921,71" },
+  discursiva: { pontos: 60, objetiva: 220, minimo: "50%", linhas: "20-30", corrigida: 120, disciplinas: ["Direito Tributário"] } })
+```
+`vale` é `"24p"` (pontos), `"10q"` (questões) ou `1` a `5`, a mesma medida em todas. A discursiva entra inteira ou não entra.
 
 Fora desta lista **de propósito**: aceitar propostas, apagar de vez, restaurar backup, registrar estudo ou responder
 questão no lugar da pessoa, chaves de API e configurações. **Texto de lei não se digita nem se resume de memória**:
@@ -122,7 +131,7 @@ B) ...
 = B :: comentário
 ```
 
-Edital (para ler, não há comando de escrita ainda):
+Edital (os dados mudam por `edital.ajustar`; os tópicos ainda não têm comando de escrita):
 ```
 # Nome do concurso | prova: 2027-03-14 | horas: 20
 @ Disciplina :: 10q

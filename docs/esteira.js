@@ -39,7 +39,7 @@ const EST_LOCAL = "eac_esteira";
 const EST_IDB = "eac_idb_esteira";
 const EST_HIST_MAX = 60;
 const EST_PEND_MAX = 300;
-const EST_TIPOS = ["ajuda", "lei_nova", "cartao_novo", "cartao_alterado", "repetido", "lugar", "resumo", "questao", "lei"];
+const EST_TIPOS = ["ajuda", "lei_nova", "cartao_novo", "cartao_alterado", "repetido", "lugar", "resumo", "questao", "lei", "edital"];
 const EST_GRUPOS = ["precisa"].concat(EST_TIPOS, ["depois"]);
 const EST_POUCAS = 8;          /* até aqui todos os grupos abrem; acima, só o primeiro */
 const EST_MUITAS = 12;         /* a partir daqui a tela sugere o "uma por vez" */
@@ -393,6 +393,7 @@ function estItemTexto(p, it, n) {
   const m = n || 220, sem = (b) => String(b || "").split(" :: ").slice(0, 2).join(" → ");
   if (it.forma === "cartao") return (it.antes ? t("est_rel_era", { x: estCorta(sem(it.antes), m) }) + "\n     " : "") + t("est_rel_fica", { x: estCorta(sem(it.depois), m) });
   if (it.forma === "repetido") return t("est_rel_junta", { n: it.lista.length, x: estCorta(sem(it.depois), m) });
+  if (it.forma === "campo") { const um = (x) => estCorta(String(x || "").split("\n").join(" · "), m); return it.onde + ": " + (um(it.antes) || t("est_sem_dado")) + "\n     → " + um(it.depois); }
   if (it.forma === "lugar") return estCorta(sem(it.bloco), m) + "\n     " + it.antes + " → " + it.depois;
   if (it.forma === "questao") return estCorta(it.depois, m) + " " + t("est_q_gab", { g: (it.dado || {}).gabarito || "?" });
   if (it.forma === "lei") { const ja = new Set(String(it.antes || "").split("\n")); return (it.onde ? it.onde + ": " : "") + "+ " + it.depois.split("\n").filter((l) => !ja.has(l)).join(", "); }
@@ -580,6 +581,12 @@ function estLados(p, it) {
     if (it.antes) { estDiffLinhas(a, x.antes, x.depois, "antes"); estDiffLinhas(d, x.antes, x.depois, "depois"); } else d.textContent = it.depois;
     return [a, d, !it.antes];
   }
+  if (it.forma === "campo") {
+    const a = it.antes ? estEl("div", "esr-texto") : vazio(t("est_sem_dado")), d = estEl("div", "esr-texto");
+    if (it.antes) estDiffLinhas(a, it.antes, it.depois, "antes");
+    estDiffLinhas(d, it.antes, it.depois, "depois");
+    return [a, d, false];
+  }
   /* lei: as leis ligadas ao tópico, antes e depois */
   const d = estEl("div", "esr-texto"), ja = new Set(String(it.antes || "").split("\n"));
   it.depois.split("\n").forEach((l) => d.append(estEl(ja.has(l) ? "div" : "ins", "esr-linha", l)));
@@ -604,7 +611,7 @@ function estItemEl(p, it) {
     cab.append(lb);
   }
   if (p.estado === "aplicada" && p.itens.length > 1) cab.append(estEl("span", "esr-selo", t((p.aceitos || []).indexOf(it.k) >= 0 ? "est_item_entrou" : "est_item_fora")));
-  if (it.forma === "lei" && p.itens.length > 1) cab.append(estEl("b", "", it.onde));
+  if (it.forma === "campo" || (it.forma === "lei" && p.itens.length > 1)) cab.append(estEl("b", "", it.onde));
   (it.avisos || []).forEach((a) => cab.append(estEl("span", "esr-aviso", "⚠ " + estAvisoTxt(a))));
   if (imp) cab.append(estEl("span", "esr-aviso", "⛔ " + t("est_imp_" + imp)));
   if (it.ajustado) cab.append(estEl("span", "esr-selo", t("est_ajustado")));

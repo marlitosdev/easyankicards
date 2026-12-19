@@ -225,7 +225,8 @@ function hubPintarAgenda() {
   cab.append(tit, hubControlesAgenda());
   cx.append(cab);
   /* (19.223.0) a passagem de bastão: dita no alto da agenda */
-  try { const pa = hubPassagemAvisoEl(); if (pa) cx.append(pa); } catch (e) {}
+  /* (19.301.0) e, na falta dela, de quem é esta agenda (agenda-editais.js): um aviso por vez */
+  try { const pa = agdAvisoEl(); if (pa) cx.append(pa); } catch (e) { try { reg("ERRO", "aviso da agenda", String(e && e.message)); } catch (x) {} }
   /* (19.172.0) a 15 dias ou menos da prova: a Revisão 360° (montar, ou o andamento dela) */
   let temRv = false;
   try { const rv = typeof rvAvisoEl === "function" ? rvAvisoEl() : null; if (rv) { cx.append(rv); temRv = true; } } catch (e) {}
@@ -384,8 +385,6 @@ function hubPintarAgenda() {
   const tirados = antesDeTirar - visiveis.length;
   linhas.length = 0;
   visiveis.forEach((i) => linhas.push(i));
-  /* (19.87.0) um assunto ligado entre dois editais é UMA linha só */
-  const fundidos = hubFundirVinculados(linhas);
 
   /* FILTRO DE DISCIPLINA — em cima das linhas que sobraram.
    * A ordem de prioridade não muda: filtrar é esconder, não reordenar.
@@ -393,10 +392,17 @@ function hubPintarAgenda() {
    * semana; oferecer as 17 do edital, com 4 na tela, seria oferecer 13
    * botões que não fazem nada. */
   const disciplinas = [];
+  /* (19.301.0) o filtro é POR EDITAL: de quem é cada disciplina. Por isso ele vem ANTES de fundir os assuntos ligados:
+   * esconder Constitucional da SEFAZ não pode levar junto a linha da Receita que se fundiu nela. */
+  const donos = {};
   linhas.forEach((i) => {
-    if (i.disciplina && disciplinas.indexOf(i.disciplina) < 0) disciplinas.push(i.disciplina);
+    if (!i.disciplina) return;
+    if (disciplinas.indexOf(i.disciplina) < 0) disciplinas.push(i.disciplina);
+    const ds = donos[i.disciplina] = donos[i.disciplina] || [];
+    if (ds.indexOf(String(i.edital)) < 0) ds.push(String(i.edital));
   });
-  const filtroDisc = hubFiltroDisciplina(disciplinas);
+  hubDiscMigrar(ativos.map((e) => String(e.id)));
+  const filtroDisc = hubFiltroDisciplina(disciplinas, donos);
   /* (19.190.0) UMA LINHA DE CONTROLES: "disciplinas (7 de 7)", os chips de aviso (ritmo, abaixo do peso, vínculos…) e
    * "⚙ ajustes", lado a lado; o que abre (a busca das disciplinas, a gaveta dos ajustes) ocupa a linha de baixo inteira.
    * Antes eram três faixas empilhadas antes da agenda. */
@@ -405,12 +411,14 @@ function hubPintarAgenda() {
   linhaCtrl.id = "hubLinhaCtrl";
   if (filtroDisc) linhaCtrl.append(filtroDisc);
   cx.append(linhaCtrl);
-  const tudoOculto = hubDiscTudoOculto(disciplinas);
-  const escolhidas = hubDiscEscolhidas(disciplinas);
-  const daFiltragem = linhas.filter((i) => escolhidas.indexOf(i.disciplina) >= 0);
+  const tudoOculto = hubDiscTudoOculto(disciplinas, donos);
+  const ocultasAgora = hubDiscOcultas();
+  const daFiltragem = linhas.filter((i) => ocultasAgora.indexOf(hubDiscChave(i.edital, i.disciplina)) < 0);
   const escondidas = linhas.length - daFiltragem.length;
   linhas.length = 0;
   daFiltragem.forEach((i) => linhas.push(i));
+  /* (19.87.0) um assunto ligado entre dois editais é UMA linha só */
+  const fundidos = hubFundirVinculados(linhas);
 
   if (tudoOculto) {
     const vz = document.createElement("div");
@@ -1762,12 +1770,11 @@ const HUB_DISC_OCULTAS = "eac_agenda_disc_ocultas";
  * e anota uma linha com o que ficou. */
 let hubDiscTimer = null;
 
-function hubRegistrarFiltro(todas) {
+function hubRegistrarFiltro(todas, donos) {
   if (hubDiscTimer) clearTimeout(hubDiscTimer);
   hubDiscTimer = setTimeout(() => {
     hubDiscTimer = null;
-    const ocultas = hubDiscOcultas();
-    const vis = (todas || []).filter((d) => ocultas.indexOf(d) < 0);
+    const vis = hubDiscEscolhidas(todas, donos);
     reg("EDITAL", "filtro de disciplina na agenda",
         vis.length + " de " + (todas || []).length + " em vista"
         + (vis.length && vis.length <= 4 ? ": " + vis.join(", ") : ""));
@@ -1784,19 +1791,44 @@ function hubDiscOcultasGravar(lista) {
   try { localStorage.setItem(HUB_DISC_OCULTAS, JSON.stringify(lista || [])); }
   catch (e) {}
 }
+/* (19.301.0) CADA EDITAL COM O SEU FILTRO. A lista guardava só o nome: quem escondia Direito Constitucional na reta final
+ * da SEFAZ o escondia também na Receita, sem perceber. Agora cada escolha é "edital|disciplina". O que estava guardado
+ * só com o nome passa, uma vez, para os editais que estão na agenda: era neles que se estava filtrando. */
+function hubDiscChave(ed, d) { return ed ? String(ed) + "|" + d : String(d); }
+function hubDiscMigrar(eds) {
+  const l = hubDiscOcultas();
+  const velhas = l.filter((x) => !/^[a-z0-9_-]+\|/i.test(String(x)));
+  if (!velhas.length || !(eds || []).length) return 0;
+  const nova = l.filter((x) => velhas.indexOf(x) < 0);
+  eds.forEach((e) => velhas.forEach((d) => { const k = hubDiscChave(e, d); if (nova.indexOf(k) < 0) nova.push(k); }));
+  hubDiscOcultasGravar(nova);
+  try { reg("EDITAL", "filtro de disciplina passou a ser por edital", velhas.length + " disciplina(s) em " + eds.length + " edital(is) da agenda"); } catch (e) {}
+  return velhas.length;
+}
+/* as chaves de uma disciplina: uma por edital da agenda que a tem */
+function hubDiscChaves(d, donos) {
+  const ds = donos && donos[d];
+  return ds && ds.length ? ds.map((e) => hubDiscChave(e, d)) : [hubDiscChave("", d)];
+}
+/* escondida = escondida em todos os editais da agenda que a têm */
+function hubDiscEscondida(d, donos, ocultas) {
+  const l = ocultas || hubDiscOcultas();
+  return hubDiscChaves(d, donos).every((k) => l.indexOf(k) >= 0);
+}
+
 /* ESCONDER TUDO É UM PASSO INTERMEDIÁRIO, NÃO UM ESTADO.
  * Quem quer ver só uma disciplina de dezessete não vai clicar em
  * dezesseis: clica em "desmarcar todas" e depois na que quer. Entre um
  * clique e outro a agenda fica legitimamente vazia — e precisa dizer
  * isso, em vez de se desfazer sozinha e devolver as dezessete. */
-function hubDiscTudoOculto(todas) {
+function hubDiscTudoOculto(todas, donos) {
   const ocultas = hubDiscOcultas();
-  return !!(todas || []).length && (todas || []).every((d) => ocultas.indexOf(d) >= 0);
+  return !!(todas || []).length && (todas || []).every((d) => hubDiscEscondida(d, donos, ocultas));
 }
 
-function hubDiscEscolhidas(todas) {
+function hubDiscEscolhidas(todas, donos) {
   const ocultas = hubDiscOcultas();
-  return (todas || []).filter((d) => ocultas.indexOf(d) < 0);
+  return (todas || []).filter((d) => !hubDiscEscondida(d, donos, ocultas));
 }
 
 /* UMA LINHA FECHADA, NÃO UMA NUVEM.
@@ -1812,10 +1844,15 @@ function hubDiscEscolhidas(todas) {
 let hubDiscAberto = false;
 let hubDiscBusca = "";
 
-function hubFiltroDisciplina(todas) {
+function hubFiltroDisciplina(todas, donos) {
   if (!todas || todas.length < 2) return null;
   const ocultas = hubDiscOcultas();
-  const visiveis = hubDiscEscolhidas(todas);
+  const visiveis = hubDiscEscolhidas(todas, donos);
+  /* o que é deste filtro: as disciplinas dos editais da agenda (o dos outros editais fica como está) */
+  const eds = [];
+  Object.keys(donos || {}).forEach((d) => donos[d].forEach((e) => { if (eds.indexOf(e) < 0) eds.push(e); }));
+  const daqui = (k) => (eds.length ? eds.some((e) => String(k).indexOf(e + "|") === 0) : !/^[a-z0-9_-]+\|/i.test(String(k)));
+  const nomeEd = (id) => { const e = editais.find((x) => String(x.id) === String(id)); return e ? agdNome(e) : ""; };
 
   const caixa = document.createElement("div");
   caixa.className = "ed-disc-caixa";
@@ -1871,7 +1908,9 @@ function hubFiltroDisciplina(todas) {
   }
 
   mostrar.forEach((d) => {
-    const on = ocultas.indexOf(d) < 0;
+    const chaves = hubDiscChaves(d, donos);
+    const on = !hubDiscEscondida(d, donos, ocultas);
+    const fora = (donos && donos[d] ? donos[d] : []).filter((e) => ocultas.indexOf(hubDiscChave(e, d)) >= 0);
     const b = document.createElement("button");
     b.type = "button";
     /* classe própria: "todo botão dentro do filtro" incluía o
@@ -1882,14 +1921,14 @@ function hubFiltroDisciplina(todas) {
      * reticências, a cor sozinha exigia comparar tons entre colunas */
     b.textContent = (on ? "\u2713 " : "\u00a0\u00a0 ") + d;
     b.title = (on ? t("hub_ag_disc_esconder", { d }) : t("hub_ag_disc_mostrar", { d }))
-      + " \u2014 " + d;
+      + " \u2014 " + d
+      + (on && fora.length ? "\n" + t("hub_ag_disc_parte", { l: fora.map(nomeEd).join(", ") }) : "");
+    if (on && fora.length) b.textContent += " ◐";
     b.onclick = () => {
-      const lista = hubDiscOcultas();
-      const k = lista.indexOf(d);
-      if (k >= 0) lista.splice(k, 1); else lista.push(d);
-      hubDiscOcultasGravar(lista);
+      const lista = hubDiscOcultas().filter((k) => chaves.indexOf(k) < 0);
+      hubDiscOcultasGravar(on ? lista.concat(chaves) : lista);
       hubPintarAgenda();
-      hubRegistrarFiltro(todas);
+      hubRegistrarFiltro(todas, donos);
     };
     cx.append(b);
   });
@@ -1904,22 +1943,24 @@ function hubFiltroDisciplina(todas) {
   nenhuma.textContent = t("hub_ag_disc_nenhuma");
   nenhuma.title = t("hub_ag_disc_nenhuma_ajuda");
   nenhuma.onclick = () => {
-    hubDiscOcultasGravar(todas.slice());
+    const nova = hubDiscOcultas();
+    todas.forEach((d) => hubDiscChaves(d, donos).forEach((k) => { if (nova.indexOf(k) < 0) nova.push(k); }));
+    hubDiscOcultasGravar(nova);
     hubPintarAgenda();
-    hubRegistrarFiltro(todas);
+    hubRegistrarFiltro(todas, donos);
   };
   acoes.append(nenhuma);
 
-  if (ocultas.length) {
+  if (ocultas.some(daqui)) {
     const b = document.createElement("button");
     b.type = "button";
     b.className = "btn-min";
     b.textContent = t("hub_ag_disc_todas");
     b.title = t("hub_ag_disc_todas_ajuda");
     b.onclick = () => {
-      hubDiscOcultasGravar([]);
+      hubDiscOcultasGravar(hubDiscOcultas().filter((k) => !daqui(k)));
       hubPintarAgenda();
-      hubRegistrarFiltro(todas);
+      hubRegistrarFiltro(todas, donos);
     };
     acoes.append(b);
   }
@@ -2097,7 +2138,7 @@ function hubControlesAgenda() {
   const ativosN = editais.filter((e) => edSituacao(e).grupo !== "encerrado").length;
   const ocultosN = Math.max(0, ativosN - usados.length);
   lh.textContent = ativosN > 1
-    ? t("hub_cfg_horas_eds", { h: totalH, n: usados.length, t: ativosN })
+    ? t("hub_cfg_horas_eds", { h: totalH, n: usados.length, t: ativosN, q: usados.length === 1 ? agdNome(usados[0]) + " · " : "" })
     : t("hub_cfg_horas", { h: totalH });
   if (ativosN > 1) lh.classList.add("ed-agenda-horas-bt");
   lh.onclick = () => {
@@ -2117,7 +2158,7 @@ function hubControlesAgenda() {
     usadoMin = mt || (hubRitmoRealLigado() && rr.ref > 0 ? rr.ref : 0);
   } catch (e) { usadoMin = 0; }
   if (usadoMin) {
-    lh.textContent = t("hub_cfg_horas_usando", { r: horasTexto(usadoMin), q: t(usadoMeta ? "hub_cfg_q_meta" : "hub_cfg_q_ritmo"), h: totalH });
+    lh.textContent = (ativosN > 1 && usados.length === 1 ? "⚙ " + agdNome(usados[0]) + " · " : "") + t("hub_cfg_horas_usando", { r: horasTexto(usadoMin), q: t(usadoMeta ? "hub_cfg_q_meta" : "hub_cfg_q_ritmo"), h: totalH });
     lh.classList.add("ed-agenda-horas-usando");
     lh.title = t("hub_cfg_horas_usando_ajuda", { r: horasTexto(usadoMin), h: totalH });
   } else lh.title = (ocultosN ? t("hub_cfg_horas_filtro", { h: totalH, n: usados.length, o: ocultosN }) + "\n" : "")
@@ -3197,7 +3238,9 @@ function hubPassagem(hoje) {
   const hj = typeof hojeISO === "function" ? hojeISO() : new Date().toISOString().slice(0, 10);
   novos.forEach((e) => { P[e.id] = { em: hj }; });
   if (!precisaFiltro && !precisaTopo) { hubPassagensGravar(P); return null; }
-  const suc = hubSucessor(precisaFiltro ? ativos : visAtivos, hoje);
+  /* (19.301.0) o edital que você tem aberto vence a data: com a Receita aberta, a agenda não vai para o TJ só por ser antes */
+  const abertoAtivo = !precisaTopo ? ativos.find((e) => String(e.id) === atual) : null;
+  const suc = (precisaFiltro && abertoAtivo) || hubSucessor(precisaFiltro ? ativos : visAtivos, hoje);
   if (!suc) { hubPassagensGravar(P); return null; }
   const rec = { de: novos.map((e) => String(e.id)), para: String(suc.id), em: hj, mostrar: true,
     antes: { ocultos, atual }, filtro: precisaFiltro, topo: precisaTopo };
@@ -3230,6 +3273,9 @@ function hubPassagemAvisoEl() {
   tx.className = "ed-passagem-txt";
   tx.textContent = t(de.length > 1 ? "hub_pass_txt_n" : "hub_pass_txt", { de: de[0].nome, n: de.length - 1, d: dataBr(sDe.prova), para: para.nome })
     + " " + (sPara.dias != null ? t("hub_pass_prova", { d: dataBr(sPara.prova), n: sPara.dias }) : t("hub_pass_sem_data"));
+  /* (19.301.0) a escolha é sua: a agenda não pode ficar vazia, então o app põe um, e pergunta se é esse mesmo */
+  const outros = r.filtro ? agdCandidatos().filter((e) => String(e.id) !== String(para.id)).slice(0, 3) : [];
+  if (outros.length) tx.textContent += " " + t("agd_pass_pergunta");
   cx.append(tx);
   const ac = document.createElement("div");
   ac.className = "ed-passagem-acoes";
@@ -3240,6 +3286,14 @@ function hubPassagemAvisoEl() {
   };
   const fechar = () => { const Q = hubPassagensLer(); if (Q._ultima) Q._ultima.mostrar = false; hubPassagensGravar(Q); };
   bt("btnPassagemMarcar", t("hub_pass_marcar", { e: de[0].nome }), t("hub_pass_marcar_tip"), () => { fechar(); hubAbrirEdital(de[0].id); }, "btn-min-ok");
+  outros.forEach((e) => {
+    const d = edSituacao(e).dias;
+    bt("btnPassagemPara_" + e.id, t("agd_bt_trocar", { e: agdNome(e) }) + (d != null ? " (" + t("agd_prova", { q: agdQuando(d) }) + ")" : ""), t("agd_bt_trocar_tip", { e: agdNome(e), p: agdNome(para) }), () => {
+      const k = String(e.id), sai = String(para.id);
+      agdTrocar((l) => l.filter((x) => x !== k).concat(l.indexOf(sai) < 0 ? [sai] : []), t("agd_ok_so", { e: agdNome(e) }), "depois da prova, escolhido: " + e.nome + " (no lugar de " + para.nome + ")", fechar);
+      if (r.topo) { hubPassando = true; try { hubAbrirEdital(e.id); } finally { hubPassando = false; } }
+    });
+  });
   if (r.filtro) bt("btnPassagemTodos", t("hub_pass_todos"), t("hub_pass_todos_tip"), () => { fechar(); hubEdOcultos = []; hubEdOcultosGravar(); hubRender(); });
   bt("btnPassagemDesfazer", t("hub_pass_desfazer"), t("hub_pass_desfazer_tip"), () => {
     fechar();
@@ -3249,7 +3303,7 @@ function hubPassagemAvisoEl() {
     if (r.topo && r.antes && r.antes.atual && achar(r.antes.atual)) { hubPassando = true; try { hubAbrirEdital(r.antes.atual); } finally { hubPassando = false; } }
     else hubRender();
   });
-  bt("btnPassagemOk", t("hub_pass_ok"), "", () => { fechar(); hubRender(); });
+  bt("btnPassagemOk", outros.length ? t("agd_bt_manter_so", { e: agdNome(para) }) : t("hub_pass_ok"), "", () => { fechar(); hubRender(); });
   cx.append(ac);
   return cx;
 }
@@ -3375,6 +3429,8 @@ function hubPortasPintar() {
   const rt = document.getElementById("portaTrilhaRes");
   const n = ag && Array.isArray(ag.itens) ? ag.itens.length : 0, nh = (ag && ag.nHoje) || 0;
   res.trilha = nh ? t("portas_trilha_hoje", { n: nh, h: horasTexto((ag && ag.minHoje) || 0) }) : (n ? t("portas_trilha_semana", { n }) : t("portas_trilha_vazia"));
+  /* (19.301.0) a trilha é da agenda: com o edital aberto fora dela, diz de quem são os tópicos */
+  try { const fr = agdFora(); if (fr) res.trilha = agdNomes(fr.vis) + " · " + res.trilha; } catch (e) {}
   if (rt) rt.textContent = res.trilha;
   try {
     const nv = typeof domNiveisDoEdital === "function" ? domNiveisDoEdital(aberto.id) : null;

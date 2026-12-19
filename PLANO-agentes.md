@@ -234,6 +234,12 @@ ruim, é de esperar mais paradas.
 
 `pastas.criar`, `ramos.definir`, `vinculos.sugerir`, `vinculos.confirmar`, `edital.comparar` e `edital.virar`.
 
+#### Dados do edital: feito na 19.301.0
+
+`edital.ler` e `edital.ajustar` (ficha, pontos, notas mínimas e discursiva), com a fonte obrigatória e o grupo "Dados do
+edital" no painel. Na virada, onde a ficha da pessoa e o edital publicado discordam, a diferença vai ao painel. A simulação de
+qualquer comando passou a mostrar cada item. Faltam, nesta etapa: os tópicos do edital e a virada por comando.
+
 #### O que mais cabe no painel (levantado no código em 18/12/2026)
 
 Critério: entra o que **pode esperar**, tem **como era e como fica** e hoje obriga a decidir tudo na hora, numa janela.

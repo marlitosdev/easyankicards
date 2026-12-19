@@ -46,6 +46,7 @@
 const EAC_FORMATO = "comandos/2";
 const EAC_TEXTO_MAX = 300000;          /* texto acima disto é recusado: ninguém cola meio megabyte de cartões de uma vez */
 const EAC_LISTA_MAX = 500;             /* teto das listas devolvidas (questões, diário) */
+const EAC_PREVIA_ITENS = 60, EAC_PREVIA_LETRAS = 300;      /* a simulação mostra até aqui; o resto é contado */
 const EAC_COMANDOS = {};
 const EAC_ITENS_MAX = 200;             /* teto de itens numa proposta de edição ou de mudança de lugar */
 let eacFila = Promise.resolve();       /* as propostas entram UMA de cada vez, na ordem em que chegaram */
@@ -88,6 +89,7 @@ function eacValidar(esquema, args) {
     const tipo = Array.isArray(v) ? "array" : typeof v;
     if (p.type === "integer") { if (!Number.isInteger(v)) return k + " precisa ser um número inteiro"; }
     else if (p.type && p.type !== tipo) return k + " precisa ser " + p.type;
+    if (tipo === "object" && p.properties) { const e = eacValidar(p, v); if (e) return k + ": " + e; }
     if (p.enum && p.enum.indexOf(v) < 0) return k + " precisa ser um de: " + p.enum.join(", ");
     if (p.maxLength && String(v).length > p.maxLength) return k + " passa de " + p.maxLength + " caracteres";
     if (p.minimum !== undefined && v < p.minimum) return k + " precisa ser no mínimo " + p.minimum;
@@ -122,6 +124,15 @@ function eacAvisosExtras(pl, av) {
     it.avisos = velhos.concat(novos.map((c) => ({ c })));
   });
 }
+/* (19.301.0) A SIMULAÇÃO MOSTRA O QUE, e não só quantos: cada item com o lugar, como era e como fica, cortado. Sem isto o
+ * agente propunha "11 ligações" sem poder conferir se uma delas estava errada. */
+function eacPrevia(planos) {
+  let n = 0;
+  const corta = (x) => { const v = String(x || ""); return v.length > EAC_PREVIA_LETRAS ? v.slice(0, EAC_PREVIA_LETRAS) + "…" : v; };
+  const propostas = planos.map((pl) => ({ titulo: pl.titulo || "", onde: pl.onde || "", total: pl.itens.length,
+    itens: pl.itens.filter(() => n++ < EAC_PREVIA_ITENS).map((it) => ({ onde: it.onde || "", antes: corta(it.antes), depois: corta(it.depois), alertas: (it.avisos || []).map(estAvisoTxt) })) }));
+  return { propostas, cortada: n > EAC_PREVIA_ITENS };
+}
 async function eacExecutar(nome, args, opc) {
   const o = opc || {};
   const c = EAC_COMANDOS[nome];
@@ -146,7 +157,7 @@ async function eacExecutar(nome, args, opc) {
     catch (e) { return eacErro(nome, "falhou", eacMsg(e)); }
     if (plano && plano.recusa) return eacErro(nome, "recusado", plano.recusa, { plano: plano.resumo || null });
     const resumo = plano.resumo || {};
-    if (o.simular) return { ok: true, comando: nome, simulado: true, resumo, detalhes: plano.detalhes || null };
+    if (o.simular) return { ok: true, comando: nome, simulado: true, resumo, detalhes: plano.detalhes || null, previa: eacPrevia(plano.planos) };
 
     const ids = [];
     let jaEstavam = 0, cheia = false;
@@ -244,7 +255,7 @@ eacComando("editais.listar", {
 });
 
 eacComando("topicos.listar", {
-  descricao: "As disciplinas e os tópicos de um edital, com peso e a chave (disciplina›tópico) que os outros comandos usam.",
+  descricao: "As disciplinas e os tópicos de um edital, com peso (1 a 5), quanto a disciplina vale na prova ('24p' = pontos, '10q' = questões, vazio = o plano não diz) e a chave (disciplina›tópico) que os outros comandos usam.",
   esquema: { type: "object", properties: {
     edital: { type: "string", description: "id do edital (de editais.listar). Sem ele: o edital aberto, ou o primeiro." } } },
   simular: ({ edital }) => {
@@ -253,7 +264,7 @@ eacComando("topicos.listar", {
     return {
       edital: { id: e.id, nome: e.nome || r.cfg.concurso || "" },
       disciplinas: r.disciplinas.map((d) => ({
-        nome: d.nome, peso: d.peso,
+        nome: d.nome, peso: d.peso, vale: ecVale(d),
         topicos: d.topicos.map((tp) => ({ nome: tp.nome, peso: tp.peso, chave: matChave(d.nome, tp.nome) })),
       })),
     };

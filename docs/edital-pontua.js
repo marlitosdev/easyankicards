@@ -790,6 +790,16 @@ function epPintarDiscursiva() {
 }
 
 /* ---------------- gravar: só os pesos das linhas "@" e as linhas "&" ---------------- */
+/* (19.301.0) a linha "# discursiva" nas linhas do plano: sai a velha, entra a nova depois das linhas "#" do começo. d vazio
+ * só tira. Devolve outra lista. */
+function epPorDiscursiva(linhas, d) {
+  const L = linhas.filter((ln) => !/^\s*#\s*discursiva\s*(\||$)/i.test(ln));
+  if (!d) return L;
+  let fim = L.findIndex((ln) => /^\s*#/.test(ln));
+  while (fim >= 0 && fim + 1 < L.length && /^\s*#/.test(L[fim + 1])) fim++;
+  L.splice(fim + 1, 0, edLinhaDiscursiva(d));
+  return L;
+}
 function epNovoTexto(texto, c) {
   const L = String(texto || "").split("\n");
   const pre = [], blocos = [];
@@ -823,14 +833,10 @@ function epNovoTexto(texto, c) {
   const comMin = (b) => c.minimo === "sim" && b.d && (b.d.grupo || b.d.min);
   const fora = blocos.filter((b) => !comMin(b));
   /* (19.56.0) a linha "# discursiva" mora no cabeçalho: sai a velha, entra a nova logo depois do primeiro "#" */
-  const preD = pre.filter((ln) => !/^\s*#\s*discursiva\s*(\||$)/i.test(ln));
+  let preD = pre.filter((ln) => !/^\s*#\s*discursiva\s*(\||$)/i.test(ln));
   if (c.discursiva === "sim" && c.disc && c.disc.pontos > 0 && typeof edLinhaDiscursiva === "function") {
     const obj = epObjetivaPontos();
-    const linha = edLinhaDiscursiva(Object.assign({}, c.disc, { objetiva: c.disc.objetiva || obj }));
-    const k = preD.findIndex((ln) => /^\s*#/.test(ln));
-    let fim = k;
-    while (fim >= 0 && fim + 1 < preD.length && /^\s*#/.test(preD[fim + 1])) fim++;
-    if (k >= 0) preD.splice(fim + 1, 0, linha); else preD.unshift(linha);
+    preD = epPorDiscursiva(preD, Object.assign({}, c.disc, { objetiva: c.disc.objetiva || obj }));
   }
   const saida = preD;
   fora.forEach((b) => saida.push(...b.linhas));

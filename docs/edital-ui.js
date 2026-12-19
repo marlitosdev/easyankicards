@@ -9578,6 +9578,9 @@ function vrPrompt(textoPrevisto, textoPublicado) {
     regras.push(t("ed_prompt_ramos", { n: n + 1 }), t("vr_prompt_ramos", { n: n + 2 }));
     n += 2;
   }
+  /* (19.301.0) o formato da discursiva também: o pedido do edital tem esta regra, e o da virada não pedia. O plano saía com
+   * a data da 2ª fase e sem quanto ela vale. Vai sempre: o edital publicado manda sobre o que se previa. */
+  regras.push(t("ed_prompt_disc", { n: ++n }));
   const pub = String(textoPublicado || "").trim();
   const blocoPub = pub ? t("vr_prompt_publicado").replace(/\[cole aqui o edital que saiu\]|\[paste the notice that came out here\]/, () => pub) : t("vr_prompt_publicado");
   return [t("vr_prompt_intro"), ""].concat(regras, [t("vr_prompt_nomes", { n: n + 1 }), t("vr_prompt_depara", { n: n + 2 }), "",
@@ -9712,8 +9715,8 @@ function vrConferir() {
       linha(t("vr_r_ficha"), "vr-ok");
       /* (19.294.0) onde o seu dado e o do edital publicado discordam: fica o seu, mas você fica sabendo */
       const fa = gcFichaDoTexto($("editalTexto").value), fn = gcFichaDoTexto(bruto);
-      const dif = GC_FICHA_CAMPOS.filter((k) => fa[k] && fn[k] && preNormal(fa[k]) !== preNormal(fn[k]));
-      if (dif.length) linha(t("vr_r_ficha_dif", { l: dif.map((k) => t("gc_f_" + k) + ": " + fa[k] + " (" + t("vr_no_edital") + ": " + fn[k] + ")").join("; ") }), "vr-atencao");
+      const dif = gcFichaDiferencas(fa, fn);
+      if (dif.length) linha(t("vr_r_ficha_dif", { l: dif.map((x) => t("gc_f_" + x.k) + ": " + x.velho + " (" + t("vr_no_edital") + ": " + x.novo + ")").join("; ") }), "vr-atencao");
     } } catch (e) {}
   const bc = document.createElement("button");
   bc.type = "button"; bc.className = "btn-min"; bc.id = "btnVrCopiar"; bc.textContent = t("vr_copiar"); bc.title = t("vr_copiar_aj");
@@ -9928,6 +9931,8 @@ async function vrAplicar() {
   const ed = edAberto();
   const antes = $("editalTexto").value;
   const novo = vrTextoFinal();
+  /* (19.301.0) onde a sua ficha e a do edital discordam, fica a sua, e a diferença vai ao painel */
+  const difFicha = gcFichaDiferencas(gcFichaDoTexto(antes), gcFichaDoTexto($("vrTexto").value));
   guardarVersao("antes da virada do edital", antes);
   /* (19.102.0) o recibo para o desfazer: o que estava em cada lugar antes de mexer */
   const rec = { id: "vr" + Date.now().toString(36), editalId: ed ? ed.id : "", quando: new Date().toISOString(),
@@ -9979,10 +9984,16 @@ async function vrAplicar() {
   edRender();
   if (typeof hubPintarAgenda === "function") hubPintarAgenda();
   vrAtualizarBotao();
+  let painel = { ids: [], campos: [] };
+  try {
+    painel = await ecProporFicha(ed, difFicha);
+    if (painel.ids.length && ed) { rec.propostas = painel.ids; vrReciboGuardar(rec); }
+  } catch (e) { reg("VIRADA", "a diferença da ficha não foi ao painel", (e && e.message) || String(e)); }
   await uiAlert(t("vr_pronto", {
     f: c.ficam.length, k: c.mudou.length, s: c.sai.length, n: c.novo.length,
     h: Math.round((c.minutosPerdidos / 60) * 10) / 10,
     m: remanejar.length }) + (lig.leis + lig.jur + lig.qs + lig.cit ? " " + t("vr_pronto_lig", lig) : "")
+    + (painel.ids.length ? "\n\n" + t("vr_pronto_painel", { l: painel.campos.join(", ") }) : "")
     + "\n\n" + t("vr_pronto_desfazer", { n: VR_RECIBO_DIAS }));
 }
 
@@ -10059,6 +10070,8 @@ async function vrDesfazer(confirmar) {
     delete x.fase; delete x.faseEdital; delete x.faseAte; delete x.faseVirada; desc++;
   });
   if (desc) salvarDiario();
+  /* a diferença que foi ao painel e ainda espera perde o sentido: sai junto (as recusadas ficam no histórico) */
+  try { if ((r.propostas || []).length) await estRecusar(r.propostas); } catch (e) {}
   $("editalTexto").value = r.textoAntes;
   const tudo = vrRecibosLer();
   delete tudo[String(r.editalId)];
