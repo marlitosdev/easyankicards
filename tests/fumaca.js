@@ -1226,7 +1226,7 @@ function rodar(opc) {
  preComparar, preCarimbarDiario, preOrfaos,
     preAplicar, preConfiancaDe, preNaAgenda, preConfLinha, preConfTrocar, preBaseDoEdital, preNomeDaLinha,
     vrIniciar, vrAbrir, vrConferir, vrAplicar, vrAtualizarBotao, vrEhPrevisto, vrPrompt, vrGerarPrompt, vrTextoFinal,
-    preDePara, preTirarDePara, preSugerirDestino, preMoverLigacoes, preCabecalhoVirada, preLigacoesDe, preSemelhanca, vrReciboDe, vrDesfazer, vrRecibosLer,
+    preDePara, preTirarDePara, preSugerirDestino, preClassificar, vrTextoConferencia, vrCopiarConferencia, preMoverLigacoes, preCabecalhoVirada, preLigacoesDe, preSemelhanca, vrReciboDe, vrDesfazer, vrRecibosLer,
     vrOrfaosAtuais: () => vrOrfaos, vrPassoVer: () => vrPassoAtual, vrPasso, vrLerArquivo, vrEditalMudou, vrRespostaMudou,
     preMaterialOrfao, preDestinos, preRemanejarMaterial, preRemanejarEstudo,
     edCarregarLista, edSalvarLista, edPermitirQueda, edBloqueiosDeProgresso: () => edBloqueiosDeProgresso, edCriar, edApagar, edDuplicar,

@@ -16,6 +16,11 @@
  *   VI14 um passo por vez: edital → resposta → conferir; a resposta colada (ou aberta de um arquivo) no passo 1 segue direto
  *   VI15 a conferência lista o que sai (com o destino da IA) e o que entra, e diz onde a ficha discorda do edital
  *   VI16 a "escolhas:" de um grupo que o edital publicado não tem sai do cabeçalho
+ *   VI17 (19.300.0) separa o que mudou de lugar, o que sai de vez e o que é novo de verdade; destino inexistente não vale
+ *   VI18 o peso é comparado pela fatia da prova quando os dois lados têm números
+ *   VI19 "copiar a conferência" leva tudo, com as listas abertas ou fechadas; a comparação fica no registro
+ *   VI21 aplicar (e desfazer) a virada repinta o resumo da bancada e o quadro de confiança do pré-edital
+ *   VI20 lista comprida vem fechada; a pergunta de aplicar usa os mesmos números
  *   VI11 (19.260.0) previsto com ramos: a regra dos "++" entra, com a ordem de mantê-los; o texto divulgado vai dentro do pedido
  */
 const { rodar } = require("./fumaca.js");
@@ -95,6 +100,8 @@ async function testes() {
   ]);
   api.edProgresso[chMin] = { e: "feito", d: "2026-10-03" };
 
+  ok(api.$("edPreConf").hidden === false && /Contabilidade/.test(api.$("edPreConf").textContent), "VI21a no pré-edital o quadro está na tela");
+
   /* ---- a resposta da IA ---- */
   const POS = ["# ISS Recife — Auditor Fiscal | prova: " + ano + "-04-20 | horas: 12",
     "# discursiva | pontos: 30",
@@ -123,7 +130,9 @@ async function testes() {
   ok(pc.sugestao === "ia" && pc.destino && pc.destino.topico === "Plano de Contas Aplicado ao Setor Público" && /sugestão da IA/.test(api.$("vrOrfSug_" + orf.indexOf(pc)).textContent),
     "VI6 o destino do PCASP vem da IA, marcado");
   ok(mi.sugestao === "nome" && mi.destino && mi.destino.topico === "Mineração de dados e big data", "VI6b sem de-para, sugere pelo nome parecido: " + JSON.stringify(mi.destino));
-  ok(/↪ A IA indicou 1/.test(api.$("vrAviso").textContent || "") || (c.depara && c.depara.length === 1), "VI6c o resumo diz quantos a IA indicou");
+  ok(/↪ Só mudaram de lugar ou de nome: 2/.test(api.$("vrAviso").textContent) && c.mudou.map((x) => x.por).join() === "ia,nome" && !c.sai.length && !c.novo.length,
+    "VI6c o resumo diz que os dois mudaram de nome (um pela IA, um pelo nome), e que nada saiu nem é novo: " + api.$("vrAviso").textContent.slice(0, 300));
+  ok(/⚠ 2 dos que mudam ou saem você já estudou|⚠ 1 dos que mudam ou saem você já estudou/.test(api.$("vrAviso").textContent) && !/Nada seu fica para trás/.test(api.$("vrAviso").textContent), "VI6f com estudo neles, avisa em vez de dizer que nada é seu");
   const kMi = orf.indexOf(mi);
   api.$("vrOrfSel_" + kMi).value = ""; api.$("vrOrfSel_" + kMi).onchange();
   ok(mi.tocado && !mi.destino && api.$("vrOrfSug_" + kMi).hidden === true, "VI6d escolher à mão ('deixar como está') tira a sugestão");
@@ -144,6 +153,7 @@ async function testes() {
   ok(api.leisDoTopico(chNovo).some((l) => l.id === "l4320") && !api.leisDoTopico(chPC).length, "VI7b a lei foi junto");
   ok(api.citVinculosLer().some((v) => v.chave === chNovo && v.k.indexOf(chNovo + "|") === 0), "VI7c o vínculo de citação foi junto");
   ok(mat[chMin] && /mineração/.test(mat[chMin].texto), "VI7d o que ficou 'como está' não foi mexido");
+  ok(api.$("edPreConf").hidden === true && /^2 disciplinas · 4 tópicos/.test(api.$("edBancResumo").textContent), "VI21 aplicada a virada, o quadro de pré-edital sai da tela e o resumo conta o plano novo: " + api.$("edPreConf").hidden + " / " + api.$("edBancResumo").textContent);
   const txt = api.$("editalTexto").value;
   ok(/^# ISS Recife \| prova: \d{4}-04-20 \| horas: 15/.test(txt) && !/^= /m.test(txt) && api.vrEhPrevisto() === false, "VI7e o texto aplicado tem o seu cabeçalho e não tem o de-para");
   const di = api.diarioAtual();
@@ -173,6 +183,7 @@ async function testes() {
   ok(di2.every((x) => !x.fase && !x.faseVirada), "VI10f o carimbo saiu do diário");
   ok(api.$("editalTexto").value === PRE && api.vrEhPrevisto() === true && !api.vrReciboDe(e.id) && !api.hubTopoMenuItens().some((x) => x.id === "btnEdDesfazerVirada"),
     "VI10g o plano voltou a ser o previsto e o recibo foi usado");
+  ok(api.$("edPreConf").hidden === false && /Contabilidade/.test(api.$("edPreConf").textContent) && !/Aplicada ao Setor/.test(api.$("edPreConf").textContent), "VI21b desfeita, o quadro volta com as disciplinas do previsto");
 
   /* ---- (19.294.0) VI12 a VI16 ---- */
   {
@@ -237,21 +248,23 @@ async function testes() {
     ok(api.$("vrAviso").hidden === false, "VI14k e colar um texto do mesmo tamanho também");
     api.$("vrTexto").value = tela; api.vrRespostaMudou({ inputType: "insertFromPaste" });
     /* VI15 */
-    const sa = api.$("vrAviso").querySelectorAll("details").filter((d) => d.id === "vrListaSaem")[0], en = api.$("vrAviso").querySelectorAll("details").filter((d) => d.id === "vrListaEntram")[0];
-    ok(sa && /Ver os 2 que saem \(1 com destino/.test(sa.textContent) && /Estatística › Séries temporais → Lógica e Estatística › Séries/.test(sa.textContent) && /Espanhol › Lectura/.test(sa.textContent), "VI15 a lista do que sai, com o destino: " + (sa && sa.textContent));
-    ok(en && /Ver os 2 que entram/.test(en.textContent) && /Inglês › Vocabulário/.test(en.textContent), "VI15a a lista do que entra");
+    const lista = (id) => api.$("vrAviso").querySelectorAll("details").filter((d) => d.id === id)[0];
+    const sa = lista("vrListaSaem"), en = lista("vrListaEntram"), mu = lista("vrListaMudou");
+    ok(sa && /⚠ Saem de vez[^:]*: 1\..*Some a disciplina inteira: Espanhol/.test(sa.textContent) && /Espanhol \(a disciplina inteira\): Lectura/.test(sa.textContent) && !/Séries/.test(sa.textContent) && sa.open === true, "VI15 sai de vez: só o que não tem destino, aberto: " + (sa && sa.textContent));
+    ok(mu && /↪ Só mudaram de lugar ou de nome: 1/.test(mu.textContent) && /Estatística › Séries temporais → Lógica e Estatística › Séries/.test(mu.textContent) && !mu.open, "VI15g mudou de lugar: com o destino da IA, fechado: " + (mu && mu.textContent));
+    ok(en && /\+ Novos de verdade[^:]*: 1\./.test(en.textContent) && /Inglês: Vocabulário/.test(en.textContent) && !/Séries/.test(en.textContent), "VI15a novo de verdade: o destino de quem mudou não é novo: " + (en && en.textContent));
     ok(/Salário: R\$ 24\.000,00 \(no edital: R\$ 22\.000,00\)/.test(av()) && !/Banca:/.test(av()), "VI15b só o dado da ficha que discorda: " + av().slice(-300));
-    ok(/Estatística \(1 tópicos\) não some: passou para Lógica e Estatística/.test(av()) && /Sai a disciplina inteira: Espanhol/.test(av()) && !/inteira: Estatística/.test(av()), "VI15d disciplina juntada não é 'saiu'; a que saiu, sim");
+    ok(/Nada seu fica para trás: nos 2 tópicos/.test(av()), "VI15d sem nada seu nos que mudam ou saem, diz isso");
     api.$("btnVrVoltar").onclick();
     ok(api.vrPassoVer() === 2 && api.$("vrTexto").value === POS2 && api.$("vrAviso").hidden === true, "VI14e 'trocar a resposta' volta com o texto no lugar");
     api.$("vrTexto").value = POS2 + " ; Português :: Crase"; api.vrConferir();
-    ok(/A IA indicou 1 tópico/.test(av()), "VI15e um tópico dividido em dois conta como um");
+    ok(/↪ Só mudaram de lugar ou de nome: 1\./.test(av()) && /→ Lógica e Estatística › Séries; Português › Crase/.test(av()), "VI15e um tópico dividido em dois conta como um, com os dois destinos");
     /* parte da disciplina foi, parte saiu */
     {
       const guarda = api.$("editalTexto").value;
       api.$("editalTexto").value = guarda + "\n+ Amostragem :: 2";
       api.$("vrTexto").value = POS2; api.vrConferir();
-      ok(/Estatística: 1 de 2 tópicos passaram para Lógica e Estatística; 1 saíram/.test(av()) && !/inteira: Estatística/.test(av()), "VI15f parte foi e parte saiu: diz os dois números: " + av().slice(0, 400));
+      ok(/↪ Só mudaram de lugar ou de nome: 1\./.test(av()) && /⚠ Saem de vez[^:]*: 2\./.test(av()) && /Estatística: Amostragem/.test(av()) && !/inteira: [^.]*Estatística/.test(av()), "VI15f parte foi e parte saiu: cada uma no seu grupo, e a disciplina não é dada como sumida: " + av().slice(0, 400));
       api.$("editalTexto").value = guarda;
     }
     /* o ramo perdido é avisado */
@@ -273,6 +286,66 @@ async function testes() {
     ok(/escolhas: Língua Estrangeira=Inglês/.test(api.preCabecalhoVirada(PRE2, comGrupo)), "VI16a o grupo que continua fica");
     api.$("dlgVirada").close();
     api.edApagar(e2.id);
+  }
+  /* ---- (19.300.0) VI17 a VI20 ---- */
+  {
+    const topicos = (l) => l.map((x) => "+ " + x + " :: 3").join("\n");
+    const PRE3 = ["# Fisco | horas: 10 | previsto: " + ano + "-02.." + ano + "-04",
+      "@ Português :: 10q", topicos(["Crase", "Sintaxe"]), "@ Contabilidade :: 8q", topicos(["Balanço", "Plano de contas aplicado"]),
+      "@ Aduaneira :: 10q", topicos(["Despacho", "Valoração"]), "@ Estatística :: 6q", topicos(["Testes", "Regressão", "Séries"]),
+      "@ Espanhol :: 2q :: boato", topicos(["Compreensão de textos"]), "@ Inglês :: 2q", topicos(["Compreensão de textos"])].join("\n");
+    const POS3 = ["# Fisco | prova: " + ano + "-03-21",
+      "@ Português :: 10p", topicos(["Crase", "Sintaxe"]), "@ Contabilidade :: 24p", topicos(["Balanço"]), "@ Aduaneira :: 24p", topicos(["Despacho", "Remessas"]),
+      "@ Lógica e Estatística :: 6p", topicos(["Testes", "Regressão", "Séries"]), "@ Inglês :: 4p", topicos(["Compreensão de textos"]),
+      "@ Comércio :: 8p", topicos(["Valoração", "Barreiras"]),
+      "= Estatística :: Testes => Lógica e Estatística :: Testes", "= Estatística :: Regressão => Lógica e Estatística :: Regressão", "= Estatística :: Séries => Lógica e Estatística :: Séries",
+      "= Aduaneira :: Valoração => Comércio :: Valoração", "= Contabilidade :: Plano de contas aplicado => Contabilidade :: PCASP"].join("\n");
+    const e3 = api.edCriar("Fisco", PRE3);
+    api.hubAbrirEdital(e3.id);
+    api.vrAbrir();
+    api.$("vrTexto").value = POS3;
+    const c3 = api.vrConferir();
+    const av = () => api.$("vrAviso").textContent || "";
+    const L = (id) => { const d = api.$("vrAviso").querySelectorAll("details").filter((x) => x.id === id)[0]; return d ? d.textContent : ""; };
+    ok(c3.mudou.length === 4 && c3.sai.length === 2 && c3.novo.length === 2 && c3.mudou.length + c3.sai.length === c3.somem.length, "VI17 4 mudaram, 2 saem, 2 novos: " + [c3.mudou.length, c3.sai.length, c3.novo.length].join("/"));
+    ok(/Estatística → Lógica e Estatística \(todos os 3\): Testes; Regressão; Séries/.test(L("vrListaMudou")) && /Aduaneira → Comércio \(1 de 2\): Valoração/.test(L("vrListaMudou")), "VI17a juntos por disciplina, dizendo se foi toda: " + L("vrListaMudou"));
+    ok(/Aduaneira: Remessas/.test(L("vrListaEntram")) && /Comércio: Barreiras/.test(L("vrListaEntram")) && !/Valoração|Testes/.test(L("vrListaEntram")), "VI17b novos, por disciplina: " + L("vrListaEntram"));
+    ok(/Espanhol \(a disciplina inteira, que era “boato”\): Compreensão de textos/.test(L("vrListaSaem")), "VI17c o tópico de Espanhol sai de vez: o de Inglês, com o mesmo nome, já existia: " + L("vrListaSaem"));
+    ok(/Contabilidade: Plano de contas aplicado \(a IA apontou Contabilidade › PCASP, que não está na resposta\)/.test(L("vrListaSaem")), "VI17d destino que não existe não vale, e é dito: " + L("vrListaSaem"));
+    /* VI18 pesos: fatia da prova, e não o 1 a 5 */
+    const P = L("vrListaPesos");
+    ok(/Aduaneira: 27,8% → 31,6% da prova \(10 questões → 24 pontos\)/.test(P) && /Contabilidade: 22,2% → 31,6% da prova/.test(P), "VI18 a Aduaneira cresce (no 1 a 5 ela ficava em 5 → 5): " + P);
+    ok(!/Inglês/.test(P) && /Comércio: nova na lista, 10,5% da prova \(8 pontos\)/.test(P) && /outro peso na prova: 3\. Novas na lista: 2\./.test(P), "VI18a quem ficou na mesma fatia não entra; a nova diz quanto vale: " + P);
+    /* VI19 copiar leva tudo, com as listas fechadas */
+    const bt = api.$("vrAviso").querySelectorAll("button").filter((b) => b.id === "btnVrCopiar")[0];
+    ok(bt, "VI19 há o botão de copiar");
+    janela.__area = "";
+    ok(await api.vrCopiarConferencia(bt) === true && /^Conferência da virada: Fisco \(app v\d/.test(janela.__area) && /• Estatística → Lógica e Estatística/.test(janela.__area) && /• Comércio: Barreiras/.test(janela.__area)
+      && /• Espanhol/.test(janela.__area) && /27,8% → 31,6%/.test(janela.__area) && /Nada seu fica/.test(janela.__area), "VI19a a cópia leva as listas, mesmo fechadas: " + janela.__area.slice(0, 400));
+    ok((api.registroAtual() || []).some((x) => x.tipo === "VIRADA" && /conferência copiada/.test(String(x.msg))), "VI19b fica no registro");
+    ok((api.registroAtual() || []).filter((x) => x.tipo === "VIRADA" && x.msg === "comparada" && /4 mudaram de lugar.*2 novos.*2 saem de vez/.test(String(x.extra))).length === 1, "VI19c a comparação fica no registro");
+    api.vrConferir();
+    ok((api.registroAtual() || []).filter((x) => x.tipo === "VIRADA" && x.msg === "comparada" && /4 mudaram de lugar.*2 novos/.test(String(x.extra))).length === 1, "VI19d uma vez por texto");
+    /* com coisa sua: a cópia diz para onde vai */
+    const chT = api.matChave("Estatística", "Testes");
+    api.matGravar(chT, "Resumo de testes.", { disciplina: "Estatística", topico: "Testes" });
+    api.vrConferir();
+    ok(!/Nada seu fica/.test(av()) && /• Estatística › Testes → Lógica e Estatística › Testes/.test(api.vrTextoConferencia()), "VI19e com um resumo seu, o 'nada seu' sai e a cópia traz o destino: " + api.vrTextoConferencia().slice(-200));
+    api.matGravar(chT, "", { disciplina: "Estatística", topico: "Testes" });
+    /* VI20 muitos novos: fechado; a pergunta final usa os números separados */
+    api.$("vrTexto").value = POS3 + "\n@ Outra :: 5p\n" + topicos("abcdefghijklmn".split("").map((x) => "Assunto " + x + x + x));
+    api.vrConferir();
+    const dn = api.$("vrAviso").querySelectorAll("details").filter((x) => x.id === "vrListaEntram")[0];
+    ok(dn && !dn.open && /\+ Novos de verdade[^:]*: 16/.test(dn.textContent), "VI20 lista comprida de novos vem fechada");
+    api.$("vrTexto").value = POS3;
+    const apl = api.vrAplicar();
+    await new Promise((r) => setImmediate(r));
+    const perg = api.$("uiModalMsg").textContent;
+    api.uiModalResponder(false);
+    await apl;
+    ok(/4 mudam de lugar ou de nome · 2 novos · 2 saem de vez/.test(perg) && api.$("editalTexto").value === PRE3, "VI20a a pergunta diz o mesmo que a tela, e 'não' não aplica: " + perg.slice(0, 200));
+    api.$("dlgVirada").close();
+    api.edApagar(e3.id);
   }
   api.edApagar(e.id); api.edApagar(outro.id); api.diarioPor([]);
   return Object.assign(falhas, { quantas: n });

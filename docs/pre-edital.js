@@ -93,6 +93,27 @@ function preBaseDoEdital(texto, nota) {
   }).join("\n").trim();
 }
 
+/* (19.300.0) O PESO DE CADA DISCIPLINA, ANTES E DEPOIS. O peso de 1 a 5 é relativo à maior disciplina da prova: com os
+ * números do edital ("12q", "24p"), dizia que 9 mudaram quando 13 tinham mudado de fatia. Com número em todas, dos dois
+ * lados, o que se compara é a FATIA da prova (meio ponto percentual já conta); senão, o peso de 1 a 5, como antes.
+ * A disciplina nova (ou juntada) vem sem `antes`. */
+function prePesosMudam(A, B) {
+  const medir = (R) => {
+    const ds = R.disciplinas.filter((d) => !d.inativa);
+    const exato = ds.length > 0 && ds.every((d) => d.abs > 0);
+    const soma = ds.reduce((a, d) => a + (Number(d.abs) || 0), 0);
+    return { exato, ds: ds.map((d) => ({ nome: d.nome, peso: d.peso, abs: d.abs || null, unidade: d.unidade || "", fatia: exato ? (100 * d.abs) / soma : null })) };
+  };
+  const a = medir(A), b = medir(B), out = [];
+  b.ds.forEach((d) => {
+    const v = a.ds.find((x) => preNormal(x.nome) === preNormal(d.nome));
+    if (!v) { if (b.exato) out.push({ nome: d.nome, de: null, para: d.peso, antes: null, depois: d }); return; }
+    const mudou = a.exato && b.exato ? Math.abs(v.fatia - d.fatia) >= 0.5 : v.peso !== d.peso;
+    if (mudou) out.push({ nome: d.nome, de: v.peso, para: d.peso, antes: v, depois: d });
+  });
+  return out;
+}
+
 /* ------------------------------------------------------------------
  * A VIRADA
  * Compara o que você vinha estudando (pré) com o edital publicado (pós) e
@@ -137,12 +158,7 @@ function preComparar(txtPre, txtPos, progresso, diario) {
 
   const discAntes = A.disciplinas.map((d) => preNormal(d.nome));
   const discDepois = B.disciplinas.map((d) => preNormal(d.nome));
-  const pesos = [];
-  B.disciplinas.forEach((d) => {
-    const velha = A.disciplinas.find((x) => preNormal(x.nome) === preNormal(d.nome));
-    if (velha && velha.peso !== d.peso)
-      pesos.push({ nome: d.nome, de: velha.peso, para: d.peso });
-  });
+  const pesos = prePesosMudam(A, B);
 
   return {
     ficam, somem, surgem, pesos,
@@ -361,12 +377,47 @@ function preSemelhanca(a, b) {
   A.forEach((w) => { if (B.has(w)) n++; });
   return n / (A.size + B.size - n);
 }
+/* o tópico do edital novo que a IA quis dizer: o mesmo nome na mesma disciplina, ou o nome, se só há um assim */
+function preAcharDestino(destinos, p) {
+  const k = (x) => preNormal(x.disciplina) + "›" + preNormal(x.topico);
+  const exato = destinos.find((d) => k(d) === k(p));
+  if (exato) return exato;
+  const nome = destinos.filter((d) => preNormal(d.topico) === preNormal(p.topico));
+  return nome.length === 1 ? nome[0] : null;
+}
+/* (19.300.0) "45 SAÍRAM, 41 ENTRAM" ASSUSTAVA SEM MOTIVO: 36 tinham só mudado de disciplina. Separa a comparação em:
+ *   mudou  o mesmo assunto em outro lugar ou com outro nome: {disciplina, topico, para: [destinos], por: "ia"|"nome"}
+ *   sai    não está mais na prova (semDestino: o que a IA apontou e não existe na resposta)
+ *   novo   não existia no previsto nem é o destino de ninguém
+ * O nome parecido só casa com um tópico NOVO e ainda sem dono: um que já existia no previsto não é um nome trocado. */
+function preClassificar(c, txtPos) {
+  const k = (x) => preNormal(x.disciplina) + "›" + preNormal(x.topico);
+  const destinos = preDestinos(txtPos), depara = c.depara || [];
+  const tomados = new Set(), mudou = [], resto = [], sai = [];
+  c.somem.forEach((x) => {
+    let meus = depara.filter((y) => k(y.de) === k(x));
+    /* a IA escreveu a disciplina com outro nome: vale o tópico, se só um que saiu se chama assim */
+    if (!meus.length && c.somem.filter((y) => preNormal(y.topico) === preNormal(x.topico)).length === 1)
+      meus = depara.filter((y) => preNormal(y.de.topico) === preNormal(x.topico));
+    const para = [];
+    meus.forEach((y) => { const d = preAcharDestino(destinos, y.para); if (d && para.indexOf(d) < 0) para.push(d); });
+    if (!para.length) { resto.push({ x, semDestino: meus.map((y) => y.para) }); return; }
+    para.forEach((d) => tomados.add(k(d)));
+    mudou.push(Object.assign({}, x, { para, por: "ia" }));
+  });
+  resto.forEach((r) => {
+    const sg = preSugerirDestino(r.x, c.surgem.filter((d) => !tomados.has(k(d))), []);
+    if (!sg) { sai.push(Object.assign({}, r.x, { semDestino: r.semDestino })); return; }
+    tomados.add(k(sg.destino));
+    mudou.push(Object.assign({}, r.x, { para: [sg.destino], por: "nome" }));
+  });
+  return { mudou, sai, novo: c.surgem.filter((d) => !tomados.has(k(d))) };
+}
 /* o destino sugerido de um tópico que saiu: primeiro o de-para da IA (se o destino existe no edital novo), depois o nome
  * parecido (o melhor, com folga sobre o segundo). Devolve {destino, por: "ia"|"nome"} ou null. */
 function preSugerirDestino(orf, destinos, depara) {
   const k = (d, t) => preNormal(d) + "›" + preNormal(t);
-  const existe = (p) => destinos.find((d) => k(d.disciplina, d.topico) === k(p.disciplina, p.topico))
-    || (destinos.filter((d) => preNormal(d.topico) === preNormal(p.topico)).length === 1 ? destinos.find((d) => preNormal(d.topico) === preNormal(p.topico)) : null);
+  const existe = (p) => preAcharDestino(destinos, p);
   const meu = k(orf.disciplina, orf.topico);
   const ia = (depara || []).find((x) => k(x.de.disciplina, x.de.topico) === meu && existe(x.para))
     || (depara || []).find((x) => preNormal(x.de.topico) === preNormal(orf.topico) && existe(x.para));

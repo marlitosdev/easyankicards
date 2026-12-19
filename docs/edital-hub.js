@@ -3798,15 +3798,26 @@ function bancAplicar() {
   /* a cor viva de "única saída" (banc-aberta) deixou de fazer sentido: a fileira de ações nunca some */
   if (bt.classList) bt.classList.remove("banc-aberta");
   bt.title = t(bancRecolhida ? "ed_banc_texto_tip" : "ed_recolher_aj");
-  const ta = document.getElementById("editalTexto");
+  bancResumoPintar();
+  try { localStorage.setItem("eac_banc_recolhida", bancRecolhida ? "1" : "0"); } catch (e) {}
+}
+/* (19.300.0) "18 DISCIPLINAS · 260 TÓPICOS" E O QUADRO DO PRÉ-EDITAL são um retrato do texto do plano, e só eram pintados ao
+ * abrir o edital: depois da virada (ou de desfazê-la, ou de colar outro edital) continuavam mostrando o plano antigo e
+ * perguntando se as disciplinas eram prováveis. Agora o edRender chama aqui também; com o texto igual, nada é refeito. */
+let bancTextoPintado = null;
+function bancResumoPintar(soSeMudou) {
+  const resumo = document.getElementById("edBancResumo"), ta = document.getElementById("editalTexto");
+  const txt = (edAberto() ? edAberto().id : "") + "|" + ((ta && ta.value) || "");
+  if (!resumo || (soSeMudou && txt === bancTextoPintado)) return false;
+  bancTextoPintado = txt;
   const r = lerEdital((ta && ta.value) || "");
   const tops = r.disciplinas.reduce((a, d) => a + d.topicos.length, 0);
   resumo.innerHTML = "";
   const b = document.createElement("b");
   b.textContent = r.disciplinas.length ? t("ed_banc_resumo", { d: r.disciplinas.length, t: tops }) : t("ed_banc_vazia");
   resumo.append(b);
-  try { localStorage.setItem("eac_banc_recolhida", bancRecolhida ? "1" : "0"); } catch (e) {}
   try { edPreConfPintar(); } catch (e) {}
+  return true;
 }
 
 function bancAlternar() {

@@ -4512,8 +4512,11 @@ mark.mat-piscando{outline:3px solid #f5a524;outline-offset:2px;
 }
 /* (19.294.0) sem rolagem própria: a janela já rola, e as duas barras lado a lado escondiam a lista */
 .vr-orfaos{margin:var(--esp-2) 0}
-.vr-lista{margin:var(--esp-2) 0 0;font-size:var(--fs-2)}
-.vr-lista>summary{cursor:pointer;color:var(--texto);text-decoration:underline;font-weight:var(--peso-m)}
+.vr-lista{margin:var(--esp-1) 0;font-size:var(--fs-2)}
+.vr-lista>summary{cursor:pointer;color:var(--texto);font-weight:var(--peso-f);line-height:1.6}
+.vr-lista>summary.vr-ok{color:var(--ok)}
+.vr-lista>summary.vr-atencao{color:var(--atencao)}
+.vr-lista li{margin:var(--esp-1) 0}
 .vr-lista>ul{margin:var(--esp-1) 0 0;padding-left:var(--esp-5);color:var(--texto)}
 .vr-lista-para{color:var(--sutil)}
 /* (19.260.0) o texto divulgado (edital ou só os assuntos) colado ANTES de copiar o pedido */
@@ -4533,7 +4536,7 @@ mark.mat-piscando{outline:3px solid #f5a524;outline-offset:2px;
 .vr-o-esc{margin-top:5px}
 .vr-o-esc select{font-size:10.5px;padding:3px 6px;border-radius:7px;max-width:100%;
   background:var(--campo);color:var(--texto);border:1px solid var(--borda)}
-.vr-resumo{font-size:11.5px;line-height:1.6;margin:4px 0}
+.vr-resumo{font-size:var(--fs-2);line-height:1.6;margin:var(--esp-1) 0}
 .vr-resumo .vr-ok{color:var(--ok);font-weight:700}
 .vr-resumo .vr-atencao{color:var(--atencao);font-weight:700}
 .vr-resumo .vr-perigo{color:var(--erro);font-weight:700}
@@ -9883,7 +9886,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.299.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.300.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>

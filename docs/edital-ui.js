@@ -6583,6 +6583,7 @@ function edRender() {
   edNumeros(raw.split("\n").length);
   edSugestoes(r);
   edAchadosSelo();
+  if (typeof bancResumoPintar === "function") { try { bancResumoPintar(true); } catch (e) {} }
   /* (19.256.0) o guia do concurso: a ficha e a incidência das provas anteriores (guia-concurso.js) */
   if (typeof gcPintarGuia === "function") { try { gcPintarGuia(); } catch (e) { if (typeof reg === "function") reg("ERRO", "guia do concurso", String(e && e.message || e)); } }
 
@@ -9457,6 +9458,8 @@ let vrCmp = null;
 let vrOrfaos = [];
 let vrConserto = "";      /* (19.294.0) o que foi consertado na resposta colada (a frase, para o quadro) */
 let vrConsertoDe = "";    /* …e o texto que saiu desse conserto: trocou o texto, a frase sai */
+let vrLinhas = [];        /* (19.300.0) a conferência em texto, linha a linha, para o botão de copiar */
+let vrComparadoDito = ""; /* o último texto comparado que já foi para o registro */
 let vrVazioDito = "";     /* o último texto sem tópicos que já foi para o registro (não repetir a cada tecla) */
 
 function vrEhPrevisto() {
@@ -9478,7 +9481,7 @@ function vrAbrir() {
   if ($("vrPromptMsg")) { $("vrPromptMsg").textContent = ""; $("vrPromptMsg").className = "nota vr-prompt-msg"; }
   $("vrAviso").hidden = true;
   $("vrOrfaos").innerHTML = "";
-  vrCmp = null; vrOrfaos = []; vrConserto = ""; vrVazioDito = ""; vrTamAntes = 0;
+  vrCmp = null; vrOrfaos = []; vrConserto = ""; vrVazioDito = ""; vrComparadoDito = ""; vrLinhas = []; vrTamAntes = 0;
   /* quem já copiou o pedido deste edital volta para trazer a resposta: abre direto no passo 2 */
   const ed = edAberto();
   const voltou = !!(ed && vrPedidoDe === ed.id);
@@ -9646,6 +9649,7 @@ function vrConferir() {
   vrCmp = c;
   av.hidden = false;
   av.innerHTML = "";
+  vrLinhas = [];
   const linha = (txt, cls) => {
     const d = document.createElement("div");
     d.className = "vr-resumo";
@@ -9653,6 +9657,7 @@ function vrConferir() {
     if (cls) s.className = cls;
     s.textContent = txt;
     d.append(s); av.append(d);
+    vrLinhas.push(txt);
   };
   if (vrConserto) linha("🔧 " + vrConserto, "vr-ok");
   /* (19.294.0) NENHUM TÓPICO LIDO não é "todos saíram do edital": é um texto que o app não entendeu. Não compara, não deixa
@@ -9680,34 +9685,28 @@ function vrConferir() {
     return c;
   }
   if (vrPassoAtual !== 3) { vrPasso(3); vrDizer(""); }
+  /* (19.300.0) o que é seu nos tópicos que mudam ou saem (com o destino de cada um) é lido antes: o resumo diz se há algo */
+  vrPintarOrfaos(novo, c);
+  const g = preClassificar(c, novo);
+  c.mudou = g.mudou; c.sai = g.sai; c.novo = g.novo;
   linha(t("vr_r_ficam", { n: c.ficam.length }), "vr-ok");
-  linha(t("vr_r_surgem", { n: c.surgem.length }));
-  if (c.somem.length) linha(t("vr_r_somem", { n: c.somem.length }), "vr-atencao");
   /* A LINHA QUE MAIS IMPORTA. Sem ela a pessoa lê "17 tópicos saíram" como
    * "perdi as horas que pus neles". */
   if (c.estudadosQueSomem.length)
     linha(t("vr_r_estudados", { n: c.estudadosQueSomem.length,
       h: Math.round((c.minutosPerdidos / 60) * 10) / 10 }), "vr-atencao");
-  if (c.pesos.length) linha(t("vr_r_pesos", { n: c.pesos.length }));
-  c.discSomem.forEach((d) => {
-    /* (19.294.0) juntada ou renomeada (a IA disse para onde foram os tópicos dela) não é "saiu" */
-    const dela = c.somem.filter((x) => preNormal(x.disciplina) === preNormal(d.nome));
-    const idas = dela.map((x) => c.depara.filter((y) => preNormal(y.de.disciplina) === preNormal(x.disciplina) && preNormal(y.de.topico) === preNormal(x.topico)));
-    const foram = idas.filter((y) => y.length).length;
-    if (foram) {
-      const para = Array.from(new Set([].concat(...idas).map((y) => y.para.disciplina)));
-      if (foram === dela.length) linha(t("vr_r_disc_foi", { n: d.nome, p: para.join("; "), t: d.topicos }), "vr-ok");
-      else linha(t("vr_r_disc_parte", { n: d.nome, p: para.join("; "), f: foram, t: dela.length, s: dela.length - foram }), "vr-atencao");
-      return;
-    }
-    linha(t("vr_r_disc_sai", { n: d.nome, c: d.confianca || t("vr_sem_confianca"), t: d.topicos }), "vr-perigo");
-  });
+  else if (c.somem.length && !vrOrfaos.length) linha(t("vr_r_nada_seu", { n: c.somem.length }), "vr-ok");
+  vrPintarGrupos(av, c);
+  if (vrComparadoDito !== bruto) {
+    vrComparadoDito = bruto;
+    reg("VIRADA", "comparada", c.ficam.length + " iguais · " + c.mudou.length + " mudaram de lugar (" + c.mudou.filter((x) => x.por === "nome").length
+      + " pelo nome parecido) · " + c.novo.length + " novos · " + c.sai.length + " saem de vez · " + c.pesos.length + " pesos · " + vrOrfaos.length + " com coisas suas");
+  }
   if (!c.temData) linha(t("vr_r_sem_data"), "vr-perigo");
   if (foraDoFormato.length) linha(t("vr_r_ignoradas", { n: foraDoFormato.length, x: foraDoFormato[0].txt }), "vr-atencao");
   /* o plano tinha ramos e a resposta não tem nenhum: a cópia perdeu os "++" (viraram tópicos soltos) ou a IA os achatou */
   const ramos = (String($("editalTexto").value).match(/^\s*\+\+/gm) || []).length;
   if (ramos && !/^\s*\+\+/m.test(novo)) linha(t("vr_r_sem_ramos", { n: ramos }), "vr-perigo");
-  if (c.depara.length) linha(t("vr_r_depara", { n: new Set(c.depara.map((x) => preNormal(x.de.disciplina) + "›" + preNormal(x.de.topico))).size }), "vr-ok");
   /* (19.259.0) a ficha do concurso vai junto: dizer, para ninguém achar que precisa preencher de novo */
   try { if (typeof gcFichaDoTexto === "function" && !gcFichaVazia(gcFichaDoTexto($("editalTexto").value))) {
       linha(t("vr_r_ficha"), "vr-ok");
@@ -9716,34 +9715,93 @@ function vrConferir() {
       const dif = GC_FICHA_CAMPOS.filter((k) => fa[k] && fn[k] && preNormal(fa[k]) !== preNormal(fn[k]));
       if (dif.length) linha(t("vr_r_ficha_dif", { l: dif.map((k) => t("gc_f_" + k) + ": " + fa[k] + " (" + t("vr_no_edital") + ": " + fn[k] + ")").join("; ") }), "vr-atencao");
     } } catch (e) {}
-  vrPintarListas(av, c);
-
-  vrPintarOrfaos(novo, c);
+  const bc = document.createElement("button");
+  bc.type = "button"; bc.className = "btn-min"; bc.id = "btnVrCopiar"; bc.textContent = t("vr_copiar"); bc.title = t("vr_copiar_aj");
+  bc.onclick = () => vrCopiarConferencia(bc);
+  av.append(bc);
   return c;
 }
 
-/* (19.294.0) OS NOMES, e não só os números: o que sai (e para onde a IA disse que foi) e o que entra, fechados até pedir */
-function vrPintarListas(av, c) {
-  const k = (d, tp) => preNormal(d) + "›" + preNormal(tp);
-  const para = {};
-  (c.depara || []).forEach((x) => { const ch = k(x.de.disciplina, x.de.topico); (para[ch] = para[ch] || []).push(x.para.disciplina + " › " + x.para.topico); });
-  const lista = (id, rot, itens) => {
+/* (19.294.0) OS NOMES, e não só os números. (19.300.0) A linha do resumo É a lista: toca nela e abre. O que mudou de lugar,
+ * o que é novo de verdade e o que sai de vez vêm separados, com os tópicos juntos por disciplina; abertos de saída só os
+ * dois que pedem conferência, e só enquanto são poucos. */
+const VR_ABRE_ATE = 12;
+function vrPintarGrupos(av, c) {
+  const grupo = (id, rot, cls, aberto, itens) => {
     if (!itens.length) return;
     const d = document.createElement("details"), s = document.createElement("summary"), ul = document.createElement("ul");
-    d.className = "vr-lista"; d.id = id; s.textContent = rot;
+    d.className = "vr-lista"; d.id = id; d.open = !!aberto;
+    s.textContent = rot; if (cls) s.className = cls;
+    vrLinhas.push(rot);
     itens.forEach((x) => {
-      const li = document.createElement("li");
-      li.textContent = x.disciplina + " › " + x.topico;
-      const p = document.createElement("span");
-      p.className = "vr-lista-para";
-      p.textContent = x.para ? " → " + x.para.join("; ") : "";
-      li.append(p); ul.append(li);
+      const li = document.createElement("li"), b = document.createElement("b"), p = document.createElement("span");
+      b.textContent = x.b; p.className = "vr-lista-para"; p.textContent = x.p;
+      li.append(b, p); ul.append(li);
+      vrLinhas.push("   • " + x.b + x.p);
     });
     d.append(s, ul); av.append(d);
   };
-  const somem = c.somem.map((x) => Object.assign({}, x, { para: para[x.chave] }));
-  lista("vrListaSaem", t("vr_l_saem", { n: somem.length, d: somem.filter((x) => x.para).length }), somem);
-  lista("vrListaEntram", t("vr_l_entram", { n: c.surgem.length }), c.surgem);
+  const total = {};
+  c.ficam.concat(c.somem).forEach((x) => { const k = preNormal(x.disciplina); total[k] = (total[k] || 0) + 1; });
+  /* junta por uma chave, na ordem em que aparecem */
+  const juntar = (lista, chave) => {
+    const m = new Map();
+    lista.forEach((x) => { const k = chave(x); if (!m.has(k)) m.set(k, []); m.get(k).push(x); });
+    return [...m.values()];
+  };
+  const nomes = (l) => l.map((x) => x.topico).join("; ");
+
+  /* mudou: com o mesmo nome e um destino só, junta por "disciplina → disciplina"; o resto, um por linha */
+  const igual = (x) => x.por === "ia" && x.para.length === 1 && preNormal(x.para[0].topico) === preNormal(x.topico);
+  const mudou = juntar(c.mudou.filter(igual), (x) => preNormal(x.disciplina) + "→" + preNormal(x.para[0].disciplina)).map((l) => {
+    const n = total[preNormal(l[0].disciplina)];
+    return { b: l[0].disciplina + " → " + l[0].para[0].disciplina,
+      p: " (" + t(l.length === n ? "vr_it_todos" : "vr_it_parte", { f: l.length, n }) + "): " + nomes(l) };
+  }).concat(c.mudou.filter((x) => !igual(x)).map((x) => ({ b: x.disciplina + " › " + x.topico,
+    p: " → " + x.para.map((y) => y.disciplina + " › " + y.topico).join("; ") + (x.por === "nome" ? " (" + t("vr_it_nome") + ")" : "") })));
+  grupo("vrListaMudou", t("vr_r_mudou", { n: c.mudou.length }), "vr-ok", false, mudou);
+
+  grupo("vrListaEntram", t("vr_r_novo", { n: c.novo.length }), "", c.novo.length <= VR_ABRE_ATE,
+    juntar(c.novo, (x) => preNormal(x.disciplina)).map((l) => ({ b: l[0].disciplina, p: ": " + nomes(l) })));
+
+  /* sai de vez: a disciplina que some inteira é dita na própria linha, para aparecer mesmo com a lista fechada */
+  const sai = juntar(c.sai, (x) => preNormal(x.disciplina));
+  const inteira = (l) => c.discSomem.find((d) => preNormal(d.nome) === preNormal(l[0].disciplina) && d.topicos === l.length);
+  const some = sai.filter(inteira).map((l) => l[0].disciplina);
+  grupo("vrListaSaem", t("vr_r_sai", { n: c.sai.length }) + (some.length ? " " + t("vr_r_sai_disc", { l: some.join("; ") }) : ""), "vr-atencao", c.sai.length <= VR_ABRE_ATE,
+    sai.map((l) => {
+      const d = inteira(l), perdidos = l.filter((x) => x.semDestino.length);
+      return { b: l[0].disciplina, p: (d ? " (" + t(d.confianca ? "vr_it_inteira_conf" : "vr_it_inteira", { c: d.confianca }) + ")" : "") + ": " + nomes(l)
+        + (perdidos.length ? " (" + t("vr_it_sem_dest", { x: perdidos.map((x) => x.semDestino.map((y) => y.disciplina + " › " + y.topico).join("; ")).join("; ") }) + ")" : "") };
+    }));
+
+  const medida = (x) => (x.abs ? t(x.unidade === "p" ? "vr_pt_n" : "vr_qt_n", { n: x.abs }) : t("vr_peso_n", { n: x.peso }));
+  const pct = (x) => (Math.round(x * 10) / 10).toLocaleString(t("vr_local")) + "%";
+  const novas = c.pesos.filter((x) => !x.antes).length;
+  grupo("vrListaPesos", t("vr_r_pesos", { n: c.pesos.length - novas }) + (novas ? " " + t("vr_r_pesos_novas", { n: novas }) : ""), "", false, c.pesos.map((x) => ({ b: x.nome,
+    p: ": " + (!x.antes ? t("vr_peso_nova", { p: pct(x.depois.fatia), m: medida(x.depois) })
+      : x.antes.fatia !== null && x.depois.fatia !== null
+        ? t("vr_peso_fatia", { a: pct(x.antes.fatia), b: pct(x.depois.fatia), ma: medida(x.antes), mb: medida(x.depois) })
+        : medida(x.antes) + " → " + medida(x.depois)) })));
+}
+
+/* (19.300.0) A CONFERÊNCIA EM TEXTO. Selecionar a tela e copiar deixava em branco as listas fechadas (o navegador leva só os
+ * marcadores): o botão leva tudo, aberto ou fechado, com o destino escolhido para o que é seu. */
+function vrTextoConferencia() {
+  const ed = edAberto();
+  const l = [t("vr_copia_tit", { e: (ed && ed.nome) || "", v: VERSAO, d: vrDataCurta(new Date().toISOString()) }), ""].concat(vrLinhas);
+  if (vrOrfaos.length) {
+    l.push("", t("vr_orfaos_tit", { n: vrOrfaos.length }));
+    vrOrfaos.forEach((o) => l.push("   • " + o.disciplina + " › " + o.topico + " → "
+      + (o.destino ? o.destino.disciplina + " › " + o.destino.topico : t("vr_o_manter"))));
+  }
+  return l.join("\n");
+}
+async function vrCopiarConferencia(btn) {
+  const txt = vrTextoConferencia();
+  const ok = await edColarCopiarTexto(txt, "", btn);
+  reg("VIRADA", ok ? "conferência copiada" : "conferência: a cópia falhou", txt.split("\n").length + " linhas");
+  return ok;
 }
 
 /* (19.101.0) UMA LINHA POR TÓPICO QUE SAIU, com tudo o que ele tem — o estudo, o resumo e os cartões, as leis, os
@@ -9861,7 +9919,7 @@ async function vrAplicar() {
 
   const remanejar = vrOrfaos.filter((o) => o.destino);
   if (!(await uiConfirm(t("vr_conf_aplicar", {
-    f: c.ficam.length, s: c.somem.length, n: c.surgem.length,
+    f: c.ficam.length, m: c.mudou.length, s: c.sai.length, n: c.novo.length,
     e: c.estudadosQueSomem.length, r: remanejar.length })))) {
     reg("VIRADA", "cancelada por você", "");
     return;
@@ -9910,8 +9968,8 @@ async function vrAplicar() {
   vrPedidoDe = "";
 
   reg("VIRADA", "aplicada: " + (ed ? ed.nome : ""),
-      c.ficam.length + " mantidos, " + c.somem.length + " saíram ("
-      + c.estudadosQueSomem.length + " estudados), " + c.surgem.length + " novos · "
+      c.ficam.length + " mantidos, " + c.mudou.length + " mudaram de lugar, " + c.sai.length + " saíram de vez ("
+      + c.estudadosQueSomem.length + " estudados entre os dois), " + c.novo.length + " novos · "
       + carimbados + " registros carimbados como pré-edital · "
       + mats + " materiais e " + estudos + " estudos remanejados · "
       + lig.leis + " leis, " + lig.jur + " julgados, " + lig.qs + " questões, " + lig.cit + " citações levadas"
@@ -9922,7 +9980,7 @@ async function vrAplicar() {
   if (typeof hubPintarAgenda === "function") hubPintarAgenda();
   vrAtualizarBotao();
   await uiAlert(t("vr_pronto", {
-    f: c.ficam.length, n: c.surgem.length,
+    f: c.ficam.length, k: c.mudou.length, s: c.sai.length, n: c.novo.length,
     h: Math.round((c.minutosPerdidos / 60) * 10) / 10,
     m: remanejar.length }) + (lig.leis + lig.jur + lig.qs + lig.cit ? " " + t("vr_pronto_lig", lig) : "")
     + "\n\n" + t("vr_pronto_desfazer", { n: VR_RECIBO_DIAS }));
