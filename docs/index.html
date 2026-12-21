@@ -8701,6 +8701,20 @@ dialog.dom-dlg[open]{display:flex;flex-direction:column;width:min(1000px,96vw);h
 .ed-passagem{display:flex;flex-wrap:wrap;align-items:center;gap:var(--esp-2);margin:var(--esp-2) 0;padding:var(--esp-2) var(--esp-3);border:1px solid var(--info);border-radius:var(--r-m);background:color-mix(in srgb,var(--info) 8%,transparent)}
 .ed-passagem-txt{flex:1 1 320px;font-size:var(--fs-2)}
 .ed-passagem-acoes{display:flex;flex-wrap:wrap;gap:var(--esp-1)}
+/* (19.302.0) de quem é a agenda, no título; e a janela de abrir um edital que está fora dela */
+.ed-agenda-de{color:var(--info)}
+dialog.agd-dlg{max-width:560px}
+.agd-dlg h3{margin:0 0 var(--esp-2);font-size:var(--fs-4)}
+.agd-lead{margin:0 0 var(--esp-3);font-size:var(--fs-3)}
+.agd-op{display:block;width:100%;box-sizing:border-box;margin:0 0 var(--esp-2);padding:var(--esp-3);text-align:left;font:inherit;color:var(--texto);background:var(--campo);border:1px solid var(--borda);border-radius:var(--r-m);cursor:pointer}
+.agd-op:hover,.agd-op:focus-visible{border-color:var(--acao);background:color-mix(in srgb,var(--acao) 12%,var(--campo))}
+.agd-op-bom{border:2px solid var(--ok);background:color-mix(in srgb,var(--ok) 16%,var(--campo))}
+.agd-op-tit{display:flex;flex-wrap:wrap;align-items:center;gap:var(--esp-2);font-size:var(--fs-3);font-weight:var(--peso-f)}
+.agd-op-selo{padding:0 var(--esp-2);border-radius:var(--r-pilula);font-size:var(--fs-1);font-weight:var(--peso-m);color:var(--bg);background:var(--ok)}
+.agd-op-tx{display:block;margin-top:var(--esp-1);font-size:var(--fs-2);color:var(--sutil)}
+.agd-op-alerta{display:block;margin-top:var(--esp-1);font-size:var(--fs-2);font-weight:var(--peso-m);color:var(--atencao)}
+.agd-garantia{margin:var(--esp-3) 0;font-size:var(--fs-2);color:var(--ok)}
+.agd-lembrar{display:flex;align-items:flex-start;gap:var(--esp-2);font-size:var(--fs-2);color:var(--sutil);cursor:pointer}
 /* (19.217.0) a trilha atrasada: o que a trilha pedia até ontem e não foi feito nela */
 .ed-ag-atraso{font-size:var(--fs-1);font-weight:var(--peso-m);color:var(--atencao);margin:var(--esp-1) 0}
 .dom-linha-ag{font-size:var(--fs-1);color:var(--sutil);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -9886,7 +9900,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.301.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.302.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>
@@ -14850,6 +14864,16 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
 </dialog>
 
 <!-- (19.52.0) colar a resposta da IA sobre o ritmo: o app lê, mostra o que muda e aplica o que for marcado -->
+<!-- (19.302.0) abrir um edital que está fora da agenda: o que muda em cada saída (agenda-editais.js) -->
+<dialog id="dlgAgdTroca" class="ui-modal agd-dlg" aria-labelledby="agdTrocaTit">
+  <h3 id="agdTrocaTit"></h3>
+  <div id="agdTrocaCorpo"></div>
+  <div class="dlg-rodape">
+    <button type="button" class="btn btn-cinza" id="btnAgdOutros" data-i18n="agd_outros" hidden></button>
+    <button type="button" class="btn btn-cinza" id="btnAgdCancelar" data-i18n="cancel_btn"></button>
+  </div>
+</dialog>
+
 <dialog id="dlgHubIA" class="ui-modal diag-modal hub-ia-dlg">
   <div class="vka-cab">
     <h3 data-i18n="hub_ia_tit"></h3>

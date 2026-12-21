@@ -1,17 +1,19 @@
 /* =====================================================================
- * DE QUEM É ESTA AGENDA (19.301.0)
+ * DE QUEM É ESTA AGENDA, E O QUE ACONTECE AO ABRIR OUTRO EDITAL (19.301.0, refeito na 19.302.0)
  *
- * O RELATO: "o edital da Receita está contextualizado em cima, mas a agenda ainda prioriza a SEFAZ AL. Não deveria mostrar
- * somente assuntos da RFB?" O app fazia o combinado (a agenda tem a lista DELA de editais; o seletor do topo só escolhe o
- * que se olha), mas a tela não dizia nada: o nome no alto era um, os tópicos eram de outro.
+ * O RELATO: "o edital da Receita está contextualizado em cima, mas a agenda ainda prioriza a SEFAZ AL". A agenda tem a
+ * lista DELA de editais; o seletor do topo só escolhe o que se olha. A 19.301.0 disse isso numa faixa com três botões no
+ * alto da agenda, e a resposta foi: "mais uma linha para ficar ainda mais poluído", com cores que não se distinguem;
+ * "esta decisão deve ocorrer ao tentar selecionar outro edital. O usuário deve ser alertado o que ocorre se mudar".
  *
- * O QUE ESTE ARQUIVO FAZ:
- *  1. o nome de quem está na agenda (agdNome), usado no botão "⚙ SEFAZ Alagoas · 1 de 4 editais";
- *  2. o AVISO quando o edital aberto no topo está fora da agenda: incluir, ver só ele, ou manter assim;
- *  3. a PERGUNTA depois da prova objetiva de um edital que ainda tem discursiva: ele continua na agenda, e ninguém
- *     perguntava quem entra junto.
- * As três saídas mudam a mesma lista (eac_ag_editais_ocultos), têm "Desfazer" e vão para o registro. O que se respondeu
- * fica em eac_ag_passagens (_fora e "f2:<edital>"), para não perguntar de novo.
+ * COMO FICOU:
+ *  1. o título diz de quem é a agenda ("Agenda da semana · SEFAZ Alagoas"); nenhuma faixa;
+ *  2. escolher no topo (ou na lista) um edital que está FORA da agenda abre uma janela com três saídas, cada uma com o que
+ *     muda: só consultar, estudar os dois, trocar a agenda. Cancelar não abre nada;
+ *  3. com esse edital já aberto, o botão "⚙ 1 de 4 editais" da agenda abre a mesma janela.
+ * Medido com a base real: abrir, incluir e trocar não mudam o plano de nenhum edital (texto, horas, semanas, progresso);
+ * mudam só a lista da agenda (eac_ag_editais_ocultos) e, com ela, a soma de horas da semana.
+ * "Não perguntar de novo" fica em eac_ag_passagens (_fora, por edital) e vale enquanto a agenda e as provas forem as mesmas.
  * ===================================================================== */
 
 /* a 15 dias ou menos da prova, o conselho se inverte: manter o foco em quem está na agenda */
@@ -31,18 +33,15 @@ function agdNomes(lista) {
   const n = (lista || []).map(agdNome);
   return n.length < 2 ? (n[0] || "") : n.slice(0, -1).join(", ") + " " + t("agd_e") + " " + n[n.length - 1];
 }
-function agdData(iso) { return String(iso || "").split("-").reverse().join("/"); }
 function agdQuando(dias) {
   return dias === 0 ? t("agd_hoje") : dias === 1 ? t("agd_amanha") : t("agd_em_dias", { n: dias });
 }
 function agdAtivos(hoje) { return editais.filter((e) => edSituacao(e, hoje).grupo !== "encerrado"); }
 
 /* A TROCA, num lugar só: guarda o de antes, aplica, avisa com "Desfazer" e registra.
- * muda(lista) recebe a cópia dos escondidos e devolve a nova; marcar() registra a resposta, e o desfazer a leva junto. */
-function agdTrocar(muda, texto, log, marcar) {
+ * muda(lista) recebe a cópia dos escondidos e devolve a nova. */
+function agdTrocar(muda, texto, log) {
   const antes = hubEdOcultosLer().slice();
-  const passAntes = JSON.stringify(hubPassagensLer());
-  if (marcar) marcar();
   hubEdOcultos = muda(antes.slice());
   hubEdOcultosGravar();
   try { reg("EDITAL", "editais da agenda", log); } catch (e) {}
@@ -50,7 +49,6 @@ function agdTrocar(muda, texto, log, marcar) {
   toastDesfazer(texto, () => {
     hubEdOcultos = antes;
     hubEdOcultosGravar();
-    try { hubPassagensGravar(JSON.parse(passAntes)); } catch (e) {}
     try { reg("EDITAL", "editais da agenda: desfeito", log); } catch (e) {}
     hubRender();
   });
@@ -69,103 +67,108 @@ function agdSo(e) {
   }, t("agd_ok_so", { e: agdNome(e) }), "só: " + e.nome);
 }
 
-/* ------------------------------------------------ o edital do topo está fora da agenda ------- */
-/* o que, mudando, faz o aviso voltar: quem está aberto, quem está na agenda e a próxima prova de cada um */
-function agdForaSinal(aberto, vis, hoje) {
-  return String(aberto.id) + "|" + vis.map((e) => e.id + "@" + edSituacao(e, hoje).prova).sort().join(",");
+/* ------------------------------------------------ o edital está fora da agenda ---------------- */
+/* o que, mudando, faz a pergunta voltar: quem está na agenda e a próxima prova de cada um */
+function agdForaSinal(vis, hoje) {
+  return vis.map((e) => e.id + "@" + edSituacao(e, hoje).prova).sort().join(",");
 }
-function agdFora(hoje) {
-  const aberto = typeof edAberto === "function" ? edAberto() : null;
-  if (!aberto || edSituacao(aberto, hoje).grupo === "encerrado") return null;
-  const vis = agdAtivos(hoje).filter((e) => hubEdVisivel(e.id));
-  /* nenhum visível em andamento: a agenda mostra todos, e o aberto está nela */
-  if (!vis.length || vis.some((e) => String(e.id) === String(aberto.id))) return null;
-  const sinal = agdForaSinal(aberto, vis, hoje);
-  return { aberto, vis, sinal, visto: hubPassagensLer()._fora === sinal };
-}
-
-function agdCaixa(id, texto) {
-  const cx = document.createElement("div");
-  cx.className = "ed-passagem"; cx.id = id;
-  cx.setAttribute("role", "status");
-  const tx = document.createElement("div");
-  tx.className = "ed-passagem-txt"; tx.textContent = texto;
-  const ac = document.createElement("div");
-  ac.className = "ed-passagem-acoes";
-  cx.append(tx, ac);
-  return { cx, bt(bid, rot, tip, fn, forte) {
-    const b = document.createElement("button");
-    b.type = "button"; b.id = bid; b.className = "btn-min" + (forte ? " btn-min-ok" : "");
-    b.textContent = rot; b.title = tip || ""; b.onclick = fn;
-    ac.append(b);
-    return b;
-  } };
+function agdDispensas() { const f = hubPassagensLer()._fora; return f && typeof f === "object" ? f : {}; }
+/* o edital (sem dizer qual: o aberto) está fora da agenda? { e, vis, sinal, visto } ou null */
+function agdFora(hoje, qual) {
+  const e = qual || (typeof edAberto === "function" ? edAberto() : null);
+  if (!e || edSituacao(e, hoje).grupo === "encerrado") return null;
+  const vis = agdAtivos(hoje).filter((x) => hubEdVisivel(x.id));
+  /* nenhum visível em andamento: a agenda mostra todos, e este está nela */
+  if (!vis.length || vis.some((x) => String(x.id) === String(e.id))) return null;
+  const sinal = agdForaSinal(vis, hoje);
+  return { e, vis, sinal, visto: agdDispensas()[e.id] === sinal };
 }
 
-function agdForaEl(hoje) {
-  const f = agdFora(hoje);
-  if (!f || f.visto) return null;
-  const a = agdNome(f.aberto), v = agdNomes(f.vis);
-  /* o visível de prova mais próxima decide o conselho */
-  const prox = f.vis.map((e) => ({ e, d: edSituacao(e, hoje).dias })).filter((x) => x.d != null).sort((x, y) => x.d - y.d)[0];
-  const reta = !!(prox && prox.d <= AGD_RETA_DIAS);
-  const K = agdCaixa("agdFora", t("agd_fora", { v, a })
-    + (reta ? " " + t("agd_fora_reta", { e: agdNome(prox.e), q: agdQuando(prox.d) }) : ""));
-  const manter = () => K.bt("btnAgdManter", t("agd_bt_manter"), t("agd_bt_manter_tip"), () => {
-    const P = hubPassagensLer(); P._fora = f.sinal; hubPassagensGravar(P);
-    try { reg("EDITAL", "editais da agenda", "mantidos: " + f.vis.map((e) => e.nome).join(", ") + " (aberto: " + f.aberto.nome + ")"); } catch (e) {}
-    toastMsg(t("agd_ok_manter", { v }), 4000);
-    hubRender();
-  }, reta);
-  if (reta) manter();
-  K.bt("btnAgdIncluir", t("agd_bt_incluir", { e: a }), t("agd_bt_incluir_tip", { e: a }), () => agdIncluir(f.aberto), !reta);
-  K.bt("btnAgdSo", t("agd_bt_so", { e: a }), t("agd_bt_so_tip", { e: a }), () => agdSo(f.aberto));
-  if (!reta) manter();
-  return K.cx;
+/* AS HORAS QUE A AGENDA PEDE com estes editais: as de cada um (ou a meta/o ritmo em uso), como hubPintarAgenda soma */
+function agdHoras(lista) {
+  let min = 0;
+  try { const rr = hubRitmoReal(); min = hubMetaMin() || (hubRitmoRealLigado() && rr.ref > 0 ? rr.ref : 0); } catch (e) { min = 0; }
+  return horasTexto(lista.reduce((s, e) => s + (min || (lerEdital(e.texto || "").cfg.horas || 10) * 60), 0));
+}
+/* o edital de prova mais próxima entre os da agenda, e se ela está na reta final */
+function agdProx(vis, hoje) {
+  const p = vis.map((e) => ({ e, d: edSituacao(e, hoje).dias })).filter((x) => x.d != null).sort((x, y) => x.d - y.d)[0];
+  return p ? { e: p.e, d: p.d, reta: p.d <= AGD_RETA_DIAS } : null;
+}
+/* as três saídas, com o que cada uma muda (sem tela: é o que o teste confere) */
+function agdSaidas(f, hoje) {
+  const a = agdNome(f.e), v = agdNomes(f.vis), px = agdProx(f.vis, hoje);
+  let ritmo = "";
+  try { const r = hubRitmoReal(); if (r.semanas >= 2 && r.ref > 0) ritmo = " " + t("agd_op_ritmo", { r: horasTexto(r.ref) }); } catch (e) {}
+  return [
+    { k: "ver", tit: t("agd_op_ver"), tx: t("agd_op_ver_tx", { a, v }), bom: !!(px && px.reta) },
+    { k: "incluir", tit: t("agd_op_incluir"), tx: t("agd_op_incluir_tx", { a, v, h: agdHoras(f.vis.concat([f.e])), h0: agdHoras(f.vis) }) + ritmo },
+    { k: "so", tit: t("agd_op_so", { a }), tx: t("agd_op_so_tx", { a, v, h: agdHoras([f.e]) }),
+      alerta: px && px.reta ? t("agd_op_so_alerta", { e: agdNome(px.e), q: agdQuando(px.d) }) : "" },
+  ];
 }
 
-/* ------------------------------------------------ a objetiva passou, a discursiva ainda vem --- */
-/* quem pode entrar: os em andamento que estão fora; o aberto no topo primeiro, depois a prova mais próxima, pré-edital no fim */
-function agdCandidatos(hoje) {
-  const at = typeof edAberto === "function" && edAberto() ? String(edAberto().id) : "";
-  const nota = (e) => { const d = edSituacao(e, hoje).dias; return (String(e.id) === at ? -1e6 : 0) + (edEhPrevisto(e) ? 1e6 : 0) + (d == null ? 1e5 : d); };
-  return agdAtivos(hoje).filter((e) => !hubEdVisivel(e.id)).sort((a, b) => nota(a) - nota(b));
-}
-function agdFase(hoje) {
-  const P = hubPassagensLer();
-  const e = agdAtivos(hoje).find((x) => {
-    if (!hubEdVisivel(x.id) || P["f2:" + x.id]) return false;
-    return edSituacao(x, hoje).fase === 2;   /* a fase 2 só começa no dia seguinte à objetiva */
-  });
+/* ABRIR UM EDITAL escolhido pela pessoa. Dentro da agenda (ou encerrado, ou já dispensada a pergunta): abre direto. */
+function agdAbrir(id) {
+  const e = editais.find((x) => String(x.id) === String(id));
   if (!e) return null;
-  const cand = agdCandidatos(hoje);
-  return cand.length ? { e, s: edSituacao(e, hoje), cand } : null;
+  const aberto = edAberto();
+  if (aberto && String(aberto.id) === String(id)) { hubAbrirEdital(id); return "aberto"; }
+  const f = agdFora(null, e);
+  if (!f) { agdIrPara(e); return "aberto"; }
+  if (f.visto) { agdFazer("ver", f); return "consulta"; }
+  agdPerguntar(f);
+  return "pergunta";
 }
-function agdFaseEl(hoje) {
-  const f = agdFase(hoje);
-  if (!f) return null;
-  const n = agdNome(f.e);
-  const K = agdCaixa("agdFase", t("agd_fase", { e: n, d: agdData(f.s.cfg.prova), p: agdData(f.s.prova) }));
-  const tratar = () => { const P = hubPassagensLer(); P["f2:" + f.e.id] = { em: hubHoje() }; hubPassagensGravar(P); };
-  f.cand.slice(0, 4).forEach((c, i) => {
-    const d = edSituacao(c, hoje).dias;
-    K.bt("btnAgdFase_" + c.id, t("agd_bt_incluir", { e: agdNome(c) }) + (d != null ? " (" + t("agd_prova", { q: agdQuando(d) }) + ")" : ""),
-      t("agd_bt_incluir_tip", { e: agdNome(c) }), () => {
-        const k = String(c.id);
-        agdTrocar((l) => l.filter((x) => x !== k), t("agd_ok_incluir", { e: agdNome(c) }), "entrou depois da objetiva de " + f.e.nome + ": " + c.nome, tratar);
-      }, i === 0);
-  });
-  K.bt("btnAgdFaseSo", t("agd_bt_manter_so", { e: n }), t("agd_bt_manter_tip"), () => {
-    tratar();
-    /* quem acabou de dizer "só ela" não precisa do aviso do topo em seguida */
-    const fr = agdFora(hoje);
-    if (fr) { const P = hubPassagensLer(); P._fora = fr.sinal; hubPassagensGravar(P); }
-    try { reg("EDITAL", "editais da agenda", "depois da objetiva, só: " + f.e.nome); } catch (e) {}
-    toastMsg(t("agd_ok_manter", { v: n }), 4000);
-    hubRender();
-  });
-  return K.cx;
+/* (19.95.0) escolher um edital com a Agenda à vista não mudaria nada na tela: vai para o Plano dele */
+function agdIrPara(e) {
+  if (edAbaAtual === "agenda") edAbaAtual = "plano";
+  hubAbrirEdital(e.id);
+}
+function agdFazer(k, f, lembrar) {
+  const jaAberto = edAberto() && String(edAberto().id) === String(f.e.id);
+  if (k === "ver") {
+    if (lembrar) { const P = hubPassagensLer(); P._fora = Object.assign({}, agdDispensas(), { [f.e.id]: f.sinal }); hubPassagensGravar(P); }
+    if (!jaAberto) agdIrPara(f.e);
+    try { reg("EDITAL", "editais da agenda", "só consulta: " + f.e.nome + " · a agenda segue com " + f.vis.map((x) => x.nome).join(", ") + (lembrar ? " · sem perguntar de novo" : "")); } catch (e) {}
+    toastMsg(t("agd_ok_ver", { a: agdNome(f.e), v: agdNomes(f.vis) }), 5000);
+    return;
+  }
+  /* quem mexeu na agenda quer ver a agenda */
+  edAbaAtual = "agenda";
+  if (!jaAberto) hubAbrirEdital(f.e.id);
+  if (k === "so") agdSo(f.e); else agdIncluir(f.e);
 }
 
-/* UM aviso por vez, do mais urgente ao menos: a passagem (a prova passou), a fase, o edital do topo fora */
-function agdAvisoEl() { return hubPassagemAvisoEl() || agdFaseEl() || agdForaEl(); }
+function agdPerguntar(f, hoje) {
+  const cx = document.getElementById("agdTrocaCorpo");
+  if (!cx) return false;
+  const jaAberto = edAberto() && String(edAberto().id) === String(f.e.id);
+  const el = (tag, cls, txt) => { const x = document.createElement(tag); if (cls) x.className = cls; if (txt != null) x.textContent = txt; return x; };
+  const px = agdProx(f.vis, hoje), a = agdNome(f.e), v = agdNomes(f.vis);
+  document.getElementById("agdTrocaTit").textContent = t(jaAberto ? "agd_tit_aberto" : "agd_tit", { a });
+  cx.innerHTML = "";
+  cx.append(el("p", "agd-lead", t("agd_lead", { v, a }) + (px ? " " + t("agd_lead_prova", { e: agdNome(px.e), q: agdQuando(px.d) }) : "")));
+  const fechar = () => { const d = document.getElementById("dlgAgdTroca"); if (d) d.close(); };
+  const ck = document.createElement("input");
+  ck.type = "checkbox"; ck.id = "agdNaoPerguntar";
+  agdSaidas(f, hoje).forEach((o) => {
+    const b = el("button", "agd-op" + (o.bom ? " agd-op-bom" : ""));
+    b.type = "button"; b.id = "btnAgdOp_" + o.k;
+    const l1 = el("span", "agd-op-tit", o.tit);
+    if (o.bom) l1.append(el("span", "agd-op-selo", t("agd_recomendado")));
+    b.append(l1, el("span", "agd-op-tx", o.tx));
+    if (o.alerta) b.append(el("span", "agd-op-alerta", "⚠ " + o.alerta));
+    b.onclick = () => { fechar(); agdFazer(o.k, f, o.k === "ver" && ck.checked); };
+    cx.append(b);
+  });
+  cx.append(el("p", "agd-garantia", t("agd_garantia")));
+  if (!jaAberto) { const lb = el("label", "agd-lembrar"); lb.append(ck, el("span", "", t("agd_nao_perguntar", { a }))); cx.append(lb); }
+  const outros = document.getElementById("btnAgdOutros");
+  if (outros) { outros.hidden = !jaAberto; outros.onclick = () => { fechar(); hubAjustesAbrir(); }; }
+  const canc = document.getElementById("btnAgdCancelar");
+  if (canc) canc.onclick = fechar;
+  try { reg("EDITAL", "abrir edital fora da agenda: perguntado", f.e.nome + " · na agenda: " + f.vis.map((x) => x.nome).join(", ")); } catch (e) {}
+  abrirModal("dlgAgdTroca");
+  return true;
+}

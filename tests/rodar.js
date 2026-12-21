@@ -698,7 +698,7 @@ async function main() {
                     ["o painel com muita coisa: grupos, uma por vez, deixar para depois, texto rápido, pergunta do agente e a lei por etapas", leaT],
                     ["a constituição do estado não é a Federal: rótulo, biblioteca, edital, painel e título", cesT],
                     ["os dados do edital pelos comandos: ler, propor, aceitar, desfazer, a diferença da virada e a lei certa na disciplina certa", edcT],
-                    ["de quem é esta agenda: o aviso do edital aberto fora dela, o filtro de disciplina por edital, a pergunta depois da prova e o dia da prova", agdT],
+                    ["de quem é esta agenda: abrir um edital fora dela pergunta antes e diz o que muda; o filtro de disciplina por edital; o dia da prova", agdT],
                     ["registro: gravação recusada e eventos do edital", registroT],
                     [colagem.pulado ? "colagem de HTML (PULADO: sem jsdom)"
                                     : "colagem: HTML vira marcação do app", colagem.falhas]];

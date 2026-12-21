@@ -1,17 +1,21 @@
 /* =====================================================================
- * DE QUEM É ESTA AGENDA (19.301.0)
+ * DE QUEM É ESTA AGENDA, E ABRIR UM EDITAL QUE ESTÁ FORA DELA (19.301.0, refeito na 19.302.0)
  *
- * O RELATO: "o edital da Receita está contextualizado em cima, mas a agenda ainda prioriza a SEFAZ AL".
+ * O RELATO: "o edital da Receita está contextualizado em cima, mas a agenda ainda prioriza a SEFAZ AL"; e, sobre a faixa
+ * de aviso: "ficou ainda mais poluído"; "esta decisão deve ocorrer ao tentar selecionar outro edital. O usuário deve ser
+ * alertado o que ocorre se mudar de edital".
  *
  * O QUE PRECISA SER VERDADE:
- *  A1. o edital aberto fora da agenda: o aviso diz os dois nomes; o aberto dentro dela, ou nenhum aberto, não tem aviso;
- *  A2. incluir, ver só e manter fazem o que dizem; "Desfazer" devolve tudo; "manter" não volta a perguntar até algo mudar;
- *  A3. a 15 dias ou menos da prova o conselho é manter (o primeiro botão); longe dela, incluir;
- *  A4. o botão dos editais diz o nome quando há um só; dois cargos do mesmo concurso usam o nome inteiro;
+ *  A1. nenhuma faixa na agenda; o título diz de quem ela é;
+ *  A2. escolher no topo (ou na lista) um edital fora da agenda pergunta ANTES de abrir; cancelar deixa tudo como estava;
+ *  A3. cada saída diz o que muda (as horas da semana) e faz só isso; trocar e incluir têm "Desfazer";
+ *  A4. perto da prova, "só consultar" é o recomendado e trocar avisa da prova; longe dela, nada é recomendado;
+ *  A5. "sem perguntar de novo" vale por edital, enquanto a agenda e as provas forem as mesmas;
+ *  A6. dentro da agenda, encerrado ou sem escolha a fazer: abre direto;
+ *  A7. nenhuma saída muda o plano, o texto ou o progresso de edital nenhum;
  *  B1. o filtro de disciplina é por edital: esconder na SEFAZ não esconde na Receita; o guardado antigo migra uma vez;
  *  B2. "mostrar todas" e "desmarcar todas" só mexem nos editais da agenda; o assunto ligado não some com o filtro do outro;
- *  C1. a objetiva passou e a discursiva vem: pergunta quem entra junto, uma vez; no dia da prova ainda não;
- *  C2. a prova passou e a agenda ficaria vazia: o aberto no topo vence a data, e dá para trocar no próprio aviso;
+ *  C2. a prova passou e a agenda ficaria vazia: o aberto no topo vence a data, e dá para escolher outro;
  *  D1. no dia da prova o app diz "hoje" (a hora do relógio não adianta a fase nem encerra o edital).
  * ===================================================================== */
 const { rodar } = require("./fumaca.js");
@@ -42,59 +46,90 @@ async function testes() {
   const desfazer = (api) => { const b = botoes(api.$("toast")).slice(-1)[0]; if (b) b.onclick(); return !!b; };
   const tela = (api) => api.$("edAgendaTopo").textContent;
 
-  /* A1 + A2, perto da prova (a situação do relato) */
+  const janela = (api) => api.$("agdTrocaCorpo").textContent;
+  const abertaJ = (api) => !!api.$("dlgAgdTroca").open;
+  const escolher = (api, e) => { const s = api.$("edSel"); s.value = e.id; s.onchange(); };
+  const atual = (api) => api.loja.getItem("eac_edital_atual");
+  const fotoPlanos = (api) => JSON.stringify(JSON.parse(api.loja.getItem("eac_editais")).map((e) => {
+    const r = api.lerEdital(e.texto), p = api.montarPlano(r, { horas: r.cfg.horas, prova: api.edSituacao(e).prova, feitos: e.progresso || {} });
+    return [e.nome, e.texto, e.progresso || {}, (p.fila || []).map((i) => [i.chave, i.semana])];
+  }));
+
+  /* A1 a A3, perto da prova (a situação do relato) */
   {
     const { api, sefaz, rf, tj, esconder } = montar(2);
     esconder(rf, tj);
     api.hubAbrirEdital(sefaz.id);
-    ok(!api.agdForaEl(), "A1 com o edital da agenda aberto, sem aviso");
-    api.hubAbrirEdital(rf.id);
-    let av = api.agdForaEl();
-    ok(av && /Esta agenda é de SEFAZ Alagoas\. Receita Federal, o edital aberto no topo, está fora dela/.test(av.textContent), "A1a o aviso diz os dois nomes: " + (av && av.textContent));
-    ok(/Esta agenda é de SEFAZ Alagoas/.test(tela(api)), "A1b e está na tela, no alto da agenda");
-    ok(/A prova de SEFAZ Alagoas é em 2 dias: vale manter/.test(av.textContent), "A3 perto da prova, o conselho é manter: " + av.textContent);
-    ok(botoes(av)[0].id === "btnAgdManter" && /btn-min-ok/.test(botoes(av)[0].className) && botoes(av).filter((b) => /btn-min-ok/.test(b.className)).length === 1, "A3a e o primeiro botão (o único em destaque) é manter");
+    const planos = fotoPlanos(api);
+    api.agdAba("agenda");
+    escolher(api, rf);
+    ok(abertaJ(api) && atual(api) === String(sefaz.id) && api.$("edSel").value === sefaz.id, "A2 a pergunta vem antes de abrir (a SEFAZ continua aberta e escolhida no seletor)");
+    ok(/A agenda da semana é de SEFAZ Alagoas, e Receita Federal não está nela\. A prova de SEFAZ Alagoas é em 2 dias/.test(janela(api)), "A2a diz a situação: " + janela(api).slice(0, 160));
+    ok(/Estudar os dois.*passa a pedir 20h \(hoje pede 10h\)/.test(janela(api)) && /só Receita Federal, com 10h por semana/.test(janela(api)), "A3 cada saída diz as horas que muda: " + janela(api));
+    ok(/nada se perde/.test(janela(api)), "A3a e o que não muda");
+    ok(/agd-op-bom/.test(api.$("btnAgdOp_ver").className) && !/agd-op-bom/.test(api.$("btnAgdOp_so").className) && /⚠ A prova de SEFAZ Alagoas é em 2 dias/.test(api.$("btnAgdOp_so").textContent), "A4 perto da prova: consultar é o recomendado, trocar avisa");
+    api.$("btnAgdCancelar").onclick();
+    ok(!abertaJ(api) && atual(api) === String(sefaz.id) && vista(api) === "SEFAZ Alagoas" && api.agdAba() === "agenda", "A2b cancelar deixa tudo como estava");
+    /* só consultar */
+    escolher(api, rf);
+    api.$("btnAgdOp_ver").onclick();
+    ok(atual(api) === String(rf.id) && vista(api) === "SEFAZ Alagoas" && api.agdAba() === "plano" && !abertaJ(api), "A3b consultar abre o plano da Receita e não mexe na agenda");
+    ok(/aberto para consulta\. A agenda continua com SEFAZ Alagoas/.test(api.$("toast").textContent), "A3c e o app confirma: " + api.$("toast").textContent);
+    ok(!/Esta agenda é de|está fora dela/.test(tela(api)) && !api.$("edAgendaTopo").querySelector(".ed-passagem"), "A1 nenhuma faixa na agenda");
+    ok(api.$("edAgendaTopo").querySelector(".ed-agenda-de").textContent === " · SEFAZ Alagoas", "A1a o título diz de quem ela é");
     api.hubPortasPintar();
-    ok(/^SEFAZ Alagoas · /.test(api.$("portaTrilhaRes").textContent), "A1c a porta 'Trilha da semana' diz de quem são os tópicos: " + api.$("portaTrilhaRes").textContent);
-    /* manter */
-    botoes(av)[0].onclick();
-    ok(vista(api) === "SEFAZ Alagoas" && !api.agdForaEl() && !/Esta agenda é de/.test(tela(api)), "A2 manter fecha o aviso e não muda a lista");
-    api.hubRender();
-    ok(!api.agdForaEl(), "A2a e redesenhar não pergunta de novo");
-    api.hubAbrirEdital(tj.id);
-    ok(/TJ PB, o edital aberto/.test((api.agdForaEl() || {}).textContent || ""), "A2b aberto outro edital fora dela, o aviso volta");
-    /* a lista da agenda mudou: o "manter" valia para a de antes */
-    api.hubAbrirEdital(rf.id);
-    ok(!api.agdForaEl(), "A2b2 a Receita, já respondida, segue sem aviso");
-    api.hubEdAlternar(tj.id); api.hubRender();
-    ok(/Esta agenda é de SEFAZ Alagoas e TJ PB\./.test((api.agdForaEl() || {}).textContent || ""), "A2b3 entrou outro na agenda: o aviso volta, com os dois nomes");
-    api.hubEdAlternar(tj.id); api.hubRender();
-    /* incluir */
-    api.hubAbrirEdital(tj.id);
-    botoes(api.agdForaEl()).find((b) => b.id === "btnAgdIncluir").onclick();
-    ok(vista(api) === "SEFAZ Alagoas + TJ PB 2026" && !api.agdForaEl(), "A2c incluir soma, sem tirar ninguém: " + vista(api));
-    ok(/TJ PB entrou na agenda/.test(api.$("toast").textContent), "A2d e o app diz o que fez: " + api.$("toast").textContent);
-    ok(desfazer(api) && vista(api) === "SEFAZ Alagoas", "A2e Desfazer devolve a lista: " + vista(api));
-    /* ver só */
-    api.hubAbrirEdital(rf.id);
-    api.loja.removeItem("eac_ag_passagens");   /* o "manter" da Receita, de antes */
-    botoes(api.agdForaEl()).find((b) => b.id === "btnAgdSo").onclick();
-    ok(vista(api) === "Receita Federal", "A2f ver só a Receita: " + vista(api));
-    ok(/RFB/.test(tela(api)) && !/Tributos SEFAZ/.test(tela(api)), "A2g e os tópicos na tela são os dela");
-    ok(desfazer(api) && vista(api) === "SEFAZ Alagoas", "A2h Desfazer volta à SEFAZ");
+    ok(/^SEFAZ Alagoas · /.test(api.$("portaTrilhaRes").textContent), "A1b a porta 'Trilha da semana' também: " + api.$("portaTrilhaRes").textContent);
+    api.hubAbrirEdital(sefaz.id); escolher(api, rf);
+    ok(abertaJ(api), "A5c sem marcar a caixa, pergunta de novo na próxima vez");
+    api.$("btnAgdOp_ver").onclick();
+    /* o botão dos editais, com a Receita aberta: a mesma janela */
+    api.$("edAgendaTopo").querySelector(".ed-agenda-horas").onclick();
+    ok(abertaJ(api) && /Receita Federal está fora da agenda/.test(api.$("agdTrocaTit").textContent) && !api.$("btnAgdOutros").hidden, "A2c o '⚙ 1 de 3 editais' abre a mesma decisão, com 'escolher outros'");
+    api.$("btnAgdOutros").onclick();
+    ok(!abertaJ(api) && api.loja.getItem("eac_ag_ajustes_aberto") === "1", "A2d que leva à lista dos ajustes");
+    /* estudar os dois */
+    api.hubAbrirEdital(sefaz.id);
+    escolher(api, rf);
+    api.$("btnAgdOp_incluir").onclick();
+    ok(vista(api) === "Receita Federal + SEFAZ Alagoas" && atual(api) === String(rf.id) && api.agdAba() === "agenda", "A3d estudar os dois: soma, abre a Receita e mostra a agenda: " + vista(api));
+    ok(/⚙ 2 de 3 editais · 20 h\/semana/.test(tela(api)), "A3e as horas são as que a janela disse");
+    ok(api.$("edAgendaTopo").querySelector(".ed-agenda-de").textContent === " · SEFAZ Alagoas e Receita Federal", "A1c o título diz os dois: " + api.$("edAgendaTopo").querySelector(".ed-agenda-de").textContent);
+    ok(desfazer(api) && vista(api) === "SEFAZ Alagoas", "A3f Desfazer devolve a lista");
+    /* trocar */
+    api.hubAbrirEdital(sefaz.id);
+    escolher(api, rf);
+    api.$("btnAgdOp_so").onclick();
+    ok(vista(api) === "Receita Federal" && /Tributos RFB/.test(tela(api)) && !/Tributos SEFAZ/.test(tela(api)), "A3g trocar: só os assuntos da Receita: " + vista(api));
+    ok(fotoPlanos(api) === planos, "A7 nenhuma das saídas mudou plano, texto ou progresso de edital nenhum");
+    ok(desfazer(api) && vista(api) === "SEFAZ Alagoas", "A3h Desfazer volta à SEFAZ");
   }
-  /* A3 longe da prova, e A4 */
+  /* A4 longe da prova, A5, A6 e os nomes */
   {
     const { api, sefaz, rf, tj, esconder } = montar(60);
+    const velho = api.edCriar("ISS Caruaru - X", ["# ISS Caruaru - X | prova: " + dia(-40) + " | horas: 10", "@ Português :: 3", "+ Crase :: 2"].join(NL));
     esconder(rf, tj);
-    api.hubAbrirEdital(rf.id);
-    const av = api.agdForaEl();
-    ok(av && botoes(av)[0].id === "btnAgdIncluir" && !/vale manter/.test(av.textContent), "A3b longe da prova, o destaque é incluir");
-    ok(/⚙ SEFAZ Alagoas · 1 de 3 editais · 10 h\/semana/.test(tela(api)), "A4 o botão diz de quem é a agenda");
-    api.agdIncluir(rf);
-    ok(/⚙ 2 de 3 editais · 20 h\/semana/.test(tela(api)), "A4a com dois, volta ao número");
+    api.hubAbrirEdital(sefaz.id);
+    escolher(api, rf);
+    ok(!/agd-op-bom/.test(api.$("btnAgdOp_ver").className) && !/⚠/.test(api.$("btnAgdOp_so").textContent), "A4a longe da prova: sem recomendado e sem alerta");
+    api.$("agdTrocaCorpo").querySelector("input").checked = true;
+    api.$("btnAgdOp_ver").onclick();
+    api.hubAbrirEdital(sefaz.id);
+    escolher(api, rf);
+    ok(!abertaJ(api) && atual(api) === String(rf.id) && vista(api) === "SEFAZ Alagoas", "A5 com 'sem perguntar de novo', abre direto para consulta");
+    api.hubAbrirEdital(sefaz.id);
+    escolher(api, tj);
+    ok(abertaJ(api), "A5a vale só para a Receita: o TJ ainda pergunta");
+    api.$("btnAgdCancelar").onclick();
+    api.hubEdAlternar(tj.id); api.hubRender();
+    escolher(api, rf);
+    ok(abertaJ(api), "A5b a agenda mudou: volta a perguntar");
+    api.$("btnAgdCancelar").onclick();
+    escolher(api, tj);
+    ok(!abertaJ(api) && atual(api) === String(tj.id), "A6 o que está na agenda abre direto");
+    escolher(api, velho);
+    ok(!abertaJ(api) && atual(api) === String(velho.id), "A6a o encerrado também");
     api.edCriar("SEFAZ Alagoas - Auditor de Controle", txt("SEFAZ2", dia(70)));
-    ok(api.agdNome(sefaz) === "SEFAZ Alagoas - Auditor Fiscal 2026" && api.agdNome(rf) === "Receita Federal", "A4b dois cargos do mesmo concurso: o nome inteiro: " + api.agdNome(sefaz));
+    ok(api.agdNome(sefaz) === "SEFAZ Alagoas - Auditor Fiscal 2026" && api.agdNome(rf) === "Receita Federal", "A1d dois cargos do mesmo concurso: o nome inteiro: " + api.agdNome(sefaz));
   }
   /* B: o filtro de disciplina por edital */
   {
@@ -137,23 +172,17 @@ async function testes() {
     api.hubAbrirEdital(b.id);
     ok(/Poder Judiciário/.test(tela(api)), "B2c escondido na SEFAZ, o assunto repetido continua pela Receita");
   }
-  /* C1: a objetiva passou, a discursiva vem */
+  /* C1: a objetiva passou, a discursiva vem: a dispensa de antes não vale mais */
   {
     const { api, sefaz, rf, tj, esconder } = montar(-1, dia(20));
-    const s = api.edSituacao(api.hubEditaisNaVista().find((e) => e.id === sefaz.id) || sefaz);
-    if (s.fase !== 2) ok(false, "C1 (montagem) o edital não está na fase 2: " + JSON.stringify({ f: s.fase, g: s.grupo }));
     esconder(rf, tj);
-    api.hubAbrirEdital(rf.id);
-    ok(!/Esta agenda é de/.test(tela(api)) && /Qual edital entra junto\?/.test(tela(api)), "C1 a pergunta aparece, e só ela (um aviso por vez)");
-    const el = api.agdFaseEl();
-    ok(el && /A prova objetiva de SEFAZ Alagoas foi em/.test(el.textContent), "C1a diz a data da objetiva e da discursiva: " + (el && el.textContent));
-    const bs = botoes(el);
-    ok(/incluir Receita Federal \(prova em 93 dias\)/.test(bs[0].textContent) && /incluir TJ PB/.test(bs[1].textContent), "C1b o aberto no topo vem primeiro, depois o de prova mais próxima: " + bs.map((x) => x.textContent).join(" | "));
-    bs[0].onclick();
-    ok(vista(api) === "Receita Federal + SEFAZ Alagoas" && !api.agdFaseEl(), "C1c a escolhida entra junto e a pergunta não volta: " + vista(api));
-    ok(desfazer(api) && vista(api) === "SEFAZ Alagoas" && !!api.agdFaseEl(), "C1d Desfazer devolve a lista e a pergunta");
-    botoes(api.agdFaseEl()).slice(-1)[0].onclick();
-    ok(!api.agdAvisoEl() && vista(api) === "SEFAZ Alagoas", "C1e 'manter só' responde os dois avisos de uma vez");
+    const f = api.agdFora(null, rf);
+    const antes = f.vis.map((e) => e.id + "@" + dia(-1)).join(",");
+    ok(f && f.sinal !== antes && f.sinal === sefaz.id + "@" + dia(20), "C1 o sinal segue a próxima prova (a discursiva): " + f.sinal);
+    api.loja.setItem("eac_ag_passagens", JSON.stringify({ _fora: { [rf.id]: antes } }));
+    ok(!api.agdFora(null, rf).visto, "C1a passada a objetiva, abrir a Receita volta a perguntar");
+    api.loja.setItem("eac_ag_passagens", JSON.stringify({ _fora: "guardado pela 19.301.0" }));
+    ok(api.agdFora(null, rf).visto === false, "C1b o formato antigo não atrapalha");
   }
   /* C2: a prova passou de vez */
   {
@@ -165,9 +194,9 @@ async function testes() {
     ok(/É esse mesmo que entra na agenda\?/.test(tela(api)) && !!api.hubPassagemAvisoEl(), "C2a e o aviso pergunta");
     const bs = botoes(api.hubPassagemAvisoEl());
     ok(bs.some((b) => b.id === "btnPassagemOk" && /manter só Receita Federal/.test(b.textContent)), "C2b o 'ok' diz o que mantém: " + bs.map((b) => b.textContent).join(" | "));
-    bs.find((b) => b.id === "btnPassagemPara_" + tj.id).onclick();
-    ok(vista(api) === "TJ PB 2026" && !api.hubPassagemAvisoEl(), "C2c trocar põe o TJ no lugar dela: " + vista(api));
-    ok(desfazer(api) && vista(api) === "Receita Federal" && !!api.hubPassagemAvisoEl(), "C2d Desfazer devolve a lista e o aviso");
+    ok(bs.length === 4, "C2c no máximo quatro botões (era um por edital): " + bs.length);
+    bs.find((b) => b.id === "btnPassagemOutro").onclick();
+    ok(!api.hubPassagemAvisoEl() && api.loja.getItem("eac_ag_ajustes_aberto") === "1", "C2d 'escolher outro' abre a lista dos ajustes");
     void sefaz;
   }
   /* D1: o dia da prova */
@@ -176,7 +205,6 @@ async function testes() {
     const e = sefaz, p = dia(2), p2 = dia(23);
     const s1 = api.edSituacao(e, new Date(p + "T09:30:00"));
     ok(s1.fase === 1 && s1.dias === 0, "D1 na manhã da objetiva: fase 1, hoje: " + JSON.stringify({ f: s1.fase, d: s1.dias }));
-    ok(!api.agdFase(new Date(p + "T09:30:00")), "D1a e a pergunta 'quem entra junto' não aparece no dia");
     const s2 = api.edSituacao(e, new Date(p2 + "T09:30:00"));
     ok(s2.fase === 2 && s2.dias === 0 && s2.grupo === "proximo", "D1b na manhã da discursiva: ainda não encerrou: " + JSON.stringify({ f: s2.fase, d: s2.dias, g: s2.grupo }));
     ok(api.edSituacao(e, new Date(dia(24) + "T09:30:00")).grupo === "encerrado", "D1c no dia seguinte, encerra");

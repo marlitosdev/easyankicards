@@ -222,11 +222,17 @@ function hubPintarAgenda() {
   const tit = document.createElement("div");
   tit.className = "ed-caixa-tit";
   tit.textContent = t("hub_agenda_tit");
+  /* (19.302.0) de quem é a agenda, no próprio título (era uma faixa com botões): só quando há mais de um para escolher */
+  if (todosAtivos.length > 1) {
+    const de = document.createElement("span");
+    de.className = "ed-agenda-de"; de.id = "edAgendaDe";
+    de.textContent = " · " + (ativos.length > 2 ? t("hub_agenda_de_n", { n: ativos.length }) : agdNomes(ativos));
+    tit.append(de);
+  }
   cab.append(tit, hubControlesAgenda());
   cx.append(cab);
   /* (19.223.0) a passagem de bastão: dita no alto da agenda */
-  /* (19.301.0) e, na falta dela, de quem é esta agenda (agenda-editais.js): um aviso por vez */
-  try { const pa = agdAvisoEl(); if (pa) cx.append(pa); } catch (e) { try { reg("ERRO", "aviso da agenda", String(e && e.message)); } catch (x) {} }
+  try { const pa = hubPassagemAvisoEl(); if (pa) cx.append(pa); } catch (e) {}
   /* (19.172.0) a 15 dias ou menos da prova: a Revisão 360° (montar, ou o andamento dela) */
   let temRv = false;
   try { const rv = typeof rvAvisoEl === "function" ? rvAvisoEl() : null; if (rv) { cx.append(rv); temRv = true; } } catch (e) {}
@@ -2102,6 +2108,14 @@ function hubPrefGravar(qual, valor) {
   reg("EDITAL", "rotina de estudo alterada", qual + " = " + valor);
 }
 
+/* a gaveta "⚙ Ajustes da agenda", aberta e à vista */
+function hubAjustesAbrir() {
+  try { localStorage.setItem("eac_ag_ajustes_aberto", "1"); } catch (e) {}
+  hubPintarAgenda();
+  const g = document.getElementById("hubAjustes");
+  try { if (g && g.scrollIntoView) g.scrollIntoView({ block: "nearest" }); } catch (e) {}
+}
+
 function hubControlesAgenda() {
   const cx = document.createElement("div");
   cx.className = "ed-agenda-cfg";
@@ -2138,15 +2152,15 @@ function hubControlesAgenda() {
   const ativosN = editais.filter((e) => edSituacao(e).grupo !== "encerrado").length;
   const ocultosN = Math.max(0, ativosN - usados.length);
   lh.textContent = ativosN > 1
-    ? t("hub_cfg_horas_eds", { h: totalH, n: usados.length, t: ativosN, q: usados.length === 1 ? agdNome(usados[0]) + " · " : "" })
+    ? t("hub_cfg_horas_eds", { h: totalH, n: usados.length, t: ativosN })
     : t("hub_cfg_horas", { h: totalH });
   if (ativosN > 1) lh.classList.add("ed-agenda-horas-bt");
   lh.onclick = () => {
     if (ativosN < 2) return;
-    try { localStorage.setItem("eac_ag_ajustes_aberto", "1"); } catch (e) {}
-    hubPintarAgenda();
-    const g = document.getElementById("hubAjustes");
-    try { if (g && g.scrollIntoView) g.scrollIntoView({ block: "nearest" }); } catch (e) {}
+    /* (19.302.0) o edital aberto está fora da agenda: é dele que se quer decidir */
+    const f = agdFora();
+    if (f && agdPerguntar(f)) return;
+    hubAjustesAbrir();
   };
   /* (19.79.0) COM O RITMO REAL OU UMA META PRÓPRIA EM USO, o topo diz o número que a agenda está usando — "54 h/semana"
    * continuava ali depois de "planejar com 13h19/semana", e a agenda já era de 13h19 */
@@ -2158,7 +2172,7 @@ function hubControlesAgenda() {
     usadoMin = mt || (hubRitmoRealLigado() && rr.ref > 0 ? rr.ref : 0);
   } catch (e) { usadoMin = 0; }
   if (usadoMin) {
-    lh.textContent = (ativosN > 1 && usados.length === 1 ? "⚙ " + agdNome(usados[0]) + " · " : "") + t("hub_cfg_horas_usando", { r: horasTexto(usadoMin), q: t(usadoMeta ? "hub_cfg_q_meta" : "hub_cfg_q_ritmo"), h: totalH });
+    lh.textContent = t("hub_cfg_horas_usando", { r: horasTexto(usadoMin), q: t(usadoMeta ? "hub_cfg_q_meta" : "hub_cfg_q_ritmo"), h: totalH });
     lh.classList.add("ed-agenda-horas-usando");
     lh.title = t("hub_cfg_horas_usando_ajuda", { r: horasTexto(usadoMin), h: totalH });
   } else lh.title = (ocultosN ? t("hub_cfg_horas_filtro", { h: totalH, n: usados.length, o: ocultosN }) + "\n" : "")
@@ -2240,7 +2254,7 @@ function hubCartao(e) {
   nome.type = "button";
   nome.className = "hub-card-nome";
   nome.textContent = e.nome;
-  nome.onclick = () => hubAbrirEdital(e.id);
+  nome.onclick = () => agdAbrir(e.id);
   topo.append(nome);
 
   const prazo = document.createElement("span");
@@ -2273,7 +2287,7 @@ function hubCartao(e) {
   const bAbrir = document.createElement("button");
   bAbrir.type = "button"; bAbrir.className = "btn-min";
   bAbrir.textContent = t("hub_abrir");
-  bAbrir.onclick = () => hubAbrirEdital(e.id);
+  bAbrir.onclick = () => agdAbrir(e.id);
   /* "duplicar" saiu do cartão na v8.81, a pedido de quem usa.
    * Ele nasceu supondo um caso — "quero variar o mesmo edital" — que não
    * aparece: dois concursos diferentes têm editais diferentes, e o mesmo
@@ -3274,8 +3288,9 @@ function hubPassagemAvisoEl() {
   tx.textContent = t(de.length > 1 ? "hub_pass_txt_n" : "hub_pass_txt", { de: de[0].nome, n: de.length - 1, d: dataBr(sDe.prova), para: para.nome })
     + " " + (sPara.dias != null ? t("hub_pass_prova", { d: dataBr(sPara.prova), n: sPara.dias }) : t("hub_pass_sem_data"));
   /* (19.301.0) a escolha é sua: a agenda não pode ficar vazia, então o app põe um, e pergunta se é esse mesmo */
-  const outros = r.filtro ? agdCandidatos().filter((e) => String(e.id) !== String(para.id)).slice(0, 3) : [];
-  if (outros.length) tx.textContent += " " + t("agd_pass_pergunta");
+  const ocultosL = hubEdOcultosLer();
+  const temOutros = !!r.filtro && agdAtivos().some((e) => ocultosL.indexOf(String(e.id)) >= 0);
+  if (temOutros) tx.textContent += " " + t("agd_pass_pergunta");
   cx.append(tx);
   const ac = document.createElement("div");
   ac.className = "ed-passagem-acoes";
@@ -3286,15 +3301,8 @@ function hubPassagemAvisoEl() {
   };
   const fechar = () => { const Q = hubPassagensLer(); if (Q._ultima) Q._ultima.mostrar = false; hubPassagensGravar(Q); };
   bt("btnPassagemMarcar", t("hub_pass_marcar", { e: de[0].nome }), t("hub_pass_marcar_tip"), () => { fechar(); hubAbrirEdital(de[0].id); }, "btn-min-ok");
-  outros.forEach((e) => {
-    const d = edSituacao(e).dias;
-    bt("btnPassagemPara_" + e.id, t("agd_bt_trocar", { e: agdNome(e) }) + (d != null ? " (" + t("agd_prova", { q: agdQuando(d) }) + ")" : ""), t("agd_bt_trocar_tip", { e: agdNome(e), p: agdNome(para) }), () => {
-      const k = String(e.id), sai = String(para.id);
-      agdTrocar((l) => l.filter((x) => x !== k).concat(l.indexOf(sai) < 0 ? [sai] : []), t("agd_ok_so", { e: agdNome(e) }), "depois da prova, escolhido: " + e.nome + " (no lugar de " + para.nome + ")", fechar);
-      if (r.topo) { hubPassando = true; try { hubAbrirEdital(e.id); } finally { hubPassando = false; } }
-    });
-  });
-  if (r.filtro) bt("btnPassagemTodos", t("hub_pass_todos"), t("hub_pass_todos_tip"), () => { fechar(); hubEdOcultos = []; hubEdOcultosGravar(); hubRender(); });
+  /* (19.302.0) um botão, não um por edital: abre a lista dos ajustes */
+  if (temOutros) bt("btnPassagemOutro", t("agd_bt_outro"), t("agd_bt_outro_tip"), () => { fechar(); hubRender(); hubAjustesAbrir(); });
   bt("btnPassagemDesfazer", t("hub_pass_desfazer"), t("hub_pass_desfazer_tip"), () => {
     fechar();
     hubEdOcultos = (r.antes && r.antes.ocultos) || [];
@@ -3303,7 +3311,7 @@ function hubPassagemAvisoEl() {
     if (r.topo && r.antes && r.antes.atual && achar(r.antes.atual)) { hubPassando = true; try { hubAbrirEdital(r.antes.atual); } finally { hubPassando = false; } }
     else hubRender();
   });
-  bt("btnPassagemOk", outros.length ? t("agd_bt_manter_so", { e: agdNome(para) }) : t("hub_pass_ok"), "", () => { fechar(); hubRender(); });
+  bt("btnPassagemOk", temOutros ? t("agd_bt_manter_so", { e: agdNome(para) }) : t("hub_pass_ok"), "", () => { fechar(); hubRender(); });
   cx.append(ac);
   return cx;
 }
@@ -3388,9 +3396,10 @@ function hubTopoPintar() {
       const v = sel.value;
       if (v === HUB_SEL_NOVO) { sel.value = aberto ? aberto.id : ""; hubNovo(); return; }
       reg("EDITAL", "seletor do topo", v || "todos");
-      /* (19.95.0) escolher um edital na Agenda não mudaria nada à vista (a agenda é de todos): vai para o Plano dele */
-      if (edAbaAtual === "agenda" || (!v && edAbaAtual === "diag")) edAbaAtual = "plano";
-      if (v) hubAbrirEdital(v); else hubVoltar();
+      if (!v) { if (edAbaAtual === "agenda" || edAbaAtual === "diag") edAbaAtual = "plano"; hubVoltar(); return; }
+      /* (19.302.0) o seletor só muda quando o edital abre: cancelar a janela deixa tudo como estava */
+      sel.value = aberto ? aberto.id : "";
+      agdAbrir(v);
     };
     const cx = document.getElementById("edTopoSel");
     if (cx) cx.hidden = !editais.length;
