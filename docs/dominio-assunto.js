@@ -341,7 +341,13 @@ function domDoEdital(ed, opc) {
   const plano = montarPlano(r, { horas: (r.cfg || {}).horas || 10, prova: (r.cfg || {}).prova, feitos: (ed && ed.progresso) || {} });
   /* (19.103.0) a fatia de cada disciplina é a do plano (a mesma da agenda e das horas por assunto) */
   const oCob = Object.assign({}, opc || {});
-  if (oCob.fase !== 2 && !oCob.fatia && plano && plano.fatiaFina) oCob.fatia = plano.fatiaFina;
+  /* (19.304.0) sem fase pedida, a fase em que o edital está; e a fatia é a da fase pedida, também na 2ª */
+  if (!oCob.fase) oCob.fase = covFaseDe(ed);
+  if (!oCob.fatia) {
+    const faseP = plano && plano.fase && plano.fase.n === 2 ? 2 : 1;
+    const pf = faseP === oCob.fase ? plano : montarPlano(r, { fase: oCob.fase });
+    if (pf && pf.fatiaFina) oCob.fatia = pf.fatiaFina;
+  }
   const cob = covMapa(r.disciplinas, covContar(notas), (d, t) => matChaveViva(d, t), oCob);
   const regs = estcLerJSON(ESTC_CH_REGS, {});
   const banco = typeof qsTodas === "function" ? qsTodas() : [];

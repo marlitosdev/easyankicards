@@ -418,7 +418,8 @@ function epFoto(c) {
 function epFatiasDe(texto) {
   try {
     const r = lerEdital(texto || "");
-    const pl = montarPlano(r, { hoje: typeof hojeISO === "function" ? hojeISO() : undefined });
+    /* a tela é da pontuação da OBJETIVA: a fatia dela, também depois que ela passou */
+    const pl = montarPlano(r, { fase: 1, hoje: typeof hojeISO === "function" ? hojeISO() : undefined });
     return { fatia: pl.fatia || {}, exata: !!pl.fatiaExata, hibrida: pl.fatiaHibrida || null };
   } catch (e) { return { fatia: {}, exata: false, hibrida: null }; }
 }

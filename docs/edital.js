@@ -1399,9 +1399,21 @@ function edDataPlanejada(cfg) {
  * a pessoa passar, e dezembro — a fase que decide tudo — receberia menos
  * horas do que precisa.
  */
+/* (19.304.0) as duas provas em DATAS DIFERENTES? Objetiva e discursiva no mesmo dia (a Receita) é uma prova só: a linha
+ * "# fase 2" com a mesma data não cria uma segunda fase, nem "data própria", nem o selo de 1ª fase */
+function edTemFase2(cfg) { const c = cfg || {}; return !!(c.fase2 && c.fase2.prova && c.fase2.prova !== c.prova); }
+
+/* (19.304.0) A TENDÊNCIA do ritmo, uma regra só (a agenda e o mapa do diário): `u` = média das 2 últimas semanas, `a` = das
+ * anteriores, `ultima` = minutos da última semana fechada. "Subindo" com a última semana zerada é mentira: é irregular. */
+function edTendencia(u, a, ultima) {
+  if (u < a * 0.8) return "caindo";
+  if (u > a * 1.2) return ultima > 0 ? "subindo" : "irregular";
+  return "estavel";
+}
+
 function edFaseAtual(cfg, hoje) {
   const c = cfg || {};
-  const f2 = c.fase2 && c.fase2.prova ? c.fase2 : null;
+  const f2 = edTemFase2(c) ? c.fase2 : null;
   const p1 = edDataPlanejada(c);
   const s1 = p1 ? semanasAte(p1, hoje) : null;
   const passouP1 = !!(s1 && s1.dias < 0);
@@ -1446,7 +1458,7 @@ function montarPlanoBase(r, opcoes) {
     ? { n: 2, nome: (cfg.fase2 && cfg.fase2.nome) || "2ª fase",
         prova: cfg.fase2 && cfg.fase2.prova,
         horas: (cfg.fase2 && cfg.fase2.horas) || cfg.horas,
-        so2: true, temFase2: !!(cfg.fase2 && cfg.fase2.prova) }
+        so2: true, temFase2: edTemFase2(cfg) }
     : (o.fase === 1
         ? Object.assign({}, faseAuto, { n: 1, so2: false,
             prova: edDataPlanejada(cfg), horas: cfg.horas })
@@ -1701,7 +1713,10 @@ function montarPlanoBase(r, opcoes) {
    * é 2:1 e ponto final — e a estimativa só pode errar. Basta UMA
    * disciplina sem número para a conta exata deixar de valer para todas,
    * porque a soma teria escalas misturadas. */
-  const discsAtivas = (r.disciplinas || []).filter((d) => !d.inativa);
+  /* (19.304.0) na 2ª fase, só as disciplinas que caem NELA: a fatia dividia por todas as da objetiva que já passou, e a
+   * disciplina que vale um terço da discursiva aparecia com 13% */
+  const naFase = fase.so2 ? new Set(todos.map((i) => i.disciplina)) : null;
+  const discsAtivas = (r.disciplinas || []).filter((d) => !d.inativa && (!naFase || naFase.has(d.nome)));
   const comAbs = discsAtivas.filter((d) => d.abs > 0);
   const exata = comAbs.length > 0
     && comAbs.length === discsAtivas.length;
@@ -1762,6 +1777,10 @@ function montarPlanoBase(r, opcoes) {
   /* (19.48.0) O MODO DE ESTUDO (avançar · equilibrado · consolidar), por disciplina — ver edAplicarModo. Só quando o
    * chamador passa o.modos (a agenda passa o que a pessoa escolheu); sem ele, a ordem é a de sempre. */
   const modoDe = o.modos ? edModoResolver(o.modos, s ? s.dias : null) : null;
+  /* (19.304.0) CONSOLIDAR O QUÊ? Perto da prova, com menos de 20% do peso estudado, não há o que revisar: a ordem continua a
+   * de consolidar (o que pesa mais primeiro, em sessão curta), mas o nome e a explicação são os de uma primeira passada. */
+  const semBase = !!s && s.dias >= 0 && edModoAuto(s.dias) === "consolidar" && somarPeso(todos).pctFeito < ED_BASE_MIN;
+  if (semBase) todos.forEach((i) => { i.modoSemBase = !modoDe || modoDe(i.disciplina).auto; });
   if (modoDe) porDisc.forEach((lista, d) => porDisc.set(d, edAplicarModo(lista, modoDe(d))));
   /* disciplinas entram no rodízio na ordem da sua fatia da prova */
   let ordemDisc = [...porDisc.keys()].sort((a, b) => (fatia[b] || 0) - (fatia[a] || 0));
@@ -1800,7 +1819,9 @@ function montarPlanoBase(r, opcoes) {
    * decisões opostas sobre a MESMA medida; calcular os blocos duas
    * vezes seria abrir a porta para elas divergirem — que é o defeito
    * que mais voltou neste aplicativo. */
-  const blocos = edCumprimentoBlocos(r, todos, acertos);
+  /* (19.304.0) o mínimo dos blocos é da objetiva: feita ela, não há mais corte de bloco a evitar (o da discursiva é outro,
+   * edRiscoDiscursiva). A agenda "reforçava" tudo por um risco que já não existia. */
+  const blocos = fase.so2 ? [] : edCumprimentoBlocos(r, todos, acertos);
   const emRisco = {};
   edDiscEmRisco(blocos).forEach((x) => { emRisco[x.disciplina] = x; });
 
@@ -1936,6 +1957,8 @@ function montarPlanoBase(r, opcoes) {
     /* dito em voz alta, para a tela não ter de deduzir de "semanas === 0"
      * (que também é o valor de uma prova daqui a três dias) */
     vencida,
+    /* o dia em que a conta foi feita, quando quem chamou disse qual ("AAAA-MM-DD") */
+    hoje: /^\d{4}-\d{2}-\d{2}$/.test(String(o.hoje || "")) ? o.hoje : "",
     diasDesde: vencida && s ? Math.abs(s.dias) : null,
     /* CUMPRIMENTO DOS MÍNIMOS — a pergunta "posso ser eliminado?", que é
      * diferente de "quanto da prova eu cobri?" */
@@ -1949,9 +1972,11 @@ function montarPlanoBase(r, opcoes) {
     discursiva: discInfo, discursivaCfg: cfg.discursiva || null,
     /* (19.48.0) o modo de estudo de cada disciplina ({modo, auto, sugerido}) e o que a data sugere */
     modos: modoDe ? [...porDisc.keys()].reduce((acc, d) => { acc[d] = modoDe(d); return acc; }, {}) : null,
-    modoSugerido: edModoAuto(s ? s.dias : null),
+    modoSugerido: edModoAuto(s ? s.dias : null), semBase,
     /* a fatia da prova é EXATA quando o edital trouxe os números */
     fatiaExata: exata,
+    /* (19.304.0) na 2ª fase, os números são os da objetiva repartidos entre as disciplinas que caem: é uma suposição */
+    fatiaSuposta: !!fase.so2,
     /* (19.61.0) { total, numeradas, resto, pts, estimadas } quando parte vem do edital e parte é estimada no que sobra */
     fatiaHibrida: hibrida,
     /* qual fase este plano representa, e o que existe do outro lado */
@@ -2542,6 +2567,9 @@ function edMarcaDoDiario(diario, chave) {
  * Em qualquer modo: o que está EM ANDAMENTO vem primeiro, e a revisão MUITO atrasada (o dobro do intervalo) também —
  * é a trava contra perder o que já foi estudado. O rodízio entre disciplinas não muda.
  * ===================================================================== */
+const ED_BASE_MIN = 20;         /* % do peso estudado abaixo do qual "consolidar" não tem o que consolidar */
+/* a chave do nome do modo na tela: "consolidar" escolhido pelo automático sem base estudada é "primeira passada" */
+function edModoNome(modo, semBase) { return modo === "consolidar" && semBase ? "passada" : modo; }
 const ED_MODOS = ["avancar", "equilibrado", "consolidar"];
 function edModoAuto(diasProva) {
   if (diasProva === null || diasProva === undefined) return "equilibrado";
@@ -2647,24 +2675,59 @@ function motivarItem(i, fatiaDisc) {
  * importa: o veredito diz que o plano falhou, o ritmo diz o quanto falta
  * acelerar — e essa é a informação sobre a qual se pode agir.
  * ------------------------------------------------------------------ */
+/* (19.304.0) AS SEMANAS FECHADAS, DO PRIMEIRO REGISTRO ATÉ A PASSADA, COM AS ZERADAS (n = quantas, no máximo).
+ * [{ini, min}], da mais antiga para a mais nova. */
+function edSemanasFechadas(diario, n, hoje) {
+  const por = {};
+  (diario || []).forEach((x) => {
+    if (!x || !x.d || x.d === "?" || x.a === "pendente") return;
+    const k = edSemanaCalendario(x.d).ini;
+    por[k] = (por[k] || 0) + (Number(x.m) || 0);
+  });
+  const h = hoje || (typeof hojeISO === "function" ? hojeISO() : new Date().toISOString().slice(0, 10));
+  const atual = edSemanaCalendario(h).ini;
+  const primeira = Object.keys(por).sort()[0];
+  const out = [];
+  if (!primeira) return out;
+  const d = new Date(atual + "T00:00:00");
+  while (out.length < (n || 6)) {
+    d.setDate(d.getDate() - 7);
+    const k = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+    if (k < primeira) break;
+    out.unshift({ ini: k, min: por[k] || 0 });
+  }
+  return out;
+}
+/* O RITMO: média das 4 últimas semanas fechadas (das 8, se as 4 foram zeradas), a das 2 últimas, a tendência e a de
+ * REFERÊNCIA (a das 2 últimas quando a tendência é clara — subir de 2h15 para 16h11 não é "7h39 por semana") */
+function edRitmoSemanas(diario, hoje) {
+  let ws = edSemanasFechadas(diario, 4, hoje);
+  if (ws.length === 4 && !ws.some((x) => x.min > 0)) ws = edSemanasFechadas(diario, 8, hoje);
+  const media = (xs) => (xs.length ? Math.round(xs.reduce((a, x) => a + x.min, 0) / xs.length) : 0);
+  const min = media(ws);
+  const ult2 = ws.length >= 2 ? media(ws.slice(-2)) : 0;
+  const tendencia = ws.length >= 3 && min > 0 ? edTendencia(ult2, media(ws.slice(0, -2)), ws[ws.length - 1].min) : "estavel";
+  const clara = tendencia === "subindo" || tendencia === "caindo";
+  return { min, semanas: ws.length, ult2, tendencia, ref: clara && ult2 ? ult2 : min, lista: ws };
+}
+
 function ritmoDoPlano(plano, diario) {
   const semanas = plano.semanas;
   const pendentes = plano.total - plano.feitos;
   const minutosNecessarios = plano.itens
     .filter((i) => !i.feito).reduce((a, i) => a + i.minutos, 0);
 
-  /* observado: média das últimas 4 semanas com registro, não da vida toda —
-   * quem parou dois meses e voltou não deve ver a média do período parado */
-  const porSemana = {};
-  (diario || []).forEach((x) => {
-    if (!x.d || x.d === "?" || x.a === "pendente") return;
-    const dt = new Date(x.d + "T00:00:00");
-    const k = Math.floor(dt.getTime() / (7 * 86400000));
-    porSemana[k] = (porSemana[k] || 0) + (x.m || 0);
-  });
-  const chaves = Object.keys(porSemana).sort().slice(-4);
-  const obsMin = chaves.length
-    ? Math.round(chaves.reduce((a, k) => a + porSemana[k], 0) / chaves.length) : 0;
+  /* (19.304.0) observado: a mesma conta da agenda (edRitmoSemanas), COM as semanas zeradas — contar só as semanas em que
+   * houve estudo dizia "4h por semana" a quem fez 3h num mês inteiro */
+  const hoje = plano.hoje || undefined;
+  let obs = edRitmoSemanas(diario, hoje);
+  /* quem começou nesta semana ainda não tem semana fechada: vale o que já fez nela */
+  if (!obs.semanas) {
+    const h = hoje || (typeof hojeISO === "function" ? hojeISO() : new Date().toISOString().slice(0, 10)), sem = edSemanaCalendario(h);
+    const deSem = (diario || []).filter((x) => x && x.d && x.d !== "?" && x.a !== "pendente" && x.d >= sem.ini && x.d <= sem.fim);
+    if (deSem.length) obs = { min: deSem.reduce((a, x) => a + (Number(x.m) || 0), 0), semanas: 1 };
+  }
+  const obsMin = obs.min;
 
   const necMin = semanas ? Math.round(minutosNecessarios / semanas) : null;
   return {
@@ -2672,7 +2735,7 @@ function ritmoDoPlano(plano, diario) {
     necessarioMin: necMin,
     necessarioTop: semanas ? Math.ceil(pendentes / semanas) : null,
     observadoMin: obsMin,
-    semanasComRegistro: chaves.length,
+    semanasComRegistro: obs.semanas,
     planejadoMin: plano.porSemana,
     /* quanto do necessário o ritmo atual cobre; acima de 1 está sobrando */
     razao: necMin ? obsMin / necMin : null,
@@ -3003,7 +3066,7 @@ function edMapaLeitura(M) {
   if (ult4.length >= 4) {
     const u = media(ult4.slice(0, 2), (s) => s.totalMin), a = media(ult4.slice(2, 4), (s) => s.totalMin);
     out.ult2 = u;
-    out.tendencia = u > a * 1.2 ? "subindo" : u < a * 0.8 ? "caindo" : "estavel";
+    out.tendencia = edTendencia(u, a, ult4[0].totalMin);
   }
   const ordem = M && M.semanas && M.semanas[0] ? M.semanas[0].dias.map((d) => d.cod) : [];
   ordem.forEach((c) => { out.porDow[c] = 0; });
@@ -3138,7 +3201,8 @@ function panoramaDisciplinas(plano) {
       pesoRevisado: Math.round((d.itens.reduce((a, i) => a + i.bruto * edCreditoRev(i), 0) / (bruto || 1)) * 100),
       /* lacuna = fatia da prova ainda não estudada. É a régua da ordenação:
          não adianta ordenar por fatia se a disciplina já está pronta. */
-      lacuna: Math.round((pesoIntocado / totalBruto) * 100),
+      /* (19.304.0) na MESMA régua da fatia: "vale 6% · falta 35%" não existe (a lacuna vinha do peso dos tópicos) */
+      lacuna: Math.round((plano.fatiaFina && plano.fatiaFina[d.nome] != null ? plano.fatiaFina[d.nome] / 100 : bruto / totalBruto) * (pesoIntocado / (bruto || 1)) * 100),
     };
   });
   lista.sort((a, b) => (b.lacuna - a.lacuna) || (b.fatia - a.fatia));

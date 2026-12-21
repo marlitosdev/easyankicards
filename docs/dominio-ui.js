@@ -1321,7 +1321,7 @@ function domAbrir(editalId, disciplina, opc) {
   eds.forEach((e) => { const op = gerEl("option", "", e.nome || "—"); op.value = String(e.id); sel.append(op); });
   domEditalId = editalId ? String(editalId) : (eds[0] ? String(eds[0].id) : "");
   sel.value = domEditalId;
-  $("domFase").value = manter ? (manter.fase || "1") : "1";
+  $("domFase").value = manter ? (manter.fase || "1") : String(covFaseDe(eds.find((e) => String(e.id) === domEditalId)));
   domPintar();
   dicasDosBotoes({ btnGerDominio: "dom_tip_abrir", btnEdDominio: "dom_tip_abrir", btnDomX: "cov_tip_x", domEdital: "cov_tip_edital", domFase: "cov_tip_fase", btnDomCheia: "dom_cheia_tip", domBusca: "dom_busca_tip" });
   abrirModal("dlgDominio");
@@ -1334,7 +1334,7 @@ if (typeof document !== "undefined" && $("dlgDominio")) {
   $("btnEdDominio").onclick = () => domAbrir(editalAtual);
   /* (19.217.0) dentro da aba (pela porta "Pontos fracos"), fechar é voltar para a aba */
   $("btnDomX").onclick = () => { if (typeof portaVistaSoltarSe === "function" && portaVistaSoltarSe("dlgDominio")) return; $("dlgDominio").close(); };
-  $("domEdital").onchange = () => { domEditalId = $("domEdital").value; $("domFase").value = "1"; domSel = null; domSelAuto = false; domDetAberto = false; domLimite = DOM_LINHAS; domPintar(); };
+  $("domEdital").onchange = () => { domEditalId = $("domEdital").value; $("domFase").value = String(covFaseDe((editais || []).find((e) => String(e.id) === String(domEditalId)))); domSel = null; domSelAuto = false; domDetAberto = false; domLimite = DOM_LINHAS; domPintar(); };
   /* (19.193.0) a busca (com uma pausa curta: não refaz a tela a cada letra), o teclado e o Esc do detalhe */
   if ($("domBusca")) $("domBusca").oninput = () => { try { clearTimeout(domBuscaT); } catch (e) {} domBuscaT = setTimeout(() => domBuscaDefinir($("domBusca").value), 150); };
   if ($("dlgDominio").addEventListener) {

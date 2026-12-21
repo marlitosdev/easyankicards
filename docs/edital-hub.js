@@ -295,7 +295,7 @@ function hubPintarAgenda() {
   const confs = [];             /* (19.54.0) os editais com conferência pendente (corte, pesos) */
   const discs = [];             /* (19.56.0) os editais com discursiva cadastrada (o treino de escrita da semana) */
   const modosVistos = {};       /* disciplina → {modo, auto, sugerido}, do primeiro edital em que aparece */
-  let modoSugerido = "";
+  let modoSugerido = "", semBase = false;
   let diasProx = null;          /* dias até a prova mais próxima: o que o automático usa */
   /* pega a fila da semana de cada edital ativo e junta */
   const linhas = [];
@@ -318,7 +318,7 @@ function hubPintarAgenda() {
     /* com dois editais, o rótulo do automático fala do de prova mais próxima (o modo mais "fechado") */
     if (s.dias !== null && s.dias !== undefined && (diasProx === null || s.dias < diasProx)) diasProx = s.dias;
     const rk = (m) => ["avancar", "equilibrado", "consolidar"].indexOf(m);
-    if (!modoSugerido || rk(plano.modoSugerido) > rk(modoSugerido)) modoSugerido = plano.modoSugerido;
+    if (!modoSugerido || rk(plano.modoSugerido) > rk(modoSugerido)) { modoSugerido = plano.modoSugerido; semBase = plano.semBase; }
     /* (19.76.0) a discursiva em data própria (fase 2) também entra, contada até a data DELA */
     try {
       const dx = typeof dsDiscursivaDe === "function" ? dsDiscursivaDe(e).dc : (cfg.discursiva && cfg.discursiva.pontos > 0 ? cfg.discursiva : null);
@@ -332,7 +332,7 @@ function hubPintarAgenda() {
     if (plano.recente && plano.recente.total >= ED_RECENTE_MIN) equilibrios.push({ nome: e.nome || cfg.concurso || "", eq: plano.equilibrio || [] });
     /* (19.52.0) o aviso usa o ritmo de REFERÊNCIA: com tendência clara (subindo ou caindo), o das 2 últimas semanas — a média
      * de 4 escondia que 0h35 → 2h15 → 11h35 → 16h11 já é outro ritmo */
-    if (!minUsado && ritmo.semanas >= 2 && ritmo.ref > 0 && edHorasDaFase(cfg) * 60 * 0.75 > ritmo.ref && !hubRitmoRecusado(ritmo.ref)) hubRitmoAvisar = { real: ritmo.ref, plano: edHorasDaFase(cfg) * 60 };
+    if (!minUsado && ritmo.semanas >= 2 && ritmo.ref > 0 && edHorasDaFase(cfg) * 60 * 0.75 > ritmo.ref && !hubRitmoRecusado(ritmo.ref) && (!hubRitmoAvisar || (hubRitmoCtx && hubRitmoCtx.e === e))) hubRitmoAvisar = { real: ritmo.ref, plano: edHorasDaFase(cfg) * 60 };
     const sem = semanaAtual(plano) || [];
     const sd = semanaDe[String(e.id)] = {};
     (plano.fila || []).forEach((i) => { if (i && i.chave && i.semana && !sd[i.chave]) sd[i.chave] = i.semana; });
@@ -622,7 +622,7 @@ function hubPintarAgenda() {
     avisos.forEach((a) => { a.p.hidden = aberto !== a.id; cx.append(a.p); });
   }
   /* os ajustes da agenda: fechados, com uma linha de resumo; o modo por disciplina mostra primeiro as que têm modo próprio */
-  linhaCtrl.append(hubAjustesGaveta(hubModoControles(modosVistos, modoSugerido, diasProx, { semIA: !!(hubRitmoAvisar || minUsado) }), modosVistos, modoSugerido, diasProx,
+  linhaCtrl.append(hubAjustesGaveta(hubModoControles(modosVistos, edModoNome(modoSugerido, semBase), diasProx, { semIA: !!(hubRitmoAvisar || minUsado) }), modosVistos, edModoNome(modoSugerido, semBase), diasProx,
     filtroEd ? { el: filtroEd, vis: ativos.length, total: todosAtivos.length } : null));
 
   /* (19.190.0) a linha "25 tópicos · 23h53 · de 2 editais ativos. Ordenados por…" saiu: os tópicos entram no medidor e
@@ -823,7 +823,7 @@ function hubPintarAgenda() {
     /* NA PRIMEIRA FASE, marcar o que VOLTA na segunda. Não muda a ordem —
      * muda o cuidado: um resumo que vai ser reusado em janeiro vale ser
      * feito melhor da primeira vez. */
-    if (i.faseN === 1 && i.fase2) {
+    if (i.faseN === 1 && i.temFase2 && i.fase2) {
       const d = document.createElement("span");
       d.className = "ed-selo-volta";
       d.textContent = t("ed_volta_fase2_sinal");
@@ -834,8 +834,9 @@ function hubPintarAgenda() {
     if (i.modoRitmo && (i.ehRevisao || i.minutosAntesModo)) {
       const mq = document.createElement("span");
       mq.className = "ed-selo-modo";
-      mq.textContent = t(i.ehRevisao ? "hub_modo_selo_rev" : "hub_modo_selo_curta", { m: t("hub_modo_" + i.modoRitmo) });
-      mq.title = t("hub_modo_tip_" + i.modoRitmo);
+      const nmModo = edModoNome(i.modoRitmo, i.modoSemBase && !i.ehRevisao);
+      mq.textContent = t(i.ehRevisao ? "hub_modo_selo_rev" : "hub_modo_selo_curta", { m: t("hub_modo_" + nmModo) });
+      mq.title = t("hub_modo_tip_" + nmModo);
       hubSelosDe(li, alvo).append(mq);
     }
     /* (19.47.0) POR QUE AGORA: a disciplina está atrás do que vale na prova */
@@ -1026,18 +1027,8 @@ function hubDiscTreinoMarcar(id, sim) {
 /* (19.47.0) o ritmo real: média de minutos por semana nas últimas 4 semanas com registro (a mesma conta do painel de ritmo) */
 let hubRitmoAvisar = null;
 const HUB_RITMO_REAL = "eac_ag_ritmo_real";
-function hubRitmoReal() {
-  /* (19.52.0) além da média das 4 últimas semanas fechadas: a das 2 últimas, a tendência e o ritmo de REFERÊNCIA (o das
-   * 2 últimas quando a tendência é clara — subir de 2h15 para 16h11 não é "7h39 por semana") */
-  const ws = hubRitmoSemanas(8).filter((x) => x.min > 0).slice(-4);
-  const media = (xs) => (xs.length ? Math.round(xs.reduce((a, x) => a + x.min, 0) / xs.length) : 0);
-  const min = media(ws);
-  const ult2 = ws.length >= 2 ? media(ws.slice(-2)) : 0;
-  const ant2 = ws.length >= 3 ? media(ws.slice(0, -2)) : 0;
-  let tendencia = "estavel";
-  if (ult2 && ant2) tendencia = ult2 > ant2 * 1.2 ? "subindo" : ult2 < ant2 * 0.8 ? "caindo" : "estavel";
-  return { min, semanas: ws.length, ult2, tendencia, ref: tendencia !== "estavel" && ult2 ? ult2 : min, lista: ws };
-}
+/* (19.304.0) a conta mora em edital.js (edRitmoSemanas): as semanas sem estudo entram como zero */
+function hubRitmoReal() { return edRitmoSemanas((typeof edDiario !== "undefined" && edDiario) || [], hubHoje()); }
 function hubRitmoRealLigado() { try { return localStorage.getItem(HUB_RITMO_REAL) === "1"; } catch (e) { return false; } }
 function hubRitmoRealDefinir(sim) {
   try { localStorage.setItem(HUB_RITMO_REAL, sim ? "1" : "0"); } catch (e) {}
@@ -1250,16 +1241,16 @@ function hubRitmoPromptIA(ctx) {
     const dd = plano.discursivaCfg;
     L.push(t("hub_ia_discursiva", { p: dd.pontos || "?", s: plano.discursiva ? plano.discursiva.s : "?", d: (dd.disciplinas || []).join(", ") || "?",
       m: dd.minimo ? (dd.minimo.tipo === "pct" ? dd.minimo.valor + "%" : dd.minimo.valor) : "-", l: edLinhasTxt(dd.linhas, true) || "-", c: dd.corrigida || "-" }));
-  } else if (!(c.cfg.fase2 && c.cfg.fase2.prova)) L.push(t("hub_ia_discursiva_sem"));
+  } else if (!edTemFase2(c.cfg)) L.push(t("hub_ia_discursiva_sem"));
   /* (19.76.0) a discursiva em data própria: a IA precisa saber que até a objetiva o plano é dela, e que a escrita vem depois */
-  if (c.cfg.fase2 && c.cfg.fase2.prova) {
+  if (edTemFase2(c.cfg)) {
     const fx = c.cfg.fase2;
     const ndD = c.r ? (c.r.disciplinas || []).reduce((a, d) => a + d.topicos.filter((tp) => tp.fase2).length, 0) : 0;
     L.push(t("hub_ia_fase2", { n: fx.nome || "2ª fase", d: fx.prova.split("-").reverse().join("/"), o: c.cfg.prova ? c.cfg.prova.split("-").reverse().join("/") : "?", t: ndD,
       f: plano.fase && plano.fase.n === 2 ? t("hub_ia_fase2_agora2") : t("hub_ia_fase2_agora1") }));
   }
   /* (19.54.0) os pesos são do edital ou estimados? A IA precisa saber o quanto confiar no "vale na prova" */
-  L.push(t(plano.fatiaExata ? "hub_ia_fatia_exata" : "hub_ia_fatia_est"));
+  L.push(t(plano.fatiaSuposta ? "fatia_suposta_ia" : plano.fatiaExata ? "hub_ia_fatia_exata" : "hub_ia_fatia_est"));
   /* as notas mínimas: as que o edital tem no app, com a cobertura de hoje — ou o aviso de que não estão cadastradas */
   const blocos = (plano.blocos || []).filter((b) => b.minPct !== null && b.minPct !== undefined);
   if (blocos.length) {
@@ -1317,15 +1308,7 @@ function hubRitmoPromptIA(ctx) {
 }
 /* as últimas `n` semanas fechadas com o total de minutos (para a IA ver a tendência, não só a média) */
 function hubRitmoSemanas(n) {
-  const diario = (typeof edDiario !== "undefined" && edDiario) || [];
-  const porSemana = {};
-  diario.forEach((x) => {
-    if (!x || !x.d || x.d === "?" || x.a === "pendente") return;
-    const k = edSemanaCalendario(x.d).ini;
-    porSemana[k] = (porSemana[k] || 0) + (Number(x.m) || 0);
-  });
-  const atual = edSemanaCalendario(hubHoje()).ini;
-  return Object.keys(porSemana).filter((k) => k < atual).sort().slice(-(n || 6)).map((k) => ({ ini: k, min: porSemana[k] }));
+  return edSemanasFechadas((typeof edDiario !== "undefined" && edDiario) || [], n, hubHoje());
 }
 function hubRitmoCopiarIA() {
   const txt = hubRitmoPromptIA();

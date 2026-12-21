@@ -66,8 +66,9 @@ function covMapa(disciplinas, cont, chaveDe, opc) {
   const somaAbs = exata ? comAbs.reduce((a, d) => a + d.abs, 0) : 0;
   /* (19.103.0) A FATIA DO PLANO. Cada tela fazia a sua conta ("58,3%" nas horas, "40,6%" no Domínio, "44%" na agenda para a
    * mesma disciplina). Quem passa `opc.fatia` (a fatia de montarPlano, sem arredondar) faz este mapa usar a mesma: dentro
-   * da disciplina, ela se reparte pelo peso dos tópicos. Na 2ª fase, não (lá só contam os tópicos da discursiva). */
-  const fatiaOpc = fase === 1 && o.fatia && Object.keys(o.fatia).length ? o.fatia : null;
+   * da disciplina, ela se reparte pelo peso dos tópicos. (19.304.0) Na 2ª fase também: a fatia
+   * que chega é a das disciplinas dela. */
+  const fatiaOpc = o.fatia && Object.keys(o.fatia).length ? o.fatia : null;
   const fatiaDe = (nome) => (fatiaOpc && fatiaOpc[nome] != null ? Number(fatiaOpc[nome]) : null);
   /* o total de cartões do escopo: só os dos tópicos DESTE plano (e desta fase) */
   let total = 0;
@@ -159,13 +160,16 @@ function covMapa(disciplinas, cont, chaveDe, opc) {
     base: fase === 2 ? "fase2" : (exata ? "questoes" : (fatiaOpc ? "plano" : "estimado")) };
 }
 
+/* (19.304.0) a fase em que o edital está (a 2ª só com tópicos marcados para ela): o que as telas mostram ao abrir */
+function covFaseDe(ed) {
+  try { return covTemFase2(ed) && edFaseAtual(lerEdital((ed && ed.texto) || "").cfg).so2 ? 2 : 1; } catch (e) { return 1; }
+}
 /* O mapa de UM edital cadastrado, com os cartões da biblioteca de agora. */
 function covDoEdital(ed, notas, opc) {
   const r = lerEdital((ed && ed.texto) || "");
-  let o = opc;
-  if (!(opc && (opc.fase === 2 || opc.fatia))) {
-    try { const pl = montarPlano(r, {}); if (pl && pl.fatiaFina) o = Object.assign({}, opc || {}, { fatia: pl.fatiaFina }); } catch (e) {}
-  }
+  const o = Object.assign({}, opc || {});
+  if (!o.fase) o.fase = covFaseDe(ed);
+  if (!o.fatia) { try { const pl = montarPlano(r, { fase: o.fase }); if (pl && pl.fatiaFina) o.fatia = pl.fatiaFina; } catch (e) {} }
   return covMapa(r.disciplinas, covContar(notas), (d, t) => matChaveViva(d, t), o);
 }
 
@@ -592,7 +596,7 @@ function covAbrir(editalId, disciplina) {
   sel.value = covEditalId;
   const mn = covMinimos();
   $("covMinTop").value = String(mn.minTopico); $("covMinRamo").value = String(mn.minRamo);
-  $("covFase").value = "1";
+  $("covFase").value = String(covFaseDe(eds.find((e) => String(e.id) === covEditalId)));
   /* (v18.73.0) as leis, para o modo "por lei" */
   const sl = $("covLei");
   if (sl) {
@@ -610,7 +614,7 @@ function covAbrir(editalId, disciplina) {
 if (typeof document !== "undefined" && $("dlgCobertura")) {
   $("btnGerCobertura").onclick = () => covAbrir();
   $("btnCovX").onclick = () => $("dlgCobertura").close();
-  $("covEdital").onchange = () => { covEditalId = $("covEdital").value; $("covFase").value = "1"; covPintar(); };
+  $("covEdital").onchange = () => { covEditalId = $("covEdital").value; $("covFase").value = String(covFaseDe((editais || []).find((e) => String(e.id) === String(covEditalId)))); covPintar(); };
   $("covFase").onchange = covPintar;
   if ($("btnCovModoEdital")) $("btnCovModoEdital").onclick = () => covTrocarModo("edital");
   if ($("btnCovModoLei")) $("btnCovModoLei").onclick = () => covTrocarModo("lei");

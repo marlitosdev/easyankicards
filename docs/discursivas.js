@@ -25,7 +25,7 @@ function dsDiscursivaDe(e) {
       (r.disciplinas || []).forEach((d) => { if (!d.inativa && d.topicos.some((tp) => tp.fase2) && comD.indexOf(d.nome) < 0) comD.push(d.nome); });
       dc = { pontos: 0, objetiva: 0, minimo: null, linhas: null, corrigida: 0, disciplinas: comD, semFormato: true };
     }
-    if (dc && f2) dc.fase2 = { nome: f2.nome || "", prova: f2.prova, objetiva: cfg.prova || "" };
+    if (dc && edTemFase2(cfg)) dc.fase2 = { nome: f2.nome || "", prova: f2.prova, objetiva: cfg.prova || "" };
     return { r, dc };
   } catch (err) { return { r: null, dc: null }; }
 }
@@ -247,7 +247,8 @@ function dsDiasProva(e) {
   /* a discursiva em data própria conta os dias até ELA, não até a objetiva */
   try {
     const cfg = lerEdital(e.texto || "").cfg || {};
-    if (cfg.fase2 && cfg.fase2.prova) {
+    /* (19.304.0) no mesmo dia da objetiva, não é data própria */
+    if (edTemFase2(cfg)) {
       const hoje = new Date(dsHoje() + "T00:00:00");
       const dias = (iso) => (/^\d{4}-\d{2}-\d{2}$/.test(iso || "") ? Math.round((new Date(iso + "T00:00:00") - hoje) / 86400000) : null);
       const d2 = dias(cfg.fase2.prova), d1 = dias(cfg.prova);

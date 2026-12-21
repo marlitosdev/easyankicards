@@ -953,7 +953,14 @@ function aeOrientacoes(o) {
   const out = [];
   const add = (k, nivel, vars, ir) => out.push({ k, nivel, tit: t("ae_o_" + k + "_tit", vars || {}), txt: t("ae_o_" + k, vars || {}), ir: ir || null });
   /* 1. reta final */
-  if (o.diasProva != null && o.diasProva >= 0 && o.diasProva <= 21) add("reta", "agir", { n: o.diasProva }, { aba: "sinais" });
+  /* (19.304.0) sem nada estudado não há o que revisar; e, na 2ª fase, o treino é escrever, não fazer questão */
+  const escrita = !!(o.plano && o.plano.fase && o.plano.fase.so2);
+  if (o.diasProva != null && o.diasProva >= 0 && o.diasProva <= 21) {
+    add("reta", "agir", { n: o.diasProva }, escrita ? null : { aba: "sinais" });
+    const R = out[out.length - 1];
+    if (o.plano && o.plano.semBase) R.txt = t("ae_o_reta_base", { p: (o.plano.peso || {}).pctFeito || 0 }) + (escrita ? " " + t("ae_o_reta_escreva") : "");
+    else if (escrita) R.txt = t("ae_o_reta_rev_f2");
+  }
   /* 2. o ritmo contra a meta: a média das últimas 4 semanas fechadas */
   const fechadas = (m.semanas || []).filter((s) => !s.atual).slice(-4);
   const ritmo = fechadas.length ? Math.round(fechadas.reduce((a, s) => a + s.estudo + s.revisao, 0) / fechadas.length) : 0;
@@ -979,7 +986,7 @@ function aeOrientacoes(o) {
       const pesos = {};
       T.discs.forEach((x) => { if (x.doPlano) pesos[aeChaveDisc(x.nome)] = x.prova || 0; });
       const sem = D.discs.filter((x) => x.feitas < 10 && (pesos[aeChaveDisc(x.nome)] || 0) >= 8);
-      if (sem.length) add("questoes", "ajustar", { l: sem.slice(0, 3).map((x) => x.nome + " (" + pesos[aeChaveDisc(x.nome)] + "%)").join(", ") }, { aba: "sinais" });
+      if (sem.length && !escrita) add("questoes", "ajustar", { l: sem.slice(0, 3).map((x) => x.nome + " (" + pesos[aeChaveDisc(x.nome)] + "%)").join(", ") }, { aba: "sinais" });
     }
   }
   /* 6. revisões de cartões acumuladas */
@@ -1030,7 +1037,7 @@ function aePintarOrient(box, m, d) {
   try { D = aeDesempModelo({ plano: d && d.plano, r: d && d.r, periodo: m.periodo }); } catch (e) { D = null; }
   const prazo = d && d.plano && d.plano.prazo;
   const diasProva = prazo && /^\d{4}-\d{2}-\d{2}$/.test(prazo) ? aeDiasEntre(m.fim, prazo) : null;
-  const lista = aeOrientacoes({ m, T, D, diasProva });
+  const lista = aeOrientacoes({ m, T, D, diasProva, plano: d && d.plano });
   const c = aeCartao(t("ae_o_tit"), "aeOrient");
   lista.forEach((o, k) => {
     const li = aeEl("div", "ae-orient " + o.nivel);
@@ -1091,7 +1098,9 @@ function aeCoberturaModelo(e, opc) {
   const o = opc || {};
   if (!e) return null;
   const r = lerEdital(e.texto || "");
-  const ativas = (r.disciplinas || []).filter((d) => !d.inativa);
+  /* (19.304.0) na 2ª fase, só as disciplinas (e os tópicos) que caem nela */
+  const so2 = covFaseDe(e) === 2;
+  const ativas = (r.disciplinas || []).filter((d) => !d.inativa).map((d) => (so2 ? Object.assign({}, d, { topicos: d.topicos.filter((tp) => tp.fase2) }) : d)).filter((d) => !so2 || d.topicos.length);
   const linhas = {};
   const pega = (nome) => linhas[aeChaveDisc(nome)];
   ativas.forEach((d) => { linhas[aeChaveDisc(d.nome)] = { nome: d.nome, pesoPct: 0, dom: null, resumo: null, cartoes: null, leis: null, questoes: 0 }; });
@@ -1324,7 +1333,7 @@ function aeRelatorio(o) {
   L.push("");
   L.push("ANALISE DO ESTUDO — " + aeDiaDe(op.agora || aeRelogio()) + " | periodo: " + (periodo === "tudo" ? "tudo" : "ultimos " + periodo + " dias"));
   if (d && d.plano) L.push("edital em vista: " + (d.nome || "?") + " | prova: " + (d.plano.prazo || "?") + " | fase: " + (d.plano.fase ? d.plano.fase.n : 1)
-    + " | fatia da prova: " + (d.plano.fatiaExata ? "exata (numeros do edital)" : "ESTIMADA (pesos 1-5)"));
+    + " | fatia da prova: " + (d.plano.fatiaSuposta ? "SUPOSICAO (pesos da objetiva entre as disciplinas da 2a fase)" : d.plano.fatiaExata ? "exata (numeros do edital)" : "ESTIMADA (pesos 1-5)"));
   else L.push("edital em vista: nenhum");
   L.push("");
 
@@ -1351,7 +1360,7 @@ function aeRelatorio(o) {
     try {
       const prazo = d && d.plano && d.plano.prazo;
       const diasProva = prazo && /^\d{4}-\d{2}-\d{2}$/.test(prazo) ? aeDiasEntre(m.fim, prazo) : null;
-      lista = aeOrientacoes({ m, T, D, diasProva });
+      lista = aeOrientacoes({ m, T, D, diasProva, plano: d && d.plano });
     } catch (e) { lista = []; }
     if (lista.length) {
       L.push("== ORIENTACOES QUE O APP JA DEU (regras simples) ==");

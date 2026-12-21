@@ -6617,7 +6617,7 @@ function edRender() {
   const na2 = edFaseAtual(r.cfg).so2, tem2 = r.cfg.fase2 && r.cfg.fase2.prova ? r.cfg.fase2 : null;
   if (r.cfg.horas) { const hf = edHorasDaFase(r.cfg); $("edHoras").value = hf; $("edHorasSlider").value = hf; }
   /* (19.303.0) duas datas, dois campos, cada um com o seu nome */
-  $("edProvaRot").textContent = t(tem2 ? "ed_prova_obj" : "ed_prova");
+  $("edProvaRot").textContent = t(edTemFase2(r.cfg) ? "ed_prova_obj" : "ed_prova");
   $("edHorasRot").textContent = t(na2 ? "ed_horas_f2" : "ed_horas");
   $("edProva2Cx").hidden = !tem2;
   if (tem2) $("edProva2").value = tem2.prova;
@@ -6650,7 +6650,7 @@ function edRender() {
      * existe — e, passada a objetiva, se assusta com uma agenda que
      * trocou de conteúdo sozinha. */
     const f2 = r.cfg && r.cfg.fase2;
-    if (f2 && f2.prova && plano.fase && plano.fase.n === 1) {
+    if (f2 && edTemFase2(r.cfg) && plano.fase && plano.fase.n === 1) {
       bRestam.textContent += "  ·  " + t("ed_fase2_resumo", {
         nome: f2.nome, d: gcDataBr(f2.prova), n: plano.fase2N, h: f2.horas });
     }

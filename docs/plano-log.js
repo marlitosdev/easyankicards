@@ -298,12 +298,14 @@ function plRelatorioDiagnostico(plano, r, editalId) {
 
   L.push("== PONTUACAO ==");
   const h = plano.fatiaHibrida;
-  L.push("fatia: " + (plano.fatiaExata ? "EXATA (numero do edital em todas)" : h ? "HIBRIDA (" + h.numeradas + " de " + h.total + " pontos do edital; o resto, " + Math.round(h.resto) + " pontos, ESTIMADO entre: " + h.estimadas.join(", ") + ")" : "ESTIMADA (peso 1-5)"));
+  L.push("fatia: " + (plano.fatiaSuposta ? "SUPOSICAO: os pesos da objetiva repartidos entre as disciplinas que caem na 2a fase (o edital nao diz quanto cada uma vale na discursiva)" : plano.fatiaExata ? "EXATA (numero do edital em todas)" : h ? "HIBRIDA (" + h.numeradas + " de " + h.total + " pontos do edital; o resto, " + Math.round(h.resto) + " pontos, ESTIMADO entre: " + h.estimadas.join(", ") + ")" : "ESTIMADA (peso 1-5)"));
   L.push("disciplina | numero do edital | peso 1-5 | vale%");
-  ((r && r.disciplinas) || []).filter((d) => !d.inativa).forEach((d) => {
+  const foraF = plano.fase && plano.fase.so2 ? ((r && r.disciplinas) || []).filter((d) => !d.inativa && !pan.some((x) => x.nome === d.nome)) : [];
+  ((r && r.disciplinas) || []).filter((d) => !d.inativa && foraF.indexOf(d) < 0).forEach((d) => {
     const pd = pan.find((x) => x.nome === d.nome) || {};
     L.push([d.nome, d.abs > 0 ? d.abs + (d.unidade === "p" ? " pontos" : " questoes") : "-", d.peso, pct(pd.fatia)].join(" | "));
   });
+  if (foraF.length) L.push("fora da 2a fase (so da objetiva, que ja passou): " + foraF.map((d) => d.nome).join(", "));
   const dc = plano.discursivaCfg;
   if (dc && dc.pontos > 0) {
     L.push("discursiva: " + dc.pontos + " pontos" + (dc.objetiva ? " (objetiva " + dc.objetiva + ")" : "")
@@ -317,7 +319,7 @@ function plRelatorioDiagnostico(plano, r, editalId) {
 
   L.push("== RISCOS DE CORTE (eliminacao) ==");
   const blocos = (plano.blocos || []).filter((b) => b.minPct !== null && b.minPct !== undefined);
-  if (!blocos.length) L.push("nenhum bloco com nota minima cadastrada");
+  if (!blocos.length) L.push(plano.fase && plano.fase.so2 ? "os cortes por bloco eram da objetiva, que ja passou" : "nenhum bloco com nota minima cadastrada");
   blocos.forEach((b) => {
     L.push("bloco " + b.nome + " | corte " + b.minPct + "% | cobertura " + b.pct + "% (" + b.feitos + "/" + b.topicos + " topicos)"
       + " | acerto " + (b.acerto == null ? "sem amostra" : b.acerto + "% em " + b.acertoAmostra + "q (meta " + b.metaAcerto + "%)")
@@ -358,7 +360,7 @@ function plRelatorioDiagnostico(plano, r, editalId) {
   try {
     const rr = typeof hubRitmoReal === "function" ? hubRitmoReal() : null;
     if (rr && rr.semanas) {
-      L.push("media das ultimas " + rr.semanas + " semanas com estudo: " + rr.min + " min/semana | ultimas 2: " + rr.ult2 + " | tendencia: " + rr.tendencia
+      L.push("media das ultimas " + rr.semanas + " semanas fechadas (com as zeradas): " + rr.min + " min/semana | ultimas 2: " + rr.ult2 + " | tendencia: " + rr.tendencia
         + " | planejado: " + plano.porSemana + " min/semana (" + Math.round((rr.ref || rr.min) / (plano.porSemana || 1) * 100) + "% cumprido)");
       L.push("semanas: " + rr.lista.map((w) => (w.ini || w.semana || "") + "=" + w.min + "min").join(" | "));
     } else L.push("sem registro suficiente no diario");
@@ -462,7 +464,7 @@ function plRelatorio(plano, r, diario, banco, cfg) {
     + " | nao cabem: " + (plano.fora || []).length);
   /* (19.51.0) a decisão sobre o ritmo (meta própria, ritmo real, ou "manter" o edital) explica as horas acima */
   try { const dr = typeof hubRitmoDecisaoTexto === "function" ? hubRitmoDecisaoTexto() : ""; if (dr) L.push("ritmo: " + dr); } catch (e) {}
-  L.push("fatia da prova: " + (plano.fatiaExata
+  L.push("fatia da prova: " + (plano.fatiaSuposta ? "SUPOSICAO (pesos da objetiva entre as disciplinas da 2a fase)" : plano.fatiaExata
     ? "EXATA (numeros do edital)" : plano.fatiaHibrida ? "HIBRIDA (parte do edital, parte estimada)" : "ESTIMADA (peso 1-5)"));
   L.push("");
   try { plRelatorioDiagnostico(plano, r, plSnapEdAtual).forEach((x) => L.push(x)); } catch (e) { L.push("(diagnostico indisponivel: " + (e && e.message) + ")"); L.push(""); }
@@ -484,7 +486,7 @@ function plRelatorio(plano, r, diario, banco, cfg) {
     L.push("");
   }
   if (plano.modos) {
-    L.push("== MODO DE ESTUDO (sugerido pela data: " + (plano.modoSugerido || "?") + ") ==");
+    L.push("== MODO DE ESTUDO (sugerido pela data: " + (plano.modoSugerido || "?") + (plano.semBase ? "; menos de " + ED_BASE_MIN + "% do peso estudado: primeira passada, nao revisao" : "") + ") ==");
     Object.keys(plano.modos).forEach((d) => L.push(d + " | " + plano.modos[d].modo + (plano.modos[d].auto ? " (automatico)" : " (escolhido)")));
     L.push("");
   }
@@ -1188,8 +1190,8 @@ function plPintar() {
     /* O SELO DA FATIA. "Exata" e "estimada" mudam o significado de toda a
      * coluna da prova, e sem dizer qual é a tabela mente por omissão. */
     const selo = plEl("div");
-    selo.append(plEl("span", "plog-selo" + (d.plano.fatiaExata ? "" : " estimada"),
-      t(d.plano.fatiaExata ? "plog_exata" : "plog_estimada")));
+    selo.append(plEl("span", "plog-selo" + (d.plano.fatiaExata && !d.plano.fatiaSuposta ? "" : " estimada"),
+      t(d.plano.fatiaSuposta ? "plog_suposta" : d.plano.fatiaExata ? "plog_exata" : "plog_estimada")));
     box.append(selo);
     box.append(plEl("div", "", " "));
   }
