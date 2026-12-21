@@ -1,13 +1,15 @@
 /* =====================================================================
- * COMO A PROVA PONTUA (19.55.0)
+ * PONTUAÇÃO E CORTES (19.55.0; telas da 19.306.0)
  *
  * O QUE PRECISA SER VERDADE:
  *  P1 a janela lê do texto os pesos e os blocos que já existem (inclusive o bloco de uma disciplina só = mínimo dela);
  *  P2 gravar escreve só os pesos ("10q"/"20p") e as linhas "&"; tópicos, ramos, motivos e cabeçalho ficam iguais;
  *  P3 disciplinas do mesmo grupo ficam juntas e as sem mínimo vêm antes dos blocos (senão cairiam num bloco);
- *  P4 "Não" nas perguntas tira o item da conferência do edital; "Sim" sem número em alguma disciplina não grava;
- *  P5 a resposta da IA ("Disciplina | questões | pontos | mínimo | grupo") preenche a tabela, sem gravar;
+ *  P4 gravar tira o item da conferência do edital;
+ *  P5 a resposta da IA ("Disciplina | questões | pontos | mínimo | grupo") vai para a conferência, sem gravar;
  *  P6 com o edital criado, o texto colado fica recolhido e o resumo oferece "⚖ Pontuação e cortes".
+ *  Q  (19.306.0) uma tela por vez; um campo de colar só; a mesma mudança contada UMA vez em todo lugar; uma conta só do
+ *     "vale X%"; cada campo de colar reconhece a resposta do outro; gravar dá para desfazer (menos se o edital mudou depois).
  * ===================================================================== */
 const { rodar } = require("./fumaca.js");
 
@@ -40,21 +42,15 @@ async function testes() {
   /* ---- P1 ---- */
   ok(api.epAbrir() === true && api.$("dlgEdPontua").open, "P1 a janela abre");
   const c = api.epCtxAtual();
-  ok(c.ds.length === 5 && c.peso === "nao" && c.minimo === "nao", "P1b sem numeros nem blocos: as duas respostas comecam em 'nao'");
+  ok(c.ds.length === 5 && c.tela === "ver" && !c.grupos.length && !api.epMudancas(c).length, "P1b sem numeros nem blocos: a tela 'ver', sem mudança nenhuma");
 
   /* ---- P2/P3: o caso Caruaru — Específicos em grupo, as outras com mínimo próprio ---- */
-  c.minimo = "sim";
   c.grupos = [{ nome: "Conhecimentos Específicos", min: { tipo: "pct", valor: 50 } }];
   c.ds.forEach((d) => {
     if (/Tributário|Administrativo/.test(d.nome)) d.grupo = "Conhecimentos Específicos";
     if (d.nome === "Português") d.min = { tipo: "pct", valor: 50 };
     if (/Lógico|Informática/.test(d.nome)) d.min = { tipo: "pct", valor: 40 };
   });
-  /* Português sem número: "sim" na pergunta 1 não grava */
-  c.peso = "sim";
-  c.ds.forEach((d) => { d.abs = /Português/.test(d.nome) ? 0 : 5; d.unidade = "q"; });
-  ok(api.epGravar() === false && /falta o número de questões ou pontos de 1 disciplina/.test(api.$("epMsg").textContent), "P4b 'sim' com uma disciplina sem numero nao grava");
-  c.peso = "nao";
   const novo = api.epNovoTexto(TXT, c);
   const r = api.lerEdital(novo);
   const bl = (nome) => r.blocos.find((b) => b.nome === nome);
@@ -75,7 +71,7 @@ async function testes() {
   /* P1 de novo: lendo o texto gravado, a janela reconhece grupo e mínimos próprios */
   api.epAbrir();
   const c2 = api.epCtxAtual();
-  ok(c2.minimo === "sim" && c2.grupos.length === 1 && c2.ds.find((d) => d.nome === "Português").min.valor === 50 && c2.ds.find((d) => /Tributário/.test(d.nome)).grupo === "Conhecimentos Específicos",
+  ok(c2.grupos.length === 1 && c2.ds.find((d) => d.nome === "Português").min.valor === 50 && c2.ds.find((d) => /Tributário/.test(d.nome)).grupo === "Conhecimentos Específicos",
     "P1c a janela le de volta o grupo e os minimos proprios");
 
   /* ---- P3: disciplina sem mínimo não cai dentro de um bloco ---- */
@@ -96,21 +92,29 @@ async function testes() {
     "Química | 5 | 5 | 40% | -",
   ].join("\n"));
   const c3 = api.epCtxAtual();
-  ok(lido.lidas === 5 && lido.avisos.some((a) => /Química/.test(a)), "P5b le as linhas e avisa a disciplina desconhecida");
-  ok(c3.minimo === "sim" && c3.grupos[0] && c3.grupos[0].min.valor === 50 && c3.ds.find((d) => d.nome === "Português").min.valor === 50 && c3.ds.find((d) => d.nome === "Português").abs === 20,
+  ok(lido.lidas === 5 && lido.problemas.length === 1 && /Química/.test(lido.problemas[0].msg) && /Química/.test(api.$("epConf").textContent), "P5b le as linhas e avisa a disciplina desconhecida");
+  ok(c3.grupos[0] && c3.grupos[0].min.valor === 50 && c3.ds.find((d) => d.nome === "Português").min.valor === 50 && c3.ds.find((d) => d.nome === "Português").abs === 20,
     "P5c preenche grupo, minimos e pontos");
-  ok(c3.peso === "nao" && lido.avisos.some((a) => /só trouxe o número de questões \(ou pontos\) de 3 das 5/.test(a)), "P5d so algumas com numero: os pesos ficam estimados, com aviso");
-  ok(api.$("dlgEdPontua").open, "P5e preencher nao grava nem fecha");
+  ok(lido.avisos.some((a) => /3 das 5 disciplinas vieram com número/.test(a)) && /3 das 5/.test(api.$("epConf").textContent), "P5d so algumas com numero: os pesos ficam estimados, com aviso");
+  ok(api.$("dlgEdPontua").open && c3.tela === "conf" && !/20p/.test(api.$("editalTexto").value), "P5e ler leva a conferencia, sem gravar nem fechar");
 
-  /* ---- blocos à vista (19.56.0) ---- */
+  /* ---- blocos (19.56.0) ---- */
   {
     api.epAbrir();
     const cb = api.epCtxAtual();
-    cb.minimo = "sim";
     await api.epCriarBloco("Bloco Teste");
-    ok(cb.grupos.some((g) => g.nome === "Bloco Teste") && !api.$("epGrupos").hidden && /Blocos de disciplinas/.test(api.$("epGrupos").textContent), "B1 criar bloco abre a secao dos blocos com o bloco novo");
-    cb.ds[0].grupo = "Bloco Teste";
-    ok(api.epGravar() === false && /sem a nota mínima/.test(api.$("epMsg").textContent), "B2 bloco sem minimo nao grava");
+    ok(cb.grupos.some((g) => g.nome === "Bloco Teste") && cb.aberto === "g:Bloco Teste" && /Bloco Teste/.test(api.$("epVer").textContent) && /Marque as disciplinas deste bloco/.test(api.$("epVer").textContent),
+      "B1 criar bloco já o abre, para marcar as disciplinas");
+    ok(!api.epMudancas(cb).length, "B1b bloco sem disciplina não conta como mudança (não é gravado)");
+    const kb = cb.grupos.findIndex((g) => g.nome === "Bloco Teste");
+    const ck = api.$("epBlocoD_" + kb + "_0");
+    ck.checked = true; ck.onchange();
+    ok(cb.ds[0].grupo === "Bloco Teste", "B1c marcar a disciplina a põe no bloco");
+    api.epIr("conf");
+    ok(api.epGravar() === false && /Bloco Teste está sem a nota mínima/.test(api.$("epConf").textContent) && api.$("btnEpGravar").disabled, "B2 bloco criado sem minimo nao grava, e a conferencia diz qual");
+    api.$("btnEpFalta_0").onclick();
+    ok(cb.tela === "ver" && cb.aberto === "g:Bloco Teste", "B3 'corrigir' leva ao campo do bloco");
+    ok((await api.epCriarBloco("Bloco Teste")) === false && /Já existe um bloco/.test(api.$("epMsg").textContent), "B4 nome de bloco repetido é recusado, com aviso");
     api.$("dlgEdPontua").close();
   }
 
@@ -118,13 +122,20 @@ async function testes() {
   {
     api.epAbrir();
     const cd = api.epCtxAtual();
-    ok(cd.discursiva === "nao", "D0 sem a linha da discursiva, a pergunta 3 comeca em 'nao'");
-    cd.discursiva = "sim";
-    ok(api.epGravar() === false && /Pergunta 3 \(discursiva\): falta/.test(api.$("epMsg").textContent), "D1 discursiva sem valor nem disciplinas nao grava");
+    ok(cd.discursiva === "nao" && /Nada cadastrado/.test(api.$("epVer").textContent), "D0 sem a linha da discursiva, a tela diz que nada foi cadastrado");
+    api.$("btnEpDisc").onclick();
+    ok(cd.discursiva === "sim" && !!api.$("epDiscPontos") && !api.epMudancas(cd).length, "D0b '+ incluir' abre os campos; vazios, não são mudança");
+    api.$("btnEpDisc").onclick();
+    ok(cd.discursiva === "nao", "D0c fechar sem escrever nada volta a 'nada cadastrado'");
+    api.$("btnEpDisc").onclick();
+    api.$("epDiscPontos").value = "40"; api.$("epDiscPontos").oninput();
+    ok(api.epGravar() === false && /Discursiva: falta quanto vale a prova objetiva/.test(api.$("epMsg").textContent), "D1 discursiva sem a objetiva nem disciplinas nao grava: " + api.$("epMsg").textContent);
     cd.disc.pontos = 40; cd.disc.objetiva = 90; cd.disc.minimo = { tipo: "pct", valor: 50 }; cd.disc.linhas = { min: 25, max: 30 }; cd.disc.corrigida = 50;
     cd.disc.disciplinas = ["Sistema Tributário Brasileiro"];
-    const frases = api.epResumoAtual();
-    ok(frases.some((f) => /31% da nota final/.test(f)) && frases.some((f) => /25 a 30 linhas/.test(f)) && frases.some((f) => /50 primeiros/.test(f)), "D2 'como fica' explica o peso, as linhas e a classificacao: " + frases.join(" | "));
+    api.epIr("conf");
+    const cf = String(api.$("epConf").textContent);
+    ok(/40 pontos/.test(cf) && /25 a 30 linhas/.test(cf) && /50 primeiros/.test(cf) && /Sistema Tributário Brasileiro/.test(cf), "D2 a conferência mostra o valor, as linhas, a classificacao e onde cai: " + cf);
+    ok(api.epMudancas(cd).length === 1, "D2b a discursiva inteira é UMA mudança");
     const tx = api.epNovoTexto(api.$("editalTexto").value, cd);
     const rd = api.lerEdital(tx);
     ok(rd.cfg.discursiva && rd.cfg.discursiva.pontos === 40 && rd.cfg.discursiva.disciplinas[0] === "Sistema Tributário Brasileiro" && rd.cfg.prova === "2026-11-29",
@@ -268,63 +279,138 @@ async function testes() {
     ok(/Ainda sem o número do edital \(1\): Redação/.test(txt), "W7 o aviso diz qual disciplina falta: " + txt.slice(0, 200));
   }
 
-  /* ---- (19.59.0) C: consultar o cadastrado, mudar o peso 1-5, confirmar antes de gravar, sair perguntando, regras ---- */
+  /* ---- (19.59.0, telas da 19.306.0) C: ver o cadastrado, mudar o peso no lugar, conferir, gravar, desfazer e sair ---- */
   {
     const T = ["# C | prova: 2030-11-29 | horas: 10", "@ Alfa :: 5", "+ a :: 5", "+ b :: 3", "@ Beta :: 2", "+ c :: 5"].join("\n");
+    const vez = async (p, sim) => { for (let i = 0; i < 4; i++) { await Promise.resolve(); api.uiModalResponder(sim); } return p; };
     api.$("editalTexto").value = T;
     ok(api.epAbrir() === true, "C1 a janela abre");
-    const at = api.$("epAtual").textContent;
-    ok(/Cadastrado agora/.test(at) && /Alfa/.test(at) && /Alfapeso 5escala de 1 a 5/.test(at) && /≈80%/.test(at) && /não cadastrada/.test(at), "C2 'cadastrado agora' mostra peso, quanto vale e a discursiva: " + at.slice(0, 300));
-    ok(api.$("epRegras") && (require("fs").readFileSync(require("path").join(__dirname, "..", "docs", "index.html"), "utf8").match(/data-i18n="ep_regra_[1-8]"/g) || []).length === 8, "C3 as regras dos pesos estão na janela");
+    const at = api.$("epVer").textContent;
+    ok(/Alfapeso 5≈80%/.test(at) && /Betapeso 2≈20%/.test(at) && /Nada cadastrado/.test(at), "C2 cada disciplina numa linha, com o peso e quanto vale: " + at);
+    ok(!api.$("epTelaVer").hidden && api.$("epTelaColar").hidden && api.$("epTelaConf").hidden, "C2b uma tela por vez");
+    ok(!api.$("epPeso15_1") && !api.$("btnEpCancelar").hidden && !api.$("btnEpIa").hidden && api.$("btnEpConferir").hidden && api.$("btnEpGravar").hidden, "C2c sem mudança: nenhum campo aberto, só 'Fechar' e 'Atualizar com a IA'");
+    ok((require("fs").readFileSync(require("path").join(__dirname, "..", "docs", "index.html"), "utf8").match(/data-i18n="ep_regra_[1-8]"/g) || []).length === 8, "C3 as regras dos pesos estão na janela");
+    api.$("btnEpD_1").onclick();
     const sel = api.$("epPeso15_1");
-    ok(sel && sel.value === "2", "C4 sem números, o peso 1-5 aparece para mudar");
+    ok(sel && sel.value === "2" && api.epCtxAtual().aberto === "d:Beta", "C4 tocar na linha abre o peso 1-5 dela");
     sel.value = "4"; sel.onchange();
     const mud = api.epMudancas(api.epCtxAtual());
     ok(mud.length === 1 && /Beta: peso 2 \(1 a 5\) → peso 4 \(1 a 5\)/.test(mud[0].txt), "C5 a mudança é listada de → para: " + JSON.stringify(mud));
-    ok(/≈/.test(api.$("epFatia_1").textContent), "C6 a coluna 'vale' mostra a fatia ao vivo: " + api.$("epFatia_1").textContent);
-    /* gravar: a confirmação vem antes; "Cancelar" não grava */
-    let pr = api.epGravarConfirmando();
-    for (let i = 0; i < 4; i++) { await Promise.resolve(); api.uiModalResponder(false); }
-    ok((await pr) === false && api.$("editalTexto").value === T && api.$("dlgEdPontua").open, "C7 cancelar na confirmação não grava e a janela continua");
-    pr = api.epGravarConfirmando();
-    for (let i = 0; i < 4; i++) { await Promise.resolve(); api.uiModalResponder(true); }
-    ok((await pr) === true && /@ Beta :: 4/.test(api.$("editalTexto").value) && /@ Alfa :: 5/.test(api.$("editalTexto").value), "C8 confirmando, grava só o peso mudado: " + api.$("editalTexto").value);
+    ok(/≈/.test(api.$("epFatia_1").textContent) && api.$("epFatia_1").textContent !== "≈20%" && /era peso 2/.test(api.$("epLinSub_1").textContent), "C6 a linha mostra a fatia nova ao vivo e o que era: " + api.$("epFatia_1").textContent + " " + api.$("epLinSub_1").textContent);
+    ok(/^1 mudança sem gravar$/.test(api.$("epPe").textContent) && !api.$("btnEpConferir").hidden && api.$("btnEpCancelar").hidden && /btn-cinza/.test(api.$("btnEpIa").className), "C6b com mudança, o próximo passo é 'Conferir e gravar'");
+    api.$("btnEpConferir").onclick();
+    ok(/1 mudança · 1 disciplina igual/.test(api.$("epSub").textContent) && /Beta: peso 2/.test(api.$("epMuds").textContent) && !/Alfa: /.test(api.$("epMuds").textContent) && /O que muda no seu tempo de estudo/.test(api.$("epConf").textContent), "C7 a conferência mostra só o que muda e o efeito: " + api.$("epConf").textContent);
+    api.$("btnEpVoltar").onclick();
+    ok(api.epCtxAtual().tela === "ver" && api.$("editalTexto").value === T && api.epMudancas(api.epCtxAtual()).length === 1, "C7b voltar não grava nem perde a mudança");
+    /* gravar direto da conferência, com desfazer */
+    api.epIr("conf");
+    ok(api.epGravar() === true && /@ Beta :: 4/.test(api.$("editalTexto").value) && /@ Alfa :: 5/.test(api.$("editalTexto").value) && !api.$("dlgEdPontua").open, "C8 grava só o peso mudado e fecha: " + api.$("editalTexto").value);
+    const gravado = api.$("editalTexto").value, idC = api.epCtxAtual().id;
+    ok(api.epDesfazer(idC, T, gravado) === true && api.$("editalTexto").value === T, "C8b desfazer devolve o edital como estava");
+    api.$("editalTexto").value = gravado + "\n+ outro :: 3";
+    ok(api.epDesfazer(idC, T, gravado) === false && /outro/.test(api.$("editalTexto").value), "C8c se o edital mudou depois, desfazer é recusado (não apaga o que veio depois)");
     /* sem mudança: avisa e não grava */
+    api.$("editalTexto").value = T;
     api.epAbrir();
-    pr = api.epGravarConfirmando();
-    for (let i = 0; i < 4; i++) { await Promise.resolve(); api.uiModalResponder(true); }
-    ok((await pr) === false, "C9 sem mudança não há o que gravar");
+    ok(api.epGravar() === false, "C9 sem mudança não há o que gravar");
     /* sair com mudança pergunta; "Cancelar" mantém a janela aberta */
+    api.epAbrirCampo("d:Alfa");
     api.$("epPeso15_0").value = "3"; api.$("epPeso15_0").onchange();
-    pr = api.epFechar();
-    for (let i = 0; i < 4; i++) { await Promise.resolve(); api.uiModalResponder(false); }
-    ok((await pr) === false && api.$("dlgEdPontua").open, "C10 sair com mudança pergunta; cancelar continua na janela");
-    pr = api.epFechar();
-    for (let i = 0; i < 4; i++) { await Promise.resolve(); api.uiModalResponder(true); }
-    ok((await pr) === true && !api.$("dlgEdPontua").open && /@ Alfa :: 5/.test(api.$("editalTexto").value), "C11 'sair sem gravar' fecha e o edital fica como estava");
-    /* com os números do edital, o cadastrado diz "10 questões" e o vale é exato */
+    ok((await vez(api.epFechar(), false)) === false && api.$("dlgEdPontua").open, "C10 sair com mudança pergunta; cancelar continua na janela");
+    ok((await vez(api.epFechar(), true)) === true && !api.$("dlgEdPontua").open && /@ Alfa :: 5/.test(api.$("editalTexto").value), "C11 'sair sem gravar' fecha e o edital fica como estava");
+    /* com os números do edital, o vale é exato */
     api.$("editalTexto").value = T.replace("@ Alfa :: 5", "@ Alfa :: 10q").replace("@ Beta :: 2", "@ Beta :: 5q");
     api.epAbrir();
-    const at2 = api.$("epAtual").textContent;
-    ok(/10 questões/.test(at2) && /67%/.test(at2) && !/≈67%/.test(at2), "C12 com números, 'cadastrado agora' é exato: " + at2.slice(0, 200));
+    const at2 = api.$("epVer").textContent;
+    ok(/Alfa10 questões67%/.test(at2) && !/≈/.test(at2) && /^15 questões na objetiva$/.test(api.$("epPe").textContent), "C12 com números, exato, e o total no rodapé: " + at2 + " / " + api.$("epPe").textContent);
+    /* trocar a unidade vale para todas e é UMA mudança */
+    api.epAbrirCampo("d:Alfa");
+    api.$("epUni_0").value = "p"; api.$("epUni_0").onchange();
+    const mu = api.epMudancas(api.epCtxAtual());
+    ok(api.epCtxAtual().ds.every((d) => d.unidade === "p") && mu.length === 1 && /2 disciplinas passa a ser de pontos/.test(mu[0].txt), "C13 trocar questões por pontos é uma mudança só: " + JSON.stringify(mu));
     try { api.$("dlgEdPontua").close(); } catch (e) {}
   }
 
-  /* ---- (19.59.1) V: o que impede gravar é dito ANTES da confirmação, num alerta, com o nome do que falta ---- */
+  /* ---- (19.59.1) V: o que impede gravar é dito por nome, com o caminho até o campo ---- */
   {
     const T = ["# V | prova: 2030-11-29 | horas: 10", "@ Alfa :: 5", "+ a :: 5", "@ Beta :: 2", "+ c :: 5"].join("\n");
     api.$("editalTexto").value = T;
     api.epAbrir();
     const c = api.epCtxAtual();
-    c.peso = "sim"; c.ds[0].abs = 10; c.ds[0].unidade = "q";
     c.discursiva = "sim"; c.disc.pontos = 40;
-    let msg = "";
-    const pr = api.epGravarConfirmando();
-    for (let i = 0; i < 4; i++) { await Promise.resolve(); msg = msg || String(api.$("uiModalMsg").textContent || ""); api.uiModalResponder(true); }
-    ok((await pr) === false && api.$("editalTexto").value === T, "V1 com falta, nada é gravado");
-    ok(/NADA FOI GRAVADO/.test(msg) && /Beta/.test(msg) && /quanto vale a prova objetiva/.test(msg) && /em quais disciplinas/.test(msg), "V2 o alerta diz o que falta, por nome: " + msg);
-    ok(!/ANTES DE GRAVAR/.test(msg), "V3 a confirmação nem aparece quando não dá para gravar");
+    api.epIr("conf");
+    const msg = String(api.$("epConf").textContent);
+    ok(api.epGravar() === false && api.$("editalTexto").value === T, "V1 com falta, nada é gravado");
+    ok(/Falta resolver antes de gravar/.test(msg) && /quanto vale a prova objetiva/.test(msg) && /em quais disciplinas/.test(msg), "V2 a conferência diz o que falta, por nome: " + msg);
+    ok(api.$("btnEpGravar").disabled === true, "V3 o botão de gravar fica travado enquanto falta");
+    api.$("btnEpFalta_0").onclick();
+    ok(c.tela === "ver" && c.aberto === "disc", "V4 'corrigir' abre a discursiva");
     try { api.$("dlgEdPontua").close(); } catch (e) {}
+  }
+
+  /* ---- (19.306.0) Q: a tela de 21/12 — um campo de colar, uma contagem, uma conta, e cada resposta no seu lugar ---- */
+  {
+    const B = ["Portugues", "Raciocinio Logico", "Direito Constitucional"], E = ["Direito Tributario", "Auditoria", "Legislacao Aduaneira"];
+    const pts = { Portugues: 20, "Raciocinio Logico": 20, "Direito Constitucional": 20, "Direito Tributario": 60, Auditoria: 50, "Legislacao Aduaneira": 50 };
+    const T = ["# Q | prova: 2030-11-29 | horas: 10", "& Basicos | minimo: 50%"].concat(B.map((d) => "@ " + d + " :: " + pts[d] + "p\n+ t " + d + " :: 3"), "& Especificos | minimo: 50%", E.map((d) => "@ " + d + " :: " + pts[d] + "p\n+ t " + d + " :: 3")).join("\n");
+    const resp = B.map((d) => d + " | " + pts[d] / 2 + " | " + pts[d] + " | 50% | Basicos").concat(E.map((d) => d + " | " + pts[d] / 2 + " | " + pts[d] + " | 50% | Especificos"), "Discursiva | 60 | 220 | 50% | 20-30 | 120 | Direito Tributario; Legislacao Aduaneira").join("\n");
+    api.$("editalTexto").value = T;
+    api.epAbrir();
+    ok(/^220 pontos na objetiva$/.test(api.$("epPe").textContent) && /60 pontos · mínimo 50%/.test(api.$("epVer").textContent) && /160 pontos · mínimo 50%/.test(api.$("epVer").textContent), "Q1 os totais e o mínimo de cada bloco à vista: " + api.$("epPe").textContent);
+    api.$("btnEpIa").onclick();
+    const html = require("fs").readFileSync(require("path").join(__dirname, "..", "docs", "index.html"), "utf8");
+    const dlg = html.slice(html.indexOf('<dialog id="dlgEdPontua"'), html.indexOf("</dialog>", html.indexOf('<dialog id="dlgEdPontua"')));
+    ok(api.epCtxAtual().tela === "colar" && api.$("epTelaVer").hidden && (dlg.match(/<textarea(?![^>]*readonly)/g) || []).length === 1, "Q2 na tela de colar há UM campo só");
+    ok(!/btnEpIaLer/.test(dlg), "Q2b e nenhum botão de 'preencher': a leitura é ao colar");
+    api.$("epIaResp").value = resp;
+    api.epColou(true);
+    const c = api.epCtxAtual(), mud = api.epMudancas(c);
+    ok(c.tela === "conf" && mud.length === 1 && mud[0].tipo === "disc", "Q3 colou, leu e foi para a conferência; a discursiva é UMA mudança: " + JSON.stringify(mud.map((m) => m.txt)));
+    ok(/^li 7 linhas · 1 mudança · 6 disciplinas iguais$/.test(api.$("epSub").textContent), "Q4 o subtítulo diz o mesmo número: " + api.$("epSub").textContent);
+    const cf = String(api.$("epConf").textContent);
+    ok(!api.$("epAvisos") || !/linha \d/.test(cf), "Q5 linha lida sem problema não vira lista: " + cf.slice(0, 200));
+    /* uma conta só do "vale": a da conferência é a mesma da tela de ver */
+    const f = api.epFatiasDe(api.epNovoTexto(T, c)).fatia;
+    ok(cf.indexOf("→ " + f["Direito Tributario"] + "%") >= 0, "Q6 o depois da conferência é o do plano: " + f["Direito Tributario"] + " em " + cf);
+    api.epIr("ver");
+    ok(c.ds.every((d, k) => api.$("epFatia_" + k).textContent === f[d.nome] + "%"), "Q6b e o da tela de ver também");
+    ok(/60 pontos na discursiva|60 na discursiva/.test(api.$("epVer").textContent + api.$("epPe").textContent) || /1 mudança/.test(api.$("epPe").textContent), "Q6c o rodapé acompanha");
+    ok(api.epGravar() === true && /# discursiva \| pontos: 60 \| objetiva: 220/.test(api.$("editalTexto").value) && /& Basicos \| minimo: 50%/.test(api.$("editalTexto").value), "Q7 gravado, com os blocos no lugar");
+    /* colar de novo a mesma resposta: nada muda, e diz isso */
+    api.epAbrir(); api.epIr("colar"); api.$("epIaResp").value = resp; api.epColou(true);
+    ok(/Nada muda: tudo o que veio na resposta já está gravado/.test(api.$("epConf").textContent) && api.$("btnEpGravar").hidden && !api.$("btnEpCancelar").hidden, "Q8 a mesma resposta de novo: nada muda, só 'Fechar'");
+    api.epIr("colar"); api.$("epIaResp").value = resp.split("\n").pop(); api.epColou(true);
+    ok(!/Sem linha na resposta/.test(api.$("epConf").textContent), "Q8b só a linha da discursiva: não lista todas as disciplinas como 'sem linha'");
+    /* a objetiva da resposta não bate com a soma das disciplinas */
+    api.epIr("colar"); api.$("epIaResp").value = resp.replace("| 60 | 220 |", "| 60 | 200 |"); api.epColou(true);
+    ok(/somam 220 pontos, mas a objetiva está com 200/.test(api.$("epConf").textContent), "Q9 a soma que não bate é avisada");
+    api.$("dlgEdPontua").close();
+    /* a resposta de pontuação colada na REVISÃO DO PLANO vem para cá, lida */
+    api.$("editalTexto").value = T;
+    ok(api.epPareceResposta(resp, T) && !api.epPareceResposta(T, T) && !api.epPareceResposta("um texto qualquer\ncom duas linhas", T), "Q10 reconhece a resposta de pontuação, e só ela");
+    api.$("edColarTexto").value = resp;
+    ok(api.edConferirColagem() === null && api.$("edColarTexto").value === "" && api.$("dlgEdPontua").open && api.epCtxAtual().tela === "conf" && api.epMudancas(api.epCtxAtual()).length === 1,
+      "Q11 colada na revisão do plano, abre a conferência certa em vez de recusar");
+    ok(api.$("editalTexto").value === T, "Q11b sem gravar nada");
+    api.$("dlgEdPontua").close();
+    /* e o plano colado na tela de pontuação vai para a revisão do plano */
+    api.epAbrir(); api.epIr("colar");
+    api.$("epIaResp").value = T.replace("+ t Auditoria :: 3", "+ t Auditoria :: 5");
+    api.epColou(true);
+    ok(!api.$("dlgEdPontua").open && /@ Auditoria/.test(api.$("edColarTexto").value) && api.$("editalTexto").value === T, "Q12 o plano colado na pontuação é levado para a revisão do plano");
+    api.$("edColarTexto").value = "";
+    /* a discursiva no mesmo dia entra nos %; com data própria (fase 2), não entra — e o rodapé diz qual dos dois */
+    const comD = T.replace("horas: 10", "horas: 10\n# discursiva | pontos: 60 | objetiva: 220 | disciplinas: Auditoria");
+    api.$("editalTexto").value = comD; api.epAbrir();
+    ok(/60 na discursiva, já contados nos %/.test(api.$("epPe").textContent), "Q12b no mesmo dia, contada: " + api.$("epPe").textContent);
+    api.$("editalTexto").value = comD.replace("# discursiva", "# fase 2: Escrita | prova: 2031-01-10 | horas: 10\n# discursiva"); api.epAbrir();
+    ok(/60 na discursiva, em outra data \(fora destes %\)/.test(api.$("epPe").textContent) && api.$("epFatia_4").textContent === "23%", "Q12c em data própria, fora: " + api.$("epPe").textContent + " " + api.$("epFatia_4").textContent);
+    /* bloco que o edital traz sem mínimo não some ao gravar outra coisa */
+    const T3 = ["# Q3 | prova: 2030-11-29 | horas: 10", "& Basicos", "@ Alfa :: 5", "+ a :: 5", "@ Beta :: 2", "+ b :: 3"].join("\n");
+    api.$("editalTexto").value = T3;
+    api.epAbrir();
+    api.epCtxAtual().ds[1].peso = 3;
+    ok(api.epGravar() === true && /& Basicos/.test(api.$("editalTexto").value) && api.lerEdital(api.$("editalTexto").value).blocos[0].disciplinas.length === 2, "Q13 bloco sem mínimo continua no edital: " + api.$("editalTexto").value);
   }
 
   /* ---- (19.60.0) S: revisão SÓ DOS PESOS — pedido curto, resposta mesclada, tópicos intactos ---- */
@@ -374,30 +460,30 @@ async function testes() {
     api.$("edColarTexto").value = "";
   }
 
-  /* ---- (19.60.1) N: "Não" na pergunta 1 não apaga números que já existem; "(50%)" no nome do bloco é o mínimo ---- */
+  /* ---- (19.60.1) N: mudar uma coisa não apaga números que já existem; "(50%)" no nome do bloco é o mínimo ---- */
   {
     const T = ["# N | prova: 2030-11-29 | horas: 10", "& Específicos | minimo: 50%", "@ Tributário :: 5", "+ a :: 5", "@ Administrativo :: 4", "+ b :: 4",
       "& Português | minimo: 50%", "@ Português :: 10q", "+ c :: 5", "@ Lógica :: 5q", "+ d :: 3"].join("\n");
     api.$("editalTexto").value = T;
     api.epAbrir();
     const c = api.epCtxAtual();
-    ok(c.peso === "nao" && /Português10 questões/.test(api.$("epTabela").textContent) && !/Português1 · raro/.test(api.$("epTabela").textContent), "N1 edital misturado: a disciplina com número mostra o número, não a lista 1 a 5: " + c.peso + " " + !!api.$("epPeso15_2") + " " + String(api.$("epTabela").textContent).slice(0, 160));
-    c.discursiva = "nao";
+    ok(/Português(mínimo 50%)?10 questões/.test(api.$("epVer").textContent) && /Tributáriopeso 5/.test(api.$("epVer").textContent), "N1 edital misturado: quem tem número mostra o número: " + String(api.$("epVer").textContent).slice(0, 200));
     c.ds.find((d) => d.nome === "Tributário").peso = 4;
-    ok(api.epGravar() === true && /@ Português :: 10q/.test(api.$("editalTexto").value) && /@ Lógica :: 5q/.test(api.$("editalTexto").value) && /@ Tributário :: 4/.test(api.$("editalTexto").value), "N2 gravar com 'Não' de partida mantém os números: " + api.$("editalTexto").value.split("\n").filter((l) => /^@/.test(l)).join(" | "));
-    /* trocar de "Sim" para "Não" nesta janela é o pedido explícito de tirar os números */
+    ok(api.epGravar() === true && /@ Português :: 10q/.test(api.$("editalTexto").value) && /@ Lógica :: 5q/.test(api.$("editalTexto").value) && /@ Tributário :: 4/.test(api.$("editalTexto").value), "N2 mudar um peso mantém os números das outras: " + api.$("editalTexto").value.split("\n").filter((l) => /^@/.test(l)).join(" | "));
+    /* "o edital não dá números" é o pedido explícito de tirar os números */
     const T2 = ["# N2 | prova: 2030-11-29 | horas: 10", "@ A :: 10q", "+ a :: 5", "@ B :: 5q", "+ b :: 3"].join("\n");
     api.$("editalTexto").value = T2;
     api.epAbrir();
-    api.epCtxAtual().peso = "nao";
-    ok(api.epGravar() === true && !/q/.test(api.$("editalTexto").value.split("\n").filter((l) => /^@/.test(l)).join("")), "N3 'Sim' → 'Não' tira os números (pedido explícito)");
+    api.epTirarNumeros();
+    ok(/voltaram ao peso de 1 a 5/.test(api.$("epMsg").textContent), "N3a e a tela avisa que ainda não gravou");
+    ok(api.epGravar() === true && !/q/.test(api.$("editalTexto").value.split("\n").filter((l) => /^@/.test(l)).join("")), "N3 'o edital não dá números' tira os números");
     /* a resposta da IA com "(50%)" no nome do bloco */
     api.$("editalTexto").value = T;
     api.epAbrir();
     api.epLerIA(["Tributário | - | - | 50% | Específicos (50%)", "Administrativo | - | - | 50% | específicos (50%)", "Português | 10 | 20 | 50% | -", "Lógica | 5 | 5 | 40% | -"].join("\n"));
     const c3 = api.epCtxAtual();
     ok(c3.grupos.length === 1 && c3.grupos[0].nome === "Específicos" && c3.grupos[0].min.valor === 50, "N4 '(50%)' sai do nome do bloco e o nome existente é reaproveitado: " + JSON.stringify(c3.grupos));
-    ok(/sem número: Tributário, Administrativo/.test(api.$("epMsg").textContent), "N5 o aviso diz quais ficaram sem número");
+    ok(/estimadas pelo peso de 1 a 5: Tributário, Administrativo/.test(api.$("epConf").textContent), "N5 o aviso diz quais ficaram sem número: " + api.$("epConf").textContent);
     ok(api.epGravar() === true && /@ Português :: 20p/.test(api.$("editalTexto").value) && /& Específicos \| minimo: 50%/.test(api.$("editalTexto").value), "N6 gravado: os números da IA ficam e o bloco mantém o nome");
     try { api.$("dlgEdPontua").close(); } catch (e) {}
   }
@@ -420,50 +506,60 @@ async function testes() {
     /* na janela: "≈" só nas estimadas; o cadastrado explica */
     api.$("editalTexto").value = T;
     api.epAbrir();
-    const at = api.$("epAtual").textContent;
-    ok(/Exato para as disciplinas com o número do edital \(40 de 100/.test(at) && /≈/.test(at) && /Port20pontosnúmerodoedital\d+%/.test(at.replace(/\s/g, "")) && /Log20pontosnúmerodoedital\d+%/.test(at.replace(/\s/g, "")) && !/Port20pontosnúmerodoedital≈/.test(at.replace(/\s/g, "")), "H7 cadastrado agora diz o que é exato e o que é ≈: " + at.slice(250, 520));
+    const at = api.$("epVer").textContent;
+    ok(/Port20 pontos\d+%/.test(at) && /Log20 pontos\d+%/.test(at) && /Alfapeso 5≈\d+%/.test(at) && /Betapeso 5≈\d+%/.test(at) && /≈ estimado/.test(api.$("epPe").textContent), "H7 na tela, '≈' só nas estimadas, e o rodapé explica: " + at);
     const r2 = api.lerEdital(T);
     const cx = api.edConferenciaEdital(r2, pl, "h1");
     ok(cx && /divide os 60 que sobram da objetiva \(100\)/.test(cx.textContent), "H8 a conferência explica a divisão");
-    ok(/Exato para Port, Log/.test(String(api.$("epResumo").textContent)), "H9 o 'como fica' diz o que é exato e o que é estimado: " + String(api.$("epResumo").textContent).slice(0, 200));
     try { api.$("dlgEdPontua").close(); } catch (e) {}
   }
 
-  /* ---- (19.62.0) F: "Como fica" marca o que mudou em relação ao gravado ---- */
+  /* ---- (19.62.0) F: o que mudou em relação ao gravado, com o sinal certo ---- */
   {
     const T = ["# F | prova: 2030-11-29 | horas: 10", "& Específicos | minimo: 50%", "@ Alfa :: 5", "+ a :: 5", "@ Beta :: 4", "+ b :: 4",
       "& Port | minimo: 50%", "@ Port :: 3", "+ c :: 3"].join("\n");
     api.$("editalTexto").value = T;
     api.epAbrir();
-    const txt = () => String(api.$("epResumo").textContent || "");
-    ok(!/[＋↻✕]/.test(txt()), "F1 sem mexer, nada marcado: " + txt().slice(0, 120));
-    const c = api.epCtxAtual();
+    const c = api.epCtxAtual(), sinais = () => api.epMudancas(c).map((m) => m.tipo + ":" + m.sinal).join();
+    ok(sinais() === "", "F1 sem mexer, nada mudou");
     c.ds.find((d) => d.nome === "Port").min = { tipo: "pct", valor: 60 };
-    api.epPintarAtualResumo();
-    ok(/↻ 1 mudou/.test(txt()) && /antes: Você é eliminado se fizer menos de 50% em Port/.test(txt()), "F2 mínimo mudado: âmbar com o antes: " + txt().slice(0, 300));
+    ok(sinais() === "min:muda" && /Port .*50% → 60%/.test(api.epMudancas(c)[0].txt), "F2 mínimo mudado, com o antes: " + JSON.stringify(api.epMudancas(c)));
     c.discursiva = "sim"; c.disc.pontos = 20; c.disc.objetiva = 80; c.disc.disciplinas = ["Alfa"];
-    api.epPintarAtualResumo();
-    ok(/＋ 2 novo/.test(txt()) && /＋ A discursiva vale 20%/.test(txt()), "F3 discursiva cadastrada: verde: " + txt().slice(0, 200));
+    ok(sinais() === "disc:novo,min:muda", "F3 discursiva cadastrada: novo: " + sinais());
     c.ds.forEach((d) => { if (d.grupo === "Específicos") d.grupo = ""; });
     c.grupos = c.grupos.filter((g) => g.nome !== "Específicos");
-    api.epPintarAtualResumo();
-    ok(/✕ 1 sai/.test(txt()) && /✕ Você é eliminado se fizer menos de 50% em Específicos/.test(txt()), "F4 bloco desfeito: vermelho, riscado: " + txt().slice(0, 400));
-    /* gravar e reabrir: tudo neutro de novo */
-    c.discursiva = "nao";
-    c.ds.forEach((d) => { if (!d.grupo && d.nome !== "Port") d.min = null; });
-    c.minimo = "sim";
+    ok(sinais() === "disc:novo,bloco:sai,min:muda", "F4 bloco desfeito: UMA mudança, não uma por disciplina: " + sinais());
+    api.epIr("conf");
+    ok(/ep-mud-sai/.test((api.$("epMuds").children || []).map((x) => x.className).join(" ")) && /3 mudanças/.test(api.$("epSub").textContent), "F4b a conferência pinta o que sai e conta igual: " + api.$("epSub").textContent);
     ok(api.epGravar() === true, "F5 grava");
     api.epAbrir();
-    ok(!/[＋↻✕]/.test(txt()), "F6 depois de gravar, neutro: " + txt().slice(0, 160));
+    ok(!api.epMudancas(api.epCtxAtual()).length, "F6 depois de gravar, neutro");
+    /* quem tinha mínimo próprio e entra num bloco: só o bloco muda; quem sai e ganha um só dela: as duas coisas aparecem */
+    api.$("editalTexto").value = T;
+    api.epAbrir();
+    const c6 = api.epCtxAtual(), pt = c6.ds.find((d) => d.nome === "Port");
+    pt.grupo = "Específicos"; pt.min = null;
+    ok(api.epMudancas(c6).map((m) => m.tipo).join() === "bloco", "F6b entrar no bloco é uma mudança só: " + JSON.stringify(api.epMudancas(c6)));
+    pt.grupo = ""; pt.min = { tipo: "pct", valor: 50 };
+    const al = c6.ds.find((d) => d.nome === "Alfa");
+    al.grupo = ""; al.min = { tipo: "pct", valor: 30 };
+    ok(api.epMudancas(c6).map((m) => m.tipo + ":" + m.sinal).join() === "bloco:muda,min:novo", "F6c sair do bloco com mínimo próprio mostra os dois: " + JSON.stringify(api.epMudancas(c6)));
+    /* renomear o bloco é uma mudança dele, e as disciplinas continuam "iguais" */
+    api.$("editalTexto").value = T;
+    api.epAbrir();
+    const c4 = api.epCtxAtual();
+    api.epAbrirCampo("g:Específicos");
+    api.$("epGrupoNome_0").value = "Conhecimentos Específicos"; api.$("epGrupoNome_0").onchange();
+    const m4 = api.epMudancas(c4);
+    ok(m4.length === 1 && /passa a se chamar Conhecimentos Específicos/.test(m4[0].txt) && api.epIguais(c4) === 3, "F7 renomear bloco: uma mudança: " + JSON.stringify(m4));
     try { api.$("dlgEdPontua").close(); } catch (e) {}
   }
 
-  /* ---- (19.63.0) L: "preencher" diz o que fez, linha por linha; campos mudados marcados; guia dos campos ---- */
+  /* ---- (19.63.0) L: a leitura diz o que fez, linha por linha ---- */
   {
     const T = ["# L | prova: 2030-11-29 | horas: 10", "@ Alfa :: 5", "+ a :: 5", "@ Beta :: 4", "+ b :: 4", "@ Gama :: 3", "+ c :: 3"].join("\n");
     api.$("editalTexto").value = T;
     api.epAbrir();
-    ok(/O que pôr em|Sem os números do edital/.test(api.$("epTabela").textContent), "L1 a tabela começa com o guia do que pôr nos campos");
     const r = api.epLerIA(["Disciplina | questões | pontos | mínimo | grupo", "Alfa | 10 | 20 | 50% | -", "Beta | dez | - | metade | -",
       "Inventada | 5 | - | - | -", "texto solto sem barras", "Alfa | 12 | - | - | -", "Discursiva | 40 | - | 50% | 25-30 | - | Alfa; Zeta"].join("\n"));
     const tipos = r.linhas.map((x) => x.n + ":" + x.tipo).join(" ");
@@ -473,10 +569,12 @@ async function testes() {
     ok(/“Inventada” não é uma disciplina do seu edital/.test(msg(4)) && /não tem as partes separadas/.test(msg(5)) && /apareceu de novo/.test(msg(6)), "L4 disciplina desconhecida, linha sem '|' e repetida");
     ok(/Falta: quanto vale a objetiva/.test(msg(7)) && /não achei no edital: Zeta/.test(msg(7)), "L5 discursiva incompleta diz o que falta: " + msg(7));
     ok(/Sem linha na resposta \(ficam como estão\): Gama/.test(r.avisos.join(" ")), "L6 disciplina sem linha é avisada");
-    ok(!api.$("epIaConf").hidden && /Pronto: li \d+ linha/.test(api.$("epIaConf").textContent) && /linha 3/.test(api.$("epIaConf").textContent), "L7 o relatório aparece abaixo da caixa: " + String(api.$("epIaConf").textContent).slice(0, 160));
-    ok(r.mudados >= 1 && api.$("epVale_0") && api.$("epVale_0").classList.contains("ep-campo-mudou"), "L8 campo que mudou fica marcado (" + r.mudados + ")");
+    const av = String(api.$("epAvisos").textContent);
+    ok(/linha 3/i.test(av) && /linha 4/i.test(av) && !/linha 2/i.test(av), "L7 a conferência lista só as linhas com problema: " + av.slice(0, 200));
+    ok(r.mudados === api.epMudancas(api.epCtxAtual()).length && r.mudados >= 1, "L8 o número de mudanças da leitura é o da tela (" + r.mudados + ")");
+    api.epIr("colar");
     const r0 = api.epLerIA("nada aqui\noutra linha");
-    ok(r0.lidas === 0 && /Não consegui ler nenhuma linha/.test(api.$("epIaConf").textContent) && /5 partes separadas por/.test(api.$("epIaConf").textContent), "L9 sem nada legível: diz e mostra o formato");
+    ok(r0.lidas === 0 && api.epCtxAtual().tela === "colar" && !api.$("epIaConf").hidden && /Não consegui ler nenhuma linha/.test(api.$("epIaConf").textContent) && /5 partes separadas por/.test(api.$("epIaConf").textContent), "L9 sem nada legível: diz e mostra o formato");
     try { api.$("dlgEdPontua").close(); } catch (e) {}
   }
 
@@ -485,17 +583,17 @@ async function testes() {
     const T = ["# I | prova: 2030-11-29 | horas: 10", "& Específicos | minimo: 50%", "@ Alfa :: 5", "+ a :: 5", "++ r :: 3", "@ Beta :: 4", "+ b :: 4"].join("\n");
     api.$("editalTexto").value = T;
     api.epAbrir();
-    ok(/\+ incluir disciplina/.test(api.$("epTabela").textContent), "I1 o botão está embaixo da tabela");
+    ok(typeof api.$("btnEpIncluirDisc").onclick === "function" && typeof api.$("btnEpBlocoCriar").onclick === "function" && typeof api.$("btnEpTirarNumeros").onclick === "function", "I1 incluir disciplina, criar bloco e tirar números têm botão ligado");
     const pRep = api.epIncluirDisciplina("Alfa", "");
     for (let i = 0; i < 3; i++) { await Promise.resolve(); api.uiModalResponder(true); }
     ok((await pRep) === false && /já está no edital/.test(api.$("epMsg").textContent), "I2 nome repetido é recusado");
     ok((await api.epIncluirDisciplina("  Gama | @ ", "")) === true, "I3 inclui (limpa sinais do nome)");
     const c = api.epCtxAtual();
     const g = c.ds.find((d) => d.nome === "Gama");
-    ok(g && g.novo && g.topico === "Conteúdo geral de Gama" && /nova/.test(api.$("epTabela").textContent), "I4 entra marcada, com o tópico padrão");
+    ok(g && g.novo && g.topico === "Conteúdo geral de Gama" && /Gamanova/.test(api.$("epVer").textContent) && c.aberto === "d:Gama", "I4 entra marcada, com o tópico padrão e o campo aberto");
     const mud = api.epMudancas(c);
     ok(mud.some((m) => /disciplina nova: Gama/.test(m.txt)), "I5 a confirmação lista a disciplina nova: " + JSON.stringify(mud));
-    ok(/＋/.test(String(api.$("epResumo").textContent)), "I6 o 'como fica' marca a nova em verde");
+    ok(mud.length === 1 && mud[0].sinal === "novo", "I6 e ela é uma mudança só, do tipo novo");
     g.peso = 2; g.grupo = "Específicos";
     ok(api.epGravar() === true, "I7 grava com a trava aceitando exatamente a disciplina nova: " + api.$("epMsg").textContent);
     const r = api.lerEdital(api.$("editalTexto").value);
@@ -513,7 +611,7 @@ async function testes() {
   }
 
   /* ---- textos ---- */
-  ["ep_tit", "ep_sub", "ep_btn", "ep_q1", "ep_q2", "ep_frase_grupo", "ep_frase_disc", "ep_ia_pedido", "ep_gravado", "ed_conf_resolver", "ed_banc_texto", "ed_mud_tit", "ed_mud_aplicar", "ed_prompt_disc", "ed_prompt_rev_disc", "ed_conf_discursiva_tit", "ed_conf_discursiva_curto", "ed_conserto_feito", "ed_conserto_min", "ed_conf_pesos_faltam", "ep_atual_tit", "ep_regras_tit", "ep_regra_7", "ep_conf_botoes", "ep_sair_conf", "ep_col_peso15", "ed_colar_so_pesos", "ed_colar_so_pesos_exp", "ed_pp_cab", "ed_pp_r2", "ed_colar_pesos_misto", "ed_colar_sem_pesos", "ep_regra_8", "ep_atual_sub_hibrida", "ed_conf_pesos_hibrida", "ep_fatia_hibrida", "ep_res_novos", "ep_res_mudou", "ep_res_sai", "ep_res_antes", "ep_nova_btn", "ep_nova_pergunta", "ep_mud_nova", "ep_nova_ok"].forEach((k) => {
+  ["ep_tit_ver", "ep_tit_colar", "ep_tit_conf", "ep_sub_ver", "ep_btn", "ep_d_nada", "ep_falta_tit", "ep_soma_difere", "ep_trazida", "ep_levada", "ep_desfazer_nao", "ep_n_mud_1", "ep_n_mud_n", "ep_n_iguais_1", "ep_n_lidas_n", "ep_sinal_novo", "ep_sinal_muda", "ep_sinal_sai", "ep_ia_pedido", "ep_gravado", "ed_conf_resolver", "ed_banc_texto", "ed_mud_tit", "ed_mud_aplicar", "ed_prompt_disc", "ed_prompt_rev_disc", "ed_conf_discursiva_tit", "ed_conf_discursiva_curto", "ed_conserto_feito", "ed_conserto_min", "ed_conf_pesos_faltam", "ep_mais", "ep_regra_7", "ep_sair_conf", "ed_colar_so_pesos", "ed_colar_so_pesos_exp", "ed_pp_cab", "ed_pp_r2", "ed_colar_pesos_misto", "ed_colar_sem_pesos", "ep_regra_8", "ed_conf_pesos_hibrida", "ep_fatia_hibrida", "ep_nova_btn", "ep_nova_pergunta", "ep_mud_nova", "ep_nova_ok"].forEach((k) => {
     ["pt", "en"].forEach((lg) => { api.setLanguage(lg); ok(api.t(k) && api.t(k) !== k, "I1 falta " + k + " em " + lg); });
   });
   /* ---- (19.80.0) TJ PB: a discursiva sem disciplinas no edital, "30 linhas" e o mínimo do total da objetiva ---- */
@@ -534,9 +632,11 @@ async function testes() {
     ok(cj.ds.filter((d) => d.grupo === "Conhecimentos Específicos").length === 3, "TJ2 'Conhecimentos Específicos: -' é o grupo (o ': -' não entra no nome): " + cj.ds.map((d) => d.grupo).join("|"));
     const lnD = lj.linhas.find((x) => /^Discursiva/.test(x.txt));
     ok(cj.disc.disciplinas.length === 0 && /não diz em quais disciplinas|doesn't say which subjects/.test(lnD.msg), "TJ3 sem disciplinas no edital, a leitura diz que o edital não diz e aponta os atalhos: " + lnD.msg);
+    ok(/falta marcar as disciplinas|subjects not marked yet/.test(api.$("epConf").textContent) && api.$("btnEpGravar").disabled, "TJ3b a conferência mostra o que falta e trava o gravar: " + api.$("btnEpGravar").disabled + api.$("epConf").textContent.slice(0, 500));
+    api.$("btnEpConfDisc").onclick();
     ok(!!api.$("btnEpDiscTodas") && !!api.$("btnEpDiscGrupo_0") && /Conhecimentos Específicos \(3\)/.test(api.$("btnEpDiscGrupo_0").textContent), "TJ4 atalhos: todas e as do grupo Conhecimentos Específicos");
     api.$("btnEpDiscGrupo_0").onclick();
-    ok(cj.disc.disciplinas.join() === "Direito Constitucional,Direito Administrativo,Direito Penal" && !api.epValidar(cj), "TJ5 um toque marca as específicas e a gravação deixa de ser recusada");
+    ok(cj.disc.disciplinas.join() === "Direito Constitucional,Direito Administrativo,Direito Penal" && !api.epFaltas(cj).length, "TJ5 um toque marca as específicas e a gravação deixa de ser recusada");
     ok(api.epNovoTexto(TJ, cj).indexOf("# discursiva | pontos: 40 | objetiva: 60 | linhas: 30 | corrigida: 300 | disciplinas: Direito Constitucional; Direito Administrativo; Direito Penal") >= 0, "TJ6 a linha gravada: 'linhas: 30'");
     const dl = api.lerEdital("# X\n# discursiva | pontos: 40 | linhas: 30 | disciplinas: A\n@ A :: 3\n+ a :: 3").cfg.discursiva;
     ok(dl.linhas.min === 0 && dl.linhas.max === 30 && /^(até 30 linhas|up to 30 lines)$/.test(api.edLinhasTxt(dl.linhas)) && /^25 (a|to) 30/.test(api.edLinhasTxt({ min: 25, max: 30 })), "TJ7 'linhas: 30' lido de volta e mostrado como 'até 30 linhas'");
@@ -547,7 +647,7 @@ async function testes() {
     /* o mínimo do total da objetiva, como um grupo em todas */
     const resp2 = resp.split("\n").slice(0, 6).map((l) => l.replace(/\| - \| -$/, "| - | Prova Objetiva: 60%").replace(/Conhecimentos Específicos: -$/, "Prova Objetiva: 60%")).join("\n");
     api.epLerIA(resp2);
-    ok(cj.minimo === "sim" && cj.grupos.length === 1 && cj.grupos[0].nome === "Prova Objetiva" && cj.grupos[0].min.valor === 60 && cj.ds.every((d) => d.grupo === "Prova Objetiva"), "TJ9 o mínimo do total da objetiva vira um bloco com todas: " + JSON.stringify(cj.grupos));
+    ok(cj.grupos.length === 1 && cj.grupos[0].nome === "Prova Objetiva" && cj.grupos[0].min.valor === 60 && cj.ds.every((d) => d.grupo === "Prova Objetiva"), "TJ9 o mínimo do total da objetiva vira um bloco com todas: " + JSON.stringify(cj.grupos));
     ok(/Prova Objetiva/.test(api.epPromptIA ? api.epPromptIA() : "Prova Objetiva") && /NAO DIZ/.test(api.t("ep_ia_pedido")) && /Prova Objetiva/.test(api.t("ep_ia_pedido")), "TJ10 o pedido à IA explica o mínimo do total e o 'NAO DIZ'");
     /* (19.82.0) a resposta real do TJ PB: todas no grupo "Prova Objetiva" (60% do total) e a discursiva "NAO DIZ" */
     cj.disc.disciplinas = [];
@@ -557,22 +657,19 @@ async function testes() {
       "Discursiva | 40 | 60 | - | 30 | 300 | NAO DIZ"].join("\n");
     api.epLerIA(resp3);
     ok(cj.grupos.length === 1 && cj.grupos[0].nome === "Prova Objetiva" && cj.disc.disciplinas.length === 0, "TJ11 a resposta real é lida: um grupo 'Prova Objetiva' e a discursiva sem disciplinas");
+    api.$("btnEpConfDisc").onclick();
     ok(!!api.$("btnEpDiscSemN") && /específicas \(3\)|specific ones \(3\)/.test(api.$("btnEpDiscSemN").textContent) && /btn-min-ok/.test(api.$("btnEpDiscSemN").className), "TJ12 com o grupo de todas, o atalho das específicas continua e vem em destaque: " + (api.$("btnEpDiscSemN") && api.$("btnEpDiscSemN").textContent));
     const atalhos = (() => { const r = []; const achar = (n) => { if (!n) return; if (/^btnEpDisc/.test(n.id || "") && n.parentNode && /ep-disc-atalhos/.test(n.parentNode.className || "")) r.push(n.id); Array.from(n.children || []).forEach(achar); }; achar(api.$("epDiscCx")); return r; })();
     ok(atalhos[0] === "btnEpDiscSemN" && atalhos.indexOf("btnEpDiscGrupo_0") < 0, "TJ13 o grupo com todas as disciplinas não vira atalho repetido; as específicas vêm primeiro: " + atalhos.join());
     api.$("btnEpDiscSemN").onclick();
-    ok(cj.disc.disciplinas.join() === "Direito Constitucional,Direito Administrativo,Direito Penal" && !api.epValidar(cj), "TJ14 um toque e a gravação passa");
-    /* (19.83.0) a confirmação em seções: por quê, o que muda (agrupado), o efeito na agenda e o que não muda */
+    ok(cj.disc.disciplinas.join() === "Direito Constitucional,Direito Administrativo,Direito Penal" && !api.epFaltas(cj).length, "TJ14 um toque e a gravação passa");
+    /* a conferência: o corte igual para todas é uma linha; a discursiva campo a campo; o efeito com antes e depois */
     api.setLanguage("pt");
-    const prC = api.epGravarConfirmando();
-    let msgC = "";
-    for (let i = 0; i < 4; i++) { await Promise.resolve(); msgC = msgC || String(api.$("uiModalMsg").textContent || ""); api.uiModalResponder(false); }
-    await prC;
-    ok(/Confira antes de gravar/.test(msgC) && /Esta tela aparece porque/.test(msgC) && /O que muda no edital/.test(msgC) && /Efeito na agenda/.test(msgC) && /O que não muda/.test(msgC), "TJ15 a confirmação explica por que aparece e vem em seções");
-    ok(/Novo corte para as 6 disciplinas: bloco Prova Objetiva \(60%\)/.test(msgC) && (msgC.match(/bloco Prova Objetiva/g) || []).length === 1, "TJ16 os 6 mínimos iguais viram uma linha: " + msgC.slice(0, 400));
-    ok(/Discursiva cadastrada/.test(msgC) && /até 30 linhas/.test(msgC) && /só os 300 primeiros da objetiva/.test(msgC) && /3 disciplina\(s\)/.test(msgC), "TJ17 a discursiva campo a campo, com linhas e 'corrigida'");
-    ok(/▲ \+|▼ /.test(msgC) && /antes/.test(msgC) && /depois/.test(msgC), "TJ18 o efeito na agenda com antes, depois e a diferença");
-    ok(/Na agenda, o que mais muda:|In the agenda, what changes most:/.test(String(api.$("epResumo").textContent || "")), "TJ19 o 'Como fica' resume as maiores mudanças na agenda");
+    api.epIr("conf");
+    const msgC = String(api.$("epConf").textContent || "");
+    ok(/Bloco Prova Objetiva, mínimo 60%: todas as 6 disciplinas/.test(msgC) && (msgC.match(/Prova Objetiva/g) || []).length === 1, "TJ16 os 6 mínimos iguais viram uma linha: " + msgC.slice(0, 400));
+    ok(/até 30 linhas/.test(msgC) && /300 primeiros/.test(msgC) && /Direito Penal/.test(msgC), "TJ17 a discursiva campo a campo, com linhas e 'corrigida'");
+    ok(/\d+% → \d+%/.test(msgC) && /[+-]\d/.test(msgC), "TJ18 o efeito no tempo de estudo com antes, depois e a diferença: " + msgC.slice(-400));
     api.$("dlgEdPontua").close();
     api.edApagar(et.id || et);
   }

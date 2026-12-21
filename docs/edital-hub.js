@@ -2293,7 +2293,7 @@ function hubAbrirEdital(id) {
 
 /* (19.56.0) "conferir no edital" LEVA ATÉ A CONFERÊNCIA. Antes só abria o edital — e, com ele já aberto, nada parecia
  * acontecer: a caixa ficava mais abaixo, fora da tela. Agora abre (se preciso), rola até a caixa e a destaca; sem a
- * caixa à vista, abre direto a janela "Como a prova pontua". */
+ * caixa à vista, abre direto a janela "Pontuação e cortes". */
 function hubConferir(id) {
   /* (19.95.0) a conferência mora na aba Diagnóstico */
   edAbaAtual = "diag";

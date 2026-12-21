@@ -1,7 +1,7 @@
 /* =====================================================================
  * DISCURSIVAS (19.73.0) — o lugar da prova escrita
  *
- * Até aqui a discursiva vivia espalhada: a linha "# discursiva" no edital, a pergunta 3 de "⚖ Pontuação e cortes", o
+ * Até aqui a discursiva vivia espalhada: a linha "# discursiva" no edital, a discursiva em "⚖ Pontuação e cortes", o
  * treino semanal na agenda, a linha no painel de riscos. Esta tela junta tudo, por edital:
  *  · como ela pontua (pontos, % da nota final, mínimo, linhas, "só os N primeiros", disciplinas em que cai);
  *  · o risco de corte (a cobertura das disciplinas dela × o mínimo — edRiscoDiscursiva);

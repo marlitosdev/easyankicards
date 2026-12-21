@@ -1675,6 +1675,7 @@ async function edColarNoEditor(ev) {
   const txt = ev && ev.clipboardData && ev.clipboardData.getData ? ev.clipboardData.getData("text") : "";
   const ed = $("editalTexto");
   if (!txt || !ed.value.trim()) return false;
+  if (typeof epPareceResposta === "function" && epPareceResposta(txt, ed.value)) { ev.preventDefault(); epTrazerResposta(txt); return "pontuacao"; }
   const linhas = txt.split(/\r?\n/).filter((l) => l.trim()).length;
   if (linhas < 6) return false;
   /* (19.58.0) copiado da tela do chat também é a resposta da IA */
@@ -5477,7 +5478,7 @@ function edConfPendencias(r, plano, id) {
   const temCorte = ((r && r.blocos) || []).some((b) => b.minimo);
   if (!temCorte && !disp.corte) out.push("corte");
   if (plano && !plano.fatiaExata && !disp.pesos) out.push("pesos");
-  /* (19.57.0) a discursiva: ninguém respondeu ainda se o concurso tem (a pergunta 3 de "⚖ Pontuação e cortes") */
+  /* (19.57.0) a discursiva: ninguém respondeu ainda se o concurso tem (em "⚖ Pontuação e cortes") */
   if (!(r && r.cfg && r.cfg.discursiva) && !disp.discursiva) out.push("discursiva");
   return out;
 }
@@ -6087,6 +6088,14 @@ function edConsertarCaixa(ta) {
 }
 
 function edConferirColagem() {
+  /* (19.306.0) a resposta de "Pontuação e cortes" colada aqui era recusada como "o edital saiu do PDF": vai para a tela dela */
+  const colado = $("edColarTexto").value;
+  if (typeof epPareceResposta === "function" && epPareceResposta(colado, $("editalTexto").value)) {
+    $("edColarTexto").value = "";
+    try { $("dlgEdColar").close(); } catch (e) {}
+    epTrazerResposta(colado);
+    return null;
+  }
   edConsertarCaixa($("edColarTexto"));
   edColarSemaforo();
   const novoTxt = $("edColarTexto").value;
