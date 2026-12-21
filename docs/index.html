@@ -9676,6 +9676,16 @@ dialog.ui-modal.mat-ficha-dlg[open]{display:flex;flex-direction:column;overflow-
 .gc-cab-acoes{display:inline-flex;flex-wrap:wrap;gap:var(--esp-2)}
 .gc-btn-ficha,.gc-btn-inc,.gc-btn-ligar{white-space:nowrap}
 .gc-btn-apagar{color:var(--sutil)}
+/* (19.303.0) as provas do concurso: a que vem agora em destaque, a que passou apagada */
+.gc-fases{display:flex;flex-wrap:wrap;gap:var(--esp-2);margin-top:var(--esp-3)}
+.gc-fase{flex:1 1 220px;display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--esp-1) var(--esp-2);padding:var(--esp-2) var(--esp-3);border:1px solid var(--borda);border-radius:var(--r-m);background:var(--campo)}
+.gc-fase-tit{flex:1 0 100%;font-size:var(--fs-2);color:var(--sutil)}
+.gc-fase-data{font-size:var(--fs-4);font-weight:var(--peso-f)}
+.gc-fase-quando{font-size:var(--fs-2);color:var(--sutil)}
+.gc-fase-det{flex:1 0 100%;font-size:var(--fs-2);color:var(--sutil)}
+.gc-fase-foi .gc-fase-data{color:var(--sutil);font-weight:var(--peso-n)}
+.gc-fase-agora{border:2px solid var(--info)}
+.gc-fase-agora .gc-fase-tit,.gc-fase-agora .gc-fase-quando{color:var(--info);font-weight:var(--peso-m)}
 .gc-ficha{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:var(--esp-2) var(--esp-4);margin-top:var(--esp-3)}
 .gc-ficha-item{display:flex;flex-direction:column;gap:var(--esp-1);min-width:0}
 .gc-ficha-rot{font-size:var(--fs-1);color:var(--sutil)}
@@ -9900,7 +9910,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.302.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.303.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>
@@ -10485,8 +10495,10 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
 
       </div>
       <div class="ed-cfg">
-        <label><span data-i18n="ed_prova"></span><input type="date" id="edProva"></label>
-        <label><span data-i18n="ed_horas"></span>
+        <label><span id="edProvaRot" data-i18n="ed_prova"></span><input type="date" id="edProva"></label>
+        <!-- (19.303.0) a segunda fase, quando o edital tem uma: a data ficava só no texto do plano -->
+        <label id="edProva2Cx" hidden><span data-i18n="ed_prova_f2"></span><input type="date" id="edProva2"></label>
+        <label><span id="edHorasRot" data-i18n="ed_horas"></span>
           <input type="number" id="edHoras" min="1" max="80" step="1" value="10"></label>
         <label><span data-i18n="ed_dias"></span>
           <input type="number" id="edDias" min="1" max="7" step="1" value="5"></label>

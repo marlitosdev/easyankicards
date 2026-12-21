@@ -307,9 +307,9 @@ function hubPintarAgenda() {
     /* (19.152.0) A DISCURSIVA RESERVA O SEU TEMPO ANTES: a semana dela (calendário próprio, discursiva-agenda.js) sai das
      * horas do plano das objetivas — às claras, na faixa e no medidor. Sem isso a agenda prometeria horas que não existem. */
     const reservaDisc = typeof dagReservaMin === "function" ? dagReservaMin(e) : 0;
-    const horasBase = minUsado ? minUsado / 60 : (cfg.horas || 10);
+    const horasBase = minUsado ? minUsado / 60 : edHorasDaFase(cfg);
     const plano = montarPlano(r, {
-      horas: Math.max(0.5, horasBase - reservaDisc / 60), prova: s.prova, feitos: e.progresso || {},
+      horas: Math.max(0.5, horasBase - reservaDisc / 60), horasFase: true, prova: s.prova, feitos: e.progresso || {},
       modos: hubModosLer(),
     });
     /* o edital de prova mais próxima é o dos cenários do aviso e do pedido à IA */
@@ -332,7 +332,7 @@ function hubPintarAgenda() {
     if (plano.recente && plano.recente.total >= ED_RECENTE_MIN) equilibrios.push({ nome: e.nome || cfg.concurso || "", eq: plano.equilibrio || [] });
     /* (19.52.0) o aviso usa o ritmo de REFERÊNCIA: com tendência clara (subindo ou caindo), o das 2 últimas semanas — a média
      * de 4 escondia que 0h35 → 2h15 → 11h35 → 16h11 já é outro ritmo */
-    if (!minUsado && ritmo.semanas >= 2 && ritmo.ref > 0 && (cfg.horas || 10) * 60 * 0.75 > ritmo.ref && !hubRitmoRecusado(ritmo.ref)) hubRitmoAvisar = { real: ritmo.ref, plano: (cfg.horas || 10) * 60 };
+    if (!minUsado && ritmo.semanas >= 2 && ritmo.ref > 0 && edHorasDaFase(cfg) * 60 * 0.75 > ritmo.ref && !hubRitmoRecusado(ritmo.ref)) hubRitmoAvisar = { real: ritmo.ref, plano: edHorasDaFase(cfg) * 60 };
     const sem = semanaAtual(plano) || [];
     const sd = semanaDe[String(e.id)] = {};
     (plano.fila || []).forEach((i) => { if (i && i.chave && i.semana && !sd[i.chave]) sd[i.chave] = i.semana; });
@@ -1084,7 +1084,7 @@ function hubCenario(min, ctx) {
   const c = ctx || hubRitmoCtx;
   if (!c || !min) return null;
   let p;
-  try { p = montarPlano(c.r, { horas: min / 60, prova: c.s.prova, feitos: c.e.progresso || {}, modos: hubModosLer() }); } catch (e) { return null; }
+  try { p = montarPlano(c.r, { horas: min / 60, horasFase: true, prova: c.s.prova, feitos: c.e.progresso || {}, modos: hubModosLer() }); } catch (e) { return null; }
   const pend = p.itens.filter((i) => !i.feito);
   const dentro = new Set(p.fila.filter((i) => !i.ehRevisao).map((i) => i.chave));
   const cabem = pend.filter((i) => dentro.has(i.chave));
@@ -1233,7 +1233,7 @@ function hubRitmoPromptIA(ctx) {
   const L = [];
   const ritmo = hubRitmoReal();
   const plano = c.plano;
-  const planoMin = (c.cfg.horas || 10) * 60;
+  const planoMin = edHorasDaFase(c.cfg) * 60;
   const dm = (iso) => iso.split("-").reverse().slice(0, 2).join("/");
   const fimSem = (iso) => { const d = new Date(iso + "T00:00:00"); d.setDate(d.getDate() + 6); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
   L.push(t("hub_ia_cab"));
@@ -1537,9 +1537,9 @@ function hubIaSimular(res, c) {
   const modos = hubModosLer();
   const novos = { geral: modos.geral, disc: Object.assign({}, modos.disc) };
   res.divisao.forEach((x) => { novos.disc[x.disc] = x.modo; });
-  const minAtual = hubMetaMin() || (hubRitmoRealLigado() ? hubRitmoReal().ref : 0) || (c.cfg.horas || 10) * 60;
+  const minAtual = hubMetaMin() || (hubRitmoRealLigado() ? hubRitmoReal().ref : 0) || edHorasDaFase(c.cfg) * 60;
   let dep;
-  try { dep = montarPlano(c.r, { horas: (res.min || minAtual) / 60, prova: c.s.prova, feitos: c.e.progresso || {}, modos: novos }); } catch (e) { return null; }
+  try { dep = montarPlano(c.r, { horas: (res.min || minAtual) / 60, horasFase: true, prova: c.s.prova, feitos: c.e.progresso || {}, modos: novos }); } catch (e) { return null; }
   const fora = new Set();
   res.fora.forEach((f) => f.itens.forEach((i) => fora.add(i.chave)));
   const depois = new Set(dep.fila.filter((i) => !i.ehRevisao && !i.feito && !fora.has(i.chave)).map((i) => i.chave));
@@ -2146,7 +2146,7 @@ function hubControlesAgenda() {
   lh.className = "ed-agenda-cfg-item ed-agenda-horas";
   const usados = hubEditaisNaVista();
   const totalH = usados.reduce(
-    (s2, e) => s2 + ((lerEdital(e.texto || "").cfg || {}).horas || 0), 0);
+    (s2, e) => s2 + edHorasDaFase(lerEdital(e.texto || "").cfg), 0);
   /* (19.137.0) "· 2 editais" não dizia QUAIS nem POR QUE dois: eram os que o filtro da agenda deixa à vista. Agora diz
    * quantos estão ocultos no filtro, e o título dá os nomes com as horas de cada um. */
   const ativosN = editais.filter((e) => edSituacao(e).grupo !== "encerrado").length;
@@ -2179,7 +2179,7 @@ function hubControlesAgenda() {
     + (usados.length > 1
       ? t("hub_cfg_horas_n_ajuda", {
           lista: usados.map((e) => (e.nome || "?") + " "
-            + ((lerEdital(e.texto || "").cfg || {}).horas || 0) + "h").join(" + ") })
+            + edHorasDaFase(lerEdital(e.texto || "").cfg) + "h").join(" + ") })
       : t("hub_cfg_horas_ajuda"))
     + (ativosN > 1 ? "\n" + t("hub_cfg_horas_eds_tip") : "");
 
@@ -2321,6 +2321,9 @@ function hubAbrirEdital(id) {
   if (!e) return;
   const ta = document.getElementById("editalTexto");
   if (ta) ta.value = e.texto || "";
+  /* (19.303.0) a data é a do edital que abre: um pré-edital (sem data) herdava a do que estava aberto antes, e o prazo e o
+   * plano dele saíam por ela */
+  if ($("edProva")) $("edProva").value = "";
   /* A BANCADA PASSA A SER DESTE EDITAL. É este passo — carregar o texto
    * — que cria o par; marcá-lo aqui é o que permite às gravações
    * seguintes saberem de quem é o que está na tela. */

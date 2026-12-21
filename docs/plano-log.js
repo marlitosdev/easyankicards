@@ -774,7 +774,7 @@ function plContexto() {
   /* (19.48.0) o mesmo modo de estudo da agenda: o raio-X explica a ordem que a pessoa vê */
   const plano = montarPlano(r, {
     /* (19.152.0) a mesma reserva da discursiva que a agenda desconta */
-    horas: Math.max(0.5, (cfg.horas || 10) - (typeof dagReservaMin === "function" ? dagReservaMin(e) : 0) / 60), prova: s.prova, feitos: e.progresso || {},
+    horasFase: true, horas: Math.max(0.5, edHorasDaFase(cfg) - (typeof dagReservaMin === "function" ? dagReservaMin(e) : 0) / 60), prova: s.prova, feitos: e.progresso || {},
     modos: typeof hubModosLer === "function" ? hubModosLer() : undefined,
   });
   return { plano, r, cfg, editalId: e.id, nome: e.nome || cfg.concurso || "",

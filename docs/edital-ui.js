@@ -5992,6 +5992,13 @@ function edProximoDa(itens) {
 function edMudarHoras(h) {
   const horas = Math.max(1, Math.min(80, Math.round(Number(h) || 1)));
   const r = lerEdital($("editalTexto").value);
+  /* (19.303.0) depois da objetiva, as horas são as da 2ª fase: moram na linha dela */
+  if (edFaseAtual(r.cfg).so2) {
+    $("editalTexto").value = edCabecalhoTrocar($("editalTexto").value, 2, "horas", horas);
+    reg("EDITAL-HORAS", horas + "h por semana (2ª fase)");
+    edRender();
+    return;
+  }
   const L = $("editalTexto").value.split(/\r?\n/);
   const cab = [];
   if (r.cfg.concurso) cab.push(r.cfg.concurso);
@@ -6008,6 +6015,24 @@ function edMudarHoras(h) {
   $("edHorasSlider").value = horas;
   reg("EDITAL-HORAS", horas + "h por semana");
   edRender();
+}
+
+/* (19.303.0) A DATA TAMBÉM MORA NO TEXTO. O campo só chamava edRender, que lia o texto e devolvia a data antiga: mudar a
+ * data por aqui não funcionava. No pré-edital continua como estava (a data de verdade entra pela virada). */
+function edMudarProva(valor, fase) {
+  const r = lerEdital($("editalTexto").value);
+  const tem = (fase === 2 ? r.cfg.fase2 && r.cfg.fase2.prova : r.cfg.prova) || "";
+  /* digitando o ano, o campo passa por 0002, 0020, 0202: ainda não é uma data, e redesenhar aqui apagaria o que se digita */
+  if (valor && !/^20\d{2}-\d{2}-\d{2}$/.test(valor)) return false;
+  const antes = $("editalTexto").value;
+  const novo = !valor || valor === tem || r.cfg.fase === "pre" ? antes : edCabecalhoTrocar(antes, fase, "prova", valor);
+  if (novo === antes) { edRender(); return false; }
+  $("editalTexto").value = novo;
+  reg("EDITAL-PROVA", (fase === 2 ? "2ª fase" : "prova") + ": " + (tem || "sem data") + " → " + valor);
+  edRender();
+  try { hubPintarAgenda(); } catch (e) {}
+  toastMsg(t(fase === 2 ? "ed_ok_prova_f2" : "ed_ok_prova", { d: gcDataBr(valor) }), 4000);
+  return true;
 }
 
 function edMudarPeso(disc, peso) {
@@ -6555,7 +6580,7 @@ function edProvaDaBancada(r) {
 function edSimular() {
   const r = lerEdital($("editalTexto").value);
   const horas = Number($("edHorasSlider").value) || 1;
-  const p = montarPlano(r, { horas, prova: edProvaDaBancada(r), feitos: edProgresso });
+  const p = montarPlano(r, { horas, horasFase: true, prova: edProvaDaBancada(r), feitos: edProgresso });
   const el = $("edSimTxt");
   el.innerHTML = "";
   if (!p.total) { el.textContent = ""; return; }
@@ -6589,16 +6614,22 @@ function edRender() {
 
   /* config: os campos de data e horas mandam no texto, e vice-versa */
   if (r.cfg.prova && $("edProva").value !== r.cfg.prova) $("edProva").value = r.cfg.prova;
-  if (r.cfg.horas) { $("edHoras").value = r.cfg.horas; $("edHorasSlider").value = r.cfg.horas; }
+  const na2 = edFaseAtual(r.cfg).so2, tem2 = r.cfg.fase2 && r.cfg.fase2.prova ? r.cfg.fase2 : null;
+  if (r.cfg.horas) { const hf = edHorasDaFase(r.cfg); $("edHoras").value = hf; $("edHorasSlider").value = hf; }
+  /* (19.303.0) duas datas, dois campos, cada um com o seu nome */
+  $("edProvaRot").textContent = t(tem2 ? "ed_prova_obj" : "ed_prova");
+  $("edHorasRot").textContent = t(na2 ? "ed_horas_f2" : "ed_horas");
+  $("edProva2Cx").hidden = !tem2;
+  if (tem2) $("edProva2").value = tem2.prova;
 
   const plano = montarPlano(r, {
-    horas: Number($("edHoras").value) || r.cfg.horas,
+    horas: Number($("edHoras").value) || r.cfg.horas, horasFase: true,
     prova: edProvaDaBancada(r), feitos: edProgresso,
     /* (19.48.0) a mesma ordem da agenda: o modo de estudo escolhido lá */
     modos: typeof hubModosLer === "function" ? hubModosLer() : undefined,
   });
   const itens = plano.itens;
-  const s = semanasAte(edProvaDaBancada(r));
+  const s = semanasAte(na2 ? tem2.prova : edProvaDaBancada(r));
   const prevJ = !$("edProva").value && r.cfg.fase === "pre" && typeof edPrevistoTexto === "function" ? edPrevistoTexto(r.cfg.previsto) : "";
   /* PROVA QUE JÁ FOI NÃO TEM "SEMANAS RESTANTES".
    * Dizia "0 semanas até a prova (−6 dias)" — dois números errados na
@@ -6607,11 +6638,11 @@ function edRender() {
   const bRestam = $("edRestam");
   if (plano.vencida) {
     bRestam.textContent = t("ed_prova_passou", {
-      d: $("edProva").value, n: plano.diasDesde });
+      d: gcDataBr(na2 ? tem2.prova : $("edProva").value), n: plano.diasDesde });
     if (bRestam.classList) bRestam.classList.add("ed-passou");
   } else {
     bRestam.textContent = s
-      ? (prevJ ? t("ed_restam_pre", { s: s.semanas, d: s.dias, j: prevJ }) : t("ed_restam", { s: s.semanas, d: s.dias })) : t("ed_sem_data");
+      ? (na2 ? t("ed_restam_f2", { p: gcDataBr(tem2.prova), s: s.semanas, d: s.dias, o: gcDataBr(r.cfg.prova) }) : prevJ ? t("ed_restam_pre", { s: s.semanas, d: s.dias, j: prevJ }) : t("ed_restam", { s: s.semanas, d: s.dias })) : t("ed_sem_data");
     if (bRestam.classList) bRestam.classList.remove("ed-passou");
     /* CONCURSO DE DUAS DATAS: dizer as duas.
      * O prazo mostrado é o da PRÓXIMA fase; a outra não pode ficar
@@ -6621,7 +6652,7 @@ function edRender() {
     const f2 = r.cfg && r.cfg.fase2;
     if (f2 && f2.prova && plano.fase && plano.fase.n === 1) {
       bRestam.textContent += "  ·  " + t("ed_fase2_resumo", {
-        nome: f2.nome, d: f2.prova, n: plano.fase2N, h: f2.horas });
+        nome: f2.nome, d: gcDataBr(f2.prova), n: plano.fase2N, h: f2.horas });
     }
   }
 
@@ -6629,7 +6660,8 @@ function edRender() {
    * Se 80% dos tópicos voltam em janeiro, a marca deixou de dizer o que
    * priorizar e virou decoração — e a agenda de janeiro fica com o mesmo
    * tamanho da de dezembro, num prazo três vezes menor. */
-  if (plano.fase && plano.fase.temFase2 && plano.total) {
+  /* (19.303.0) só na 1ª fase: na 2ª o plano JÁ é só dos marcados, e a conta dava sempre 100% */
+  if (plano.fase && plano.fase.temFase2 && !plano.fase.so2 && plano.total) {
     const pct = Math.round((plano.fase2N / plano.total) * 100);
     if (pct > 40) {
       const av = document.createElement("div");
@@ -6683,7 +6715,8 @@ function edIniciar() {
   $("editalTexto").addEventListener("scroll", () => {
     $("editalNums").scrollTop = $("editalTexto").scrollTop;
   });
-  $("edProva").onchange = edRender;
+  $("edProva").onchange = () => edMudarProva($("edProva").value, 1);
+  $("edProva2").onchange = () => edMudarProva($("edProva2").value, 2);
   $("edHoras").onchange = () => edMudarHoras($("edHoras").value);
   /* "input" e não "change": o valor tem de responder enquanto o dedo arrasta,
    * senão deixa de ser simulação e vira mais um campo para preencher. */

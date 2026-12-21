@@ -405,6 +405,32 @@ function gcPesoPorDisciplina() {
   return out;
 }
 
+/* (19.303.0) AS PROVAS DO CONCURSO, UMA AO LADO DA OUTRA. O guia dizia só "Prova 20/12/2026": passada a objetiva, nada na
+ * tela falava da segunda fase nem da data dela, que estavam no edital desde a inclusão.
+ * Cada fase: { k, tit, data, dias, estado: "foi" | "agora" | "depois", det } */
+function gcFases(cfg, hoje) {
+  const c = cfg || {}, f2 = c.fase2 && c.fase2.prova ? c.fase2 : null, d = c.discursiva && c.discursiva.pontos > 0 ? c.discursiva : null;
+  if (!c.prova) return [];
+  const det = !d ? "" : [t("gc_fase_pts", { n: d.pontos }), d.minimo ? t("gc_fase_min", { m: ecMinTxt(d.minimo) }) : "", d.corrigida ? t("ep_conf_d_corr", { n: d.corrigida }) : ""].filter(Boolean).join(" · ");
+  const um = (k, tit, data, dt) => { const dias = gcDiasAte(data, hoje); return { k, tit, data, dias, det: dt || "", estado: dias != null && dias < 0 ? "foi" : "depois" }; };
+  const L = !f2 || f2.prova === c.prova ? [um("unica", t(f2 || d ? "gc_fase_juntas" : "gc_f_prova"), c.prova, det)]
+    : [um("objetiva", t("gc_fase_1"), c.prova), um("fase2", t("gc_fase_2"), f2.prova, [f2.nome && !/^2ª fase$/i.test(f2.nome) ? f2.nome : "", det].filter(Boolean).join(" · "))];
+  const prox = L.find((x) => x.estado !== "foi");
+  if (prox) prox.estado = "agora";
+  return L;
+}
+function gcFasesEl(L) {
+  const cx = gcEl("div", "gc-fases");
+  L.forEach((x) => {
+    const el = gcEl("div", "gc-fase gc-fase-" + x.estado);
+    el.append(gcEl("span", "gc-fase-tit", x.tit), gcEl("b", "gc-fase-data", gcDataBr(x.data)),
+      gcEl("span", "gc-fase-quando", x.estado === "foi" ? t("gc_fase_foi") : x.dias === 0 ? t("gc_fase_hoje") : x.dias == null ? "" : t("gc_em_dias", { n: x.dias })));
+    if (x.det) el.append(gcEl("span", "gc-fase-det", x.det));
+    cx.append(el);
+  });
+  return cx;
+}
+
 function gcPintarGuia() {
   const box = $("edGuia");
   if (!box) return;
@@ -424,6 +450,9 @@ function gcPintarGuia() {
   cab.append(ac);
   box.append(cab);
 
+  const fases = gcFases(cfg);
+  if (fases.length) box.append(gcFasesEl(fases));
+
   /* ---- a ficha ---- */
   const fi = gcEl("div", "gc-ficha");
   const item = (rot, val, cls) => {
@@ -437,9 +466,6 @@ function gcPintarGuia() {
   item(t("gc_f_banca"), f.banca ? f.banca + (est ? " · " + t("gc_estilo_" + est) : "") : "");
   item(t("gc_f_cargo"), f.cargo);
   item(t("gc_f_vagas"), f.vagas);
-  const prova = cfg.prova || "";
-  const dp = gcDiasAte(prova);
-  item(t("gc_f_prova"), prova ? gcDataBr(prova) + (dp != null && dp >= 0 ? " · " + t("gc_em_dias", { n: dp }) : "") : "");
   const di = gcDiasAte(f.inscricoes);
   item(t("gc_f_inscricoes"), f.inscricoes ? gcDataBr(f.inscricoes) + (di == null ? "" : di < 0 ? " · " + t("gc_encerradas") : " · " + t("gc_faltam_dias", { n: di })) : "",
     di != null && di >= 0 && di <= 7 ? "gc-urgente" : "");

@@ -1415,6 +1415,19 @@ function edFaseAtual(cfg, hoje) {
            nome2: f2 ? (f2.nome || "2ª fase") : "" };
 }
 
+/* (19.303.0) as horas por semana da fase em que o edital está (na 2ª fase, as da linha "# fase 2") */
+function edHorasDaFase(cfg, hoje) { return Number(edFaseAtual(cfg, hoje).horas) || Number((cfg || {}).horas) || 10; }
+
+/* (19.303.0) TROCA UM DADO DO CABEÇALHO (prova, horas) na linha da fase certa, sem tocar no resto dela */
+function edCabecalhoTrocar(texto, fase, campo, valor) {
+  const L = String(texto || "").split(/\r?\n/);
+  const i = L.findIndex((l) => (fase === 2 ? /^\s*#\s*fase\s*2\b/i.test(l) : edLinhaPrincipal(l)));
+  if (i < 0) return texto;
+  const re = new RegExp("(\\|\\s*" + campo + "\\s*:\\s*)[^|]*?(\\s*(?=\\||$))", "i");
+  L[i] = re.test(L[i]) ? L[i].replace(re, (m, a, z) => a + valor + z) : L[i].replace(/\s+$/, "") + " | " + campo + ": " + valor;
+  return L.join("\n");
+}
+
 /* (19.100.0) o plano devolve `foraBoato`: as disciplinas do pré-edital que estão fora por serem boato (ver lerEdital) */
 function montarPlano(r, opcoes) {
   const pl = montarPlanoBase(r, opcoes);
@@ -1444,11 +1457,13 @@ function montarPlanoBase(r, opcoes) {
    *  · fase 2 detectada sozinha   → os dados da fase 2 (o que a tela
    *    passou nos campos "prova" e "horas" é da PRIMEIRA fase e está
    *    velho — usá-lo aqui planejaria janeiro com o prazo de dezembro);
+   *    (19.303.0) A MENOS que o chamador diga que as horas já são desta fase (o.horasFase): sem isso, a régua de horas e
+   *    a meta da semana não faziam nada depois da objetiva — 5h ou 60h davam os mesmos "cabem 116 tópicos";
    *  · fase 1                     → o que o chamador passou, que é o que
    *    está nos campos da tela e pode estar sendo simulado. */
   const mandaAFase = o.fase !== undefined || fase.so2;
   const horas = Math.max(0, Number(
-    mandaAFase ? fase.horas : (o.horas !== undefined ? o.horas : fase.horas)) || 0);
+    mandaAFase && !(o.horasFase && o.horas !== undefined) ? fase.horas : (o.horas !== undefined ? o.horas : fase.horas)) || 0);
   /* (19.152.0) em minutos inteiros: com a reserva da discursiva descontada, horas vem fracionada (6,333…) */
   const porSemana = Math.round(horas * 60);
   const prazo = mandaAFase ? fase.prova

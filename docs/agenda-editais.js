@@ -88,7 +88,7 @@ function agdFora(hoje, qual) {
 function agdHoras(lista) {
   let min = 0;
   try { const rr = hubRitmoReal(); min = hubMetaMin() || (hubRitmoRealLigado() && rr.ref > 0 ? rr.ref : 0); } catch (e) { min = 0; }
-  return horasTexto(lista.reduce((s, e) => s + (min || (lerEdital(e.texto || "").cfg.horas || 10) * 60), 0));
+  return horasTexto(lista.reduce((s, e) => s + (min || edHorasDaFase(lerEdital(e.texto || "").cfg) * 60), 0));
 }
 /* o edital de prova mais próxima entre os da agenda, e se ela está na reta final */
 function agdProx(vis, hoje) {
