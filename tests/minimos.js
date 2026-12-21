@@ -286,14 +286,16 @@ async function testes() {
     api.hubPintarAgenda();
 
     const box = api.$("edAgendaTopo");
-    const filtro = acharClasse(box, "ed-ag-editais", [])[0];
+    /* (19.305.0) o filtro mora no menu do edital, no topo da aba: uma linha por edital, com a chave "na agenda" */
+    api.fdTrocaAbrir(true);
+    const filtro = api.$("edTrocaPainel");
     /* O FILTRO SUMIA QUANDO NENHUM EDITAL ESTAVA ABERTO — e na tela da
      * agenda normalmente nao ha nenhum aberto. Alem disso ele so oferecia
      * "todos" ou "so o aberto": com tres concursos, "ver o TCE e a SEFAZ
      * mas nao o ISS" era impossivel. */
-    ok(!!filtro, "M5 o filtro por edital nao aparece na agenda");
+    ok(!!filtro && filtro.hidden === false, "M5 o filtro por edital nao aparece na agenda");
     if (!filtro) { falhas.quantas = n; return falhas; }
-    const bts = filtro.querySelectorAll("button");
+    const bts = Array.from(filtro.querySelectorAll("button")).filter((b) => /^btnFdVer_/.test(b.id || "") && api.$("fdAg_" + b.id.slice(9)));
     ok(bts.length >= 2,
        "M5b o filtro devia ter um botao por edital, tem " + bts.length);
     ok(bts.some((b) => /TCE-PE/.test(b.textContent))
@@ -305,7 +307,7 @@ async function testes() {
     const antes = acharClasse(box, "ed-item", []).length;
     api.hubEdAlternar(e2.id);
     api.hubPintarAgenda();
-    /* olhar as LINHAS, não o texto da caixa inteira: os chips do filtro
+    /* olhar as LINHAS, não o texto da caixa inteira: os avisos
      * continuam nomeando todos os editais, inclusive os escondidos — é
      * assim que se volta a mostrá-los. Procurar o nome no textContent
      * testaria o filtro, não a agenda. */

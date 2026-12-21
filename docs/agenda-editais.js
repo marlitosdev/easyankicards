@@ -10,7 +10,7 @@
  *  1. o título diz de quem é a agenda ("Agenda da semana · SEFAZ Alagoas"); nenhuma faixa;
  *  2. escolher no topo (ou na lista) um edital que está FORA da agenda abre uma janela com três saídas, cada uma com o que
  *     muda: só consultar, estudar os dois, trocar a agenda. Cancelar não abre nada;
- *  3. com esse edital já aberto, o botão "⚙ 1 de 4 editais" da agenda abre a mesma janela.
+ *  3. (19.305.0) quem entra na agenda se escolhe no menu do edital, no topo da aba (foco-do-dia.js).
  * Medido com a base real: abrir, incluir e trocar não mudam o plano de nenhum edital (texto, horas, semanas, progresso);
  * mudam só a lista da agenda (eac_ag_editais_ocultos) e, com ela, a soma de horas da semana.
  * "Não perguntar de novo" fica em eac_ag_passagens (_fora, por edital) e vale enquanto a agenda e as provas forem as mesmas.
@@ -56,6 +56,11 @@ function agdTrocar(muda, texto, log) {
 function agdIncluir(e) {
   const k = String(e.id);
   agdTrocar((l) => l.filter((x) => x !== k), t("agd_ok_incluir", { e: agdNome(e) }), "entrou: " + e.nome);
+}
+/* (19.305.0) tirar pelo menu do edital: com aviso e "Desfazer", como as outras trocas */
+function agdTirar(e) {
+  const k = String(e.id);
+  agdTrocar((l) => (l.indexOf(k) < 0 ? l.concat(k) : l), t("agd_ok_tirar", { e: agdNome(e) }), "saiu: " + e.nome);
 }
 function agdSo(e) {
   const k = String(e.id);
@@ -165,7 +170,7 @@ function agdPerguntar(f, hoje) {
   cx.append(el("p", "agd-garantia", t("agd_garantia")));
   if (!jaAberto) { const lb = el("label", "agd-lembrar"); lb.append(ck, el("span", "", t("agd_nao_perguntar", { a }))); cx.append(lb); }
   const outros = document.getElementById("btnAgdOutros");
-  if (outros) { outros.hidden = !jaAberto; outros.onclick = () => { fechar(); hubAjustesAbrir(); }; }
+  if (outros) { outros.hidden = !jaAberto; outros.onclick = () => { fechar(); fdTrocaAbrir(true); }; }
   const canc = document.getElementById("btnAgdCancelar");
   if (canc) canc.onclick = fechar;
   try { reg("EDITAL", "abrir edital fora da agenda: perguntado", f.e.nome + " · na agenda: " + f.vis.map((x) => x.nome).join(", ")); } catch (e) {}

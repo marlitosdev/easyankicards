@@ -14,7 +14,8 @@ function testes() {
   const ok = (c, m) => { n++; if (!c) falhas.push(m); };
   const html = fs.readFileSync(path.join(__dirname, "..", "docs", "index.html"), "utf8");
   const ini = html.indexOf("(19.93.0) A ABA EDITAL LEGÍVEL");
-  const fim = html.indexOf("</style>", ini);
+  /* (19.305.0) o bloco do foco do dia vem depois e tem o topo da aba e o celular: acaba onde ele começa */
+  const fim = html.indexOf("/* ====", ini);
   /* o bloco começa DEPOIS do comentário de abertura (senão a 1ª "regra" levaria o texto do comentário) */
   const bloco = ini > 0 ? html.slice(html.indexOf("*/", ini) + 2, fim) : "";
   ok(bloco.length > 500, "EL0 o bloco da escala existe");

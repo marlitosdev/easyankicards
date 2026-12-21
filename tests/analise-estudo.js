@@ -117,7 +117,7 @@ async function testes() {
     ok(api.$("dlgArmazem").open && (api.$("armazemCorpo").textContent || "").length > 20 && api.plAbaAtual() !== "armazem", "G6b a aba antiga leva à janela do armazenamento");
     ok(api.plContaTxt({ pesoDisc: 5, pesoTop: 5, bruto: 25 }) === "5 × 5 = 25" && /^5 × 5 → 10,4 \(dividido entre os ramos\)$/.test(api.plContaTxt({ pesoDisc: 5, pesoTop: 5, bruto: 10.384615384615385 })),
       "G6c a conta do item vem arredondada e explicada: " + api.plContaTxt({ pesoDisc: 5, pesoTop: 5, bruto: 10.384615384615385 }));
-    ok(/id = "btnAnaliseAbrir"/.test(hub) && /plAbrir\(\{ aba: "geral" \}\)/.test(hub) && /plAbrir\(\{ aba: "disc" \}\)/.test(hub), "G4f a agenda tem o botão da análise (visão geral) e o 'Por que isto?' (conta do plano)");
+    ok(/<button[^>]*id="btnAnaliseAbrir"/.test(html) && /"btnAnaliseAbrir"\);\s*if \(pAn\) pAn\.onclick = \(\) => hubPortaAnalise\(\)/.test(hub) && /plAbrir\(\{ aba: "geral" \}\)/.test(hub) && /plAbrir\(\{ aba: "disc" \}\)/.test(hub), "G4f o Diagnóstico tem a porta da análise (visão geral), e a agenda o 'Por que isto?' (conta do plano)");
   }
 
   /* ================= ETAPA 2 (19.150.0): TEMPO e DESEMPENHO ================= */

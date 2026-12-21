@@ -5,7 +5,7 @@
  *   SR7      "▶ Estudar" abre a ficha do tópico já no ramo da vez
  *   SR8      os ramos: o resumo abre e fecha os chips (fechados por padrão)
  *   SR9–SR11 o topo da aba: um seletor de edital, as ferramentas do escolhido, o "⋯" com renomear e novo edital
- *   SR12     na agenda: o selo do edital é texto, abrir o edital está no "⋯"; os editais da agenda moram nos ajustes
+ *   SR12     na agenda: o selo do edital é texto, abrir o edital está no "⋯"; os editais da agenda moram no menu do edital
  *   SR13     a bancada: uma fileira de ações nos dois estados; "Pontuação e cortes" uma vez só na página
  *   SR14     o modo por disciplina lista só as de modo próprio, e um seletor traz mais uma
  */
@@ -115,8 +115,9 @@ async function testes() {
     api.hubVoltar();
     api.hubPintarAgenda();
     const box = api.$("edAgendaTopo");
-    const gav = api.$("hubAjustes");
-    ok(de(box, "ed-ag-editais").length === 1 && todos(gav).includes(de(box, "ed-ag-editais")[0]), "SR12 os editais da agenda (✓ A / ✓ B) moram em '⚙ Ajustes da agenda'");
+    api.$("btnEdTroca").onclick();
+    ok(de(box, "ed-ag-editais").length === 0 && de(api.$("edTrocaPainel"), "fd-chave").length === 2, "SR12 quem entra na agenda se escolhe no menu do edital, uma chave por edital");
+    api.$("btnEdTroca").onclick();
     const linha = de(box, "ed-item")[0];
     const selo = de(linha, "ed-selo-cc")[0];
     ok(selo && selo.tag !== "button" && cls(selo.parentNode, "ed-item-selos"), "SR12b o selo do edital é texto, na fileira de selos");

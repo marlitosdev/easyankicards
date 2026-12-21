@@ -124,7 +124,7 @@ async function testes() {
     api.loja.setItem("eac_ag_meta_min", "300"); api.hubRender();
     const com = plan();
     ok(sem > 20 && com > 0 && com <= 5, "P4b a meta da semana vale na 2ª fase: " + sem + "h → " + com + "h");
-    ok(/⚙[^⚠]*5h/.test(api.$("edAgendaTopo").textContent), "P4c e aparece no topo da agenda");
+    ok(/5h/.test(api.$("btnHubHoras").parentNode.textContent), "P4c e aparece nos ajustes da agenda: " + api.$("btnHubHoras").parentNode.textContent);
   }
   falhas.quantas = n;
   return falhas;

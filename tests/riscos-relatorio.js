@@ -246,7 +246,7 @@ async function testes() {
     ok(!chips.some((b) => b.id === "hubAviso_disc") && faixa && /redação\(ões\) nesta semana · reserva/.test(faixa.textContent), "RZ7 a discursiva é uma faixa da semana, não um aviso: " + (faixa ? faixa.children[0].textContent : chips.map((b) => b.textContent).join(" | ")));
     const aj = ach((n) => n.id === "hubAjustes")[0];
     const porD = ach((n) => n.id === "hubModoDisc")[0];
-    ok(aj && aj.open === false && /Ajustes da agenda/.test(aj.children[0].textContent) && /1 disciplina\(s\) com modo próprio/.test(aj.children[0].textContent) && porD && porD.open === false, "RZ8 os ajustes ficam numa gaveta fechada, com o resumo; 'por disciplina' não abre sozinho");
+    ok(aj && aj.open === false && /^Modo de estudo · /.test(aj.children[0].textContent) && /1 disciplina\(s\) com modo próprio/.test(aj.children[0].textContent) && porD && porD.open === false, "RZ8 os ajustes ficam numa gaveta fechada, com o resumo; 'por disciplina' não abre sozinho");
     const outro = chips[0];
     if (outro) {
       outro.onclick();

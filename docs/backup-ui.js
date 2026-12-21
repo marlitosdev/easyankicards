@@ -92,6 +92,7 @@ function atualizarSeloBase() {
   if (typeof medirCabecalho === "function") {
     try { medirCabecalho(); } catch (e) {}
   }
+  try { if (typeof fdPonto === "function") fdPonto(); } catch (e) {}
   /* (19.40.0) o balão acompanha o selo (no celular, é ele quem lembra do backup manual) */
   try { if (typeof bkaBolhaPintar === "function") bkaBolhaPintar(); } catch (e) {}
 }

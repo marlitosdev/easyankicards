@@ -144,22 +144,61 @@ function dagRotulo(s) {
   return t("dag_reesc");
 }
 
-/* A FAIXA, dentro da semana da agenda. aoMudar: repinta a agenda */
-function dagPintar(S, aoMudar, aberta) {
-  const det = document.createElement("details");
-  det.className = "dag" + (S.urgente ? " alerta" : "") + (S.escritas >= S.meta ? " ok" : "");
+/* (19.305.0) A PRÓXIMA ETAPA da semana: { s, k, n, nome, ir } — a primeira ainda não feita, na ordem; null com tudo feito.
+ * Preparar os temas diz o passo exato ("Peça à IA 6 ideias de tema de X"); as outras, o nome da etapa. */
+function dagProxima(S) {
+  const k = S.etapas.findIndex((s) => !s.feito);
+  if (k < 0) return null;
+  const s = S.etapas[k];
+  const agir = !!(S.passo && S.passo.cod !== "em_dia");
+  return { s, k: k + 1, n: S.etapas.length, nome: s.tipo === "prep" && agir ? dsPassoTexto(S.passo) : dagRotulo(s),
+    ir: () => {
+      if (typeof dsIrPara !== "function") return;
+      if (s.tipo === "reler") dsIrPara(S.id, { secao: "propostas", reler: true });
+      else if (s.tipo === "ler" || s.tipo === "esq") dsIrPara(S.id, { secao: "propostas" });
+      else dsIrPara(S.id);
+    } };
+}
+/* A DISCURSIVA NA AGENDA. aoMudar: repinta a agenda.
+ * (19.305.0) é uma tarefa como as outras: o título é o PRÓXIMO PASSO, com um botão só; as etapas, as bolinhas e a conta do
+ * tempo abrem ao tocar nela. o = { hoje: cartão de "Hoje" (senão, linha de "Depois"), pri: o botão azul } */
+function dagPintar(S, aoMudar, o) {
+  const op = o || {};
+  const px = dagProxima(S);
+  const det = document.createElement("div");
+  det.className = "dag fd fd-disc" + (op.hoje ? "" : " fd-linha") + (S.urgente ? " alerta" : "") + (S.escritas >= S.meta ? " ok" : "");
   det.id = "hubDiscTreino_" + S.id;
-  if (aberta) det.open = true;
-  const sm = document.createElement("summary");
-  sm.className = "dag-cab";
-  const tit = document.createElement("b");
-  tit.textContent = t("dag_tit", { e: S.nome });
-  const res = document.createElement("span");
+  const meio = document.createElement("div");
+  meio.className = "ed-item-meio";
+  const tit = document.createElement("div");
+  tit.className = "ed-item-nome";
+  const tt = document.createElement("span");
+  tt.className = "ed-item-titulo";
+  tt.textContent = px ? px.nome : t("dag_em_dia");
+  tit.append(tt);
+  const etapa = px ? t("dag_etapa", { k: px.k, n: px.n }) + (op.hoje && px.nome !== dagRotulo(px.s) ? ": " + dagRotulo(px.s) : "") : "";
+  const sub = fdSub("disc", [S.e ? agdNome(S.e) : S.nome, etapa]);
+  meio.append(tit, sub);
+  const acoes = document.createElement("div");
+  acoes.className = "ed-item-acoes";
+  if (px) { const mn = document.createElement("b"); mn.className = "ed-item-min"; mn.textContent = horasTexto(px.s.min); acoes.append(mn); }
+  const ir = document.createElement("button");
+  ir.type = "button"; ir.className = "btn-min ed-estudar" + (op.pri ? " btn-azul fd-pri" : "");
+  ir.id = "btnHubDisc_" + S.id;
+  ir.textContent = t(px ? "hub_disc_fazer" : "hub_disc_ir");
+  ir.onclick = (ev) => { if (ev && ev.stopPropagation) ev.stopPropagation(); if (px) px.ir(); else if (typeof dsIrPara === "function") dsIrPara(S.id); };
+  acoes.append(ir);
+  det.append(meio, acoes);
+  fdLigarToque(det, sub, "disc|" + S.id);
+
+  /* ---- os detalhes ---- */
+  const cx = document.createElement("div");
+  cx.className = "fd-det";
+  const res = document.createElement("div");
   res.className = "dag-res";
   res.textContent = t("dag_res", { f: S.est.nome, n: S.escritas, m: S.meta, h: horasTexto(S.reservaMin) })
     + (S.sit && S.sit.separada && S.sit.prova ? " · " + t("hub_disc_data_f2", { d: S.sit.prova.split("-").reverse().join("/"), n: S.sit.dias }) : "");
-  sm.append(tit, res);
-  det.append(sm);
+  cx.append(res);
 
   /* as bolinhas das disciplinas (temas preparados × alvo) e o passo de agora, como no Painel das Discursivas */
   const top = document.createElement("div");
@@ -177,12 +216,6 @@ function dagPintar(S, aoMudar, aberta) {
   }
   const agir = !!(S.passo && S.passo.cod !== "em_dia");
   if (agir) { const ps = document.createElement("span"); ps.className = "dag-passo"; ps.textContent = t("hub_disc_passo", { p: dsPassoTexto(S.passo) }); top.append(ps); }
-  const ir = document.createElement("button");
-  ir.type = "button"; ir.className = "btn-min" + (agir ? " btn-min-ok" : "");
-  ir.id = "btnHubDisc_" + S.id;
-  ir.textContent = t(agir ? "hub_disc_fazer" : "hub_disc_ir");
-  ir.onclick = () => { if (typeof dsIrPara === "function") dsIrPara(S.id); };
-  top.append(ir);
   if (S.pend) {
     const vp = document.createElement("button");
     vp.type = "button"; vp.className = "btn-min hub-disc-falta";
@@ -191,7 +224,7 @@ function dagPintar(S, aoMudar, aberta) {
     vp.onclick = () => { if (typeof dsIrPara === "function") dsIrPara(S.id, { pend: true }); };
     top.append(vp);
   }
-  det.append(top);
+  cx.append(top);
 
   /* as etapas da semana, em ordem: tocar marca/desmarca; o que veio das Discursivas fica marcado sozinho */
   const lista = document.createElement("div");
@@ -214,20 +247,14 @@ function dagPintar(S, aoMudar, aberta) {
     };
     lista.append(b);
   });
-  det.append(lista);
+  cx.append(lista);
   const nota = document.createElement("p");
   nota.className = "nota dag-nota";
   nota.textContent = t(S.feitoMin ? "dag_nota" : "dag_nota0", { h: horasTexto(S.reservaMin), f: horasTexto(S.feitoMin), e: horasTexto(S.minEsc) });
-  det.append(nota);
-  det.addEventListener && det.addEventListener("toggle", () => { try { localStorage.setItem("eac_dag_aberta_" + S.id, det.open ? "1" : "0"); } catch (e) {} });
+  cx.append(nota);
+  det.append(cx);
   return det;
 }
-/* aberta: o que a pessoa deixou da última vez; sem escolha, abre a da prova escrita mais próxima */
-function dagAberta(id, primeira) {
-  try { const v = localStorage.getItem("eac_dag_aberta_" + id); if (v === "1") return true; if (v === "0") return false; } catch (e) {}
-  return !!primeira;
-}
-
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { dagMinEscrita, dagEstrategia, dagReservaMin, dagSemana, dagMarcar, dagMarcas, dagEscritasSemana, dagPintar };
+  module.exports = { dagMinEscrita, dagEstrategia, dagReservaMin, dagSemana, dagMarcar, dagMarcas, dagEscritasSemana, dagProxima, dagPintar };
 }

@@ -78,21 +78,22 @@ async function testes() {
     ok(!/Esta agenda é de|está fora dela/.test(tela(api)) && !api.$("edAgendaTopo").querySelector(".ed-passagem"), "A1 nenhuma faixa na agenda");
     ok(api.$("edAgendaTopo").querySelector(".ed-agenda-de").textContent === " · SEFAZ Alagoas", "A1a o título diz de quem ela é");
     api.hubPortasPintar();
-    ok(/^SEFAZ Alagoas · /.test(api.$("portaTrilhaRes").textContent), "A1b a porta 'Trilha da semana' também: " + api.$("portaTrilhaRes").textContent);
+    ok(/Receita Federal.*\+1/.test(api.$("btnEdTroca").textContent) && /Na agenda: SEFAZ Alagoas/.test(api.$("btnEdTroca").title), "A1b o botão do edital diz o aberto e, no balão, quem está na agenda: " + api.$("btnEdTroca").textContent + " / " + api.$("btnEdTroca").title);
+    ok(/(^| )fora( |$)/.test(api.$("edAgendaTopo").querySelector(".ed-agenda-de").className), "A1e com o aberto fora dela, o nome de quem manda na agenda fica em destaque");
     api.hubAbrirEdital(sefaz.id); escolher(api, rf);
     ok(abertaJ(api), "A5c sem marcar a caixa, pergunta de novo na próxima vez");
     api.$("btnAgdOp_ver").onclick();
-    /* o botão dos editais, com a Receita aberta: a mesma janela */
-    api.$("edAgendaTopo").querySelector(".ed-agenda-horas").onclick();
-    ok(abertaJ(api) && /Receita Federal está fora da agenda/.test(api.$("agdTrocaTit").textContent) && !api.$("btnAgdOutros").hidden, "A2c o '⚙ 1 de 3 editais' abre a mesma decisão, com 'escolher outros'");
+    /* (19.305.0) quem entra na agenda se escolhe no menu do edital; a janela leva até ele */
+    api.$("edAgendaTopo").querySelector(".ed-agenda-de").onclick();
+    ok(abertaJ(api) && /Receita Federal está fora da agenda/.test(api.$("agdTrocaTit").textContent) && !api.$("btnAgdOutros").hidden, "A2c tocar no nome de quem manda na agenda abre a mesma decisão, com 'escolher outros'");
     api.$("btnAgdOutros").onclick();
-    ok(!abertaJ(api) && api.loja.getItem("eac_ag_ajustes_aberto") === "1", "A2d que leva à lista dos ajustes");
+    ok(!abertaJ(api) && api.$("edTrocaPainel").hidden === false && api.$("fdAg_" + sefaz.id).checked === true && api.$("fdAg_" + rf.id).checked === false, "A2d que abre o menu do edital, com a chave 'na agenda' de cada um");
     /* estudar os dois */
     api.hubAbrirEdital(sefaz.id);
     escolher(api, rf);
     api.$("btnAgdOp_incluir").onclick();
     ok(vista(api) === "Receita Federal + SEFAZ Alagoas" && atual(api) === String(rf.id) && api.agdAba() === "agenda", "A3d estudar os dois: soma, abre a Receita e mostra a agenda: " + vista(api));
-    ok(/⚙ 2 de 3 editais · 20 h\/semana/.test(tela(api)), "A3e as horas são as que a janela disse");
+    ok(/2 de 3 editais · 20 h\/semana/.test(tela(api)), "A3e as horas são as que a janela disse");
     ok(api.$("edAgendaTopo").querySelector(".ed-agenda-de").textContent === " · SEFAZ Alagoas e Receita Federal", "A1c o título diz os dois: " + api.$("edAgendaTopo").querySelector(".ed-agenda-de").textContent);
     ok(desfazer(api) && vista(api) === "SEFAZ Alagoas", "A3f Desfazer devolve a lista");
     /* trocar */
@@ -196,7 +197,7 @@ async function testes() {
     ok(bs.some((b) => b.id === "btnPassagemOk" && /manter só Receita Federal/.test(b.textContent)), "C2b o 'ok' diz o que mantém: " + bs.map((b) => b.textContent).join(" | "));
     ok(bs.length === 4, "C2c no máximo quatro botões (era um por edital): " + bs.length);
     bs.find((b) => b.id === "btnPassagemOutro").onclick();
-    ok(!api.hubPassagemAvisoEl() && api.loja.getItem("eac_ag_ajustes_aberto") === "1", "C2d 'escolher outro' abre a lista dos ajustes");
+    ok(!api.hubPassagemAvisoEl() && api.$("edTrocaPainel").hidden === false, "C2d 'escolher outro' abre o menu do edital");
     void sefaz;
   }
   /* D1: o dia da prova */

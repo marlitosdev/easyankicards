@@ -1,0 +1,344 @@
+/* =====================================================================
+ * foco-do-dia.js — A TELA DO EDITAL PARA QUEM CHEGA E QUER ESTUDAR (19.305.0)
+ *
+ * Medido na 19.304.0, com os dados de quem usa: a 1280×720, o botão "fazer agora" estava a 694 px do topo, o primeiro
+ * "Estudar" a 939, com 67 controles antes dele. A pergunta das 7h ("o que faço agora?") tinha a resposta fora da tela.
+ *
+ * O que mudou de lugar (nada saiu do app):
+ *  1. UMA LINHA NO TOPO: o edital (com o menu que escolhe o que ver e quais entram na agenda), as três abas, os avisos e
+ *     o "⋯". O seletor, o "+ Novo edital", o "⚙ 2 de 4 editais" e a fileira de ferramentas eram quatro lugares.
+ *  2. "⚠ Avisos e ajustes (N)": um botão só; o que era faixa, chip e gaveta mora no painel que ele abre (#hubLinhaCtrl).
+ *  3. "Hoje" em cartões e "Depois" em linhas, com a faixa colorida que diz o TIPO da tarefa. O tipo também vai escrito:
+ *     cor sozinha não informa quem não a distingue. Tocar na tarefa abre os detalhes (os selos, o material, os ramos, as
+ *     etapas da discursiva).
+ *  4. Só UM botão azul: o da primeira tarefa.
+ *
+ * Aqui moram as peças; quem monta a agenda continua sendo hubPintarAgenda (edital-hub.js).
+ * ===================================================================== */
+
+function fdEl(tag, cls, txt) {
+  const x = document.createElement(tag);
+  if (cls) x.className = cls;
+  if (txt != null) x.textContent = txt;
+  if (tag === "button") x.type = "button";
+  return x;
+}
+/* o toque foi num controle de dentro (um botão, um link, uma caixa)? então ele responde, e não a tarefa */
+function fdEmControle(ev, raiz) {
+  for (let x = ev && ev.target; x && x !== raiz; x = x.parentNode) {
+    if (/^(BUTTON|A|INPUT|SELECT|TEXTAREA|LABEL|SUMMARY)$/i.test(x.tagName || "")) return true;
+  }
+  return false;
+}
+
+/* ------------------------------------------------------------------ o tipo da tarefa ---------- */
+/* Quatro tipos, quatro cores: a revisão que venceu passa na frente do ponto fraco porque é ela que explica o tempo menor */
+function fdTipo(i) {
+  if (!i) return "novo";
+  if (i.ehRevisao) return (i.porque && i.porque.tipo === "rev_vencida") ? "vencida" : "revisao";
+  if (i.andamento) return "andamento";
+  try {
+    const ed = i.edital || (typeof editalAtual !== "undefined" ? editalAtual : "");
+    const n = typeof domNivelDoTopico === "function" ? domNivelDoTopico(ed, i.disciplina, i.nome || i.titulo) : null;
+    if (n && n.nivel === "vermelho") return "fraco";
+  } catch (e) {}
+  return "novo";
+}
+/* o ramo por onde começar: o primeiro da ordem única que ainda não foi visto (o mesmo de "▶ Estudar") */
+function fdComecePor(i) {
+  const id = i.feito ? "" : ((i.ramosOrdem || [])[0] || (i.sessao || [])[0] || "");
+  const r = id ? (i.ramos || []).filter((x) => x.id === id && !x.visto && !x.pulado)[0] : null;
+  return r ? r.nome : "";
+}
+function fdFatia(i) {
+  const f = i.porque && i.porque.fatia != null && i.porque.fatia !== "" ? i.porque.fatia : i.fatiaDisc;
+  return f == null || f === "" ? "" : t("fd_fatia", { p: f });
+}
+
+/* ------------------------------------------------------------------ abrir os detalhes ---------- */
+/* o que está aberto vale para esta sessão: de manhã, a lista volta enxuta */
+const fdAbertas = new Set();
+function fdAlternar(cx, chave, sim) {
+  const ab = sim === undefined ? !fdAbertas.has(chave) : !!sim;
+  if (ab) fdAbertas.add(chave); else fdAbertas.delete(chave);
+  cx.classList.toggle("fd-aberta", ab);
+  const s = cx.querySelector(".fd-sub");
+  if (s) s.setAttribute("aria-expanded", ab ? "true" : "false");
+  return ab;
+}
+function fdLigarToque(cx, sub, chave) {
+  const ab = fdAbertas.has(chave);
+  if (ab) cx.classList.add("fd-aberta");
+  sub.setAttribute("aria-expanded", ab ? "true" : "false");
+  sub.title = t("fd_detalhes_tip");
+  sub.onclick = (ev) => { if (ev && ev.stopPropagation) ev.stopPropagation(); fdAlternar(cx, chave); };
+  cx.onclick = (ev) => { if (!fdEmControle(ev, cx)) fdAlternar(cx, chave); };
+}
+/* a segunda linha da tarefa: o tipo (na cor da faixa) e o resto separado por "·" */
+function fdSub(tipo, partes) {
+  const b = fdEl("button", "fd-sub");
+  b.append(fdEl("b", "fd-tipo", t("fd_tipo_" + tipo)));
+  const resto = partes.filter(Boolean).join(" · ");
+  if (resto) b.append(fdEl("span", "fd-resto", " · " + resto));
+  b.append(fdEl("span", "fd-seta", ""));
+  return b;
+}
+
+/* a linha do tópico (edLinhaTopico) vira tarefa: faixa, tipo e uma linha só; o resto espera o toque.
+ * o = { hoje: cartão de hoje, pri: a primeira (o único botão azul), edital: nome curto do edital, ou "" */
+function fdVestir(li, i, o) {
+  const op = o || {};
+  const tipo = fdTipo(i);
+  li.className += " fd fd-" + tipo + (op.hoje ? "" : " fd-linha");
+  const meio = li.querySelector(".ed-item-meio"), nome = li.querySelector(".ed-item-nome");
+  const come = op.hoje ? fdComecePor(i) : "";
+  const sub = fdSub(tipo, [i.disciplina, op.hoje ? fdFatia(i) : "", op.edital || "", come ? t("fd_comece", { r: come }) : ""]);
+  if (meio && nome) meio.insertBefore(sub, nome.nextSibling);
+  fdLigarToque(li, sub, String(i.edital || "") + "|" + (i.chave || i.nome || ""));
+  const bt = li.querySelector(".ed-estudar");
+  if (bt) {
+    bt.className = "btn-min ed-estudar" + (op.pri ? " btn-azul fd-pri" : "");
+  }
+  return li;
+}
+
+/* ------------------------------------------------------------------ o painel de avisos e ajustes ---------- */
+let fdPainelAberto = false;
+let fdPainelRolagem = 0;
+/* devolve { el, avisos, ajustes, contar(n), total } — quem pinta a agenda enche as duas partes */
+function fdPainel() {
+  const el = fdEl("div", "fd-painel");
+  el.id = "hubLinhaCtrl";
+  el.setAttribute("role", "group");
+  el.setAttribute("aria-label", t("fd_painel"));
+  el.hidden = !fdPainelAberto;
+  const cab = fdEl("div", "fd-painel-cab");
+  const x = fdEl("button", "btn-min", "✕");
+  x.id = "btnHubPainelX";
+  x.title = t("help_close"); x.setAttribute("aria-label", t("help_close"));
+  x.onclick = () => fdPainelAbrir(false);
+  const titA = fdEl("div", "fd-painel-tit", t("fd_avisos"));
+  cab.append(titA, x);
+  const avisos = fdEl("div", "fd-painel-parte"), ajustes = fdEl("div", "fd-painel-parte");
+  el.append(cab, avisos, fdEl("div", "fd-painel-tit fd-painel-tit2", t("fd_ajustes")), ajustes);
+  const p = { el, avisos, ajustes, total: 0, novo: false, contar(n) { p.total += n === undefined ? 1 : n; } };
+  return p;
+}
+/* depois de cheio: a frase de quando não há aviso, e o botão do topo com a conta */
+function fdPainelFechar(p) {
+  if (!p.total) p.avisos.append(fdEl("p", "nota", t("fd_sem_avisos")));
+  if (fdPainelAberto && fdPainelRolagem) setTimeout(() => { try { p.el.scrollTop = fdPainelRolagem; } catch (e) {} }, 0);
+  p.el.onscroll = () => { fdPainelRolagem = p.el.scrollTop || 0; };
+  fdBotaoAvisos(p.total, p.novo);
+}
+let fdAvisosConta = 0;
+function fdBotaoAvisos(n, novo) {
+  fdAvisosConta = n || 0;
+  const b = document.getElementById("btnHubAvisos");
+  if (!b) return;
+  b.hidden = false;
+  b.innerHTML = "";
+  b.append(fdEl("span", "fd-longo", n ? t("fd_bt_avisos", { n }) : t("fd_bt_ajustes")), fdEl("span", "fd-curto", n ? "⚠ " + n : "⚙"));
+  b.className = "btn-min fd-bt-avisos" + (n ? " tem" : "") + (novo && !fdPainelAberto ? " novo" : "");
+  b.title = t(n ? "fd_bt_avisos_tip" : "fd_bt_ajustes_tip");
+  b.setAttribute("aria-label", n ? t("fd_bt_avisos", { n }) : t("fd_bt_ajustes"));
+  b.setAttribute("aria-expanded", fdPainelAberto ? "true" : "false");
+  b.setAttribute("aria-controls", "hubLinhaCtrl");
+}
+function fdPainelAbrir(sim, semFoco) {
+  const era = fdPainelAberto;
+  fdPainelAberto = sim === undefined ? !fdPainelAberto : !!sim;
+  if (!fdPainelAberto) fdPainelRolagem = 0;
+  if (fdPainelAberto) fdTrocaAbrir(false, true);
+  const p = document.getElementById("hubLinhaCtrl"), b = document.getElementById("btnHubAvisos");
+  if (p) p.hidden = !fdPainelAberto;
+  if (b) { b.setAttribute("aria-expanded", fdPainelAberto ? "true" : "false"); if (fdPainelAberto) b.classList.remove("novo"); }
+  if (era !== fdPainelAberto) { try { reg("EDITAL", fdPainelAberto ? "avisos e ajustes: aberto" : "avisos e ajustes: fechado", fdAvisosConta + " aviso(s)"); } catch (e) {} }
+  if (!semFoco) try {
+    if (fdPainelAberto && p) { const f = p.querySelector("button.hub-aviso-chip") || p.querySelector("button"); if (f && f.focus) f.focus({ preventScroll: true }); }
+    else if (era && b && b.focus) b.focus({ preventScroll: true });
+  } catch (e) {}
+  return fdPainelAberto;
+}
+/* uma linha do painel: o que é, o que diz e o botão que resolve */
+function fdLinhaPainel(tit, sub, rot, fn, id) {
+  const ln = fdEl("div", "fd-pl");
+  const tx = fdEl("div", "fd-pl-tx");
+  tx.append(fdEl("b", "", tit));
+  if (sub) tx.append(fdEl("span", "fd-pl-sub", sub));
+  ln.append(tx);
+  if (rot) { const b = fdEl("button", "btn-min", rot); if (id) b.id = id; b.onclick = fn; ln.append(b); }
+  return ln;
+}
+/* "Horas e dias da semana": o número é do planejamento de cada edital, então mudar é ir até lá, com o campo pronto */
+function fdIrParaHoras() {
+  fdPainelAbrir(false);
+  edAbaDefinir("plano");
+  const c = document.getElementById("edHoras");
+  if (!edAberto()) { try { toastMsg(t("fd_horas_escolha"), 5000); } catch (e) {} return; }
+  setTimeout(() => { try { if (c) { c.scrollIntoView({ block: "center" }); c.focus(); if (c.select) c.select(); } } catch (e) {} }, 0);
+}
+
+/* ------------------------------------------------------------------ o menu do edital ---------- */
+let fdTrocaAberta = false;
+function fdTrocaAbrir(sim, semFoco) {
+  const era = fdTrocaAberta;
+  fdTrocaAberta = sim === undefined ? !fdTrocaAberta : !!sim;
+  if (fdTrocaAberta) fdPainelAbrir(false, true);
+  fdTrocaPintar();
+  if (!semFoco) try {
+    const p = document.getElementById("edTrocaPainel"), b = document.getElementById("btnEdTroca");
+    if (fdTrocaAberta && !era && p) { const f = p.querySelector(".fd-ed-ver"); if (f && f.focus) f.focus({ preventScroll: true }); }
+    if (!fdTrocaAberta && era && b && b.focus) b.focus({ preventScroll: true });
+  } catch (e) {}
+  return fdTrocaAberta;
+}
+/* "2ª fase · discursiva em 10/01/2027 · 40h/semana" — a data que manda agora e as horas da fase */
+function fdEditalResumo(e) {
+  const s = edSituacao(e);
+  const cfg = (lerEdital(e.texto || "").cfg) || {};
+  const br = (iso) => String(iso || "").split("-").reverse().join("/");
+  const p = [];
+  if (edEhPrevisto(e)) {
+    const j = edPrevistoTexto(cfg.previsto);
+    p.push(t("fd_ed_pre") + (j ? " · " + t("fd_ed_pre_j", { j }) : ""));
+  } else if (s.grupo === "encerrado") p.push(t("fd_ed_enc", { d: br(s.prova) }));
+  else {
+    const f = typeof edFaseAtual === "function" ? edFaseAtual(cfg) : null;
+    if (f && f.n === 2) p.push(t("fd_ed_f2", { d: br(cfg.fase2 && cfg.fase2.prova) }));
+    else if (s.prova) p.push(t("fd_ed_prova", { d: br(s.prova) }));
+    else p.push(t("fd_ed_sem_data"));
+  }
+  if (s.grupo !== "encerrado") { const h = edHorasDaFase(cfg); if (h) p.push(t("hub_cfg_horas", { h })); }
+  return p.join(" · ");
+}
+/* escolher o que ver: o mesmo caminho do seletor antigo (que continua no DOM, escondido, e segue o edital aberto) */
+function fdEscolher(v) {
+  const sel = document.getElementById("edSel");
+  fdTrocaAbrir(false);
+  if (sel && sel.onchange) { sel.value = v; sel.onchange(); }
+}
+function fdTrocaPintar() {
+  const b = document.getElementById("btnEdTroca"), p = document.getElementById("edTrocaPainel");
+  if (!b || !p) return;
+  const aberto = edAberto();
+  const ativos = agdAtivos();
+  const vis = ativos.filter((e) => hubEdVisivel(e.id));
+  const naAgenda = vis.length ? vis : ativos;
+  const outros = naAgenda.filter((e) => !aberto || String(e.id) !== String(aberto.id)).length;
+  b.innerHTML = "";
+  b.append(fdEl("span", "fd-ed-rot", t("ed_sel_rot")), fdEl("b", "fd-ed-nome", aberto ? (aberto.nome || t("ed_sem_nome")) : t("ed_sel_todos", { n: editais.length })));
+  if (aberto && outros) b.append(fdEl("span", "fd-ed-mais", "+" + outros));
+  b.append(fdEl("span", "fd-ed-seta", "▾"));
+  b.title = t("fd_ed_bt_tip") + (outros && aberto ? "\n" + t("fd_ed_bt_agenda", { l: agdNomes(naAgenda) }) : "");
+  b.setAttribute("aria-expanded", fdTrocaAberta ? "true" : "false");
+  p.hidden = !fdTrocaAberta;
+  p.innerHTML = "";
+  if (!fdTrocaAberta) return;
+  p.append(fdEl("div", "fd-painel-tit", t("fd_ed_tit")));
+  const linha = (e, enc) => {
+    const eu = aberto && String(aberto.id) === String(e.id);
+    const ln = fdEl("div", "fd-ed" + (eu ? " fd-ed-on" : ""));
+    const v = fdEl("button", "fd-ed-ver");
+    v.id = "btnFdVer_" + e.id;
+    v.append(fdEl("b", "", e.nome || t("ed_sem_nome")), fdEl("span", "fd-ed-sub", fdEditalResumo(e)));
+    if (eu) v.setAttribute("aria-current", "true");
+    v.onclick = () => fdEscolher(e.id);
+    ln.append(v);
+    if (!enc) {
+      const on = vis.length ? hubEdVisivel(e.id) : true;
+      const lb = fdEl("label", "fd-ed-ag");
+      const ck = fdEl("input", "fd-chave");
+      ck.type = "checkbox"; ck.id = "fdAg_" + e.id; ck.checked = on;
+      ck.setAttribute("role", "switch");
+      ck.setAttribute("aria-label", t("fd_ed_ag_aria", { e: e.nome || "" }));
+      ck.onchange = () => {
+        if (on && hubEdSoUmVisivel(ativos)) { ck.checked = true; try { toastMsg(t("hub_ag_ed_ultimo"), 6000); } catch (x) {} return; }
+        if (on) agdTirar(e); else agdIncluir(e);
+      };
+      lb.title = t(on ? "fd_ed_ag_tirar" : "fd_ed_ag_por");
+      lb.append(fdEl("span", "", t("fd_ed_ag")), ck);
+      ln.append(lb);
+    }
+    p.append(ln);
+  };
+  ativos.forEach((e) => linha(e, false));
+  const enc = editais.filter((e) => ativos.indexOf(e) < 0);
+  if (enc.length) { p.append(fdEl("div", "fd-painel-tit fd-painel-tit2", t("fd_ed_encs"))); enc.forEach((e) => linha(e, true)); }
+  const pe = fdEl("div", "fd-ed-pe");
+  const nv = fdEl("button", "btn-min", t("ed_sel_novo_bt"));
+  nv.id = "btnFdNovo"; nv.title = t("ed_sel_novo_tip"); nv.onclick = () => { fdTrocaAbrir(false); hubNovo(); };
+  const td = fdEl("button", "btn-min", t("ed_sel_ver_todos"));
+  td.id = "btnFdTodos"; td.onclick = () => fdEscolher("");
+  pe.append(nv, td);
+  p.append(pe);
+}
+/* tocar fora ou Esc fecha o que estiver aberto (o menu do edital ou o painel) */
+function fdForaDosMenus(ev) {
+  if (!fdPainelAberto && !fdTrocaAberta) return false;
+  for (let x = ev && ev.target; x; x = x.parentNode) {
+    if (/^(hubLinhaCtrl|btnHubAvisos|edTrocaPainel|btnEdTroca)$/.test(x.id || "") || x.tagName === "DIALOG" || x.id === "toast") return false;
+  }
+  /* sem mexer no foco: a pessoa tocou em outra coisa, e é lá que ele tem de ficar */
+  if (fdPainelAberto) fdPainelAbrir(false, true);
+  if (fdTrocaAberta) fdTrocaAbrir(false, true);
+  return true;
+}
+function fdTecla(ev) {
+  if (!ev || ev.key !== "Escape" || ev.defaultPrevented) return false;
+  for (let x = ev.target; x; x = x.parentNode) if (x.tagName === "DIALOG") return false;
+  if (fdPainelAberto) { fdPainelAbrir(false); return true; }
+  if (fdTrocaAberta) { fdTrocaAbrir(false); return true; }
+  return false;
+}
+
+/* ------------------------------------------------------------------ no celular ---------- */
+/* A linha da base, do diagnóstico, do 📥 e da lixeira sai do cabeçalho e entra em ⚙ (é a mesma, com os mesmos botões): no
+ * telefone ela era uma fileira inteira antes do conteúdo. Quando ali há algo a resolver, o ⚙ ganha um ponto. */
+const FD_CELULAR = "(max-width:759px)";
+function fdCabecalho() {
+  const dev = document.getElementById("hdrDev"), casa = document.getElementById("cfgDev"), hdr = document.querySelector("header");
+  if (!dev || !casa || !hdr) return false;
+  let cel = false;
+  try { cel = !!window.matchMedia(FD_CELULAR).matches; } catch (e) {}
+  const alvo = cel ? casa : hdr;
+  if (dev.parentNode !== alvo) {
+    alvo.appendChild(dev);
+    casa.hidden = !cel;
+    if (typeof medirCabecalho === "function") { try { medirCabecalho(); } catch (e) {} }
+  }
+  fdPonto();
+  return cel;
+}
+function fdPonto() {
+  const b = document.getElementById("btnHdrConfig");
+  if (!b || !b.classList) return false;
+  const base = document.getElementById("seloBase"), est = document.getElementById("btnEsteira");
+  const sim = !!(base && /(^| )sb-(alerta|aviso)( |$)/.test(base.className || "")) || !!(est && /(^| )esr-tem( |$)/.test(est.className || ""));
+  b.classList.toggle("hdr-ponto", sim);
+  return sim;
+}
+function fdIniciar() {
+  const a = document.getElementById("btnHubAvisos");
+  if (a) a.onclick = () => fdPainelAbrir();
+  const b = document.getElementById("btnEdTroca");
+  if (b) b.onclick = () => fdTrocaAbrir();
+  try {
+    document.addEventListener("click", fdForaDosMenus);
+    document.addEventListener("keydown", fdTecla);
+    const mm = window.matchMedia(FD_CELULAR);
+    if (mm && mm.addEventListener) mm.addEventListener("change", fdCabecalho);
+  } catch (e) {}
+  /* dentro de ⚙, o que se toca abre a sua janela no lugar da de configurações */
+  const casa = document.getElementById("cfgDev");
+  if (casa) casa.addEventListener("click", (ev) => {
+    if (!fdEmControle(ev, casa)) return;
+    const d = document.getElementById("dlgConfig");
+    if (d && d.open) d.close();
+  }, true);
+  fdCabecalho();
+}
+
+if (typeof module !== "undefined" && module.exports) {
+  module.exports = { fdTipo, fdSub, fdPainel, fdEditalResumo };
+}

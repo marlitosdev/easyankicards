@@ -1355,7 +1355,8 @@ async function testes() {
         let n = 0;
         const anda = (el) => {
           if (!el) return;
-          if (nomes.includes((el._texto || "").toLowerCase().trim())) n++;
+          /* (19.305.0) a agenda do topo não tem mais o título escrito (a aba já diz): conta-se a caixa dela */
+          if (/(^| )ed-agenda-cx( |$)/.test(el.className || "") || nomes.includes((el._texto || "").toLowerCase().trim())) n++;
           Array.from(el.children || []).forEach(anda);
         };
         [api.$("edAgendaTopo"), api.$("edPainel")].forEach(anda);

@@ -26,8 +26,8 @@ async function testes() {
   api.hubRender();
 
   /* ---- sem editais ---- */
-  ok(api.$("btnEdNovoTopo") && api.$("edTopoSel").hidden === true, "NA3 sem edital, o seletor some e o botão fica");
-  const topo = html.slice(html.indexOf('id="edTopo"'), html.indexOf('id="edAbas"'));
+  ok(api.$("btnEdNovoTopo") && api.$("btnEdNovoTopo").hidden === false && api.$("edTopoSel").hidden === true, "NA3 sem edital, o menu some e o botão fica");
+  const topo = html.slice(html.indexOf('id="edTopo"'), html.indexOf('id="edPortas"'));
   ok(/id="btnEdNovoTopo"/.test(topo) && topo.indexOf('id="btnEdNovoTopo"') < topo.indexOf('id="edTopoMenu"') && !/edsel-ferr[^>]*>[^]*btnEdNovoTopo[^]*<\/div>\s*<div class="edsel-fim"/.test(topo),
     "NA1 o botão mora no topo da aba, fora do ⋯ e fora das ferramentas do edital aberto");
   api.$("btnEdNovoTopo").onclick();

@@ -469,6 +469,7 @@ function estBotao() {
   b.textContent = rot;
   b.classList.toggle("esr-tem", n > 0);
   b.setAttribute("aria-label", n ? rot : t("est_titulo"));
+  try { if (typeof fdPonto === "function") fdPonto(); } catch (e) {}
 }
 /* o aviso de que chegou coisa: um só, mesmo que o agente mande vinte propostas seguidas */
 let estAvisoTimer = null, estChegaram = 0;

@@ -35,25 +35,26 @@ async function testes() {
 
   /* E1 */
   const horas = achar(caixa(), (x) => cls(x, "ed-agenda-horas"))[0];
-  ok(horas && /⚙ 2 de 3 editais · \d+ h\/semana/.test(horas.textContent) && cls(horas, "ed-agenda-horas-bt"), "E1 o cabeçalho: '⚙ 2 de 3 editais · N h/semana': " + (horas && horas.textContent));
+  ok(horas && /2 de 3 editais · \d+ h\/semana · \d dia\(s\) por semana/.test(horas.textContent) && achar(api.$("hubLinhaCtrl"), (x) => x === horas).length === 1, "E1 nos ajustes: '2 de 3 editais · N h/semana · D dias': " + (horas && horas.textContent));
   ok(!achar(caixa(), (x) => /fora desta agenda/.test(x.textContent || "") && cls(x, "ed-ag-aviso")).length, "E1a a faixa 'N edital(is) fora desta agenda' saiu");
-  api.loja.removeItem("eac_ag_ajustes_aberto");
-  horas.onclick();
-  ok(api.loja.getItem("eac_ag_ajustes_aberto") === "1" && api.$("hubAjustes").open === true, "E1b tocar no '⚙ editais' abre os ajustes da agenda (onde se escolhem os editais)");
+  api.hubAbrirEdital(pub.id);
+  api.$("btnHubHoras").onclick();
+  ok(api.edAbaAtualTeste() === "plano", "E1b 'Mudar' as horas leva ao Plano do edital aberto");
+  api.hubVoltar(); api.hubPintarAgenda();
 
   /* E2 */
-  const lote = api.$("edPrevLote");
-  ok(lote && lote.open === false && /📅 2 pré-edital\(is\) esperando a virada/.test(lote.children[0].textContent), "E2 os dois pré-editais viram um chip fechado: " + (lote && lote.children[0].textContent));
+  const lote = api.$("hubLinhaCtrl");
+  ok(!api.$("edPrevLote") && achar(lote, (x) => cls(x, "ed-prev-aviso")).length === 2, "E2 os dois pré-editais são linhas do painel de avisos");
   const av1 = api.$("edPrevAviso_" + prev1.id);
   ok(av1 && achar(lote, (x) => x === av1).length === 1 && api.$("btnEdPrevVirada_" + prev1.id) && typeof api.$("btnEdPrevVirada_" + prev1.id).onclick === "function",
-    "E2a os avisos e o botão da virada continuam, dentro do chip");
+    "E2a os avisos e o botão da virada continuam, dentro do painel");
 
   /* E3 */
   const linha = api.$("hubLinhaCtrl");
   ok(linha && achar(linha, (x) => cls(x, "ed-disc-caixa")).length === 1 && achar(linha, (x) => x.id === "hubAjustes").length === 1,
-    "E3 'disciplinas' e '⚙ ajustes' na mesma linha de controles");
+    "E3 'disciplinas' e o modo de estudo no mesmo painel");
   const avisos = api.$("hubAvisos");
-  ok(!avisos || achar(linha, (x) => x === avisos).length === 1, "E3a os chips de aviso (quando há) moram na mesma linha");
+  ok(!avisos || achar(linha, (x) => x === avisos).length === 1, "E3a os avisos (quando há) moram no mesmo painel");
 
   /* E4 */
   const med = achar(caixa(), (x) => cls(x, "ag-medidor"))[0];

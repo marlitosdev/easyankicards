@@ -9,12 +9,12 @@
  * O QUE PRECISA SER VERDADE:
  *  P1. as portas existem, com CSS, e o botão do Painel, o atalho do Diagnóstico e o termômetro solto saíram de vista;
  *  P2. com um edital aberto, as portas aparecem com os resumos (tópicos de hoje, vermelho e vencido, termômetro);
- *  P3. a trilha leva à aba Agenda e fica marcada nela; pontos fracos abre o Domínio na fila; panorama abre o Painel;
+ *  P3. (19.305.0) as portas moram no Diagnóstico (a da trilha era a aba Agenda e saiu; entrou a análise); pontos fracos abre o Domínio na fila; panorama abre o Painel;
  *  P4. o registro de um tópico fora da agenda leva a marca "ft"; o da agenda, não; a trilha diz o tempo fora dela;
  *  P5. o Domínio diz, na linha da fila, se o tópico está na trilha (hoje, nesta semana, numa semana adiante, fora).
  *
  * (19.217.0) A FASE 2:
- *  P6. pontos fracos abre o Domínio DENTRO da aba (sem janela): a aba some, a porta fica marcada, nenhuma aba marcada;
+ *  P6. pontos fracos abre o Domínio DENTRO da aba (sem janela): a aba some, a porta fica marcada, e a aba é o Diagnóstico;
  *      dar lugar a outra janela mantém a vista e a volta traz o Domínio de novo para dentro; ✕ devolve tudo;
  *      aberto por outro caminho, o Domínio continua sendo janela;
  *  P7. o panorama também; trocar de porta troca a vista; uma aba, o Esc e sair do modo edital fecham a vista;
@@ -36,9 +36,9 @@ async function testes() {
   const ano = new Date().getFullYear() + 1;
 
   /* ---- P1: a marcação ---- */
-  const portas = html.slice(html.indexOf('id="edPortas"'), html.indexOf('id="edAbas"'));
-  ok(/id="btnPortaTrilha"/.test(portas) && /id="btnPortaFracos"/.test(portas) && /id="btnPortaPano"/.test(portas) && /id="edDomTermo"/.test(portas),
-    "P1 as três portas ficam entre o topo e as abas, e o termômetro mora na do panorama");
+  const portas = html.slice(html.indexOf('id="edPortas"'), html.indexOf('id="edPortaVista"'));
+  ok(/id="btnAnaliseAbrir"/.test(portas) && !/id="btnPortaTrilha"/.test(html) && html.indexOf('id="edAbas"') < html.indexOf('id="edPortas"') && /#secEdital:not\(\[data-aba="diag"\]\) \.ed-portas\{display:none\}/.test(html) && /id="btnPortaFracos"/.test(portas) && /id="btnPortaPano"/.test(portas) && /id="edDomTermo"/.test(portas),
+    "P1 as três portas ficam abaixo das abas, só no Diagnóstico, e o termômetro mora na do panorama");
   ok(["ed-portas", "ed-porta", "ed-porta-on", "ed-porta-tit", "ed-porta-res", "ed-porta-pe", "ed-ag-fora", "dom-linha-ag"].every((c) => html.indexOf("." + c + "{") >= 0 || html.indexOf("." + c + ":") >= 0 || html.indexOf("." + c + ".") >= 0),
     "P1a as classes novas têm CSS");
   ok(/id="btnEdPainel"[^>]*hidden/.test(html) && /id="btnEdDiagDominio"[^>]*hidden/.test(html) && !/id="edDomTermo"[^>]*role="button"/.test(html),
@@ -55,22 +55,18 @@ async function testes() {
   /* ---- P2: os resumos ---- */
   ok(api.$("edPortas").hidden === false, "P2 com um edital aberto, as portas aparecem");
   const ag = api.hubUltimaAgendaAtual();
-  const nh = ag.nHoje || 0, nItens = (ag.itens || []).length;
-  const tr = api.$("portaTrilhaRes").textContent;
-  const trBase = nh ? api.t("portas_trilha_hoje", { n: nh, h: api.horasTexto(ag.minHoje || 0) }) : api.t("portas_trilha_semana", { n: nItens });
-  ok(nItens >= 1 && tr === trBase + (ag.atraso ? " · " + api.t("portas_trilha_atraso", { h: api.horasTexto(ag.atraso.min) }) : ""),
-    "P2a a trilha diz quantos tópicos hoje e o tempo (ou os da semana): " + tr);
+  const nItens = (ag.itens || []).length;
+  const an = api.$("portaAnaliseRes").textContent;
+  ok(nItens >= 1 && an === api.t("portas_analise_res", { h: api.horasTexto(0) }) + (ag.atraso ? " · " + api.t("portas_trilha_atraso", { h: api.horasTexto(ag.atraso.min) }) : ""),
+    "P2a a análise do estudo diz o tempo da semana (e o atraso, quando há): " + an);
   ok(api.$("portaFracosRes").textContent === api.t("portas_fracos_v", { v: 1 }), "P2b pontos fracos conta o vermelho (e só diz o vencido quando há): " + api.$("portaFracosRes").textContent);
   const termo = api.$("edDomTermo");
   ok(termo.hidden === false && achar(termo, (x) => cls(x, "dom-termo-seg")).length >= 2 && !termo.onclick, "P2c o panorama traz o termômetro do peso por nível (sem clique próprio: a porta é que abre)");
 
   /* ---- P3: aonde cada porta leva ---- */
-  api.edAbaDefinir("plano");
-  ok(!api.$("btnPortaTrilha").classList.contains("ed-porta-on"), "P3 fora da agenda, a porta da trilha não fica marcada");
-  api.$("btnPortaTrilha").onclick();
-  ok(api.edAbaAtualTeste() === "agenda" && api.$("btnPortaTrilha").classList.contains("ed-porta-on") && api.$("btnPortaTrilha").getAttribute("aria-pressed") === "true",
-    "P3a a trilha leva à aba Agenda e fica marcada");
+  api.edAbaDefinir("agenda");
   api.$("btnPortaFracos").onclick();
+  ok(api.edAbaAtualTeste() === "diag", "P3a abrir uma porta deixa no Diagnóstico, que é onde ela mora");
   ok(api.$("dlgDominio").open === true && api.domAbaAtual() === "prior" && api.loja.getItem("eac_dom_aba") === null,
     "P3b pontos fracos abre o Domínio na fila do que reforçar (sem trocar a visão lembrada)");
   api.$("dlgDominio").close();
@@ -115,9 +111,9 @@ async function testes() {
   api.$("btnPortaFracos").onclick();
   ok(dom.open === true && dom.parentNode === cxv && dom.classList.contains("dlg-encaixado") && cxv.hidden === false && sec.getAttribute("data-porta") === "fracos",
     "P6 pontos fracos abre o Domínio dentro da aba, sem janela");
-  ok(api.$("btnPortaFracos").classList.contains("ed-porta-on") && !api.$("btnPortaTrilha").classList.contains("ed-porta-on")
-    && ["btnEdAbaAgenda", "btnEdAbaPlano", "btnEdAbaDiag"].every((id) => api.$(id).getAttribute("aria-selected") === "false"),
-    "P6a a porta dos pontos fracos fica marcada, e nenhuma aba");
+  ok(api.$("btnPortaFracos").classList.contains("ed-porta-on") 
+    && ["btnEdAbaAgenda", "btnEdAbaPlano"].every((id) => api.$(id).getAttribute("aria-selected") === "false") && api.$("btnEdAbaDiag").getAttribute("aria-selected") === "true",
+    "P6a a porta dos pontos fracos fica marcada, e a aba é o Diagnóstico");
   api.domFechar();
   api.portaVistaFechou(dom);
   ok(dom.open === false && api.portaVistaAtual() === "fracos" && sec.getAttribute("data-porta") === "fracos",
@@ -127,7 +123,7 @@ async function testes() {
   api.$("btnDomX").onclick();
   ok(dom.open === false && dom.parentNode !== cxv && !dom.classList.contains("dlg-encaixado") && cxv.hidden === true && sec.getAttribute("data-porta") === null && api.portaVistaAtual() === "",
     "P6d o ✕ devolve o Domínio ao lugar dele e a aba reaparece");
-  ok(api.$("btnPortaTrilha").classList.contains("ed-porta-on") || api.edAbaAtualTeste() !== "agenda", "P6e sem vista, a trilha volta a ser a porta marcada (na Agenda)");
+  ok(!api.$("btnPortaFracos").classList.contains("ed-porta-on") && api.edAbaAtualTeste() === "diag", "P6e sem vista, nenhuma porta marcada, e a pessoa continua no Diagnóstico");
   api.domAbrir(ed.id);
   ok(dom.open === true && dom.parentNode !== cxv && !dom.classList.contains("dlg-encaixado"), "P6f aberto por outro caminho, o Domínio continua sendo janela");
   dom.close();
@@ -175,7 +171,7 @@ async function testes() {
   const hj = api.hojeISO();
   const esperadoAtr = api.hubTrilhaAtraso(api.hubSemanaDeEstudo(hj), [], hj, api.hubAgendaDesde([api.edAbrir(ed.id)]));
   const linhaAtr = api.$("hubTrilhaAtraso");
-  ok(esperadoAtr ? (linhaAtr && linhaAtr.textContent.indexOf(api.horasTexto(esperadoAtr.min)) >= 0 && api.$("portaTrilhaRes").textContent.indexOf(api.t("portas_trilha_atraso", { h: api.horasTexto(esperadoAtr.min) })) >= 0) : !linhaAtr,
+  ok(esperadoAtr ? (linhaAtr && linhaAtr.textContent.indexOf(api.horasTexto(esperadoAtr.min)) >= 0 && api.$("portaAnaliseRes").textContent.indexOf(api.t("portas_trilha_atraso", { h: api.horasTexto(esperadoAtr.min) })) >= 0) : !linhaAtr,
     "P8d a agenda (e a porta) dizem o atraso quando ele existe: " + (linhaAtr ? linhaAtr.textContent : "(sem linha)"));
 
   /* ---- P9: as questões das portas entram na meta ---- */

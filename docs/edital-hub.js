@@ -201,6 +201,9 @@ function hubPintarAgenda() {
    * naquele instante desperdiça exatamente essa janela. */
   if (!ativos.length) {
     const encerrados = editais.filter((e) => edSituacao(e).grupo === "encerrado");
+    /* sem edital em andamento não há agenda, nem o que avisar sobre ela */
+    const ba = document.getElementById("btnHubAvisos");
+    if (ba) ba.hidden = true;
     if (!encerrados.length) { box.hidden = true; return; }
     box.hidden = false;
     box.append(hubViradaDePagina(encerrados));
@@ -216,47 +219,35 @@ function hubPintarAgenda() {
 
   const cx = document.createElement("div");
   cx.className = "ed-caixa ed-agenda-cx";
+  /* (19.305.0) o título "Agenda da semana" saiu da tela (é o nome da aba); quem usa leitor de tela ainda o ouve */
+  cx.setAttribute("role", "region"); cx.setAttribute("aria-label", t("hub_agenda_tit"));
 
-  const cab = document.createElement("div");
-  cab.className = "ed-agenda-cab";
-  const tit = document.createElement("div");
-  tit.className = "ed-caixa-tit";
-  tit.textContent = t("hub_agenda_tit");
-  /* (19.302.0) de quem é a agenda, no próprio título (era uma faixa com botões): só quando há mais de um para escolher */
+  /* (19.305.0) O PAINEL "Avisos e ajustes": tudo o que era faixa, chip e gaveta antes da primeira tarefa. Ele se enche
+   * enquanto a agenda é montada e só aparece quando o botão do topo o abre (foco-do-dia.js). */
+  const pn = fdPainel();
+  cx.append(pn.el);
+  /* (19.302.0) de quem é a agenda, quando há mais de um para escolher: agora no cabeçalho de "Hoje" */
+  let de = null;
   if (todosAtivos.length > 1) {
-    const de = document.createElement("span");
-    de.className = "ed-agenda-de"; de.id = "edAgendaDe";
+    /* o edital aberto está fora dela: o nome vira o botão da decisão (estudar os dois, trocar, só consultar) */
+    let fr = null;
+    try { fr = agdFora(); } catch (e) { fr = null; }
+    de = document.createElement(fr ? "button" : "span");
+    de.className = "ed-agenda-de" + (fr ? " fora" : ""); de.id = "edAgendaDe";
+    if (fr) { de.type = "button"; de.title = t("fd_de_fora"); de.onclick = () => agdPerguntar(fr); }
     de.textContent = " · " + (ativos.length > 2 ? t("hub_agenda_de_n", { n: ativos.length }) : agdNomes(ativos));
-    tit.append(de);
   }
-  cab.append(tit, hubControlesAgenda());
-  cx.append(cab);
   /* (19.223.0) a passagem de bastão: dita no alto da agenda */
   try { const pa = hubPassagemAvisoEl(); if (pa) cx.append(pa); } catch (e) {}
+  /* os sete dias: preenchidos depois, quando a semana está montada */
+  const celsSemana = document.createElement("div");
+  celsSemana.className = "ed-ag-semana";
+  cx.append(celsSemana);
   /* (19.172.0) a 15 dias ou menos da prova: a Revisão 360° (montar, ou o andamento dela) */
-  let temRv = false;
-  try { const rv = typeof rvAvisoEl === "function" ? rvAvisoEl() : null; if (rv) { cx.append(rv); temRv = true; } } catch (e) {}
-  /* (19.190.0) com a Reta final no ar, ou com dois pré-editais ou mais, eles viram UM chip ("📅 2 pré-editais esperando a
-   * virada ▾") que abre a lista: cada aviso ocupava uma faixa inteira antes da agenda */
+  try { const rv = typeof rvAvisoEl === "function" ? rvAvisoEl() : null; if (rv) cx.append(rv); } catch (e) {}
+  /* (19.99.0) PRÉ-EDITAL NA AGENDA: o previsto diz que é previsto e oferece a virada. (19.305.0) uma linha do painel cada
+   * um: o chip "📅 2 pré-editais esperando" existia porque os avisos ocupavam a agenda */
   const prevs = todosAtivos.filter(edEhPrevisto);
-  let alvoPrev = cx;
-  if (prevs.length && (temRv || prevs.length >= 2)) {
-    const lote = document.createElement("details");
-    lote.className = "ed-prev-lote";
-    lote.id = "edPrevLote";
-    let ab = false;
-    try { ab = localStorage.getItem("eac_ag_prev_aberto") === "1"; } catch (e) {}
-    lote.open = ab;
-    lote.ontoggle = () => { try { localStorage.setItem("eac_ag_prev_aberto", lote.open ? "1" : "0"); } catch (e) {} };
-    const sm = document.createElement("summary");
-    sm.textContent = t("ed_prev_lote", { n: prevs.length });
-    sm.title = t("ed_prev_lote_tip");
-    lote.append(sm);
-    cx.append(lote);
-    alvoPrev = lote;
-  }
-  /* (19.99.0) PRÉ-EDITAL NA AGENDA: o previsto diz que é previsto e oferece a virada — o caminho do "saiu o edital" ficava
-   * só no topo do Plano, com o previsto aberto */
   prevs.slice(0, 5).forEach((e) => {
     const av = document.createElement("div");
     av.className = "ed-prev-aviso";
@@ -274,12 +265,9 @@ function hubPintarAgenda() {
     bt.textContent = t("ed_prev_bt"); bt.title = t("ed_prev_bt_tip");
     bt.onclick = () => hubViradaDe(e.id);
     av.append(tx, bt);
-    alvoPrev.append(av);
+    pn.avisos.append(av);
+    pn.contar();
   });
-  /* (19.94.0) "quais editais entram nesta agenda" é um ajuste, não uma navegação: os chips ✓ ISS / ✓ SEFAZ moravam no
-   * alto da agenda, ao lado de outros três jeitos de escolher edital. Foram para "⚙ Ajustes da agenda"; o seletor do
-   * topo da aba é o que escolhe o edital que se olha. */
-  const filtroEd = hubFiltroEdital(todosAtivos);
   hubRitmoAvisar = null;
 
   /* (19.47.0) O RITMO DE VERDADE. O plano contava as horas do edital (25h/semana) e o diário mostrava ~10h30: a lista
@@ -357,7 +345,9 @@ function hubPintarAgenda() {
     const p = document.createElement("div");
     p.className = "ed-caixa-sub";
     p.textContent = t("hub_agenda_vazia");
-    cx.append(p); box.append(cx); return;
+    if (de) p.append(de);
+    pn.ajustes.append(hubControlesAgenda());
+    cx.append(p); box.append(cx); fdPainelFechar(pn); return;
   }
 
   /* A ORDEM DA AGENDA É A ORDEM DO PLANO.
@@ -409,14 +399,6 @@ function hubPintarAgenda() {
   });
   hubDiscMigrar(ativos.map((e) => String(e.id)));
   const filtroDisc = hubFiltroDisciplina(disciplinas, donos);
-  /* (19.190.0) UMA LINHA DE CONTROLES: "disciplinas (7 de 7)", os chips de aviso (ritmo, abaixo do peso, vínculos…) e
-   * "⚙ ajustes", lado a lado; o que abre (a busca das disciplinas, a gaveta dos ajustes) ocupa a linha de baixo inteira.
-   * Antes eram três faixas empilhadas antes da agenda. */
-  const linhaCtrl = document.createElement("div");
-  linhaCtrl.className = "hub-linha-ctrl";
-  linhaCtrl.id = "hubLinhaCtrl";
-  if (filtroDisc) linhaCtrl.append(filtroDisc);
-  cx.append(linhaCtrl);
   const tudoOculto = hubDiscTudoOculto(disciplinas, donos);
   const ocultasAgora = hubDiscOcultas();
   const daFiltragem = linhas.filter((i) => ocultasAgora.indexOf(hubDiscChave(i.edital, i.disciplina)) < 0);
@@ -433,16 +415,22 @@ function hubPintarAgenda() {
     cx.append(vz);
   }
   /* (19.190.0) "N edital(is) fora desta agenda" saiu daqui: é o "⚙ 2 de 5 editais" do cabeçalho */
+  /* (19.305.0) o filtro de disciplinas: com algo escondido por ele, é um aviso; sem nada escondido, um ajuste */
+  const fil = document.createElement("div");
+  fil.className = "fd-filtro";
   if (tirados || escondidas || fundidos) {
     const av = document.createElement("div");
-    av.className = "ed-caixa-sub ed-ag-aviso";
+    av.className = "ed-ag-aviso";
     av.textContent = [
       tirados ? t("hub_ag_tirados", { n: tirados }) : "",
       escondidas ? t("hub_ag_escondidas", { n: escondidas }) : "",
       fundidos ? t("hub_ag_fundidos", { n: fundidos }) : "",
     ].filter(Boolean).join(" · ");
-    cx.append(av);
+    fil.append(av);
   }
+  if (filtroDisc) fil.append(filtroDisc);
+  if (fil.children.length) (escondidas ? pn.avisos : pn.ajustes).append(fil);
+  if (escondidas) pn.contar();
 
   /* =====================================================================
    * (19.84.0) A AGENDA PRIMEIRO. Antes da primeira tarefa havia ~1.500 px: um cartão de discursiva por edital, o aviso
@@ -578,15 +566,16 @@ function hubPintarAgenda() {
   if (hubRitmoAvisar || minUsado) {
     const usando = !!minUsado;
     avisos.push({ id: "ritmo", txt: usando ? t("hub_av_ritmo_usando", { r: horasTexto(minUsado) }) : t("hub_av_ritmo", { r: horasTexto(hubRitmoAvisar.real), p: horasTexto(hubRitmoAvisar.plano) }),
-      cls: usando ? "" : "alerta", p: pRitmo, sig: usando ? "" : edSemanaCalendario(hubHoje()).ini });
+      cls: usando ? "" : "alerta", p: pRitmo, ac: "fd_decidir", sub: hubRitmoSub(minUsado), sig: usando ? "" : edSemanaCalendario(hubHoje()).ini });
   }
   if (confs.length) {
     const nP = confs.reduce((a, q) => a + q.pend.length, 0);
-    avisos.push({ id: "conf", txt: t("hub_av_conf", { n: nP }), cls: "alerta", p: pConf, sig: String(nP) });
+    avisos.push({ id: "conf", txt: t("hub_av_conf", { n: nP }), cls: "alerta", p: pConf, ac: "fd_conferir", sub: t("fd_conf_sub"), sig: String(nP) });
   }
-  if (equilAtras) avisos.push({ id: "equil", txt: t("hub_av_equil", { n: equilAtras }), cls: "", p: pEquil });
-  if (sugs.length) avisos.push({ id: "vinc", txt: t("hub_av_vinc", { n: sugs.length }), cls: "", p: pVinc, sig: String(sugs.length) });
+  if (equilAtras) avisos.push({ id: "equil", txt: t("hub_av_equil", { n: equilAtras }), cls: "", p: pEquil, sub: t("fd_equil_sub") });
+  if (sugs.length) avisos.push({ id: "vinc", txt: t("hub_av_vinc", { n: sugs.length }), cls: "", p: pVinc, sub: t("fd_vinc_sub"), sig: String(sugs.length) });
   if (avisos.length) {
+    pn.contar(avisos.length);
     const fx = document.createElement("div");
     fx.className = "hub-avisos"; fx.id = "hubAvisos";
     fx.setAttribute("role", "group"); fx.setAttribute("aria-label", t("hub_av_aria"));
@@ -599,7 +588,7 @@ function hubPintarAgenda() {
       if (!a.sig) return;
       const velho = sigs[a.id];
       const pior = a.id === "conf" || a.id === "vinc" || a.id === "disc" ? !velho || Number(a.sig) > Number(velho) : velho !== a.sig;
-      if (pior && !aberto) { aberto = a.id; a.novo = true; }
+      if (pior && !aberto) { aberto = a.id; a.novo = true; pn.novo = true; }
       sigs[a.id] = a.sig;
     });
     try { localStorage.setItem("eac_ag_avisos_sig", JSON.stringify(sigs)); } catch (e) {}
@@ -608,7 +597,13 @@ function hubPintarAgenda() {
       const b = document.createElement("button");
       b.type = "button"; b.id = "hubAviso_" + a.id;
       b.className = "hub-aviso-chip" + (a.cls ? " " + a.cls : "") + (aberto === a.id ? " aberto" : "") + (a.novo ? " novo" : "");
-      b.textContent = a.txt + (aberto === a.id ? " ▴" : " ▾");
+      const tx = document.createElement("span");
+      tx.className = "fd-pl-tx";
+      const tb = document.createElement("b"); tb.textContent = a.txt; tx.append(tb);
+      if (a.sub) { const sb = document.createElement("span"); sb.className = "fd-pl-sub"; sb.textContent = a.sub; tx.append(sb); }
+      const ac = document.createElement("span");
+      ac.className = "fd-pl-ac"; ac.textContent = t(a.ac || "fd_ver") + (aberto === a.id ? " ▴" : " ▾");
+      b.append(tx, ac);
       b.setAttribute("aria-expanded", aberto === a.id ? "true" : "false");
       b.setAttribute("aria-controls", "hubAvisoPainel_" + a.id);
       b.onclick = () => {
@@ -616,14 +611,14 @@ function hubPintarAgenda() {
         try { localStorage.setItem("eac_ag_aviso_aberto", v); } catch (e) {}
         hubPintarAgenda();
       };
-      fx.append(b);
+      /* o detalhe abre logo abaixo da linha dele */
+      a.p.hidden = aberto !== a.id;
+      fx.append(b, a.p);
     });
-    linhaCtrl.append(fx);
-    avisos.forEach((a) => { a.p.hidden = aberto !== a.id; cx.append(a.p); });
+    pn.avisos.insertBefore(fx, pn.avisos.firstChild);
   }
   /* os ajustes da agenda: fechados, com uma linha de resumo; o modo por disciplina mostra primeiro as que têm modo próprio */
-  linhaCtrl.append(hubAjustesGaveta(hubModoControles(modosVistos, edModoNome(modoSugerido, semBase), diasProx, { semIA: !!(hubRitmoAvisar || minUsado) }), modosVistos, edModoNome(modoSugerido, semBase), diasProx,
-    filtroEd ? { el: filtroEd, vis: ativos.length, total: todosAtivos.length } : null));
+  pn.ajustes.append(hubAjustesGaveta(hubModoControles(modosVistos, edModoNome(modoSugerido, semBase), diasProx, { semIA: !!(hubRitmoAvisar || minUsado) }), modosVistos, edModoNome(modoSugerido, semBase), diasProx), hubControlesAgenda());
 
   /* (19.190.0) a linha "25 tópicos · 23h53 · de 2 editais ativos. Ordenados por…" saiu: os tópicos entram no medidor e
    * a frase inteira vai para o balão dele */
@@ -688,15 +683,10 @@ function hubPintarAgenda() {
     + " · " + t("hub_med_topicos", { n: linhas.length });
   med.append(barra, rot);
   med.title = subTxt + "\n" + t("hub_medidor_ajuda");
-  cx.append(med);
-  /* os dias da semana ficam logo abaixo do medidor; são preenchidos depois de agendar(), que é quem diz o que cai em cada dia */
-  const celsSemana = document.createElement("div");
-  celsSemana.className = "ed-ag-semana";
-  cx.append(celsSemana);
-  /* (19.152.0) A DISCURSIVA DA SEMANA, uma faixa por edital, entre os dias e a lista por peso: o caminho dela fica à
-   * vista sem entrar no rodízio das disciplinas */
-  faixasDisc.forEach((S, k) => { try { cx.append(dagPintar(S, hubPintarAgenda, dagAberta(S.id, k === 0))); } catch (err) {} });
-
+  /* (19.305.0) a conta da semana desceu para o pé da agenda: os sete dias, lá em cima, já dizem como a semana vai */
+  const pe = document.createElement("div");
+  pe.className = "fd-pe";
+  pe.append(med);
   /* Agendar é o que transforma uma lista de tópicos em agenda: sem esta
    * chamada cada linha vem sem dia nem horário sugerido — foi o que a
    * mudança para o topo tinha quebrado, porque o agendamento morava dentro
@@ -743,7 +733,7 @@ function hubPintarAgenda() {
     al.textContent = t("hub_trilha_atraso", { h: horasTexto(atr.min) })
       + (atr.fora ? " " + t("hub_trilha_atraso_fora", { f: horasTexto(atr.fora) }) : "");
     al.title = t("hub_trilha_atraso_tip", { e: horasTexto(atr.esperado), n: horasTexto(atr.naTrilha) });
-    cx.append(al);
+    pe.append(al);
   }
   /* (19.216.0) O ESTUDO FORA DA TRILHA, dito na trilha: o que foi registrado hoje de tópicos que não estavam na agenda
    * (pelos pontos fracos, pelo painel, adiantando a semana seguinte) já conta na meta — sem esta linha, a cota de hoje
@@ -757,29 +747,67 @@ function hubPintarAgenda() {
     fl.className = "ed-ag-fora";
     fl.id = "hubForaTrilha";
     fl.textContent = t("hub_fora_trilha", { h: horasTexto(minF), l: nomes.slice(0, 3).join(", ") + (nomes.length > 3 ? "…" : "") });
-    cx.append(fl);
+    pe.append(fl);
   }
   const somaDe = (a) => a.reduce((s2, i) => s2 + edMinSemana(i), 0);
   const grupo = (tit, res, cls) => {
     const g = document.createElement("div");
     g.className = "ed-ag-grupo" + (cls ? " " + cls : "");
     const a = document.createElement("b"); a.textContent = tit;
-    const r = document.createElement("span"); r.textContent = res;
+    const r = document.createElement("span"); r.className = "fd-gr-res"; r.textContent = res;
     g.append(a, r);
     g.title = t("hub_grupo_tip");
+    cx.append(g);
     return g;
   };
-  const mostrar = hubAgendaAberta ? linhas : linhas.slice(0, Math.max(HUB_AGENDA_CURTA, nHoje));
+  /* (19.305.0) HOJE EM CARTÕES, DEPOIS EM LINHAS. A discursiva é a primeira tarefa — só o próximo passo dela, e só a da
+   * prova escrita mais próxima que ainda pede algo nesta semana; a do outro edital espera em "Depois". */
+  const discHoje = faixasDisc.filter((S) => dagProxima(S))[0] || null;
+  const discDepois = faixasDisc.filter((S) => S !== discHoje);
+  const minDisc = discHoje ? dagProxima(discHoje).s.min : 0;
+  /* sem cota para hoje, a primeira da lista ainda é o cartão: a tela nunca fica sem dizer por onde começar */
+  const nCartoes = nHoje || (discHoje ? 0 : Math.min(1, linhas.length));
+  const nDepois = linhas.length - nCartoes;
+  const curta = Math.max(HUB_AGENDA_CURTA, nHoje);
+  const mostrar = hubAgendaAberta ? linhas : linhas.slice(0, curta);
+  /* hoje sem vaga na cota: por quê */
+  const semCota = t(!diaHoje || !diaHoje.estudo ? "hub_grupo_folga" : SS.faltaMin <= 0 ? "hub_grupo_meta_ok" : "hub_grupo_cota_ok");
+  /* a data que aperta: a da prova escrita da tarefa de hoje, ou a da prova mais próxima */
+  const diasP = discHoje && discHoje.sit && discHoje.sit.dias != null ? discHoje.sit.dias : diasProx;
+  const quandoP = diasP == null ? "" : " · " + t(diasP <= 0 ? "fd_prova_hoje" : discHoje ? "fd_escrita_em" : "fd_prova_em", { n: diasP });
+  const g1 = nHoje || discHoje
+    ? grupo(t("hub_grupo_hoje"), t("fd_hoje_res", { n: nHoje + (discHoje ? 1 : 0), h: horasTexto(somaDe(linhas.slice(0, nHoje)) + minDisc) }) + quandoP, "ed-ag-grupo-hoje")
+    : grupo(t("hub_grupo_semana"), semCota);
+  if (nHoje && diaHoje) g1.title = t(diaHoje.feitoMin ? "hub_grupo_hoje_falta" : "hub_grupo_hoje_res",
+    { n: nHoje, h: horasTexto(somaDe(linhas.slice(0, nHoje))), c: horasTexto(cotaHoje) }) + "\n" + g1.title;
+  if (de) g1.append(de);
+  g1.append(hubBotaoPorque());
+  if (discHoje) {
+    try { cx.append(dagPintar(discHoje, hubPintarAgenda, { hoje: true, pri: true })); }
+    catch (err) { try { reg("ERRO", "agenda: discursiva", String(err && err.message)); } catch (e) {} }
+  }
+  /* "Depois": o cabeçalho diz quantos e quanto; as linhas moram numa lista só */
+  let lista = null;
+  const depois = () => {
+    if (lista) return lista;
+    const g = grupo(t("hub_grupo_depois"), nDepois > 0
+      ? (!nHoje && discHoje ? semCota + " · " : "") + t("hub_grupo_depois_res", { n: nDepois, h: horasTexto(somaDe(linhas.slice(nCartoes))) }) : "");
+    if (linhas.length > curta) {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "btn-min ed-abrir";
+      b.textContent = hubAgendaAberta ? t("ed_agenda_menos") : t("ed_agenda_mais", { n: linhas.length - curta });
+      b.onclick = () => { hubAgendaAberta = !hubAgendaAberta; hubPintarAgenda(); };
+      g.append(b);
+    }
+    lista = document.createElement("div");
+    lista.className = "fd-lista";
+    discDepois.forEach((S) => { try { lista.append(dagPintar(S, hubPintarAgenda, {})); } catch (err) {} });
+    cx.append(lista);
+    return lista;
+  };
+  const nomeCurto = (n) => (typeof edNomeCurtoConcurso === "function" ? edNomeCurtoConcurso(n) : n);
   mostrar.forEach((i, k) => {
-    if (k === 0 && nHoje) {
-      cx.append(grupo(t("hub_grupo_hoje"), t(diaHoje.feitoMin ? "hub_grupo_hoje_falta" : "hub_grupo_hoje_res",
-        { n: nHoje, h: horasTexto(somaDe(linhas.slice(0, nHoje))), c: horasTexto(cotaHoje) }), "ed-ag-grupo-hoje"));
-    } else if (k === 0) {
-      cx.append(grupo(t("hub_grupo_semana"), t(!diaHoje || !diaHoje.estudo ? "hub_grupo_folga" : SS.faltaMin <= 0 ? "hub_grupo_meta_ok" : "hub_grupo_cota_ok")));
-    }
-    if (nHoje && k === nHoje) {
-      cx.append(grupo(t("hub_grupo_depois"), t("hub_grupo_depois_res", { n: linhas.length - nHoje, h: horasTexto(somaDe(linhas.slice(nHoje))) })));
-    }
+    const hojeK = k < nCartoes;
     const li = edLinhaTopico(i);
     /* o selo do concurso: a linha precisa dizer de qual prova ela é, senão
      * com dois editais abertos a agenda não informa nada */
@@ -849,22 +877,27 @@ function hubPintarAgenda() {
       hubSelosDe(li, alvo).append(q);
     }
     try { if (!alvo.children.length && alvo.parentNode) alvo.parentNode.removeChild(alvo); } catch (e) {}
-    cx.append(li);
+    fdVestir(li, i, { hoje: hojeK, pri: hojeK && k === 0 && !discHoje,
+      edital: comNome ? [i.editalNome].concat((i.tambem || []).map((o) => o.editalNome)).map(nomeCurto).join(" + ") : "" });
+    if (hojeK) cx.append(li); else depois().append(li);
   });
-
   /* com a lista recolhida no fim do "Hoje", o grupo seguinte ainda se anuncia: quantos e quanto tempo vêm depois */
-  if (nHoje && mostrar.length <= nHoje && linhas.length > nHoje) {
-    cx.append(grupo(t("hub_grupo_depois"), t("hub_grupo_depois_res", { n: linhas.length - nHoje, h: horasTexto(somaDe(linhas.slice(nHoje))) })));
-  }
-  if (linhas.length > Math.max(HUB_AGENDA_CURTA, nHoje)) {
-    const b = document.createElement("button");
-    b.type = "button"; b.className = "btn-min ed-abrir";
-    b.textContent = hubAgendaAberta ? t("ed_agenda_menos")
-      : t("ed_agenda_mais", { n: linhas.length - Math.max(HUB_AGENDA_CURTA, nHoje) });
-    b.onclick = () => { hubAgendaAberta = !hubAgendaAberta; hubPintarAgenda(); };
-    cx.append(b);
-  }
+  if (nDepois > 0 || discDepois.length) depois();
+  cx.append(pe);
   box.append(cx);
+  fdPainelFechar(pn);
+}
+
+/* O RAIO-X, no cabeçalho de "Hoje": a resposta a "por que isto e não aquilo", ao lado da lista que ele explica */
+function hubBotaoPorque() {
+  const raio = document.createElement("button");
+  raio.type = "button";
+  raio.id = "btnPlogAbrir";
+  raio.className = "fd-porque";
+  raio.textContent = t("plog_gatilho");
+  raio.title = t("plog_gatilho_aj");
+  raio.onclick = () => { if (typeof plAbrir === "function") plAbrir({ aba: "disc" }); };
+  return raio;
 }
 
 /* (19.48.0) O MODO DE ESTUDO escolhido: {geral: "auto"|modo, disc: {nome: modo}} — um só para a agenda inteira */
@@ -970,9 +1003,9 @@ function hubModoControles(modosVistos, sugerido, dias, opc) {
   return cx;
 }
 
-/* (19.84.0) A GAVETA "⚙ Ajustes da agenda": o modo de estudo (geral e por disciplina) e a IA, fechada por padrão. A linha
+/* (19.84.0) A GAVETA "Modo de estudo", no painel de avisos e ajustes: o modo de estudo (geral e por disciplina) e a IA, fechada por padrão. A linha
  * de resumo diz o que está valendo sem abrir: "Modo: Automático · Consolidar (prova em 24 dias) · 1 com modo próprio". */
-function hubAjustesGaveta(conteudo, modosVistos, sugerido, dias, eds) {
+function hubAjustesGaveta(conteudo, modosVistos, sugerido, dias) {
   const det = document.createElement("details");
   det.className = "hub-ajustes"; det.id = "hubAjustes";
   let aberto = false;
@@ -984,18 +1017,8 @@ function hubAjustesGaveta(conteudo, modosVistos, sugerido, dias, eds) {
   const geral = v.geral && v.geral !== "auto" ? hubModoRotulo(v.geral)
     : t("hub_aj_auto", { m: t("hub_modo_" + (sugerido || "equilibrado")) }) + (dias != null ? " " + t("hub_aj_dias", { d: dias }) : "");
   const sm = document.createElement("summary");
-  sm.textContent = t("hub_aj_tit") + " · " + t("hub_aj_modo", { m: geral }) + (nOver ? " · " + t("hub_aj_proprio", { n: nOver }) : "")
-    + (eds && eds.vis < eds.total ? " · " + t("hub_aj_editais", { n: eds.vis, t: eds.total }) : "");
+  sm.textContent = t("hub_aj_tit") + " · " + geral + (nOver ? " · " + t("hub_aj_proprio", { n: nOver }) : "");
   det.append(sm);
-  if (eds && eds.el) {
-    const sec = document.createElement("div");
-    sec.className = "hub-aj-editais";
-    const rot = document.createElement("div");
-    rot.className = "hub-modo-disc-tit";
-    rot.textContent = t("hub_aj_editais_tit");
-    sec.append(rot, eds.el);
-    det.append(sec);
-  }
   det.append(conteudo);
   return det;
 }
@@ -1081,6 +1104,14 @@ function hubCenario(min, ctx) {
   const cabem = pend.filter((i) => dentro.has(i.chave));
   const pesoT = pend.reduce((a, i) => a + (i.bruto || 0), 0) || 1;
   return { min, pend: pend.length, cabem: cabem.length, pesoPct: Math.round(cabem.reduce((a, i) => a + (i.bruto || 0), 0) / pesoT * 100) };
+}
+/* (19.305.0) a linha do ritmo no painel: o que ele quer dizer para a prova, numa frase */
+function hubRitmoSub(minUsado) {
+  const real = minUsado || (hubRitmoAvisar && hubRitmoAvisar.real) || 0;
+  const c = real ? hubCenario(real) : null;
+  if (!c) return "";
+  const pv = hubRitmoCtx && hubRitmoCtx.s && hubRitmoCtx.s.prova ? hubRitmoCtx.s.prova.split("-").reverse().slice(0, 2).join("/") : "";
+  return t("fd_ritmo_sub", { c: c.cabem, n: c.pend }) + (pv ? " " + t("fd_ate", { d: pv }) : "");
 }
 function hubRitmoCaixa(ritmo, minUsado, meta) {
   const av = document.createElement("div");
@@ -2031,39 +2062,6 @@ function hubEdSoUmVisivel(todos) {
   return (todos || []).filter((e) => hubEdVisivel(e.id)).length <= 1;
 }
 
-function hubFiltroEdital(todos) {
-  if (!todos || todos.length < 2) return null;
-  const cx = document.createElement("div");
-  cx.className = "ed-agenda-filtro ed-ag-editais";
-
-  todos.forEach((e) => {
-    const on = hubEdVisivel(e.id);
-    const b = document.createElement("button");
-    b.type = "button";
-    b.className = "ed-ag-opt" + (on ? " ativa" : "");
-    b.textContent = (on ? "✓ " : "") + e.nome;
-    const ultimo = on && hubEdSoUmVisivel(todos);
-    b.title = ultimo ? t("hub_ag_ed_ultimo") : t("hub_ag_ed_ajuda", { n: e.nome });
-    b.onclick = () => {
-      if (ultimo) { try { uiAlert(t("hub_ag_ed_ultimo")); } catch (x) {} return; }
-      hubEdAlternar(e.id);
-      hubPintarAgenda();
-    };
-    cx.append(b);
-  });
-
-  const escondidos = todos.filter((e) => !hubEdVisivel(e.id)).length;
-  if (escondidos) {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.className = "ed-ag-opt ed-ag-opt-todas";
-    b.textContent = t("hub_ag_ed_todos", { n: escondidos });
-    b.onclick = () => { hubEdOcultos = []; hubEdOcultosGravar(); hubPintarAgenda(); };
-    cx.append(b);
-  }
-  return cx;
-}
-
 /* ------------------------------------------------------------------
  * PREFERÊNCIA DE ESTUDO — global, não do edital
  *
@@ -2091,14 +2089,6 @@ function hubPrefGravar(qual, valor) {
   reg("EDITAL", "rotina de estudo alterada", qual + " = " + valor);
 }
 
-/* a gaveta "⚙ Ajustes da agenda", aberta e à vista */
-function hubAjustesAbrir() {
-  try { localStorage.setItem("eac_ag_ajustes_aberto", "1"); } catch (e) {}
-  hubPintarAgenda();
-  const g = document.getElementById("hubAjustes");
-  try { if (g && g.scrollIntoView) g.scrollIntoView({ block: "nearest" }); } catch (e) {}
-}
-
 function hubControlesAgenda() {
   const cx = document.createElement("div");
   cx.className = "ed-agenda-cfg";
@@ -2121,12 +2111,9 @@ function hubControlesAgenda() {
    * Não era: eram perguntas diferentes com a mesma cara. Agora ele
    * segue o filtro (com um edital em vista, bate com o painel) e diz
    * de quantos editais está falando quando é mais de um. */
-  /* (19.190.0) com mais de um edital em andamento, é um BOTÃO "⚙ 2 de 5 editais · 49 h/semana": abre os ajustes da
-   * agenda (onde se escolhe quais editais entram). Juntou o "em vista (3 oculto(s) no filtro)" e a faixa solta
-   * "3 edital(is) fora desta agenda (⚙ Ajustes)", que diziam a mesma coisa em dois lugares. */
-  const lh = document.createElement("button");
-  lh.type = "button";
-  lh.className = "ed-agenda-cfg-item ed-agenda-horas";
+  /* (19.190.0) com mais de um edital em andamento, diz "2 de 5 editais · 49 h/semana". (19.305.0) só informa: quais
+   * entram na agenda se escolhe no menu do edital, no topo. */
+  const lh = { textContent: "", title: "" };
   const usados = hubEditaisNaVista();
   const totalH = usados.reduce(
     (s2, e) => s2 + edHorasDaFase(lerEdital(e.texto || "").cfg), 0);
@@ -2137,14 +2124,6 @@ function hubControlesAgenda() {
   lh.textContent = ativosN > 1
     ? t("hub_cfg_horas_eds", { h: totalH, n: usados.length, t: ativosN })
     : t("hub_cfg_horas", { h: totalH });
-  if (ativosN > 1) lh.classList.add("ed-agenda-horas-bt");
-  lh.onclick = () => {
-    if (ativosN < 2) return;
-    /* (19.302.0) o edital aberto está fora da agenda: é dele que se quer decidir */
-    const f = agdFora();
-    if (f && agdPerguntar(f)) return;
-    hubAjustesAbrir();
-  };
   /* (19.79.0) COM O RITMO REAL OU UMA META PRÓPRIA EM USO, o topo diz o número que a agenda está usando — "54 h/semana"
    * continuava ali depois de "planejar com 13h19/semana", e a agenda já era de 13h19 */
   let usadoMin = 0, usadoMeta = false;
@@ -2156,36 +2135,20 @@ function hubControlesAgenda() {
   } catch (e) { usadoMin = 0; }
   if (usadoMin) {
     lh.textContent = t("hub_cfg_horas_usando", { r: horasTexto(usadoMin), q: t(usadoMeta ? "hub_cfg_q_meta" : "hub_cfg_q_ritmo"), h: totalH });
-    lh.classList.add("ed-agenda-horas-usando");
     lh.title = t("hub_cfg_horas_usando_ajuda", { r: horasTexto(usadoMin), h: totalH });
   } else lh.title = (ocultosN ? t("hub_cfg_horas_filtro", { h: totalH, n: usados.length, o: ocultosN }) + "\n" : "")
     + (usados.length > 1
       ? t("hub_cfg_horas_n_ajuda", {
           lista: usados.map((e) => (e.nome || "?") + " "
             + edHorasDaFase(lerEdital(e.texto || "").cfg) + "h").join(" + ") })
-      : t("hub_cfg_horas_ajuda"))
-    + (ativosN > 1 ? "\n" + t("hub_cfg_horas_eds_tip") : "");
+      : t("hub_cfg_horas_ajuda"));
 
-  /* O RAIO-X, ao lado dos numeros que ele explica. Discreto de
-   * proposito: nao e uma acao de estudo, e a resposta a "por que isto
-   * e nao aquilo" — pergunta que so aparece depois de olhar a lista. */
-  const raio = document.createElement("button");
-  raio.type = "button";
-  raio.id = "btnPlogAbrir";
-  raio.className = "ed-agenda-cfg-item plog-gatilho";
-  raio.textContent = t("plog_gatilho");
-  raio.title = t("plog_gatilho_aj");
-  raio.onclick = () => { if (typeof plAbrir === "function") plAbrir({ aba: "disc" }); };
-  /* (19.149.0) a análise do estudo inteira: tempo, constância, acerto, cartões e o que está fora do lugar */
-  const ana = document.createElement("button");
-  ana.type = "button";
-  ana.id = "btnAnaliseAbrir";
-  ana.className = "ed-agenda-cfg-item plog-gatilho";
-  ana.textContent = t("ae_gatilho");
-  ana.title = t("ae_gatilho_aj");
-  ana.onclick = () => { if (typeof plAbrir === "function") plAbrir({ aba: "geral" }); };
-
-  cx.append(lh, ana, raio);
+  /* (19.305.0) "Horas e dias da semana", uma linha dos ajustes: o texto é o de sempre; mudar é no Plano do edital */
+  const ln = fdLinhaPainel(t("fd_horas"), lh.textContent + " · " + t("fd_dias_sem", { n: hubPref("dias", 5) }), t("fd_mudar"), () => fdIrParaHoras(), "btnHubHoras");
+  ln.className += " ed-agenda-horas" + (usadoMin ? " ed-agenda-horas-usando" : "");
+  ln.title = lh.title;
+  ln.children[1].title = t("fd_horas_tip");
+  cx.append(ln);
   return cx;
 }
 
@@ -3288,7 +3251,7 @@ function hubPassagemAvisoEl() {
   const fechar = () => { const Q = hubPassagensLer(); if (Q._ultima) Q._ultima.mostrar = false; hubPassagensGravar(Q); };
   bt("btnPassagemMarcar", t("hub_pass_marcar", { e: de[0].nome }), t("hub_pass_marcar_tip"), () => { fechar(); hubAbrirEdital(de[0].id); }, "btn-min-ok");
   /* (19.302.0) um botão, não um por edital: abre a lista dos ajustes */
-  if (temOutros) bt("btnPassagemOutro", t("agd_bt_outro"), t("agd_bt_outro_tip"), () => { fechar(); hubRender(); hubAjustesAbrir(); });
+  if (temOutros) bt("btnPassagemOutro", t("agd_bt_outro"), t("agd_bt_outro_tip"), () => { fechar(); hubRender(); fdTrocaAbrir(true); });
   bt("btnPassagemDesfazer", t("hub_pass_desfazer"), t("hub_pass_desfazer_tip"), () => {
     fechar();
     hubEdOcultos = (r.antes && r.antes.ocultos) || [];
@@ -3394,6 +3357,11 @@ function hubTopoPintar() {
   if (ferr) ferr.hidden = !aberto;
   const tm = document.getElementById("btnEdTopoMais");
   if (tm) tm.setAttribute("aria-label", t("ed_sel_mais_tip"));
+  /* (19.305.0) sem edital nenhum, o menu não existe e "+ Novo edital" fica à vista; com um ou mais, mora no pé do menu */
+  const nt = document.getElementById("btnEdNovoTopo");
+  if (nt) nt.hidden = !!editais.length;
+  if (!editais.length) fdTrocaAberta = false;
+  fdTrocaPintar();
 }
 
 /* =====================================================================
@@ -3420,13 +3388,7 @@ function hubPortasPintar() {
   box.hidden = !aberto;
   if (!aberto) return null;
   const ag = hubUltimaAgenda;
-  const res = { trilha: "", fracos: "", v: 0, venc: 0 };
-  const rt = document.getElementById("portaTrilhaRes");
-  const n = ag && Array.isArray(ag.itens) ? ag.itens.length : 0, nh = (ag && ag.nHoje) || 0;
-  res.trilha = nh ? t("portas_trilha_hoje", { n: nh, h: horasTexto((ag && ag.minHoje) || 0) }) : (n ? t("portas_trilha_semana", { n }) : t("portas_trilha_vazia"));
-  /* (19.301.0) a trilha é da agenda: com o edital aberto fora dela, diz de quem são os tópicos */
-  try { const fr = agdFora(); if (fr) res.trilha = agdNomes(fr.vis) + " · " + res.trilha; } catch (e) {}
-  if (rt) rt.textContent = res.trilha;
+  const res = { fracos: "", v: 0, venc: 0 };
   try {
     const nv = typeof domNiveisDoEdital === "function" ? domNiveisDoEdital(aberto.id) : null;
     const pt = (nv && nv.porTopico) || {};
@@ -3443,25 +3405,31 @@ function hubPortasPintar() {
   res.fracos = partes.length ? partes.join(" · ") : t("portas_fracos_nada");
   const rf = document.getElementById("portaFracosRes");
   if (rf) rf.textContent = res.fracos;
-  /* (19.217.0) a trilha atrasada também se diz na porta */
+  /* (19.305.0) a porta da trilha era a própria aba Agenda: saiu; no lugar, a análise do estudo, com o tempo da semana */
   res.atraso = (ag && ag.atraso) || null;
-  if (rt && res.atraso) rt.textContent = res.trilha + " · " + t("portas_trilha_atraso", { h: horasTexto(res.atraso.min) });
+  const ra = document.getElementById("portaAnaliseRes");
+  if (ra) ra.textContent = t("portas_analise_res", { h: horasTexto(minutosDaSemana()) }) + (res.atraso ? " · " + t("portas_trilha_atraso", { h: horasTexto(res.atraso.min) }) : "");
   /* a vista que sobrou vazia (a volta foi dispensada noutra tela) não segura a aba escondida */
   portaVistaConferir();
   const pv = portaVistaAtual();
-  const marca = { btnPortaTrilha: !pv && edAbaAtual === "agenda", btnPortaFracos: pv === "fracos", btnPortaPano: pv === "pano" };
+  const marca = { btnPortaFracos: pv === "fracos", btnPortaPano: pv === "pano" };
   Object.keys(marca).forEach((id) => {
     const b = document.getElementById(id);
     if (b) { b.classList.toggle("ed-porta-on", marca[id]); b.setAttribute("aria-pressed", marca[id] ? "true" : "false"); }
   });
   return res;
 }
+/* (19.305.0) as portas moram no Diagnóstico: abrir uma leva para lá, e a aba fica marcada enquanto a vista está aberta */
+function hubPortaAba() { if (edAberto()) edAbaAtual = "diag"; }
+function hubPortaAnalise() { if (typeof plAbrir === "function") plAbrir({ aba: "geral" }); }
 function hubPortaFracos() {
   if (typeof domAbrir !== "function") return;
+  hubPortaAba();
   portaVistaArmar("fracos");
   domAbrir(typeof editalAtual !== "undefined" ? editalAtual : "", "", { aba: "prior" });
 }
 function hubPortaPano() {
+  hubPortaAba();
   if (typeof peAbrir === "function" && document.getElementById("dlgPainel")) { portaVistaArmar("pano"); peAbrir(); }
   else if (typeof domAbrir === "function") domAbrir(typeof editalAtual !== "undefined" ? editalAtual : "");
 }
@@ -3630,12 +3598,10 @@ function edAbaAplicar() {
   const sec = document.getElementById("secEdital");
   if (sec && sec.setAttribute) sec.setAttribute("data-aba", edAbaAtual);
   const ids = { agenda: "btnEdAbaAgenda", plano: "btnEdAbaPlano", diag: "btnEdAbaDiag" };
-  /* (19.217.0) com o Domínio ou o Painel dentro da aba, nenhuma das três abas está à vista */
-  const comVista = !!portaVista;
   ED_ABAS.forEach((a) => {
     const b = document.getElementById(ids[a]);
     if (!b) return;
-    const sim = a === edAbaAtual && !comVista;
+    const sim = a === edAbaAtual;
     b.setAttribute("aria-selected", sim ? "true" : "false");
     b.tabIndex = a === edAbaAtual ? 0 : -1;
   });
@@ -3697,6 +3663,11 @@ function edAbasTecla(ev) {
 function hubTopoMenuItens() {
   const aberto = edAberto();
   const itens = [];
+  /* (19.305.0) as ferramentas do edital, que ocupavam uma fileira no topo: os botões de sempre, chamados daqui */
+  const usar = (id) => () => { const b = document.getElementById(id); if (b && b.onclick) b.onclick(); else if (b && b.click) b.click(); };
+  if (aberto) itens.push({ id: "menuEdVert", rot: t("vert_btn"), faz: usar("btnEdVert") }, { id: "menuEdLeis", rot: t("led_btn"), dica: t("led_btn_tip"), faz: usar("btnEdLeis") });
+  itens.push({ id: "menuEdDiario", rot: t("ed_diario_btn"), faz: usar("btnDiarioTopo") });
+  if (!aberto) itens.push({ id: "menuEdAnalise", rot: t("ae_gatilho"), dica: t("ae_gatilho_aj"), faz: () => hubPortaAnalise() });
   if (aberto) itens.push({ id: "btnEdRenomear", rot: t("hub_renomear"), faz: () => hubRenomear() });
   if (aberto) itens.push({ id: "btnEdTopoTodos", rot: t("ed_sel_ver_todos"), faz: () => hubVoltar() });
   /* (19.102.0) a virada feita há pouco pode ser desfeita por inteiro */
@@ -3732,8 +3703,8 @@ function hubIniciar() {
   const abas = document.getElementById("edAbas");
   if (abas && abas.setAttribute) abas.setAttribute("aria-label", t("ed_abas_aria"));
   /* (19.216.0) as três portas */
-  const pTr = document.getElementById("btnPortaTrilha");
-  if (pTr) pTr.onclick = () => edAbaDefinir("agenda");
+  const pAn = document.getElementById("btnAnaliseAbrir");
+  if (pAn) pAn.onclick = () => hubPortaAnalise();
   const pFr = document.getElementById("btnPortaFracos");
   if (pFr) pFr.onclick = () => hubPortaFracos();
   const pPa = document.getElementById("btnPortaPano");
@@ -3747,6 +3718,7 @@ function hubIniciar() {
   if (pv && pv.addEventListener) pv.addEventListener("keydown", (ev) => { try { portaVistaTecla(ev); } catch (e) {} });
   const dd = document.getElementById("btnEdDiagDominio");
   if (dd) dd.onclick = () => { if (typeof domAbrir === "function") domAbrir(typeof editalAtual !== "undefined" ? editalAtual : ""); };
+  try { fdIniciar(); } catch (e) { try { reg("ERRO", "foco do dia: ligar", String(e && e.message)); } catch (x) {} }
   const nc = document.getElementById("btnEdNovoCriar");
   if (nc) nc.onclick = () => hubNovoCriarConfirmado();
   ["edNovoNome", "edNovoProva", "edNovoHoras", "edNovoF2Nome", "edNovoF2Prova", "edNovoPreDeM", "edNovoPreDeA", "edNovoPreAteM", "edNovoPreAteA"].forEach((id) => {

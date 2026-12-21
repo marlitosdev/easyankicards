@@ -55,7 +55,7 @@ async function testes() {
   api.edRender();
 
   /* ---- PE1 ---- */
-  const topo = html.slice(html.indexOf('id="edTopo"'), html.indexOf('id="edAbas"'));
+  const topo = html.slice(html.indexOf('id="edTopo"'), html.indexOf('id="edPortas"'));
   ok(/id="btnEdPainel"/.test(topo) && /id="btnEdDominio"[^>]*hidden/.test(topo) && /id="btnEdHoras"[^>]*hidden/.test(topo), "PE1 um botão só no topo (os antigos ficam escondidos)");
   ok(/id="btnPeMapa"/.test(html) && /id="btnPeColunas"/.test(html) && /<script src="painel-edital.js">/.test(html), "PE1b o mapa do domínio e as colunas moram no cabeçalho do painel");
   api.$("btnEdPainel").onclick();
