@@ -147,7 +147,7 @@ async function piaMandar(r, fonte) {
   const extras = { trabalho: t("pia_trab", { tp: ctx.topico }).slice(0, 120), fonte: t("pia_f_curta_" + fonte) };
   const todos = fonte === "saber" ? ["sem_fonte"] : [];
   const manda = async (parte, nome, args) => {
-    const x = await eacExecutar(nome, Object.assign({}, base, args, extras), { avisos: { todos, ultimo: r.cortadaEm === parte ? ["cortado"] : [] } });
+    const x = await eacExecutar(nome, Object.assign({}, base, args, extras), { autor: { tipo: "colada" }, avisos: { todos, ultimo: r.cortadaEm === parte ? ["cortado"] : [] } });
     if (x.ok) { out.ids = out.ids.concat(x.ids); out[parte] = parte === "cartoes" ? x.resumo.cartoes : parte === "questoes" ? x.resumo.novas : 1; }
     else out.recusas.push(t("pia_parte_" + parte) + ": " + x.mensagem);
   };

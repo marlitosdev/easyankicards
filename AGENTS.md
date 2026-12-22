@@ -18,6 +18,7 @@ await eac.executar("topicos.listar")                 // leitura: devolve direto
 await eac.simular("questoes.adicionar", { ... })     // escrita: diz o que VAI mudar, sem mudar nada
 await eac.executar("questoes.adicionar", { ... })    // escrita: deixa uma PROPOSTA na esteira; nada muda ainda
 await eac.executar(nome, args, { perguntar: true })  // idem, e já abre a esteira para a pessoa
+eac.permissoes("Claude")                             // o que este agente pode propor (e como a pessoa libera o resto)
 ```
 
 **Desde a v19.295.0, escrever é propor.** O comando põe a proposta na **esteira** (`docs/esteira.js`), a tela que o botão
@@ -30,6 +31,13 @@ o pedido, cola na IA e traz a resposta. Quem está no navegador usa os comandos 
 
 Todo comando que propõe aceita também `motivo` (por que propõe), `fonte` (de onde tirou), `trabalho` (o nome do pedido) e
 `etapa` (em que ponto ele está). A pessoa lê isso antes de decidir: preencha sempre.
+
+**Diga quem você é** (v19.313.0): `agente: "Claude"` nos argumentos (ou `{ agente: "Claude" }` no terceiro parâmetro, que
+serve também para leitura). Cada proposta mostra o autor (🤖 o agente, 📋 a resposta colada em "Pedir à IA", ⚙️ o próprio
+app) e o painel filtra por ele. Na tela **🤖 Agentes** (Para conferir › ⋯ Mais) a pessoa escolhe, por nome, que tipos de
+proposta cada agente pode deixar. Agente novo começa com tudo permitido menos `edital` e `lei_nova`. Proposta de tipo
+bloqueado não entra: volta `sem_permissao`, e a tela pergunta à pessoa se quer liberar; depois de liberado, mande de novo.
+Antes de um trabalho grande, consulte `eac.permissoes(nome)`. O nome é declarado, sem login: não use o nome de outro agente.
 
 **Parou? Pergunte, não adivinhe** (v19.297.0). `ajuda.pedir` deixa a pergunta em "🙋 Precisa de você", o primeiro grupo do
 painel. A pessoa responde quando puder (uma opção, um texto, um arquivo ou "eu resolvo isto") e o agente lê com `ajuda.ler`,
@@ -47,6 +55,7 @@ Toda resposta é um objeto. **Nada lança exceção para fora.**
 Códigos de erro: `comando_desconhecido`, `argumentos` (faltou, sobrou ou tipo errado — argumento desconhecido é erro,
 não é ignorado), `recusado` (o comando olhou e não há o que propor: texto sem cartão, tudo repetido, texto igual ao que
 já existe, proposta que já está na esteira, dados ainda carregando), `esteira_cheia` (mais de 300 propostas esperando),
+`sem_permissao` (a pessoa bloqueou este tipo de proposta para este agente; `eac.simular` responde com `permitido: false`),
 `falhou` (o resto, com a mensagem).
 
 ### Os comandos (comandos/2)
@@ -74,7 +83,7 @@ já existe, proposta que já está na esteira, dados ainda carregando), `esteira
 | `ajuda.ler` | `trabalho?`, `todas?` | as respostas da pessoa ainda não lidas (ler marca como lida) |
 | `trabalhos.listar` | — | cada trabalho: o que espera, o que precisa da pessoa, o que foi aceito ou recusado, a última etapa |
 
-**Escrita** — todas viram proposta na esteira; aceitam também `motivo`, `fonte`, `trabalho` e `etapa`:
+**Escrita** — todas viram proposta na esteira; aceitam também `motivo`, `fonte`, `trabalho`, `etapa` e `agente`:
 
 | comando | argumentos | o que propõe |
 |---|---|---|

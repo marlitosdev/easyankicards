@@ -185,13 +185,18 @@ function estPropor(comando, tipo, plano, extras) {
       comando, tipo, titulo: plano.titulo || "", onde: plano.onde || "", dados: plano.dados || null,
       motivo: String(x.motivo || "").slice(0, 600), fonte: String(x.fonte || "").slice(0, 300), trabalho: String(x.trabalho || "").slice(0, 120),
       etapa: String(x.etapa || "").slice(0, 60),
+      /* (19.313.0) quem propôs: um agente (com o nome que ele diz), a resposta colada, ou o próprio app */
+      autor: typeof agAutorLimpo === "function" ? agAutorLimpo(x.autor) : null,
       estado: "pendente", itens: plano.itens.map((it) => Object.assign({ avisos: [], marcado: !(it.avisos || []).length }, it)),
     };
     lista.push(p);
-    try { reg("ESTEIRA", "proposta recebida: " + comando, p.titulo + " · " + p.itens.length + " item(ns)" + (p.trabalho ? " · " + p.trabalho : "")); } catch (e) {}
+    try { reg("ESTEIRA", "proposta recebida: " + comando, p.titulo + " · " + p.itens.length + " item(ns)" + (p.trabalho ? " · " + p.trabalho : "") + (p.autor ? " · de " + estAutorRot(p) : "")); } catch (e) {}
     return { id: p.id };
   });
 }
+
+/* o autor em palavras ("🤖 Claude", "📋 Resposta colada", "⚙️ O app"); "" para as de antes da 19.313.0 */
+function estAutorRot(p) { try { return p && p.autor ? agRotulo(p.autor) : ""; } catch (e) { return ""; } }
 
 /* ---------------- decidir ---------------- */
 /* por que o item não pode mais entrar ("" = pode) */
@@ -425,6 +430,7 @@ function estTextoDecisoes(lista, inteiro) {
     if (!inteiro) return;
     if (p.motivo) L.push("   " + t("est_motivo", { m: p.motivo }));
     if (p.fonte) L.push("   " + t("est_fonte", { f: p.fonte }));
+    if (p.autor) L.push("   " + t("est_autor_rel", { a: estAutorRot(p) }));
     if (estDesenhos[p.tipo]) return;
     p.itens.slice(0, 12).forEach((it, i) => L.push("   " + (p.itens.length > 1 ? (i + 1) + ") " : "") + estItemTexto(p, it, 500)));
     if (p.itens.length > 12) L.push("   " + t("est_rel_mais", { n: p.itens.length - 12 }));
@@ -461,6 +467,7 @@ async function estCopiarDecisoes(lista, inteiro) {
 const estDesenhos = {};
 /* grupos abertos; quantas propostas e quantos itens já foram mostrados; o modo e onde ele está */
 let estGrAbertos = new Set(), estMostra = {}, estUm = false, estUmPos = 0, estUmItem = {}, estResp = {};
+let estAutor = "";             /* (19.313.0) o filtro "De quem" (agFiltroChave) */
 let estFiltro = "", estAba = "espera", estAbertas = new Set(), estMarc = {}, estAjustando = "", estOcupado = false;
 let estVistas = new Set();     /* (19.310.0) as propostas grandes já abertas nesta sessão: a amostra foi vista */
 
@@ -517,7 +524,7 @@ function estAbrirProp(id) { estAbertas = new Set([id]); estPintarLista(); estRol
 
 async function estAbrir() {
   if (!$("dlgEsteira")) return false;
-  estFiltro = ""; estAba = "espera"; estMarc = {}; estAjustando = ""; estCopiaFeita = false;
+  estFiltro = ""; estAutor = ""; estAba = "espera"; estMarc = {}; estAjustando = ""; estCopiaFeita = false;
   estMostra = {}; estUm = false; estUmPos = 0; estUmItem = {}; estResp = {};
   await estCarregar();
   const L = estVisiveis(), p0 = L[0];     /* a primeira da tela, não a mais antiga */
@@ -712,6 +719,7 @@ function estPropostaEl(p) {
   cab.setAttribute("aria-expanded", aberta ? "true" : "false");
   const tx = estEl("span", "esr-prop-tx");
   tx.append(estEl("b", "", p.titulo), estEl("span", "esr-sutil", p.onde));
+  if (p.autor) tx.append(estEl("span", "esr-autor" + (p.autor.tipo === "agente" ? " esr-autor-ag" : ""), estAutorRot(p)));
   const nAv = p.itens.filter((x) => (x.avisos || []).length).length;
   if (p.etapa) tx.append(estEl("span", "esr-sutil", t("est_etapa", { e: p.etapa })));
   if (estUm) cab.append(tx); else cab.append(estEl("span", "esr-seta", aberta ? "▾" : "▸"), tx);
@@ -759,11 +767,13 @@ function estUmItemEl(p, el) {
 }
 /* a que cabe na tela só aparece; a maior mostra o começo (o título, e não o fim) */
 function estRolarPara(id) { try { const e = $("estP_" + id); if (e) e.scrollIntoView({ block: e.offsetHeight > $("estLista").clientHeight * 0.7 ? "start" : "nearest" }); } catch (e) {} }
+function estDeQuem(p) { try { return agFiltroChave(p); } catch (e) { return "sem"; } }
 /* no "uma por vez", a próxima começa do alto */
 function estAoTopo() { if (estUm) try { $("estLista").scrollTop = 0; } catch (e) {} }
 function estVisiveis() {
   const ordem = (p) => EST_GRUPOS.indexOf(estGrupo(p));
   return estLista.filter((p) => (estAba === "espera") === (p.estado === "pendente")).filter((p) => !estFiltro || estGrupo(p) === estFiltro)
+    .filter((p) => !estAutor || estDeQuem(p) === estAutor)
     .map((p) => ({ p, o: estAba === "espera" ? ordem(p) : 0 }))
     .sort((a, b) => (estAba === "espera" ? a.o - b.o || String(a.p.q).localeCompare(String(b.p.q)) : String(b.p.decidida).localeCompare(String(a.p.decidida))))
     .map((x) => x.p);
@@ -865,7 +875,7 @@ function estPintarPe() {
   ["btnEstCopiar", "btnEstBaixar"].forEach((id) => { const c = $(id); if (c) c.hidden = semTexto; });
   /* "⋯ Mais" só aparece com algo dentro */
   const m = $("btnEsrMais");
-  if (m) m.hidden = ["btnEstCopiar", "btnEstBaixar", "btnEstPedir", "btnEstSugerir"].every((id) => !$(id) || $(id).hidden);
+  if (m) m.hidden = ["btnEstCopiar", "btnEstBaixar", "btnEstPedir", "btnEstSugerir", "btnEstAgentes"].every((id) => !$(id) || $(id).hidden);
 }
 function estMenu(abrir) {
   const m = $("estMaisMenu"), b = $("btnEsrMais");
@@ -884,7 +894,7 @@ function estPintar() {
   const fx = $("estFiltros"), ch = $("estChips") || fx;
   fx.innerHTML = "";
   if (ch !== fx) ch.innerHTML = "";
-  const aba = (v, rot) => { const b = estBt(rot, "btn-min" + (estAba === v ? " mat-ligado" : ""), () => { estAba = v; estFiltro = ""; estUm = false; estPintar(); }, "btnEstAba_" + v); fx.append(b); };
+  const aba = (v, rot) => { const b = estBt(rot, "btn-min" + (estAba === v ? " mat-ligado" : ""), () => { estAba = v; estFiltro = ""; estAutor = ""; estUm = false; estPintar(); }, "btnEstAba_" + v); fx.append(b); };
   aba("espera", t("est_aba_espera", { n: pend.length }));
   aba("feito", t("est_aba_feito", { n: estLista.length - pend.length }));
   if (estAba === "espera") {
@@ -901,9 +911,32 @@ function estPintar() {
     if (tipos.length > 1) tipos.forEach((k) => ch.append(estBt(t("est_t_" + k) + " " + c[k], "btn-min esr-chip" + (estFiltro === k ? " mat-ligado" : ""), () => { estFiltro = estFiltro === k ? "" : k; estUmPos = 0; estPintar(); }, "btnEstF_" + k)));
   }
   if (ch !== fx) ch.hidden = !ch.children.length;
+  estPintarAutores(estAba === "espera" ? pend : estLista.filter((p) => p.estado !== "pendente"));
+  if ($("btnEstAgentes")) { try { $("btnEstAgentes").hidden = !agLista().length; } catch (e) { $("btnEstAgentes").hidden = true; } }
   $("btnEstSugerir").hidden = estAba !== "espera";
   $("btnEstPedir").hidden = estAba !== "espera" || !pend.length;     /* vazia, o botão grande do meio já é este */
   estPintarLista();
+}
+
+/* (19.313.0) "De quem": só aparece quando há mais de um autor na aba; o filtro que sumiu da aba é solto */
+function estPintarAutores(lista) {
+  const cx = $("estAutores");
+  if (!cx) return;
+  cx.innerHTML = "";
+  const c = {}, rot = {}, ordem = [];
+  lista.forEach((p) => { const k = estDeQuem(p); if (!c[k]) { c[k] = 0; rot[k] = p.autor ? estAutorRot(p) : t("ag_sem_registro"); ordem.push(k); } c[k]++; });
+  if (estAutor && !c[estAutor]) estAutor = "";
+  if (ordem.length > 1) {
+    cx.append(estEl("span", "esr-sutil", t("est_de")));
+    const bt = (k, txt, i) => cx.append(estBt(txt, "btn-min esr-chip" + (estAutor === k ? " mat-ligado" : ""), () => {
+      estAutor = k; estUmPos = 0;
+      try { reg("ESTEIRA", "filtro de quem", k || "todos"); } catch (e) {}
+      estPintar();
+    }, "btnEstDe_" + i));
+    bt("", t("est_de_todos", { n: lista.length }), "todos");
+    ordem.sort((a, b) => c[b] - c[a]).forEach((k, i) => bt(k, rot[k] + " " + c[k], i));
+  }
+  cx.hidden = !cx.children.length;
 }
 
 /* os três passos, com as mesmas palavras em todas as telas; agora = o passo em que se está (0 = nenhum) */

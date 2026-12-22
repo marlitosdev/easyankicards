@@ -41,7 +41,8 @@ async function testes() {
   const falhas = [];
   const ok = (c, m) => { if (!c) falhas.push(m); };
   const preparar = async (edital) => {
-    const r = rodar({ lojaInicial: { eac_editais: JSON.stringify([{ id: "ed1", nome: "Concurso Teste", texto: edital || EDITAL, progresso: {} }]), eac_edital_atual: "ed1" } });
+    /* (19.313.0) o agente sem nome destes testes pode propor leis (agente novo nasce com lei_nova bloqueada) */
+    const r = rodar({ lojaInicial: { eac_agentes: JSON.stringify({ ag: { "-": { nome: "", bloq: [], barrados: {} } } }), eac_editais: JSON.stringify([{ id: "ed1", nome: "Concurso Teste", texto: edital || EDITAL, progresso: {} }]), eac_edital_atual: "ed1" } });
     const { api, janela } = r;
     const antes = { copias: [], ler: async () => antes.copias, gravar: async (l) => { antes.copias = l; } };
     api.bkAntesLojaDefinir(antes);

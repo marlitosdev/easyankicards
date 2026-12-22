@@ -29,7 +29,9 @@ async function testes() {
   const falhas = [];
   const ok = (c, m) => { if (!c) falhas.push(m); };
   const preparar = () => {
+    /* (19.313.0) o agente sem nome destes testes pode ajustar o edital (agente novo nasce com edital bloqueado) */
     const r = rodar({ lojaInicial: {
+      eac_agentes: JSON.stringify({ ag: { "-": { nome: "", bloq: [], barrados: {} } } }), 
       eac_editais: JSON.stringify([{ id: "a", nome: "Fisco Teste", texto: A, progresso: { "português›crase": { e: "feito", d: "2026-12-01" } } }, { id: "b", nome: "Outro Concurso", texto: B, progresso: {} }]),
       eac_edital_atual: "a", eac_edital_texto: A, eac_edital_progresso: JSON.stringify({ "português›crase": { e: "feito", d: "2026-12-01" } }),
     } });

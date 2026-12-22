@@ -1268,6 +1268,22 @@ dialog.esr-dlg #estLista{flex:1 1 auto;min-height:0;overflow:auto;color-scheme:l
 .esr-amostra{margin:var(--esp-1) 0;font-size:var(--fs-2);color:var(--sutil)}
 .esr-lixo{border-style:dashed;color:var(--sutil)}
 .esr-chips{display:flex;flex-wrap:wrap;gap:var(--esp-1) var(--esp-2);margin-bottom:var(--esp-2)}
+/* (19.313.0) o autor de cada proposta e a tela dos agentes (agentes.js) */
+.esr-de{align-items:center}
+.esr-autor{align-self:flex-start;margin-top:var(--esp-1);font-size:var(--fs-1);padding:0 var(--esp-2);border-radius:var(--r-p);color:var(--sutil);background:color-mix(in srgb,var(--sutil) 12%,transparent)}
+.esr-autor-ag{color:var(--info);background:color-mix(in srgb,var(--info) 14%,transparent)}
+dialog.ag-dlg{max-width:640px}
+.ag-lista{display:flex;flex-direction:column;gap:var(--esp-3);margin:var(--esp-3) 0}
+.ag-it{border-top:1px solid var(--borda);padding-top:var(--esp-3)}
+.ag-cab{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--esp-1) var(--esp-2);margin-bottom:var(--esp-2);overflow-wrap:anywhere}
+.ag-sutil{color:var(--sutil);font-size:var(--fs-2)}
+.ag-vazio{color:var(--sutil)}
+.ag-tipos{display:flex;flex-wrap:wrap;gap:var(--esp-1) var(--esp-2)}
+.ag-tipo{font:inherit;font-size:var(--fs-2);min-height:var(--h-p);padding:0 var(--esp-3);border-radius:var(--r-pilula);border:1px solid var(--borda);cursor:pointer;transition:background var(--mov)}
+.ag-tipo:focus-visible{outline:none;box-shadow:var(--anel)}
+.ag-sim{color:var(--ok);border-color:color-mix(in srgb,var(--ok) 45%,var(--borda));background:color-mix(in srgb,var(--ok) 12%,transparent)}
+.ag-nao{color:var(--erro);border-color:color-mix(in srgb,var(--erro) 40%,var(--borda));background:color-mix(in srgb,var(--erro) 10%,transparent);text-decoration:line-through}
+.ag-barrados{display:flex;flex-wrap:wrap;align-items:center;gap:var(--esp-2);margin-top:var(--esp-2);padding:var(--esp-2) var(--esp-3);border-radius:var(--r-m);color:var(--atencao);background:color-mix(in srgb,var(--atencao) 12%,transparent);font-size:var(--fs-2)}
 .esr-modo{margin-left:auto}
 .esr-mais-cx{position:relative}
 .esr-mais-menu{position:absolute;bottom:100%;left:0;margin-bottom:var(--esp-1);display:flex;flex-direction:column;align-items:stretch;gap:var(--esp-1);min-width:240px;padding:var(--esp-2);background:var(--panel);border:1px solid var(--borda);border-radius:var(--r-m);box-shadow:var(--sombra-2);z-index:3}
@@ -10104,7 +10120,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.312.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.313.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>
@@ -14233,6 +14249,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
   <p class="nota esr-resumo" id="estResumo"></p>
   <div class="esr-filtros" id="estFiltros"></div>
   <div class="esr-chips" id="estChips" hidden></div>
+  <div class="esr-chips esr-de" id="estAutores" hidden></div>
   <div id="estLista" class="esr-lista"></div>
   <!-- (19.310.0) um botão principal só (aceitar o que não tem alerta); o resto mora em "⋯ Mais" -->
   <div class="dlg-rodape esr-rodape">
@@ -14243,9 +14260,24 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
         <button type="button" class="btn-min" role="menuitem" id="btnEstBaixar" data-i18n="est_baixar" data-i18n-title="est_baixar_aj" hidden></button>
         <button type="button" class="btn-min esr-pedir" role="menuitem" id="btnEstPedir" data-i18n="pia_titulo" data-i18n-title="pia_botao_aj"></button>
         <button type="button" class="btn-min" role="menuitem" id="btnEstSugerir" data-i18n="est_sugerir" data-i18n-title="est_sugerir_aj"></button>
+        <button type="button" class="btn-min" role="menuitem" id="btnEstAgentes" data-i18n="est_agentes" data-i18n-title="est_agentes_aj" hidden></button>
       </div>
     </div>
     <button type="button" class="btn btn-azul" id="btnEstTudo" hidden></button>
+  </div>
+</dialog>
+
+<!-- (19.313.0) AGENTES (agentes.js): quem propõe e o que cada agente pode propor -->
+<dialog id="dlgAgentes" class="ui-modal diag-modal ag-dlg">
+  <div class="vka-cab">
+    <h3 data-i18n="ag_titulo"></h3>
+    <button type="button" class="dlg-x" id="btnAgentesX" data-i18n-title="help_close" aria-label="Fechar">✖</button>
+  </div>
+  <p class="nota" data-i18n="ag_explica"></p>
+  <div id="agLista" class="ag-lista"></div>
+  <p class="nota ag-sutil" data-i18n="ag_nota_novo"></p>
+  <div class="dlg-rodape">
+    <button type="button" class="btn-min" id="btnAgVoltar" data-i18n="ag_voltar"></button>
   </div>
 </dialog>
 
@@ -16191,6 +16223,7 @@ window.__sqlPromise = initSqlJs({
 <script src="lei-pre-ia.js"></script>
 <script src="modos.js"></script>
 <script src="esteira.js"></script>
+<script src="agentes.js"></script>
 <script src="comandos.js"></script>
 <script src="pedir-ia.js"></script>
 <script src="leis-planalto.js"></script>
@@ -16247,6 +16280,7 @@ try { abasIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao
 try { jcfIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao iniciar a conferência de julgados: " + (e && e.message)); } catch (x) {} }
 try { ledIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao iniciar as leis do edital: " + (e && e.message)); } catch (x) {} }
 try { estIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao iniciar a esteira: " + (e && e.message), ""); } catch (x) {} }
+try { agIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao iniciar a tela de agentes: " + (e && e.message), ""); } catch (x) {} }
 try { piaIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao iniciar o pedir à IA: " + (e && e.message), ""); } catch (x) {} }
 try { intIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao iniciar a conferência de integridade: " + (e && e.message)); } catch (x) {} }
 try { montarBarraModos(); } catch (e) { console.error(e);

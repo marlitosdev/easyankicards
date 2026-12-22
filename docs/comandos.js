@@ -56,6 +56,8 @@ const EAC_EXTRAS = {
   fonte: { type: "string", maxLength: 300, description: "de onde veio (o resumo, a lei, o edital…)" },
   trabalho: { type: "string", maxLength: 120, description: "o nome do trabalho, para reconhecer as propostas do mesmo pedido" },
   etapa: { type: "string", maxLength: 60, description: "em que ponto do trabalho isto está (ex.: 2 de 4, conferência)" },
+  /* (19.313.0) quem é: a pessoa vê em cada proposta e decide, por nome, o que cada agente pode propor (agentes.js) */
+  agente: { type: "string", maxLength: 40, description: "seu nome (ex.: Claude, ChatGPT). Aparece em cada proposta; a pessoa escolhe por nome o que cada agente pode propor. Veja eac.permissoes(nome)." },
 };
 
 /* def.precisa(p): true enquanto só a pessoa destrava (vai para "Precisa de você") · def.umaAUma: nunca no aceite em lote */
@@ -137,9 +139,24 @@ async function eacExecutar(nome, args, opc) {
   const o = opc || {};
   const c = EAC_COMANDOS[nome];
   if (!c) return eacErro(nome, "comando_desconhecido", "comando desconhecido: " + nome + ". Veja eac.comandos().");
-  const a = args === undefined || args === null ? {} : args;
+  let a = args === undefined || args === null ? {} : args;
+  /* (19.313.0) QUEM CHAMA. Por dentro do app, o padrão é o próprio app; a porta pública (window.eac) diz "agente".
+   * Num comando de leitura, "agente" também pode vir nos argumentos: sai antes da validação */
+  if (!c.altera && a && typeof a === "object" && !Array.isArray(a) && Object.prototype.hasOwnProperty.call(a, "agente")) {
+    a = Object.assign({}, a); if (o.autor && o.autor.tipo === "agente" && !o.autor.nome) o.autor = { tipo: "agente", nome: a.agente }; delete a.agente;
+  }
   const invalido = eacValidar(c.esquema, a);
   if (invalido) return eacErro(nome, "argumentos", invalido);
+  const autor = eacAutor(o, a);
+  /* o mesmo agente escrito de outro jeito ("claude") fica com o nome da ficha, o da primeira vez */
+  if (autor.tipo === "agente") { try { const f = agVisto(autor.nome); if (f && f.nome) autor.nome = f.nome; } catch (e) {} }
+  /* (19.313.0) O QUE ESTE AGENTE PODE PROPOR: tipo bloqueado não vira proposta (a simulação diz, e não conta) */
+  let bloqueado = false;
+  if (c.altera && autor.tipo === "agente") { try { bloqueado = !agPermitido(autor.nome, c.tipo); } catch (e) { bloqueado = false; } }
+  if (bloqueado && !o.simular) {
+    try { agBarrar(autor.nome, c.tipo, nome); } catch (e) {}
+    return eacErro(nome, "sem_permissao", t("eac_sem_permissao", { a: autor.nome || t("ag_sem_nome"), t: t("est_t_" + c.tipo) }), { tipo: c.tipo });
+  }
 
   if (!c.altera) {
     try { return { ok: true, comando: nome, resultado: await c.simular(a) }; }
@@ -157,14 +174,15 @@ async function eacExecutar(nome, args, opc) {
     catch (e) { return eacErro(nome, "falhou", eacMsg(e)); }
     if (plano && plano.recusa) return eacErro(nome, "recusado", plano.recusa, { plano: plano.resumo || null });
     const resumo = plano.resumo || {};
-    if (o.simular) return { ok: true, comando: nome, simulado: true, resumo, detalhes: plano.detalhes || null, previa: eacPrevia(plano.planos) };
+    if (o.simular) return Object.assign({ ok: true, comando: nome, simulado: true, resumo, detalhes: plano.detalhes || null, previa: eacPrevia(plano.planos) },
+      bloqueado ? { permitido: false, aviso: t("eac_sem_permissao", { a: autor.nome || t("ag_sem_nome"), t: t("est_t_" + c.tipo) }) } : {});
 
     const ids = [];
     let jaEstavam = 0, cheia = false;
     try {
       for (const pl of plano.planos) {
         eacAvisosExtras(pl, o.avisos);
-        const r = await estPropor(nome, c.tipo, pl, extras);
+        const r = await estPropor(nome, c.tipo, pl, Object.assign({}, extras, { autor }));
         if (r.cheia) { cheia = true; break; }
         if (r.repetida) jaEstavam++; else ids.push(r.id);
       }
@@ -177,6 +195,14 @@ async function eacExecutar(nome, args, opc) {
   });
   eacFila = vez.catch(() => null);
   return vez;
+}
+
+/* o autor da chamada: a porta pública manda { tipo: "agente" }, e o nome vem de args.agente ou opc.agente */
+function eacAutor(o, a) {
+  const x = o.autor && typeof o.autor === "object" ? o.autor : { tipo: "app" };
+  if (x.tipo !== "agente") return { tipo: x.tipo === "colada" ? "colada" : "app" };
+  const nome = (a && typeof a.agente === "string" && a.agente) || x.nome || "";
+  return { tipo: "agente", nome: typeof agNomeLimpo === "function" ? agNomeLimpo(nome) : String(nome).slice(0, 40) };
 }
 
 function eacLista() {
@@ -793,12 +819,15 @@ eacComando("leis.ligar", {
 /* ---------------------------------------------------------------------
  * A API PÚBLICA
  * ------------------------------------------------------------------- */
+function eacAutorPublico(opc) { return { tipo: "agente", nome: opc && typeof opc.agente === "string" ? opc.agente : "" }; }
 const EAC_API = Object.freeze({
   formato: EAC_FORMATO,
   versao: VERSAO,
   comandos: () => eacLista(),
   descrever: (nome) => eacLista().find((c) => c.nome === nome) || null,
-  simular: (nome, args) => eacExecutar(nome, args, { simular: true }),
-  executar: (nome, args, opc) => eacExecutar(nome, args, opc),
+  /* (19.313.0) quem entra pela porta pública é AGENTE, diga o que disser em opc.autor; o nome é o que ele declara */
+  simular: (nome, args, opc) => eacExecutar(nome, args, Object.assign({}, opc, { simular: true, autor: eacAutorPublico(opc) })),
+  executar: (nome, args, opc) => eacExecutar(nome, args, Object.assign({}, opc, { autor: eacAutorPublico(opc) })),
+  permissoes: (agente) => agResumo(agente),
 });
 if (typeof window !== "undefined") window.eac = EAC_API;

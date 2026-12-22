@@ -117,7 +117,9 @@ const BK_CHAVES = {
     /* a meta de ramos por semana, por edital */
     "eac_meta_ramos",
     /* a agenda de estudo dos cartões (quando cada um volta), o modo e o limite de novos por dia */
-    "eac_cartao_estudo", "eac_cartao_estudo_dia", "eac_est_modo", "eac_est_novos_dia"],
+    "eac_cartao_estudo", "eac_cartao_estudo_dia", "eac_est_modo", "eac_est_novos_dia",
+    /* (19.313.0) o que cada agente pode propor (agentes.js): uma decisão sua, como as outras preferências */
+    "eac_agentes"],
 };
 
 function bkLer(k) {

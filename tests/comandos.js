@@ -57,7 +57,8 @@ async function testes() {
     ok(!eac.descrever("material.ler").esquema.properties.motivo, "C1: leitura aceitando motivo");
     ok(eac.descrever("questoes.adicionar").esquema.required.join(",") === "disciplina,topico,texto", "C1: descrever() não devolve o esquema");
     /* 5. não há porta para o agente aceitar */
-    ok(Object.isFrozen(eac) && Object.keys(eac).sort().join(",") === "comandos,descrever,executar,formato,simular,versao", "C5: window.eac ganhou uma porta nova: " + Object.keys(eac));
+    /* (19.313.0) "permissoes" só lê o que o agente pode propor; aceitar continua sem porta */
+    ok(Object.isFrozen(eac) && Object.keys(eac).sort().join(",") === "comandos,descrever,executar,formato,permissoes,simular,versao", "C5: window.eac ganhou uma porta nova: " + Object.keys(eac));
     ok(!lista.some((c) => /aceit|aplic|desfaz/i.test(c.nome)), "C5: há comando para aceitar proposta");
   }
 

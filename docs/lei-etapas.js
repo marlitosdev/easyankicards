@@ -513,11 +513,11 @@ async function leaPiaMandar(achados, duvidas) {
     const x = await eacExecutar("leis.incluir", Object.assign({ edital: pia.editalId, leis: L.map((y) => {
       const a = achados[y.chave] || {};
       return { nome: y.nome.slice(0, 200), endereco: (a.endereco || "").slice(0, 600), observacao: (a.observacao || (daIa && !a.endereco && !y.tem ? t("lea_ia_nao_achou") : "")).slice(0, 400) };
-    }) }, extras, daIa ? { fonte: t("lea_fonte_ia") } : {}));
+    }) }, extras, daIa ? { fonte: t("lea_fonte_ia") } : {}), { autor: { tipo: daIa ? "colada" : "app" } });
     if (!x.ok) { piaDizer(x.mensagem, "atencao"); return x; }
     let nd = 0;
     for (const q of duvidas) {
-      const y = await eacExecutar("ajuda.pedir", Object.assign({ pergunta: (q.nome + ": " + q.pergunta).slice(0, 400), onde: (e && e.nome) || "" }, q.opcoes.length ? { opcoes: q.opcoes } : {}, extras));
+      const y = await eacExecutar("ajuda.pedir", Object.assign({ pergunta: (q.nome + ": " + q.pergunta).slice(0, 400), onde: (e && e.nome) || "" }, q.opcoes.length ? { opcoes: q.opcoes } : {}, extras), { autor: { tipo: "colada" } });
       if (y.ok) nd++;
     }
     const com = L.filter((y) => y.tem || (achados[y.chave] || {}).endereco).length;
