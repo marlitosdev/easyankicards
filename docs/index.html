@@ -9978,6 +9978,32 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
 /* fechada: só o título e a linha do tipo; o resto (selos, material, ramos, histórico, etapas) espera o toque */
 .fd:not(.fd-aberta) .ed-item-meio>:not(.ed-item-nome):not(.fd-sub),.fd:not(.fd-aberta) .ed-item-nome>:not(.ed-item-titulo),.fd:not(.fd-aberta) .fd-det{display:none}
 .fd-det{flex:1 1 100%;padding-top:var(--esp-2);border-top:1px solid var(--borda)}
+/* (19.311.0) Lista | Semana, no cabeçalho de "Hoje" */
+.ed-ag-vista{display:inline-flex;border:1px solid var(--borda);border-radius:var(--r-pilula);overflow:hidden}
+.ed-ag-vista-bt{min-height:var(--h-p);padding:0 var(--esp-3);font:inherit;font-size:var(--fs-2);font-weight:var(--peso-m);color:var(--sutil);background:none;border:0;cursor:pointer}
+.ed-ag-vista-bt[aria-pressed="true"]{color:var(--acao);background:color-mix(in srgb,var(--acao) 14%,transparent)}
+.ed-ag-vista-bt:focus-visible{outline:none;box-shadow:var(--anel)}
+/* a visão Semana: um bloco por dia que resta */
+.ed-sv{margin-top:var(--esp-3)}
+.ed-sv-grade{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:var(--esp-3)}
+.ed-sv-dia{min-width:0;padding:var(--esp-3);border:1px solid var(--borda);border-radius:var(--r-m);background:color-mix(in srgb,var(--panel) 60%,transparent)}
+.ed-sv-folga{background:none;border-style:dashed}
+.ed-sv-cab{display:flex;align-items:baseline;justify-content:space-between;gap:var(--esp-2);margin-bottom:var(--esp-2)}
+.ed-sv-cab b{font-size:var(--fs-4);color:var(--texto)}
+.ed-sv-res{font-size:var(--fs-2);color:var(--sutil)}
+.ed-sv-vazio{margin:0;font-size:var(--fs-2);color:var(--sutil)}
+.ed-sv-lista{margin:0;padding:0;list-style:none}
+.ed-sv-it{display:flex;align-items:baseline;gap:var(--esp-2);padding:var(--esp-1) 0;font-size:var(--fs-3);border-top:1px solid color-mix(in srgb,var(--borda) 45%,transparent)}
+.ed-sv-it:first-child{border-top:0}
+.ed-sv-tipo{flex:0 0 auto;font-size:var(--fs-1);font-weight:var(--peso-m);color:var(--info)}
+.ed-sv-tipo-novo,.ed-sv-tipo-andamento{color:var(--info)}
+.ed-sv-tipo-fraco{color:var(--erro)}
+.ed-sv-tipo-revisao,.ed-sv-tipo-vencida{color:var(--atencao)}
+.ed-sv-top{flex:1 1 auto;min-width:0;color:var(--texto);overflow-wrap:anywhere}
+.ed-sv-ref{flex:0 0 auto;padding:0 var(--esp-2);font-size:var(--fs-1);color:var(--atencao);border:1px solid var(--atencao);border-radius:var(--r-pilula)}
+.ed-sv-min{flex:0 0 auto;font-size:var(--fs-2);color:var(--sutil)}
+.ed-sv-sobra{margin-top:var(--esp-3);padding:var(--esp-2) var(--esp-3);font-size:var(--fs-2);color:var(--texto);border-left:3px solid var(--atencao);border-radius:var(--r-p);background:color-mix(in srgb,var(--atencao) 10%,transparent)}
+.ed-sv .fd-lista{margin-top:var(--esp-3)}
 /* as linhas de "Depois" */
 .fd-lista{overflow:visible;border-radius:var(--r-m);background:color-mix(in srgb,var(--panel) 60%,transparent)}
 #secEdital .fd-linha{margin:0;padding:var(--esp-2) var(--esp-4);border-radius:0;background:none;border-bottom:1px solid color-mix(in srgb,var(--borda) 45%,transparent)}
@@ -10061,7 +10087,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.310.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.311.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>

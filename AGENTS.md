@@ -65,7 +65,7 @@ já existe, proposta que já está na esteira, dados ainda carregando), `esteira
 | `cartoes.ler` | — | o texto da bancada e quantos cartões e avisos ele tem |
 | `cobertura.edital` | `edital?`, `disciplina?`, `falta?` (`tudo`/`resumo`/`cartoes`/`questoes`/`leis`) | o que cada tópico já tem e o que falta (depois do `plano.diagnostico`) |
 | `cartoes.listar` | `disciplina?`, `topico?`, `busca?`, `nivel?` (`fraco`/`medio`/`bom`), `pular?`, `limite?` | os cartões com **id**, texto e o que falta em cada um |
-| `plano.agenda` | `edital?`, `periodo?` (`hoje`/`semana`) | a agenda que a pessoa vê, na ordem da tela: a meta da semana e os tópicos de **hoje** e de **depois**, cada um com o tipo (`novo`/`revisao`/`vencida`/`fraco`/`andamento`), os minutos, quanto vale na prova, o porquê e o ramo por onde começar |
+| `plano.agenda` | `edital?`, `periodo?` (`hoje`/`semana`) | a agenda que a pessoa vê, na ordem da tela: a meta da semana e os tópicos de **hoje** e de **depois**, cada um com o tipo (`novo`/`revisao`/`vencida`/`fraco`/`andamento`), o dia sugerido (`diaSugerido`, o mesmo da visão Semana; `null` = não cabe nesta semana), os minutos, quanto vale na prova, o porquê e o ramo por onde começar |
 | `plano.diagnostico` | `edital?` | o diagnóstico do plano: prova, tempo planejado × ritmo real, esforço × peso, cada disciplina (vale, estudado, falta, peso alto parado, acerto, domínio, tempo recente) e os **riscos**, do grave para o leve, com a frase e os dados: **comece por aqui** |
 | `leis.listar` | — | as leis guardadas e os tópicos a que estão ligadas |
 | `leis.faltantes` | `edital?` | as leis que o edital cobra e não estão na biblioteca |

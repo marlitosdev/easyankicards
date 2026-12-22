@@ -10,6 +10,10 @@
  *  P4. Ler não muda nada: nem os dados guardados, nem a esteira.
  *  P5. Sem agenda (todas as provas passaram), a resposta diz por quê; edital que não existe é erro.
  *  P6. O pedido de "🤖 Pedir à IA" leva o que o plano diz da disciplina.
+ *  P7. (19.311.0) A visão Semana: a repartição põe em cada dia o que cabe na cota dele (folga sem nada, passado fora, o
+ *      resto para a próxima); a chave Lista | Semana troca a tela, fica guardada e deixa registro; os blocos têm os
+ *      tópicos da repartição, na ordem; a sobra é dita.
+ *  P8. plano.agenda diz o dia sugerido de cada item, pela mesma repartição, e quantos não cabem na semana.
  * ===================================================================== */
 const { rodar } = require("./fumaca.js");
 
@@ -106,6 +110,62 @@ async function testes() {
   const ped = api.piaPedido(ctx, { cartoes: true }, "anexo");
   ok(/O QUE O APP VÊ/.test(ped) && /Contabilidade Alfa vale \d+% da prova/.test(ped) && /Nenhuma questão/.test(ped), "P6 o pedido não leva o que o plano diz da disciplina");
   ok(api.pnContextoIA({ editalId: a.id, disciplina: "Não Existe", topico: "x" }) === "", "P6a disciplina fora do plano deveria dar trecho vazio");
+
+  /* ---- P7: a visão Semana ---- */
+  {
+    const L = [10, 20, 30, 40, 50, 60, 70].map((m, k) => ({ minutos: m, nome: "T" + k }));
+    const D = [
+      { iso: "2026-01-05", cod: "seg", estado: "passado", estudo: true, previstoMin: 60 },
+      { iso: "2026-01-06", cod: "ter", estado: "hoje", estudo: true, previstoMin: 60 },
+      { iso: "2026-01-07", cod: "qua", estado: "futuro", estudo: true, previstoMin: 50 },
+      { iso: "2026-01-08", cod: "qui", estado: "futuro", estudo: false, previstoMin: 0 },
+      { iso: "2026-01-09", cod: "sex", estado: "futuro", estudo: true, previstoMin: 60 },
+    ];
+    const r = api.edRepartirSemana(L, D, 2, 30);
+    const f = (d) => [d.cod, d.ini, d.fim, d.min].join(":");
+    ok(r.dias.map(f).join(" ") === "ter:0:2:30 qua:2:4:70 qui:4:4:0 sex:4:5:50", "P7 a repartição dos dias: " + r.dias.map(f).join(" "));
+    ok(r.sobra === 2 && r.sobraIni === 5 && r.sobraMin === 130 && !r.dias[2].estudo && r.dias[0].cotaMin === 30 && r.dias[1].cotaMin === 50, "P7a a sobra, a folga ou as cotas: " + JSON.stringify([r.sobra, r.sobraIni, r.sobraMin]));
+    const r0 = api.edRepartirSemana([], D, 5, 30), r9 = api.edRepartirSemana(L, D, 99, 30);
+    ok(r0.sobra === 0 && r0.dias.every((d) => d.n === 0) && r9.dias[0].fim === 7 && r9.sobra === 0, "P7b lista vazia ou hoje maior que a lista");
+
+    /* a tela: começa em Lista */
+    const U = () => api.hubUltimaAgendaAtual();
+    api.hubRender();
+    const sw = () => api.$("btnAgVistaSemana"), lw = () => api.$("btnAgVistaLista");
+    ok(sw() && lw() && lw().getAttribute("aria-pressed") === "true" && sw().getAttribute("aria-pressed") === "false" && !api.$("edSemanaVista"), "P7c a agenda não começa em Lista, ou sem a chave");
+    const nLog = api.registroAtual().length;
+    sw().onclick();
+    const sv = api.$("edSemanaVista");
+    ok(sv && sw().getAttribute("aria-pressed") === "true" && api.loja.getItem("eac_agenda_vista") === "semana", "P7d o toque em Semana não trocou a tela ou não guardou");
+    ok(api.registroAtual().slice(nLog).some((x) => /agenda: visão trocada/.test(JSON.stringify(x))), "P7e trocar a visão não deixou registro");
+    const R7 = U().reparte, lin = U().linhas;
+    const prox = R7.dias.filter((d) => d.estado !== "hoje");
+    ok(prox.every((d) => { const b = api.$("edSvDia_" + d.iso); if (!b) return false;
+      const its = achar(b, (x) => / ed-sv-top /.test(" " + x.className + " ")).map((x) => x.textContent);
+      const esp = lin.slice(d.ini, d.fim).map((i) => i.disciplina + " › " + (i.nome || i.titulo));
+      return its.join("|") === esp.join("|") && (d.n || /Folga|nada marcado|acabou/.test(b.textContent)); }), "P7f os blocos não têm os tópicos da repartição");
+    ok(!prox.length || achar(sv, (x) => / ed-sv-dia /.test(" " + x.className + " ")).length === prox.length, "P7g um bloco por dia que resta");
+    const sb = api.$("edSvSobra");
+    ok(R7.sobra > 0 ? sb && new RegExp("Não cab\\w+ nesta semana: " + R7.sobra + " tópico").test(sb.textContent) : !sb, "P7h a sobra não foi dita: " + R7.sobra + " / " + (sb && sb.textContent));
+    /* hoje, na Semana: só o que cabe na cota (o "comece por aqui" é da Lista) */
+    const cxS = achar(api.$("edAgendaTopo"), (x) => / ed-agenda-cx /.test(" " + x.className + " ")).slice(-1)[0];
+    ok(!/ver os outros/.test(cxS.textContent) && !/Depois/.test(achar(cxS, (x) => / ed-ag-grupo /.test(" " + x.className + " ")).map((x) => x.textContent).join(" ")), "P7i a Semana ainda mostra o grupo Depois");
+    api.hubRender();
+    ok(achar(api.$("edAgendaTopo"), (x) => x.id === "edSemanaVista").length === 1, "P7j a escolha não ficou ao redesenhar");
+    lw().onclick();
+    ok(!achar(api.$("edAgendaTopo"), (x) => x.id === "edSemanaVista").length && api.loja.getItem("eac_agenda_vista") === "lista" && lw().getAttribute("aria-pressed") === "true", "P7k voltar para Lista");
+
+    /* ---- P8: o dia sugerido no comando ---- */
+    const ag8 = await le("plano.agenda");
+    const t8 = ag8.hoje.concat(ag8.depois);
+    const diaDe = {};
+    U().reparte.dias.forEach((d) => { for (let k = d.ini; k < d.fim; k++) diaDe[k] = d.iso; });
+    ok(t8.length === lin.length && t8.every((i, k) => i.diaSugerido === (diaDe[k] || null)), "P8 o dia sugerido não é o da Semana: " + JSON.stringify(t8.map((i) => i.diaSugerido)));
+    ok(ag8.hoje.every((i) => i.diaSugerido === ag8.dia) && ag8.naoCabemNaSemana === U().reparte.sobra, "P8a hoje sem a data de hoje, ou a conta do que não cabe");
+    let ant = "", crescente = true;
+    t8.forEach((i) => { if (i.diaSugerido === null) ant = "~"; else if (i.diaSugerido < ant) crescente = false; else ant = i.diaSugerido; });
+    ok(crescente, "P8b os dias sugeridos fora de ordem");
+  }
 
   return falhas;
 }

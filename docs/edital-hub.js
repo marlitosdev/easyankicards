@@ -713,6 +713,9 @@ function hubPintarAgenda() {
   const diaHoje = SS.dias.filter((d) => d.estado === "hoje")[0] || null;
   const cotaHoje = diaHoje && diaHoje.estudo ? Math.max(0, diaHoje.previstoMin - diaHoje.feitoMin) : 0;
   const nHoje = edCabemHoje(linhas, cotaHoje);
+  /* (19.311.0) a lista posta nos dias que restam (a visão Semana e o dia sugerido do plano.agenda usam a mesma conta) */
+  const reparte = edRepartirSemana(linhas, SS.dias, nHoje, cotaHoje);
+  const vistaSemana = hubPref("vista", "lista") === "semana";
   /* (19.215.0) a lista desta semana, na ordem em que aparece, e quantas são de hoje: o Domínio diz "3º de 12 nesta
    * semana" com o mesmo número que a pessoa vê aqui (domAgendaDoEdital), sem montar outro plano */
   const itemAg = (i) => ({ edital: String(i.edital), chave: i.chave || "", disciplina: i.disciplina || "", nome: i.nome || i.titulo || "" });
@@ -723,6 +726,7 @@ function hubPintarAgenda() {
   /* (19.309.0) as linhas inteiras e a cota de hoje: o comando plano.agenda devolve a MESMA lista, com o porquê de cada item */
   hubUltimaAgenda.linhas = linhas;
   hubUltimaAgenda.cotaHoje = cotaHoje;
+  hubUltimaAgenda.reparte = reparte;
   hubUltimaAgenda.dia = hojeHub;
   hubUltimaAgenda.editais = ativos.map((e) => String(e.id));
   hubUltimaAgenda.atraso = hubTrilhaAtraso(SS, typeof edDiario !== "undefined" ? edDiario : [], hojeHub, hubAgendaDesde(ativos));
@@ -770,10 +774,11 @@ function hubPintarAgenda() {
   const discDepois = faixasDisc.filter((S) => S !== discHoje);
   const minDisc = discHoje ? dagProxima(discHoje).s.min : 0;
   /* sem cota para hoje, a primeira da lista ainda é o cartão: a tela nunca fica sem dizer por onde começar */
-  const nCartoes = nHoje || (discHoje ? 0 : Math.min(1, linhas.length));
+  /* na visão Semana os dias seguintes já mostram por onde seguir: hoje fica só com o que cabe na cota de hoje */
+  const nCartoes = vistaSemana ? nHoje : (nHoje || (discHoje ? 0 : Math.min(1, linhas.length)));
   const nDepois = linhas.length - nCartoes;
   const curta = Math.max(HUB_AGENDA_CURTA, nHoje);
-  const mostrar = hubAgendaAberta ? linhas : linhas.slice(0, curta);
+  const mostrar = vistaSemana ? linhas.slice(0, nCartoes) : hubAgendaAberta ? linhas : linhas.slice(0, curta);
   /* hoje sem vaga na cota: por quê */
   const semCota = t(!diaHoje || !diaHoje.estudo ? "hub_grupo_folga" : SS.faltaMin <= 0 ? "hub_grupo_meta_ok" : "hub_grupo_cota_ok");
   /* a data que aperta: a da prova escrita da tarefa de hoje, ou a da prova mais próxima */
@@ -786,6 +791,7 @@ function hubPintarAgenda() {
     { n: nHoje, h: horasTexto(somaDe(linhas.slice(0, nHoje))), c: horasTexto(cotaHoje) }) + "\n" + g1.title;
   if (de) g1.append(de);
   g1.append(hubBotaoPorque());
+  if (linhas.length) g1.append(hubVistaChave(vistaSemana));
   if (discHoje) {
     try { cx.append(dagPintar(discHoje, hubPintarAgenda, { hoje: true, pri: true })); }
     catch (err) { try { reg("ERRO", "agenda: discursiva", String(err && err.message)); } catch (e) {} }
@@ -886,10 +892,135 @@ function hubPintarAgenda() {
     if (hojeK) cx.append(li); else depois().append(li);
   });
   /* com a lista recolhida no fim do "Hoje", o grupo seguinte ainda se anuncia: quantos e quanto tempo vêm depois */
-  if (nDepois > 0 || discDepois.length) depois();
+  if (vistaSemana) cx.append(hubSemanaVista(linhas, reparte, todosAtivos.length > 1, discDepois));
+  else if (nDepois > 0 || discDepois.length) depois();
   cx.append(pe);
   box.append(cx);
   fdPainelFechar(pn);
+}
+
+/* (19.311.0) LISTA | SEMANA, no cabeçalho de "Hoje": a mesma agenda, em fila ou posta nos dias que restam. A escolha fica
+ * guardada (hubPref "vista"); trocar só redesenha, não muda nada do plano. */
+function hubVistaChave(semana) {
+  const g = document.createElement("div");
+  g.className = "ed-ag-vista";
+  g.setAttribute("role", "group");
+  g.setAttribute("aria-label", t("hub_vista_aj"));
+  [["lista", "btnAgVistaLista"], ["semana", "btnAgVistaSemana"]].forEach(([v, id]) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.id = id; b.className = "ed-ag-vista-bt";
+    const ativo = (v === "semana") === !!semana;
+    b.setAttribute("aria-pressed", String(ativo));
+    b.textContent = t("hub_vista_" + v);
+    b.title = t("hub_vista_" + v + "_aj");
+    b.onclick = () => {
+      if (ativo) return;
+      hubVistaDefinir(v);
+      const n = document.getElementById(id);
+      if (n) n.focus();
+    };
+    g.append(b);
+  });
+  return g;
+}
+function hubVistaDefinir(v) {
+  try { localStorage.setItem(HUB_PREF.vista, v === "semana" ? "semana" : "lista"); } catch (e) {}
+  try { reg("EDITAL", "agenda: visão trocada", v); } catch (e) {}
+  hubPintarAgenda();
+}
+
+/* (19.311.0) A VISÃO SEMANA: um bloco por dia que resta depois de hoje (hoje são os cartões de cima), com os tópicos que
+ * cabem na cota dele, na ordem de prioridade; folga diz que é folga; o que não cabe até domingo aparece numa linha só,
+ * para nada sumir sem aviso. */
+function hubSemanaVista(linhas, rep, comNome, discDepois) {
+  const cx = document.createElement("div");
+  cx.className = "ed-sv";
+  cx.id = "edSemanaVista";
+  const prox = (rep && rep.dias ? rep.dias : []).filter((d) => d.estado !== "hoje");
+  if (prox.length) {
+    const grade = document.createElement("div");
+    grade.className = "ed-sv-grade";
+    prox.forEach((d) => {
+      const bl = document.createElement("section");
+      bl.className = "ed-sv-dia" + (d.estudo ? "" : " ed-sv-folga");
+      bl.id = "edSvDia_" + d.iso;
+      const cab = document.createElement("div");
+      cab.className = "ed-sv-cab";
+      const nm = document.createElement("b");
+      nm.textContent = t("hub_sv_dia", { d: d.cod, n: Number(String(d.iso).slice(8)) });
+      cab.append(nm);
+      if (d.n) {
+        const rs = document.createElement("span");
+        rs.className = "ed-sv-res";
+        rs.textContent = t(d.n === 1 ? "hub_sv_res1" : "hub_sv_res", { n: d.n, h: horasTexto(d.min) });
+        rs.title = t("hub_sv_cota_tip", { c: horasTexto(d.cotaMin) });
+        cab.append(rs);
+      }
+      bl.setAttribute("aria-label", nm.textContent);
+      bl.append(cab);
+      if (!d.n) {
+        const v = document.createElement("p");
+        v.className = "ed-sv-vazio";
+        v.textContent = t(!d.estudo ? "hub_sv_folga" : d.cotaMin <= 0 ? "hub_sv_sem_cota" : "hub_sv_acabou");
+        bl.append(v);
+      } else {
+        const ul = document.createElement("ul");
+        ul.className = "ed-sv-lista";
+        linhas.slice(d.ini, d.fim).forEach((i) => {
+          const li = document.createElement("li");
+          li.className = "ed-sv-it";
+          let tipo = "novo";
+          try { tipo = fdTipo(i); } catch (e) {}
+          const tp = document.createElement("span");
+          tp.className = "ed-sv-tipo ed-sv-tipo-" + tipo;
+          tp.textContent = t("fd_tipo_" + tipo);
+          const nmT = (i.disciplina ? i.disciplina + " › " : "") + (i.nome || i.titulo || "");
+          const tx = document.createElement("span");
+          tx.className = "ed-sv-top";
+          tx.textContent = nmT;
+          tx.title = nmT + (comNome && i.editalNome ? " · " + i.editalNome : "");
+          const mn = document.createElement("span");
+          mn.className = "ed-sv-min";
+          mn.textContent = horasTexto(Number(edMinSemana(i)) || 0);
+          li.append(tp, tx);
+          if (i.trava) {
+            const rf = document.createElement("span");
+            rf.className = "ed-sv-ref";
+            rf.textContent = t("hub_sv_reforco");
+            rf.title = t("ed_trava", { b: i.travaBloco || "?" });
+            li.append(rf);
+          }
+          li.append(mn);
+          ul.append(li);
+        });
+        bl.append(ul);
+      }
+      grade.append(bl);
+    });
+    cx.append(grade);
+  } else {
+    const f = document.createElement("p");
+    f.className = "ed-sv-vazio";
+    f.textContent = t("hub_sv_fim");
+    cx.append(f);
+  }
+  if (rep && rep.sobra > 0) {
+    const sb = document.createElement("div");
+    sb.className = "ed-sv-sobra";
+    sb.id = "edSvSobra";
+    sb.setAttribute("role", "status");
+    sb.textContent = t(rep.sobra === 1 ? "hub_sv_sobra1" : "hub_sv_sobra", { n: rep.sobra, h: horasTexto(rep.sobraMin) });
+    const nomes = linhas.slice(rep.sobraIni).map((i) => (i.disciplina ? i.disciplina + " › " : "") + (i.nome || i.titulo || ""));
+    sb.title = nomes.slice(0, 8).join("\n") + (nomes.length > 8 ? "\n…" : "");
+    cx.append(sb);
+  }
+  if (discDepois && discDepois.length) {
+    const lista = document.createElement("div");
+    lista.className = "fd-lista";
+    discDepois.forEach((S) => { try { lista.append(dagPintar(S, hubPintarAgenda, {})); } catch (err) {} });
+    cx.append(lista);
+  }
+  return cx;
 }
 
 /* O RAIO-X, no cabeçalho de "Hoje": a resposta a "por que isto e não aquilo", ao lado da lista que ele explica */
@@ -2074,7 +2205,7 @@ function hubEdSoUmVisivel(todos) {
  * diferentes para a mesma pergunta ("a que horas eu estudo?") e a agenda,
  * que junta os três, teria de escolher uma — arbitrariamente.
  * ------------------------------------------------------------------ */
-const HUB_PREF = { dias: "eac_estudo_dias", inicio: "eac_estudo_inicio" };
+const HUB_PREF = { dias: "eac_estudo_dias", inicio: "eac_estudo_inicio", vista: "eac_agenda_vista" };
 
 function hubPref(qual, padrao) {
   try {

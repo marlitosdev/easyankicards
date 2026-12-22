@@ -2919,6 +2919,26 @@ function edCabemHoje(linhas, cotaMin) {
   }
   return n;
 }
+/* (19.311.0) A SEMANA REPARTIDA: a lista da agenda (na ordem de prioridade) posta nos dias que restam. Hoje leva os
+ * nHoje primeiros (os mesmos da tela e do plano.agenda); cada dia de estudo seguinte leva, pela MESMA regra de hoje
+ * (edCabemHoje), o que cabe na cota dele; folga não leva nada; o que não coube em dia nenhum fica para a próxima semana.
+ * Nenhuma conta nova: as cotas são as dos sete dias lá de cima. Cada dia diz de que posição a que posição da lista. */
+function edRepartirSemana(linhas, dias, nHoje, cotaHoje) {
+  const L = linhas || [];
+  const minDe = (a) => a.reduce((s, i) => s + (Number(edMinSemana(i)) || 0), 0);
+  let k = Math.max(0, Math.min(L.length, Number(nHoje) || 0));
+  const out = [];
+  (dias || []).forEach((d) => {
+    if (!d || d.estado === "passado") return;
+    const ini = d.estado === "hoje" ? 0 : k;
+    let fim = k;
+    const cota = d.estado === "hoje" ? Math.max(0, Number(cotaHoje) || 0) : (d.estudo ? Math.max(0, Number(d.previstoMin) || 0) : 0);
+    if (d.estado !== "hoje" && cota > 0) fim = k + edCabemHoje(L.slice(k), cota);
+    out.push({ iso: d.iso, cod: d.cod, estado: d.estado, estudo: !!d.estudo, cotaMin: cota, ini, fim, n: fim - ini, min: minDe(L.slice(ini, fim)) });
+    k = fim;
+  });
+  return { dias: out, sobraIni: k, sobra: L.length - k, sobraMin: minDe(L.slice(k)) };
+}
 function edSemanaDeEstudo(hoje, diasDeEstudo, diario, previstoPorDia, metaMin) {
   const sem = edSemanaCalendario(hoje);
   const estudo = edDiasDeEstudo(diasDeEstudo);

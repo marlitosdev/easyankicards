@@ -50,7 +50,7 @@ function pnItem(i) {
 }
 
 eacComando("plano.agenda", {
-  descricao: "A agenda que a pessoa vê: a meta da semana (prevista, feita, o que falta e cada dia) e os tópicos de HOJE e de DEPOIS, NESTA SEMANA, na ordem da tela. Cada item traz o tipo (novo, revisao, vencida, fraco, andamento), os minutos, quanto a disciplina vale na prova (%), o porquê e o ramo por onde começar. A meta é a da agenda inteira, mesmo filtrando um edital. Só leitura.",
+  descricao: "A agenda que a pessoa vê: a meta da semana (prevista, feita, o que falta e cada dia) e os tópicos de HOJE e de DEPOIS, NESTA SEMANA, na ordem da tela. Cada item traz o tipo (novo, revisao, vencida, fraco, andamento), o dia sugerido (diaSugerido: a data em que ele cai na visão Semana, pela cota de cada dia; null = não cabe nesta semana), os minutos, quanto a disciplina vale na prova (%), o porquê e o ramo por onde começar. A meta é a da agenda inteira, mesmo filtrando um edital. Só leitura.",
   esquema: { type: "object", properties: {
     edital: { type: "string", description: "id (de editais.listar): só os itens dele. Sem ele: a agenda inteira." },
     periodo: { type: "string", enum: ["hoje", "semana"], description: "hoje: só o que cabe na cota de hoje. Sem ele: a semana." },
@@ -65,9 +65,14 @@ eacComando("plano.agenda", {
     const naAgenda = (a.editais || []).map(String);
     if (edital && naAgenda.indexOf(String(edital)) < 0) return vazio(t("pn_ag_fora", { e: pnNomeEd(pnEditais().find((e) => String(e.id) === String(edital))) }));
     const S = hubSemanaDeEstudo(dia);
-    const itens = a.linhas.map((i, k) => ({ i, hoje: k < (a.nHoje || 0) })).filter((x) => !edital || String(x.i.edital) === String(edital));
-    const hoje = itens.filter((x) => x.hoje).map((x) => pnItem(x.i));
-    const depois = periodo === "hoje" ? undefined : itens.filter((x) => !x.hoje).map((x) => pnItem(x.i));
+    /* (19.311.0) o dia de cada posição da lista, pela mesma repartição da visão Semana */
+    const rep = a.reparte || edRepartirSemana(a.linhas, S.dias, a.nHoje || 0, a.cotaHoje || 0);
+    const diaDe = {};
+    (rep.dias || []).forEach((d) => { for (let k = d.ini; k < d.fim; k++) diaDe[k] = d.iso; });
+    const comDia = (x) => Object.assign(pnItem(x.i), { diaSugerido: diaDe[x.k] || null });
+    const itens = a.linhas.map((i, k) => ({ i, k, hoje: k < (a.nHoje || 0) })).filter((x) => !edital || String(x.i.edital) === String(edital));
+    const hoje = itens.filter((x) => x.hoje).map(comDia);
+    const depois = periodo === "hoje" ? undefined : itens.filter((x) => !x.hoje).map(comDia);
     return {
       dia,
       editais: naAgenda.map((id) => { const e = pnEditais().find((x) => String(x.id) === id); let res = 0; try { res = e && typeof dagReservaMin === "function" ? dagReservaMin(e) || 0 : 0; } catch (x) {} return { id, nome: pnNomeEd(e), reservaDiscursivaMin: res }; }),
@@ -76,6 +81,7 @@ eacComando("plano.agenda", {
       cotaHojeMin: a.cotaHoje || 0,
       atraso: a.atraso ? { min: a.atraso.min, foraDaTrilhaMin: a.atraso.fora } : null,
       hoje, depois, total: hoje.length + (depois ? depois.length : 0),
+      naoCabemNaSemana: itens.filter((x) => !diaDe[x.k]).length,
       aviso: !a.nHoje && itens.length ? t("pn_ag_hoje_vazio") : "",
     };
   },
