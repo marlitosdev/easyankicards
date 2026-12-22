@@ -465,7 +465,7 @@ function jcfIaPintar(box, j) {
   det.append(jcfEl("summary", "", t("jcf_ia_tit")));
   det.append(jcfEl("p", "nota", t("jcf_ia_expl")));
   const bts = jcfEl("div", "qm-bts");
-  const bc = jcfEl("button", "btn-min", t("jcf_ia_copiar")); bc.type = "button"; bc.id = "btnJcfIaCopiar";
+  const bc = jcfEl("button", "btn-min", ""); bc.type = "button"; bc.id = "btnJcfIaCopiar"; cpVestir(bc, "");
   bc.onclick = () => jcfIaCopiar();
   bts.append(bc);
   if (typeof jurIaPronta === "function" && jurIaPronta()) {

@@ -181,7 +181,7 @@ function piaPintarMsg() {
   if (!pia.msg) return;
   el.className = "pia-msg" + (pia.msg.tipo ? " pia-" + pia.msg.tipo : "");
   el.append(estEl("span", "", pia.msg.txt));
-  if (pia.continua) el.append(estBt(t("pia_bt_continua"), "btn-min", () => piaCopiar(pia.continua, "pia_copiado_continua"), "btnPiaContinua"));
+  if (pia.continua) el.append(cpVestir(estBt("", "btn-min", () => piaCopiar(pia.continua, "pia_copiado_continua"), "btnPiaContinua"), t("cp_c_continuacao")));
   if (pia.mandou) el.append(estBt(t("pia_bt_conferir"), "btn-min btn-min-ok", piaIrConferir, "btnPiaConferir"));
 }
 /* troca o edital: relê os tópicos e escolhe o que mais precisa */

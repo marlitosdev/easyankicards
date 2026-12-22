@@ -6262,7 +6262,7 @@ function leiDupIaEl(g) {
   cp.type = "button";
   cp.className = "btn-min";
   cp.id = "btnLeiDupIaCopiar_" + g.num;
-  cp.textContent = t("lei_dup_ia_copiar");
+  cpVestir(cp, "");
   cp.onclick = () => leiDupIaCopiar(g);
   acoes.append(cp);
   if (typeof jurIaBotao === "function") {

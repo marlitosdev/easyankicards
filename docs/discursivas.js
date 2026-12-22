@@ -753,8 +753,9 @@ function dsFluxoIA(o) {
   if (o.ajuda) box.append(dsEl("p", "nota", o.ajuda));
   const passo = (n, txt) => { const p = dsEl("div", "ds-passo"); p.append(dsEl("span", "ds-passo-n", n), dsEl("span", "ds-passo-tx", txt)); box.append(p); return p; };
   const p1 = passo("1", t("ds_f_p1"));
-  const bc = dsEl("button", "btn-min btn-min-ok", o.copiarRot || t("ds_f_copiar"));
+  const bc = dsEl("button", "btn-min", "");
   bc.type = "button"; if (o.idCopiar) bc.id = o.idCopiar;
+  cpVestir(bc, o.copiarComp || "");
   p1.append(bc);
   const p2 = passo("2", t("ds_f_p2"));
   const p3 = passo("3", o.colarRot || t("ds_f_p3"));
@@ -776,7 +777,6 @@ function dsFluxoIA(o) {
   bc.onclick = () => {
     dsCopiar(o.prompt(), o.aviso || t("ds_f_copiado"));
     box.classList.add("ds-fluxo-copiado");
-    bc.textContent = "✓ " + t("ds_f_copiado_curto");
     agora(p2);
     try { ta.focus(); } catch (e) {}
   };
@@ -1479,7 +1479,7 @@ function dsPintarTextoDaProva(box, e, dc, plano) {
     const tema = s0 ? s0.topico : (dc.disciplinas || [])[0] || e.nome;
     ex.append(el("p", "nota", t("ds_tx_ex_nenhum", { t: tema })));
     ex.append(dsFluxoIA({ id: "dsTxModelo_" + e.id, idTa: "dsTxModeloTx_" + e.id, idLer: "btnDsTxModelo_" + e.id,
-      copiarRot: t("ds_f_copiar_modelo"), prompt: () => dsPromptModelo(e, dc, tema, s0 ? s0.disc : "", ""),
+      copiarComp: t("cp_c_modelo"), prompt: () => dsPromptModelo(e, dc, tema, s0 ? s0.disc : "", ""),
       colarRot: t("ds_f_p3_modelo"), lerRot: t("ds_f_guardar_modelo"), linhas: 8,
       aoLer: (txt) => {
         const m = dsModeloLer(txt);
@@ -1729,7 +1729,7 @@ function dsPintarPropostas(card, e, dc, com) {
   /* a resposta modelo e a correção: o mesmo bloco ①②③, com a caixa logo abaixo do botão que copia */
   const ab = el("div", "ds-pl-ia");
   ab.append(dsFluxoIA({ id: "dsModelo_" + p.id, titulo: t(p.modelo ? "ds_f_tit_modelo_outro" : "ds_f_tit_modelo"), idTa: "dsModeloTx_" + p.id, idLer: "btnDsModelo_" + p.id,
-    copiarRot: t("ds_f_copiar_modelo"), prompt: () => dsPromptModelo(edP, dcP, p.tema, p.disc, p.enunciado), colarRot: t("ds_f_p3_modelo"), lerRot: t("ds_f_guardar_modelo"), linhas: 6,
+    copiarComp: t("cp_c_modelo"), prompt: () => dsPromptModelo(edP, dcP, p.tema, p.disc, p.enunciado), colarRot: t("ds_f_p3_modelo"), lerRot: t("ds_f_guardar_modelo"), linhas: 6,
     aoLer: (txt) => {
       const m = dsModeloLer(txt);
       if (m.modelo.length < 40) return { erro: t("ds_modelo_curto") };
@@ -1739,7 +1739,7 @@ function dsPintarPropostas(card, e, dc, com) {
       return {};
     } }));
   if (p.enunciado) ab.append(dsFluxoIA({ id: "dsCorr_" + p.id, titulo: t("ds_f_tit_corr"), ajuda: t("ds_f_aj_corr"), idTa: "dsCorrTx_" + p.id, idLer: "btnDsCorr_" + p.id,
-    copiarRot: t("ds_prop_corrigir"), prompt: () => dsPromptCorrecao(edP, dcP, p), aviso: t("ds_corr_copiado"), colarRot: t("ds_f_p3_corr"), lerRot: t("ds_f_guardar_corr"), linhas: 5,
+    copiarComp: t("cp_c_correcao"), prompt: () => dsPromptCorrecao(edP, dcP, p), aviso: t("ds_corr_copiado"), colarRot: t("ds_f_p3_corr"), lerRot: t("ds_f_guardar_corr"), linhas: 5,
     aoLer: (txt) => {
       if (String(txt).trim().length < 20) return { erro: t("ds_corr_curta") };
       const nota = dsNotaDaCorrecao(txt);
@@ -1931,8 +1931,8 @@ function dsPintarGerador(box, e, plano, dc, o) {
   });
   box.append(md, el("p", "ds-modo-aj", t(modo === "ideias" ? "ds_g_modo_ideias_aj" : "ds_g_modo_completos_aj")));
   const nAgora = () => (typeof o.n === "function" ? o.n() : o.n);
-  const rot = () => t(modo === "ideias" ? "ds_g_copiar_ideias" : "ds_g_copiar_completos", { n: nAgora() });
-  const fx = dsFluxoIA({ id: o.idFluxo, idCopiar: o.idCopiar, idTa: o.idTa, idLer: o.idLer, copiarRot: rot(),
+  const rot = () => t(modo === "ideias" ? "cp_c_ideias" : "cp_c_completos", { n: nAgora() });
+  const fx = dsFluxoIA({ id: o.idFluxo, idCopiar: o.idCopiar, idTa: o.idTa, idLer: o.idLer, copiarComp: rot(),
     prompt: () => dsPromptPacote(e, dc, typeof o.disc === "function" ? o.disc() : o.disc, modo, nAgora(), o.temas()),
     aviso: t("ds_prop_copiado"), colarRot: t("ds_g_colar"), ph: t("ds_colar_ph"), lerRot: t("ds_g_ler"), linhas: o.linhas || 6,
     aoLer: (txt) => {
@@ -1943,7 +1943,7 @@ function dsPintarGerador(box, e, plano, dc, o) {
       return {};
     } });
   box.append(fx);
-  return { atualizarRotulo: () => { if (fx._copiar) fx._copiar.textContent = rot(); } };
+  return { atualizarRotulo: () => { if (fx._copiar) cpVestir(fx._copiar, rot()); } };
 }
 
 function dsPintarPasso(e, plano, dc, sit, P, passo) {
@@ -1971,7 +1971,7 @@ function dsPintarPasso(e, plano, dc, sit, P, passo) {
     card.classList.add("ds-passo-amarelo");
     tit(t("ds_passo_modelo", { t: p.tema })); por(t("ds_passo_por_modelo"));
     card.append(dsFluxoIA({ id: "dsPassoModelo_" + e.id, idTa: "dsPassoModeloTx_" + e.id, idLer: "btnDsPassoModelo_" + e.id,
-      copiarRot: t("ds_f_copiar_modelo"), prompt: () => dsPromptModelo(e, dc, p.tema, p.disc, p.enunciado), colarRot: t("ds_f_p3_modelo"),
+      copiarComp: t("cp_c_modelo"), prompt: () => dsPromptModelo(e, dc, p.tema, p.disc, p.enunciado), colarRot: t("ds_f_p3_modelo"),
       lerRot: t("ds_f_guardar_modelo"), linhas: 6,
       aoLer: (txt) => {
         const m = dsModeloLer(txt);

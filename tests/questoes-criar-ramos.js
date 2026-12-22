@@ -206,7 +206,7 @@ async function testes() {
     ok(achar(a.$("qsCriarConf"), (e) => cls(e, "qs-conf-assunto")).length === 2, "P3a cada questão mostra o seu assunto do plano");
     ok(a.$("btnQsCriarNovosRamos").hidden === false && a.qsUiRamosSugeridos().join() === "Sanções", "P3b o ramo do plano que não existe vira ramo a criar: " + a.qsUiRamosSugeridos().join());
     const bC = achar(pl, (e) => e.id === "btnQsPlanoContinuar")[0];
-    ok(bC && bC.textContent === a.t("qs_plano_continuar", { n: 3 }), "P4 o botão da continuação conta o que falta");
+    ok(bC && bC.getAttribute("data-cp-comp") === a.t("cp_c_falta_n", { n: 3 }) && /📋 Copiar o pedido/.test(bC.textContent), "P4 o botão da continuação conta o que falta");
     bC.onclick();
     ok(j.__area.indexOf("Concorrência") > 0 && j.__area.indexOf("Contratos › Prazo de vigência") > 0 && j.__area.indexOf("Pregão") < 0 && j.__area.indexOf("[PLANO]") < 0,
       "P4a o pedido da continuação leva SÓ os assuntos que faltam, com o ramo: " + j.__area.slice(0, 120));

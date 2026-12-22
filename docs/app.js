@@ -29,7 +29,7 @@
  *     automática de que todo $("id") existe no index.html.
  */
 
-const VERSAO = "19.311.0";
+const VERSAO = "19.312.0";
 const $ = (id) => document.getElementById(id);
 let ultimoResult = null;
 let previewTimer = null;
@@ -1027,6 +1027,8 @@ function aplicarTextos() {
   document.querySelectorAll("[data-i18n-ph]").forEach((el) => {
     el.placeholder = t(el.dataset.i18nPh);
   });
+  /* (19.312.0) os botões de copiar o pedido: um rótulo só, com o complemento de cada tela (copiar-pedido.js) */
+  try { if (typeof cpVestirTodos === "function") cpVestirTodos(); } catch (e) {}
   $("versao").textContent = "v" + VERSAO;
   $("editor").placeholder = t("paste_here");
   rotularTemas();

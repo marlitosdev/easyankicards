@@ -9978,6 +9978,23 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
 /* fechada: só o título e a linha do tipo; o resto (selos, material, ramos, histórico, etapas) espera o toque */
 .fd:not(.fd-aberta) .ed-item-meio>:not(.ed-item-nome):not(.fd-sub),.fd:not(.fd-aberta) .ed-item-nome>:not(.ed-item-titulo),.fd:not(.fd-aberta) .fd-det{display:none}
 .fd-det{flex:1 1 100%;padding-top:var(--esp-2);border-top:1px solid var(--borda)}
+/* (19.312.0) o botão único de copiar o pedido (copiar-pedido.js): o mesmo rótulo, o complemento embaixo, verde ao copiar */
+[data-cp-comp]{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:0;line-height:1.25}
+.btn-min[data-cp-comp]{color:var(--acao);border-color:color-mix(in srgb,var(--acao) 45%,var(--borda))}
+.cp-rot{font-weight:var(--peso-m)}
+.cp-comp{font-size:var(--fs-1);font-weight:var(--peso-n)}
+[data-cp-estado="ok"],.btn-min[data-cp-estado="ok"]{color:var(--ok);background:color-mix(in srgb,var(--ok) 14%,transparent);border-color:var(--ok)}
+[data-cp-estado="falhou"],.btn-min[data-cp-estado="falhou"]{color:var(--atencao);background:color-mix(in srgb,var(--atencao) 14%,transparent);border-color:var(--atencao)}
+.cp-cx{display:inline-flex;align-items:stretch;gap:var(--esp-1);max-width:100%}
+.cp-cx-cheio{display:flex;width:100%}
+.cp-cx-cheio>[data-cp-comp]{flex:1 1 auto}
+.cp-mais{min-width:var(--h-p);padding:0 var(--esp-2);font-size:var(--fs-4);line-height:1;color:var(--acao);border-color:color-mix(in srgb,var(--acao) 45%,var(--borda))}
+.cp-painel{position:fixed;z-index:60;display:flex;flex-direction:column;gap:var(--esp-2);padding:var(--esp-3);background:var(--panel);border:1px solid var(--borda);border-radius:var(--r-m);box-shadow:var(--sombra-2)}
+.cp-cab{display:flex;align-items:baseline;justify-content:space-between;gap:var(--esp-2);font-size:var(--fs-3);color:var(--texto)}
+.cp-tam{font-size:var(--fs-1);color:var(--sutil)}
+.cp-aviso{margin:0;padding:var(--esp-2);font-size:var(--fs-2);color:var(--texto);border-left:3px solid var(--atencao);background:color-mix(in srgb,var(--atencao) 10%,transparent)}
+.cp-texto{width:100%;box-sizing:border-box;font-size:var(--fs-2);background:var(--campo);color:var(--texto);border:1px solid var(--borda);border-radius:var(--r-p);resize:vertical}
+.cp-bts{display:flex;flex-wrap:wrap;gap:var(--esp-2)}
 /* (19.311.0) Lista | Semana, no cabeçalho de "Hoje" */
 .ed-ag-vista{display:inline-flex;border:1px solid var(--borda);border-radius:var(--r-pilula);overflow:hidden}
 .ed-ag-vista-bt{min-height:var(--h-p);padding:0 var(--esp-3);font:inherit;font-size:var(--fs-2);font-weight:var(--peso-m);color:var(--sutil);background:none;border:0;cursor:pointer}
@@ -10087,7 +10104,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.311.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.312.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>
@@ -11039,7 +11056,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
     <!-- SEM RAMOS (v18.78.0): dividir o tópico é o que separa o resumo por partes e põe cada parte no plano -->
     <div class="res-ia-sugr" id="resIASugRamos" hidden>
       <b data-i18n="ria_sugr_tit"></b> <span data-i18n="ria_sugr_txt"></span>
-      <div class="res-ia-sugr-bts"><button type="button" class="btn-min btn-min-ok" id="btnResIASugPedir" data-i18n="ria_sugr_pedir" data-i18n-title="ria_sugr_pedir_tip"></button>
+      <div class="res-ia-sugr-bts"><button type="button" class="btn-min" id="btnResIASugPedir" data-cp="cp_c_ramos" data-i18n-title="ria_sugr_pedir_tip"></button>
         <button type="button" class="btn-min" id="btnResIASugCriar" data-i18n="ria_sugr_criar" data-i18n-title="ria_sugr_criar_tip"></button></div>
       <p class="nota ednovo-prompt-msg" id="resIASugMsg" role="status"></p>
       <textarea id="resIASugPedidoTxt" rows="5" class="ram-colar" readonly hidden aria-label="Pedido de ramos para a IA"></textarea>
@@ -11050,7 +11067,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
     <!-- (19.200.0) OS CONSELHOS DO PEDIDO: ramos largos que repetem os outros, muitos ramos num pedido só -->
     <div class="res-ia-conselho" id="resIAConselho" role="note" hidden></div>
     <div class="res-ia-copiar-lin">
-      <button type="button" class="btn btn-roxo" id="btnResIACopiar" data-i18n="ria_copiar"></button>
+      <button type="button" class="btn btn-azul" id="btnResIACopiar" data-cp=""></button>
     </div>
     <p class="nota ednovo-prompt-msg" id="resIACopiadoMsg" role="status"></p>
     <details class="res-ia-ajustes" id="resIAAjustes">
@@ -12163,7 +12180,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
     <summary data-i18n="li_ia_tit"></summary>
     <p class="nota" data-i18n="li_ia_aj"></p>
     <div class="li-ia-acoes">
-      <button type="button" class="btn-min" id="btnLiCopiar" data-i18n="li_copiar"></button>
+      <button type="button" class="btn-min" id="btnLiCopiar" data-cp=""></button>
       <span id="liGemini"></span>
     </div>
     <textarea id="liResp" rows="6" data-i18n-ph="li_resp_ph"></textarea>
@@ -12183,7 +12200,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
   <p class="nota" data-i18n="lvg_ajuda"></p>
   <div id="lvgDigital" class="lvg-digital"></div>
   <div class="lei-dup-ia-acoes">
-    <button type="button" class="btn-min" id="btnLvgCopiar" data-i18n="lvg_copiar"></button>
+    <button type="button" class="btn-min" id="btnLvgCopiar" data-cp=""></button>
     <span id="lvgGemini"></span>
   </div>
   <textarea id="lvgResp" rows="6" class="lvg-resp" data-i18n-ph="lvg_resp_ph"></textarea>
@@ -12201,7 +12218,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
   <p class="nota mm-ia-alerta" id="mmIaAviso" hidden></p>
   <div class="mmia-passo">
     <strong data-i18n="mmia_passo1"></strong>
-    <button class="btn btn-azul" id="btnMmIaCopiar" data-i18n="mmia_copiar"></button>
+    <button class="btn btn-azul" id="btnMmIaCopiar" data-cp=""></button>
     <span class="nota" id="mmIaCopiadoMsg" role="status"></span>
     <span id="mmIaGemini"></span>
   </div>
@@ -12225,7 +12242,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
   <div id="mmQualLista" class="mmq-lista"></div>
   <div class="mmia-passo">
     <strong data-i18n="mmq_passo1"></strong>
-    <button class="btn btn-azul" id="btnMmQualCopiar" data-i18n="mmq_copiar"></button>
+    <button class="btn btn-azul" id="btnMmQualCopiar" data-cp="cp_c_avaliacao"></button>
     <span class="nota" id="mmQualCopiadoMsg" role="status"></span>
     <span id="mmQualGemini"></span>
   </div>
@@ -12260,7 +12277,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
     <label class="vr-edital-rot" for="vrEdital" data-i18n="vr_edital_rot"></label>
     <textarea id="vrEdital" class="vr-edital" rows="7" data-i18n-ph="vr_edital_ph"></textarea>
     <div class="mc-passos">
-      <button type="button" class="btn btn-roxo" id="btnVrPrompt" data-i18n="vr_prompt_btn"></button>
+      <button type="button" class="btn btn-azul" id="btnVrPrompt" data-cp=""></button>
       <button type="button" class="btn-min" id="btnVrArq1" data-i18n="vr_arq"></button>
       <button type="button" class="btn-min" id="btnVrJaTenho" data-i18n="vr_ja_tenho"></button>
     </div>
@@ -12481,7 +12498,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
         <div id="qsCriarRamos" class="res-ia-ramos"></div>
         <div class="res-ia-sugr" id="qsCriarSugRamos" hidden>
           <b data-i18n="ria_sugr_tit"></b> <span data-i18n="qs_sugr_txt"></span>
-          <div class="res-ia-sugr-bts"><button type="button" class="btn-min btn-min-ok" id="btnQsCriarSugPedir" data-i18n="ria_sugr_pedir" data-i18n-title="qs_sugr_pedir_tip"></button>
+          <div class="res-ia-sugr-bts"><button type="button" class="btn-min" id="btnQsCriarSugPedir" data-cp="cp_c_ramos" data-i18n-title="qs_sugr_pedir_tip"></button>
             <button type="button" class="btn-min" id="btnQsCriarRamosAgora" data-i18n="ria_sugr_criar" data-i18n-title="ria_sugr_criar_tip"></button></div>
           <p class="nota ednovo-prompt-msg" id="qsCriarSugMsg" role="status"></p>
           <textarea id="qsCriarSugPedidoTxt" rows="5" class="ram-colar" readonly hidden aria-label="Pedido de ramos para a IA"></textarea>
@@ -12494,7 +12511,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
         <p class="nota" id="qsCriarRamosMsg" role="status"></p>
       </div>
       <div class="qs-criar-acoes">
-        <button type="button" class="btn btn-roxo" id="btnQsCopiarPrompt" data-i18n="qs_copiar_pedido"
+        <button type="button" class="btn btn-azul" id="btnQsCopiarPrompt" data-cp=""
           title="Copia o pedido inteiro para colar na IA."></button>
         <!-- O PROMPT É PARA COPIAR, NÃO PARA LER: fica recolhido; quem quiser conferir abre. -->
         <button type="button" class="btn-min" id="btnQsVerPrompt" data-i18n="qs_ver_prompt"
@@ -12598,7 +12615,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
         <label><input type="radio" name="prepFonte" id="prepFonte_caderno"> <span data-i18n="prep_fonte_caderno"></span></label>
       </div>
       <div class="prep-acoes">
-        <button type="button" class="btn btn-azul" id="btnPrepCopiar" data-i18n="prep_copiar" data-i18n-title="prep_copiar_tip"></button>
+        <button type="button" class="btn btn-azul" id="btnPrepCopiar" data-cp="" data-i18n-title="prep_copiar_tip"></button>
         <button type="button" class="btn-quieto" id="btnPrepVer" data-i18n="prep_ver"></button>
         <!-- (19.125.0) direto pelo Gemini: só aparece ligado na tela da chave; a resposta cai na caixa do passo 2 -->
         <button type="button" class="btn-min btn-min-ok" id="btnPrepIa" data-i18n="prep_ia_btn" data-i18n-title="prep_ia_btn_tip" hidden></button>
@@ -12617,7 +12634,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
       <div class="prep-acoes">
         <button type="button" class="btn-min" id="btnPrepColar" data-i18n="prep_colar" data-i18n-title="prep_colar_tip"></button>
         <button type="button" class="btn-min" id="btnPrepConferir" data-i18n="prep_conferir"></button>
-        <button type="button" class="btn-min btn-min-ok" id="btnPrepContinuar" data-i18n="prep_continuar" data-i18n-title="prep_continuar_tip" hidden></button>
+        <button type="button" class="btn-min" id="btnPrepContinuar" data-cp="cp_c_falta" data-i18n-title="prep_continuar_tip" hidden></button>
         <button type="button" class="btn-min btn-min-ok" id="btnPrepIaFalta" data-i18n="prep_ia_falta_btn" data-i18n-title="prep_ia_falta_tip" hidden></button>
       </div>
       <div id="prepConf" class="prep-conf"></div>
@@ -13310,7 +13327,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
     <textarea id="leiNotaPromptTxt" rows="4" readonly
       style="width:100%;box-sizing:border-box"></textarea>
     <div class="mat-topo">
-      <button class="btn-min" id="btnLeiNotaCopiar" data-i18n="lei_cloze_copiar"></button>
+      <button class="btn-min" id="btnLeiNotaCopiar" data-cp=""></button>
       <span class="nota" data-i18n="lei_nota_colar_onde"></span>
     </div>
   </div>
@@ -13393,7 +13410,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
       <label class="nota" for="jurCitaEmenta" data-i18n="jur_cn_ementa_rot"></label>
       <textarea id="jurCitaEmenta" rows="2" style="width:100%;box-sizing:border-box" data-i18n-ph="jur_cn_ementa_ph" placeholder="ementa"></textarea>
       <div class="qm-bts">
-        <button type="button" class="btn-min btn-min-ok" id="btnJurCitaPedido" data-i18n="jur_cn_copiar" title="Copia o pedido para uma IA, já com a citação, o tribunal e o trecho do seu material onde ela aparece."></button>
+        <button type="button" class="btn-min" id="btnJurCitaPedido" data-cp="" title="Copia o pedido para uma IA, já com a citação, o tribunal e o trecho do seu material onde ela aparece."></button>
         <span id="jurCitaIa" class="jur-ia-lugar"></span>
         <a class="btn-min" id="jurCitaBuscar" target="_blank" rel="noopener noreferrer" data-i18n="jur_cn_buscar" title="Abre uma busca na web pela citação, para achar a ementa ou o enunciado oficial e colar acima."></a>
       </div>
@@ -13575,7 +13592,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
     <p class="nota" id="jurBibAtualIntro"></p>
     <div class="ednovo-passo">
       <div class="qs-vinc-rot"><b>1.</b> <span data-i18n="jur_atual_p1"></span></div>
-      <div class="qm-bts"><button type="button" class="btn-min btn-min-ok" id="btnJurBibAtualPedido" data-i18n="jur_atual_copiar"></button></div>
+      <div class="qm-bts"><button type="button" class="btn-min" id="btnJurBibAtualPedido" data-cp=""></button></div>
       <div id="jurBibAtualIa" class="jur-ia-lugar"></div>
       <p class="nota" id="jurBibAtualPedidoMsg"></p>
       <textarea id="jurBibAtualPedidoTxt" rows="3" readonly hidden style="width:100%;box-sizing:border-box"></textarea>
@@ -13784,7 +13801,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
   <textarea id="leiClozePrompt" rows="7" readonly
     style="width:100%;box-sizing:border-box"></textarea>
   <div class="mat-topo">
-    <button class="btn-min" id="btnLeiClozeCopiar" data-i18n="lei_cloze_copiar"></button>
+    <button class="btn-min" id="btnLeiClozeCopiar" data-cp=""></button>
   </div>
   <label class="nota" data-i18n="lei_cloze_colar"></label>
   <textarea id="leiClozeColar" rows="6" style="width:100%;box-sizing:border-box"
@@ -13955,7 +13972,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
     <li>
       <div class="lei-upd-ia-ptit" data-i18n="lei_upd_ia_p1"></div>
       <div class="mat-topo" id="leiUpdPromptBarra" hidden>
-        <button class="btn btn-azul" id="btnLeiUpdIACopiar" data-i18n="lei_upd_ia_copiar"></button>
+        <button class="btn btn-azul" id="btnLeiUpdIACopiar" data-cp=""></button>
         <span class="nota" id="leiUpdPromptInfo"></span>
       </div>
       <details class="lei-upd-ia-ver">
@@ -14242,7 +14259,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
   <div id="piaCorpo" class="pia-corpo"></div>
   <div id="piaMsg" class="pia-msg" role="status" aria-live="polite" hidden></div>
   <div class="dlg-rodape pia-rodape">
-    <button type="button" class="btn btn-azul" id="btnPiaCopiar" data-i18n="pia_copiar"></button>
+    <button type="button" class="btn btn-azul" id="btnPiaCopiar" data-cp=""></button>
     <button type="button" class="btn btn-cinza" id="btnPiaColar" data-i18n="pia_colar"></button>
   </div>
 </dialog>
@@ -14574,7 +14591,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
   <p class="nota ae-ia-msg" id="aeIaMsg" role="status"></p>
   <textarea id="aeIaResp" rows="12" readonly hidden></textarea>
   <div class="dlg-rodape">
-    <button class="btn btn-verde" id="btnAeIaCopiar" data-i18n="ae_ia_copiar"></button>
+    <button class="btn btn-azul" id="btnAeIaCopiar" data-cp=""></button>
     <button class="btn btn-azul" id="btnAeIaGemini" data-i18n="ae_ia_gemini" hidden></button>
     <button class="btn btn-cinza" id="btnAeIaRespCopiar" data-i18n="ae_ia_resp_copiar" hidden></button>
     <button class="btn btn-cinza" id="btnAeIaFechar" data-i18n="help_close"></button>
@@ -14680,8 +14697,8 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
   <textarea id="jurMelPrompt" rows="7" readonly
     style="width:100%;box-sizing:border-box"></textarea>
   <div class="qm-bts">
-    <button type="button" class="btn-min btn-min-ok" id="btnJurMelCopiar"
-      data-i18n="lei_cloze_copiar"></button>
+    <button type="button" class="btn-min" id="btnJurMelCopiar"
+      data-cp=""></button>
     <span id="jurMelIa" class="jur-ia-lugar"></span>
   </div>
   <p class="nota" data-i18n="jur_mel_colar_rot"></p>
@@ -14947,7 +14964,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
       <div class="ednovo-passo" id="ramIaPasso1">
         <div class="ednovo-passo-tit"><span class="ednovo-passo-n">1</span> <span data-i18n="ram_ia_passo1"></span> <span class="ednovo-tag tag-vai" data-i18n="ed_novo_tag1"></span></div>
         <label class="ram-cam-lin" id="ramIaComLeiLin" hidden><input type="checkbox" id="ramIaComLei"> <span id="ramIaComLeiRot"></span></label>
-        <button type="button" class="btn-min btn-min-ok" id="btnRamIa" data-i18n="ram_ia"></button>
+        <button type="button" class="btn-min" id="btnRamIa" data-cp=""></button>
         <p class="nota ednovo-prompt-msg" id="ramIaMsg" role="status" aria-live="polite"></p>
         <textarea id="ramPedidoTxt" rows="5" class="ram-colar" readonly hidden aria-label="Pedido para a IA"></textarea>
       </div>
@@ -15182,7 +15199,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
             <label class="nota"><span data-i18n="pc_tipo_rot"></span> <select id="gerCriarTipo"></select></label>
             <label class="nota"><span data-i18n="pc_qtd_rot"></span> <select id="gerCriarQtd"></select></label>
           </div>
-          <div class="qm-bts"><button type="button" class="btn-min btn-min-ok" id="btnGerCriarPedido" data-i18n="ger_criar_copiar"></button></div>
+          <div class="qm-bts"><button type="button" class="btn-min" id="btnGerCriarPedido" data-cp=""></button></div>
           <p class="nota" id="gerCriarPedidoMsg"></p>
           <textarea id="gerCriarPedidoTxt" rows="3" readonly hidden style="width:100%;box-sizing:border-box"></textarea>
         </div>
@@ -15884,7 +15901,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
         <label class="ed-colar-so-pesos"><input type="checkbox" id="edColarSoPesos"> <span data-i18n="ed_colar_so_pesos"></span></label>
         <span class="nota" data-i18n="ed_colar_so_pesos_exp"></span>
         <div class="ed-colar-opc-bts">
-          <button type="button" class="btn-min btn-cinza" id="btnEdColarPedido" data-i18n="ed_rev_pedir"></button>
+          <button type="button" class="btn-min" id="btnEdColarPedido" data-cp=""></button>
           <button type="button" class="btn-min btn-cinza" id="btnEdColarLimpar" data-i18n="ed_colar_limpar"></button>
           <span class="nota" data-i18n="ed_colar_limpar_exp"></span>
         </div>
@@ -15957,7 +15974,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
     <div id="fixPromptDone" style="font-size:12px;color:var(--verde-txt);margin-top:6px;min-height:16px"></div>
   </div>
   <div class="dlg-rodape">
-    <button class="btn btn-verde" id="btnFixPromptCopiar" data-i18n="fixprompt_copy"></button>
+    <button class="btn btn-azul" id="btnFixPromptCopiar" data-cp=""></button>
     <button class="btn btn-azul" id="btnFixPromptColar" data-i18n="fixpart_paste"></button>
     <button class="btn btn-verde" id="btnFixPromptAplicar" style="display:none"
             data-i18n="fixpart_apply"></button>
@@ -16182,6 +16199,7 @@ window.__sqlPromise = initSqlJs({
 <script src="foco-do-dia.js"></script>
 <script src="edital-comandos.js"></script>
 <script src="plano-comandos.js"></script>
+<script src="copiar-pedido.js"></script>
 <script>
 /* Separados de propósito: se a tela do edital falhar, a barra de modos ainda
    tem de subir — senão o app inteiro fica preso num estado sem modo, com o

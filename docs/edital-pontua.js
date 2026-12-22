@@ -1020,7 +1020,7 @@ function epCopiarIA() {
   const diz = (ok) => {
     if ($("epCopiadoTit")) $("epCopiadoTit").textContent = t(ok ? "ep_col_copiado" : "ep_col_copie");
     if ($("epCopiadoN")) { $("epCopiadoN").textContent = ok ? "✓" : "1"; $("epCopiadoN").classList.toggle("ep-feito", ok); }
-    if ($("btnEpIaCopiar")) $("btnEpIaCopiar").textContent = t(ok ? "ep_col_de_novo" : "ep_ia_copiar");
+    if ($("btnEpIaCopiar")) cpVestir($("btnEpIaCopiar"), "");
   };
   const copiou = () => { if ($("epPedidoTxt")) $("epPedidoTxt").hidden = true; diz(true); try { toastMsg(t("ep_ia_copiado"), 4000); } catch (e) {} };
   /* o navegador recusou: o pedido aparece selecionado, e a cópia antiga é tentada; se nem ela, a pessoa copia dali */

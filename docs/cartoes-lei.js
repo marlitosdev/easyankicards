@@ -389,8 +389,8 @@ function clPintarArtigos(cx) {
   };
   qa.oninput = () => { clEst.buscaArt = qa.value; filtrarArts(); };
   filtrarArts();
-  const ir = el("button", "btn btn-azul", t("cl_comecar"));
-  ir.type = "button"; ir.id = "btnClComecar"; ir.disabled = !sel.size;
+  const ir = el("button", "btn btn-azul", "");
+  ir.type = "button"; ir.id = "btnClComecar"; ir.disabled = !sel.size; cpVestir(ir, t("cp_c_lote", { k: 1 }));
   ir.onclick = () => clComecar(l, tp);
   const rod = el("div", "cl-rodape");
   rod.append(ir, el("span", "nota", t("cl_comecar_aj")));
@@ -588,7 +588,7 @@ function clGuiaEstado() {
 /* a ação principal da vez (a mesma no trilho e no rodapé) */
 function clGuiaAcao(st) {
   if (!st) return null;
-  if (st.passo === 1) return { rot: t("clg_p1_bt", { k: st.k + 1 }), fn: clGuiaCopiar, cor: "btn-azul" };
+  if (st.passo === 1) return { rot: t("clg_p1_bt", { k: st.k + 1 }), cp: t("cp_c_lote", { k: st.k + 1 }), fn: clGuiaCopiar, cor: "btn-azul" };
   if (st.passo === 2) return { rot: t("clg_p2_bt"), fn: clGuiaColar, cor: "btn-azul" };
   if (st.passo === 3) return { rot: t("clg_p3_bt", { n: st.nB, k: st.k + 1 }), fn: () => bancAlvoSalvar(), cor: "btn-verde" };
   /* (19.240.0) o próximo é o primeiro lote AINDA NÃO SALVO (depois deste; senão, desde o começo) — não o vizinho já feito */
@@ -673,6 +673,7 @@ function clPintarNoAlvo() {
     if (bt) {
       const b = el("button", fase === "atual" ? "btn " + bt.cor : "btn-min", bt.rot);
       b.type = "button"; b.id = bt.id;
+      if (bt.cp) cpVestir(b, bt.cp);
       b.onclick = bt.fn;
       linha.append(b);
     }
@@ -684,7 +685,7 @@ function clPintarNoAlvo() {
   };
   const cop = L.copiado;
   passo(1, t("clg_p1_tit", { k: L.k + 1 }), t("clg_p1_aj", { n: rot.length }),
-    { id: "btnClCopiar", rot: t("clg_p1_bt", { k: L.k + 1 }), fn: clGuiaCopiar, cor: "btn-azul" },
+    { id: "btnClCopiar", rot: t("clg_p1_bt", { k: L.k + 1 }), cp: t("cp_c_lote", { k: L.k + 1 }), fn: clGuiaCopiar, cor: "btn-azul" },
     st.copiado ? t("clg_p1_ok", { k: L.k + 1, h: clHora(cop.em) }) : "",
     cop && cop.k !== L.k && !st.nB ? t("clg_p1_outro", { j: cop.k + 1, k: L.k + 1 }) : "");
   let ok2 = "", av2 = "";
@@ -813,9 +814,11 @@ function clGuiaRodape() {
   const b = $("btnSalvarMaterial");
   if (!st || !b) return false;
   const a = clGuiaAcao(st);
-  b.textContent = a.rot;
-  b.title = "";
+  /* (19.312.0) o passo de copiar usa o botão único; os outros passos voltam ao rótulo da vez */
   b.className = "btn " + a.cor;
+  if (a.cp) cpVestir(b, a.cp);
+  else { b.textContent = a.rot; b.removeAttribute("aria-label"); b.removeAttribute("data-cp-comp"); }
+  b.title = "";
   b.disabled = false;
   b.onclick = a.fn;
   const n = $("rodPassoN"), tt = $("rodPassoTit");

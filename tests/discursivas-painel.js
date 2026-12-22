@@ -204,7 +204,7 @@ async function testes() {
     const ps = achar(passo, (x) => cls(x, "ds-passo"));
     ok(bl.disabled === true && cls(ps[0], "agora"), "PU5 com a caixa vazia, 'guardar' fica desligado e o passo da vez é o 1");
     bc.onclick();
-    ok(/copiado/.test(bc.textContent) && cls(ps[1], "agora") && !cls(ps[0], "agora"), "PU6 depois de copiar, o botão confirma e o passo 2 vira o da vez");
+    ok(/📋 Copiar o pedido/.test(bc.textContent) && cls(ps[1], "agora") && !cls(ps[0], "agora"), "PU6 depois de copiar, o passo 2 vira o da vez (a confirmação é a do botão único)");
     ta.value = "TEMA: Tema X\nDISCIPLINA: Tributário\nENUNCIADO: Disserte sobre X.\nESPELHO: a 40";
     ta.oninput();
     ok(bl.disabled === false && cls(ps[2], "agora"), "PU7 colar liga o 'guardar' e o passo 3 vira o da vez");

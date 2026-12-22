@@ -600,6 +600,7 @@ function gcAbrirFicha() {
     try { await navigator.clipboard.writeText(gcPromptFicha()); gcToast(t("gc_ficha_ia_copiado")); } catch (e) { try { uiAlert(gcPromptFicha()); } catch (x) {} }
     gcReg("pedido da ficha copiado para a IA");
   });
+  cpVestir(copiar, "");
   const colar = gcEl("textarea", "gc-ia-colar");
   colar.rows = 2;
   colar.placeholder = t("gc_ficha_ia_colar");

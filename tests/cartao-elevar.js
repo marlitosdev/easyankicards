@@ -796,7 +796,7 @@ async function testes() {
     const selos = achar(a.$("ceLista"), (e) => cls(e, "ce-nivel"));
     ok(selos.length === 3 && selos.every((x) => cls(x, "ce-nivel-fraco") && x.textContent === "Fraco"), "E8c2 cada cartao mostra o selo do nivel (palavra + cor, nunca so' a cor)");
     /* o rodape do passo 1: so' o que faz sentido agora */
-    ok(vis("btnCePrompt") && a.$("btnCePrompt").disabled === false && /Copiar prompt \(3 cartões\)/.test(a.$("btnCePrompt").textContent), `E8d passo 1 tem UM botao principal: ${a.$("btnCePrompt").textContent}`);
+    ok(vis("btnCePrompt") && a.$("btnCePrompt").disabled === false && /📋 Copiar o pedido/.test(a.$("btnCePrompt").textContent) && a.$("btnCePrompt").getAttribute("data-cp-comp") === "de 3 cartões", `E8d passo 1 tem UM botao principal: ${a.$("btnCePrompt").textContent}`);
     ok(!vis("btnCeColarClip") && !vis("btnCeConferir") && !vis("btnCeAplicar") && !vis("btnCeNova") && !vis("btnCeDescartar"), "E8d2 no passo 1 nao aparecem botoes dos passos seguintes");
     a.$("btnCeLimpar").onclick();
     ok(a.ceSelAtual().size === 0 && a.$("btnCePrompt").disabled === true, "E8f limpar desmarca e desliga o botao");
@@ -810,11 +810,13 @@ async function testes() {
     ck.checked = true; ck.onchange();
     ok(a.ceSelAtual().size === 1 && /1 marcado/.test(a.$("ceSel").textContent) && /1 marcado\(s\) de 3/.test(a.$("ceEscolhaTit").textContent), "E8g marcar um cartao pela caixa");
     /* PASSO 1 -> 2 */
+    a.cpAnotar({ target: a.$("btnCePrompt") });
     const p1 = a.$("btnCePrompt").onclick();
     ok(a.cePassoAtual() === 2 && a.$("cePromptCx").hidden === false && a.$("ceColarCx").hidden === false && /@@ 1\n@ Trilha ISS/.test(a.$("cePrompt").value), "E8h o prompt aparece com a ancora e o cartao");
     await p1;
     ok(/Passo 1 feito/.test(a.$("ceMsg").textContent) && janela.__area === a.$("cePrompt").value, `E8h2 o prompt foi COPIADO e a mensagem diz o que fazer: ${a.$("ceMsg").textContent}`);
-    ok(a.$("btnCePrompt").dataset.feito === "Prompt copiado" && /Copiar o prompt de novo/.test(a.$("btnCePrompt").textContent), "E8h3 o botao mostrou que foi apertado (✓) e agora oferece copiar de novo");
+    await new Promise((r) => setTimeout(r, 5));
+    ok(a.$("btnCePrompt").textContent === "📋 Copiar o pedido" && /PEDIDO IA.*pedido copiado.*btnCePrompt/.test(JSON.stringify(a.registroAtual().slice(-8))), "E8h3 a cópia passou pelo botão único (registro) e o passo 2 oferece copiar de novo, sem o número de cartões: " + a.$("btnCePrompt").textContent);
     ok(vis("btnCeColarClip") && vis("btnCeConferir") && vis("btnCeNova") && vis("btnCeDescartar") && !vis("btnCeAplicar"), "E8h4 passo 2: colar, conferir, trocar selecao e descartar");
     ok(a.$("ceEscolha").open === false && /passo-atual/.test(a.$("cePasso2").className) && /passo-feito/.test(a.$("cePasso1").className), "E8h5 a lista recolhe e o indicador de passos avanca");
     /* a escolha fica TRAVADA: nenhum clique desfaz a rodada em andamento */
@@ -1026,12 +1028,14 @@ async function testes() {
     ok(cls(a.$("btnCeMarcar"), "btn-feito"), "E13g 'marcar os piores' tambem");
     a.$("btnCeMais").onclick();
     ok(cls(a.$("btnCeMais"), "btn-feito"), "E13h 'mostrar mais' tambem");
+    a.cpAnotar({ target: a.$("btnCePrompt") });
     await a.$("btnCePrompt").onclick();
-    ok(a.$("btnCePrompt").dataset.feito === "Prompt copiado" && a.$("btnCePrompt").textContent === "Prompt copiado", "E13i o retorno do 'copiar' diz o que aconteceu, sem repetir o ✓ (ele vem do CSS): " + a.$("btnCePrompt").textContent);
+    await new Promise((r) => setTimeout(r, 5));
+    ok(a.$("btnCePrompt").getAttribute("data-cp-estado") === "ok" && /Copiado: cole na sua IA/.test(a.$("btnCePrompt").textContent), "E13i o retorno do 'copiar' é o do botão único: " + a.$("btnCePrompt").textContent);
     a.$("btnCeCopiar").onclick();
     ok(cls(a.$("btnCeCopiar"), "btn-feito"), "E13j 'copiar' da caixa do prompt tambem");
     a.soltarAdiados();
-    ok(!cls(a.$("btnCeLimpar"), "btn-feito") && !cls(a.$("btnCeCopiar"), "btn-feito") && /Copiar o prompt de novo/.test(a.$("btnCePrompt").textContent), "E13k o retorno some e o texto do botao volta");
+    ok(!cls(a.$("btnCeLimpar"), "btn-feito") && !cls(a.$("btnCeCopiar"), "btn-feito") && a.$("btnCePrompt").getAttribute("data-cp-estado") !== "ok" && a.$("btnCePrompt").textContent === "📋 Copiar o pedido", "E13k o retorno some e o texto do botao volta");
   }
 
   /* ---- E11: o modulo esta no app ---- */

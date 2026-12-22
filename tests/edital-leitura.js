@@ -406,14 +406,14 @@ async function testes() {
       const vis = (id) => !api.$(id).hidden;
       ok(telas() === "Ver" && vis("btnEdColarRevisar") && vis("btnEdColarFechar") && !vis("btnEdColarVoltar") && !vis("btnEdColarAplicar") && !vis("btnEdMudAplicar"), "Y5a abre na tela 1, com um botão principal: 'Revisar com a IA' (" + telas() + ")");
       ok(/\d+ disciplinas · \d+ tópicos · \d+ estudados/.test(api.$("edColarSub").textContent) && api.$("edColarTit").textContent === api.t("ed_colar_tit"), "Y5b o subtítulo resume o plano: " + api.$("edColarSub").textContent);
-      ok(api.$("btnEdColarPedido").textContent === api.t("ed_colar_pedir_cor"), "Y5c o pedido diz QUAL pedido copia: " + api.$("btnEdColarPedido").textContent);
+      ok(api.$("btnEdColarPedido").getAttribute("data-cp-comp") === api.t("cp_c_corrigir"), "Y5c o pedido diz QUAL pedido copia: " + api.$("btnEdColarPedido").textContent);
       api.$("btnEdColarModoOrg").onclick();
-      ok(toastTxt() === api.t("ed_colar_modo_ok_org") && api.$("btnEdColarPedido").textContent === api.t("ed_colar_pedir_org"), "Y5c2 trocar o modo (nas opções) avisa e troca o rótulo: " + toastTxt());
+      ok(toastTxt() === api.t("ed_colar_modo_ok_org") && api.$("btnEdColarPedido").getAttribute("data-cp-comp") === api.t("cp_c_montar"), "Y5c2 trocar o modo (nas opções) avisa e troca o rótulo: " + toastTxt());
       api.$("btnEdColarModoCor").onclick();
       api.$("edColarSoPesos").checked = true; api.$("edColarSoPesos").onchange();
-      ok(toastTxt() === api.t("ed_colar_so_pesos_ok") && api.$("btnEdColarPedido").textContent === api.t("ed_colar_pedir_pesos"), "Y5e marcar 'só pesos' avisa e o botão diz que o pedido é só de pesos");
+      ok(toastTxt() === api.t("ed_colar_so_pesos_ok") && api.$("btnEdColarPedido").getAttribute("data-cp-comp") === api.t("cp_c_pesos"), "Y5e marcar 'só pesos' avisa e o botão diz que o pedido é só de pesos");
       api.$("edColarSoPesos").checked = false; api.$("edColarSoPesos").onchange();
-      ok(toastTxt() === api.t("ed_colar_so_pesos_nao") && api.$("btnEdColarPedido").textContent === api.t("ed_colar_pedir_cor"), "Y5f e desmarcar também");
+      ok(toastTxt() === api.t("ed_colar_so_pesos_nao") && api.$("btnEdColarPedido").getAttribute("data-cp-comp") === api.t("cp_c_corrigir"), "Y5f e desmarcar também");
       janela.__area = "";
       await conduzir(api.$("btnEdColarRevisar").onclick());
       ok(telas() === "Colar" && toastTxt() === api.t("ed_colar_pedido_toast") && String(janela.__area).length > 100 && /corrigir o meu plano/.test(api.$("edColarSub").textContent) && api.$("edColarTit").textContent === api.t("ed_colar_tit2"),

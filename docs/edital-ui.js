@@ -1551,8 +1551,8 @@ function edColarPedidoSoPesos() { return !!($("edColarSoPesos") && $("edColarSoP
 function edColarPedidoRotulo() {
   const b = $("btnEdColarPedido");
   if (!b) return "";
-  const r = t(edColarPedidoSoPesos() ? "ed_colar_pedir_pesos" : edColarModo === "corrigir" ? "ed_colar_pedir_cor" : "ed_colar_pedir_org");
-  b.textContent = r;
+  const r = t(edColarPedidoSoPesos() ? "cp_c_pesos" : edColarModo === "corrigir" ? "cp_c_corrigir" : "cp_c_montar");
+  cpVestir(b, r);
   if (b.classList) b.classList.remove("copiado");
   return r;
 }
@@ -7007,7 +7007,7 @@ function edIniciar() {
     };
   }
   if ($("btnNdCopiar")) {
-    $("btnNdCopiar").textContent = t("nd_copiar");
+    cpVestir($("btnNdCopiar"), "");
     $("btnNdCopiar").onclick = () => {
       ndPintarPrompt();
       try { navigator.clipboard.writeText($("ndPrompt").value); } catch (e) {}

@@ -767,10 +767,11 @@ function cePintarRodape() {
   const p = cePasso, temRec = (() => { const r = ceRecibo(); return !!(r && r.itens && r.itens.length); })();
   const n = ceSel.size;
   const rot = (id, txt) => { const b = $(id); b.textContent = txt; b.dataset.rotulo = txt; };
-  rot("btnCePrompt", p === 1 ? t("ce_b_prompt", { n }) : t("ce_b_prompt_de_novo"));
+  /* (19.312.0) o botão único de copiar o pedido: o "copiado" e o "de novo" são dele (copiar-pedido.js) */
+  cpVestir($("btnCePrompt"), p === 1 ? t("cp_c_cartoes", { n }) : "");
   $("btnCePrompt").hidden = false;
   $("btnCePrompt").disabled = p === 1 ? !n : !cePedido;
-  $("btnCePrompt").className = "btn " + (p === 1 ? "btn-verde ce-prim" : "btn-cinza");
+  $("btnCePrompt").className = "btn " + (p === 1 ? "btn-azul ce-prim" : "btn-cinza");
   $("btnCeColarClip").hidden = p === 1;
   $("btnCeConferir").hidden = p !== 2;
   $("btnCeAplicar").hidden = !(p === 3 && ceConf && ceConf.itens.length);
@@ -894,11 +895,11 @@ function ceGerarPrompt() {
 async function ceCopiarPrompt() {
   try {
     await navigator.clipboard.writeText($("cePrompt").value);
-    ceStatus(t("ce_msg_copiado"), "ok"); ceFlash("btnCePrompt", t("ce_flash_copiado"));
+    ceStatus(t("ce_msg_copiado"), "ok");
   } catch (e) {
     let copiou = false;
     try { $("cePrompt").select(); copiou = !!document.execCommand("copy"); } catch (e2) {}
-    if (copiou) { ceStatus(t("ce_msg_copiado"), "ok"); ceFlash("btnCePrompt", t("ce_flash_copiado")); }
+    if (copiou) ceStatus(t("ce_msg_copiado"), "ok");
     else ceStatus(t("ce_copiar_manual"), "aviso");
   }
 }

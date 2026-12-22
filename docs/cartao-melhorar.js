@@ -234,7 +234,7 @@ function cmMelIniciar() {
     $("btnCmMelAplicarTodos").onclick = () => cmMelAplicar(true);
   }
   if ($("btnCmMelCopiar")) {
-    $("btnCmMelCopiar").textContent = t("cm_mel_copiar");
+    cpVestir($("btnCmMelCopiar"), "");
     $("btnCmMelCopiar").onclick = () => {
       try { navigator.clipboard.writeText($("cmMelPrompt").value); } catch (e) {}
       const b = $("btnCmMelCopiar");

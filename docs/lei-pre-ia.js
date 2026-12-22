@@ -402,8 +402,8 @@ function lpiEl(c) {
   });
   det.append(ps, el("p", "nota lei-pre-ia-aj", t("lpi_aj")));
   const ac = el("div", "lei-pre-ia-acoes");
-  const cp = el("button", "btn-min" + (passo === 1 ? " btn-min-ok" : ""), t("lpi_copiar"));
-  cp.type = "button"; cp.id = "btnLpiCopiar";
+  const cp = el("button", "btn-min", "");
+  cp.type = "button"; cp.id = "btnLpiCopiar"; cpVestir(cp, "");
   cp.onclick = () => lpiCopiar();
   ac.append(cp);
   if (typeof jurIaBotao === "function") {

@@ -2222,7 +2222,7 @@ function ledPintarLacunas(M, corpo, citEl) {
   }
   const bts = ledEl("div", "led-ia-bts");
   const bc = ledEl("button", "btn-min", t("led_ia_copiar"));
-  bc.type = "button"; bc.id = "btnLedIaCopiar";
+  bc.type = "button"; bc.id = "btnLedIaCopiar"; cpVestir(bc, "");
   bc.onclick = () => ledIaCopiar();
   bts.append(bc);
   if (ledIaPronta()) {

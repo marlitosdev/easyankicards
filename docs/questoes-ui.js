@@ -704,9 +704,9 @@ function qsUiPintarPlano() {
   if (cob.faltam.length) {
     const b = document.createElement("button");
     b.type = "button";
-    b.className = "btn-min btn-min-ok";
+    b.className = "btn-min";
     b.id = "btnQsPlanoContinuar";
-    b.textContent = t("qs_plano_continuar", { n: cob.faltam.length });
+    cpVestir(b, t("cp_c_falta_n", { n: cob.faltam.length }));
     b.title = t("qs_plano_continuar_tip");
     b.onclick = () => qsUiPlanoContinuar();
     acoes.append(b);
@@ -6224,7 +6224,7 @@ function qsUiIniciar() {
     $("btnQmAplicarTodas").onclick = () => qsUiMelhorarAplicar(true);
   }
   if ($("btnQmCopiar")) {
-    $("btnQmCopiar").textContent = t("qm_copiar");
+    cpVestir($("btnQmCopiar"), "");
     $("btnQmCopiar").onclick = () => {
       try { navigator.clipboard.writeText($("qmPrompt").value); } catch (e) {}
       const b2 = $("btnQmCopiar");
