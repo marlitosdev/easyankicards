@@ -1273,6 +1273,26 @@ dialog.esr-dlg #estLista{flex:1 1 auto;min-height:0;overflow:auto;color-scheme:l
 .esr-autor{align-self:flex-start;margin-top:var(--esp-1);font-size:var(--fs-1);padding:0 var(--esp-2);border-radius:var(--r-p);color:var(--sutil);background:color-mix(in srgb,var(--sutil) 12%,transparent)}
 .esr-autor-ag{color:var(--info);background:color-mix(in srgb,var(--info) 14%,transparent)}
 dialog.ag-dlg{max-width:640px}
+/* (19.314.0) a ponte MCP: a seção na tela Agentes e o selo do topo (ponte-mcp.js) */
+.pm-sec{border:1px solid var(--borda);border-radius:var(--r-m);padding:var(--esp-3);margin:var(--esp-2) 0 var(--esp-3)}
+.pm-linha{display:flex;align-items:center;gap:var(--esp-2)}
+.pm-chave{position:relative;flex:0 0 auto;width:calc(var(--h-p) * 1.6);height:calc(var(--h-p) * 0.8);border-radius:var(--r-pilula);border:1px solid var(--borda);background:var(--campo);cursor:pointer;padding:0;transition:background var(--mov)}
+.pm-chave:focus-visible{outline:none;box-shadow:var(--anel)}
+.pm-bola{position:absolute;top:2px;left:2px;width:calc(var(--h-p) * 0.8 - 6px);height:calc(var(--h-p) * 0.8 - 6px);border-radius:50%;background:var(--sutil);transition:left var(--mov)}
+.pm-chave-on{background:var(--acao);border-color:var(--acao)}
+.pm-chave-on .pm-bola{left:calc(100% - var(--h-p) * 0.8 + 4px);background:var(--panel)}
+.pm-estado{margin:var(--esp-2) 0 0;font-size:var(--fs-2);color:var(--sutil)}
+.pm-e-conectado{color:var(--ok);font-weight:var(--peso-m)}
+.pm-e-procurando{color:var(--atencao)}
+.pm-uso{margin:var(--esp-1) 0 0;font-size:var(--fs-2);color:var(--sutil)}
+.pm-nota{margin:var(--esp-2) 0 0}
+.pm-inst{margin-top:var(--esp-2)}
+.pm-inst summary{cursor:pointer;color:var(--acao);font-size:var(--fs-2)}
+.pm-passos{margin:var(--esp-2) 0 0;padding-left:var(--esp-5);display:flex;flex-direction:column;gap:var(--esp-2);font-size:var(--fs-2)}
+.pm-bts{display:flex;flex-wrap:wrap;gap:var(--esp-2);margin-top:var(--esp-1)}
+.pm-sutil{color:var(--sutil);margin:var(--esp-1) 0 0}
+.pm-selo{font:inherit;font-size:var(--fs-1);padding:0 var(--esp-2);min-height:var(--h-p);border-radius:var(--r-pilula);border:1px solid color-mix(in srgb,var(--ok) 45%,var(--borda));color:var(--ok);background:color-mix(in srgb,var(--ok) 12%,transparent);cursor:pointer}
+.pm-selo:focus-visible{outline:none;box-shadow:var(--anel)}
 .ag-lista{display:flex;flex-direction:column;gap:var(--esp-3);margin:var(--esp-3) 0}
 .ag-it{border-top:1px solid var(--borda);padding-top:var(--esp-3)}
 .ag-cab{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--esp-1) var(--esp-2);margin-bottom:var(--esp-2);overflow-wrap:anywhere}
@@ -10120,7 +10140,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.313.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.314.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>
@@ -10152,6 +10172,8 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
     <button type="button" id="btnSeloAjuda" class="selo-ajuda" title="?">?</button>
     <button type="button" id="btnDiagnostico" class="link-tec" data-i18n="diag_btn"></button>
     <button type="button" id="btnEsteira" class="link-tec esr-btn" data-i18n-title="est_botao_aj">📥</button>
+    <!-- (19.314.0) só aparece com um agente conectado pela ponte MCP (ponte-mcp.js); tocar abre a tela Agentes -->
+    <button type="button" id="pmSelo" class="pm-selo" hidden></button>
     <button type="button" id="btnLixeira" class="link-tec lix-btn" data-i18n-title="lix_botao_aj" aria-label="lixeira">🗑️</button>
   </div>
 </header>
@@ -14260,7 +14282,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
         <button type="button" class="btn-min" role="menuitem" id="btnEstBaixar" data-i18n="est_baixar" data-i18n-title="est_baixar_aj" hidden></button>
         <button type="button" class="btn-min esr-pedir" role="menuitem" id="btnEstPedir" data-i18n="pia_titulo" data-i18n-title="pia_botao_aj"></button>
         <button type="button" class="btn-min" role="menuitem" id="btnEstSugerir" data-i18n="est_sugerir" data-i18n-title="est_sugerir_aj"></button>
-        <button type="button" class="btn-min" role="menuitem" id="btnEstAgentes" data-i18n="est_agentes" data-i18n-title="est_agentes_aj" hidden></button>
+        <button type="button" class="btn-min" role="menuitem" id="btnEstAgentes" data-i18n="est_agentes" data-i18n-title="est_agentes_aj"></button>
       </div>
     </div>
     <button type="button" class="btn btn-azul" id="btnEstTudo" hidden></button>
@@ -14273,6 +14295,27 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
     <h3 data-i18n="ag_titulo"></h3>
     <button type="button" class="dlg-x" id="btnAgentesX" data-i18n-title="help_close" aria-label="Fechar">✖</button>
   </div>
+  <!-- (19.314.0) a conexão com o programa eac-mcp.js deste computador (ponte-mcp.js) -->
+  <section class="pm-sec" aria-labelledby="pmTit">
+    <div class="pm-linha">
+      <button type="button" id="pmChave" class="pm-chave" role="switch" aria-checked="false" aria-labelledby="pmTit"><span class="pm-bola"></span></button>
+      <b id="pmTit" data-i18n="pm_titulo"></b>
+    </div>
+    <p id="pmEstado" class="pm-estado" role="status"></p>
+    <p id="pmUso" class="pm-uso" hidden></p>
+    <p class="nota pm-nota" data-i18n="pm_explica"></p>
+    <details class="pm-inst">
+      <summary data-i18n="pm_instalar"></summary>
+      <ol class="pm-passos">
+        <li><span data-i18n="pm_passo1"></span> <button type="button" class="btn-min" id="btnPmBaixar" data-i18n="pm_baixar"></button></li>
+        <li><span data-i18n="pm_passo2"></span>
+          <div class="pm-bts"><button type="button" class="btn-min" id="btnPmCopiarCode" data-i18n="pm_copiar_code"></button>
+          <button type="button" class="btn-min" id="btnPmCopiarDesktop" data-i18n="pm_copiar_desktop"></button></div>
+          <p class="nota pm-sutil" data-i18n="pm_passo2_aj"></p></li>
+        <li data-i18n="pm_passo3"></li>
+      </ol>
+    </details>
+  </section>
   <p class="nota" data-i18n="ag_explica"></p>
   <div id="agLista" class="ag-lista"></div>
   <p class="nota ag-sutil" data-i18n="ag_nota_novo"></p>
@@ -16224,6 +16267,7 @@ window.__sqlPromise = initSqlJs({
 <script src="modos.js"></script>
 <script src="esteira.js"></script>
 <script src="agentes.js"></script>
+<script src="ponte-mcp.js"></script>
 <script src="comandos.js"></script>
 <script src="pedir-ia.js"></script>
 <script src="leis-planalto.js"></script>
@@ -16280,6 +16324,7 @@ try { abasIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao
 try { jcfIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao iniciar a conferência de julgados: " + (e && e.message)); } catch (x) {} }
 try { ledIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao iniciar as leis do edital: " + (e && e.message)); } catch (x) {} }
 try { estIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao iniciar a esteira: " + (e && e.message), ""); } catch (x) {} }
+try { pmIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao iniciar a ponte MCP: " + (e && e.message), ""); } catch (x) {} }
 try { agIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao iniciar a tela de agentes: " + (e && e.message), ""); } catch (x) {} }
 try { piaIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao iniciar o pedir à IA: " + (e && e.message), ""); } catch (x) {} }
 try { intIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao iniciar a conferência de integridade: " + (e && e.message)); } catch (x) {} }

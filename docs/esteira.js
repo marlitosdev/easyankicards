@@ -912,7 +912,8 @@ function estPintar() {
   }
   if (ch !== fx) ch.hidden = !ch.children.length;
   estPintarAutores(estAba === "espera" ? pend : estLista.filter((p) => p.estado !== "pendente"));
-  if ($("btnEstAgentes")) { try { $("btnEstAgentes").hidden = !agLista().length; } catch (e) { $("btnEstAgentes").hidden = true; } }
+  /* (19.314.0) sempre à mão: é lá que se liga a conexão com os agentes do computador */
+  if ($("btnEstAgentes")) $("btnEstAgentes").hidden = false;
   $("btnEstSugerir").hidden = estAba !== "espera";
   $("btnEstPedir").hidden = estAba !== "espera" || !pend.length;     /* vazia, o botão grande do meio já é este */
   estPintarLista();

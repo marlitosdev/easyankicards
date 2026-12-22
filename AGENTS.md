@@ -39,6 +39,19 @@ proposta cada agente pode deixar. Agente novo começa com tudo permitido menos `
 bloqueado não entra: volta `sem_permissao`, e a tela pergunta à pessoa se quer liberar; depois de liberado, mande de novo.
 Antes de um trabalho grande, consulte `eac.permissoes(nome)`. O nome é declarado, sem login: não use o nome de outro agente.
 
+**Por MCP, de fora do navegador** (v19.314.0). O programa `docs/mcp/eac-mcp.js` (Node, sem dependências) é um servidor
+MCP por stdio: o agente o abre, e ele espera o app em `ws://127.0.0.1:47321` (só aceita a origem do app). No app, a pessoa
+liga a chave em Para conferir › ⋯ Mais › 🤖 Agentes; enquanto conectado, o topo mostra "🔌 <agente> conectado". Cada
+comando vira uma ferramenta com `_` no lugar do ponto (`editais_listar`, `material_anexarCartoes`), com o mesmo esquema;
+há também `app_estado` (chame primeiro) e `app_simular` (`{ comando, argumentos }`). O nome do agente é o `clientInfo` do
+`initialize`, e as permissões da tela Agentes valem do mesmo jeito. A resposta é o mesmo objeto de `eac.executar`, em
+texto JSON; `isError` quando `ok` é falso.
+
+```powershell
+claude mcp add --scope user easyankicards -- node "$env:USERPROFILE\Downloads\eac-mcp.js"
+node "$env:USERPROFILE\Downloads\eac-mcp.js" --config    # o trecho para o claude_desktop_config.json
+```
+
 **Parou? Pergunte, não adivinhe** (v19.297.0). `ajuda.pedir` deixa a pergunta em "🙋 Precisa de você", o primeiro grupo do
 painel. A pessoa responde quando puder (uma opção, um texto, um arquivo ou "eu resolvo isto") e o agente lê com `ajuda.ler`,
 inclusive em outra sessão. `trabalhos.listar` diz em que pé está cada `trabalho`, para retomar de onde parou.
