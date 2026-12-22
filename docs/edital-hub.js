@@ -340,7 +340,7 @@ function hubPintarAgenda() {
   if (!linhas.length) {
     /* (19.215.0) semana vazia: o Domínio não pode ler a lista da pintura anterior */
     hubUltimaAgenda = hubUltimaAgenda || { previsto: {}, metaMin: 0, dias: hubPref("dias", 5) };
-    Object.assign(hubUltimaAgenda, { itens: [], nHoje: 0, minHoje: 0, atraso: null, semanaDe, editais: ativos.map((e) => String(e.id)) });
+    Object.assign(hubUltimaAgenda, { itens: [], linhas: [], cotaHoje: 0, dia: hubHoje(), nHoje: 0, minHoje: 0, atraso: null, semanaDe, editais: ativos.map((e) => String(e.id)) });
     hubPortasPintar();
     const p = document.createElement("div");
     p.className = "ed-caixa-sub";
@@ -720,6 +720,10 @@ function hubPintarAgenda() {
   hubUltimaAgenda.nHoje = nHoje;
   hubUltimaAgenda.minHoje = linhas.slice(0, nHoje).reduce((s2, i) => s2 + (Number(edMinSemana(i)) || 0), 0);
   hubUltimaAgenda.semanaDe = semanaDe;
+  /* (19.309.0) as linhas inteiras e a cota de hoje: o comando plano.agenda devolve a MESMA lista, com o porquê de cada item */
+  hubUltimaAgenda.linhas = linhas;
+  hubUltimaAgenda.cotaHoje = cotaHoje;
+  hubUltimaAgenda.dia = hojeHub;
   hubUltimaAgenda.editais = ativos.map((e) => String(e.id));
   hubUltimaAgenda.atraso = hubTrilhaAtraso(SS, typeof edDiario !== "undefined" ? edDiario : [], hojeHub, hubAgendaDesde(ativos));
   hubPortasPintar();

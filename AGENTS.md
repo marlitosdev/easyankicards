@@ -63,8 +63,10 @@ já existe, proposta que já está na esteira, dados ainda carregando), `esteira
 | `questoes.listar` | `disciplina?`, `topico?`, `banca?`, `tipo?` (`ce`/`me`), `soErradas?`, `soIneditas?`, `busca?`, `limite?` | total e as questões, com gabarito e tentativas |
 | `diario.listar` | `de?`, `ate?` (AAAA-MM-DD), `limite?` | sessões de estudo, da mais nova para a mais antiga |
 | `cartoes.ler` | — | o texto da bancada e quantos cartões e avisos ele tem |
-| `cobertura.edital` | `edital?`, `disciplina?`, `falta?` (`tudo`/`resumo`/`cartoes`/`questoes`/`leis`) | o que cada tópico já tem e o que falta: **comece por aqui** |
+| `cobertura.edital` | `edital?`, `disciplina?`, `falta?` (`tudo`/`resumo`/`cartoes`/`questoes`/`leis`) | o que cada tópico já tem e o que falta (depois do `plano.diagnostico`) |
 | `cartoes.listar` | `disciplina?`, `topico?`, `busca?`, `nivel?` (`fraco`/`medio`/`bom`), `pular?`, `limite?` | os cartões com **id**, texto e o que falta em cada um |
+| `plano.agenda` | `edital?`, `periodo?` (`hoje`/`semana`) | a agenda que a pessoa vê, na ordem da tela: a meta da semana e os tópicos de **hoje** e de **depois**, cada um com o tipo (`novo`/`revisao`/`vencida`/`fraco`/`andamento`), os minutos, quanto vale na prova, o porquê e o ramo por onde começar |
+| `plano.diagnostico` | `edital?` | o diagnóstico do plano: prova, tempo planejado × ritmo real, esforço × peso, cada disciplina (vale, estudado, falta, peso alto parado, acerto, domínio, tempo recente) e os **riscos**, do grave para o leve, com a frase e os dados: **comece por aqui** |
 | `leis.listar` | — | as leis guardadas e os tópicos a que estão ligadas |
 | `leis.faltantes` | `edital?` | as leis que o edital cobra e não estão na biblioteca |
 | `leis.analisar` | `proposta` ou `lei` (id) | o que o app leu da lei: artigos, anexos, dúvidas e alertas; nunca o texto |
@@ -93,7 +95,8 @@ O que o app confere sozinho: o que já existe não entra; cartão ou questão pa
 que perde conteúdo e tópico fora dos editais nascem **desmarcados**, com o alerta à vista; e, na hora do aceite, o item
 cujo original mudou é pulado. O `id` de um cartão muda quando o cartão muda: leia de novo antes de editar.
 
-Um trabalho bem feito: `cobertura.edital` → escolher poucos tópicos → `material.ler` → `material.anexarCartoes` com
+Um trabalho bem feito (v19.309.0): `plano.diagnostico` (onde está o risco) → `cobertura.edital` (o que falta) → escolher poucos tópicos
+das disciplinas em risco → `material.ler` → `material.anexarCartoes` com
 `motivo` e `fonte` → esperar a decisão → `esteira.listar`.
 
 Corrigir um edital pelo documento oficial: `edital.ler` → comparar com o PDF → `edital.ajustar` só com o que muda:

@@ -770,6 +770,12 @@ function plContexto() {
   }
   const e = ativos[0];
   if (!e) return null;
+  const { plano, r, cfg } = plPlanoDe(e);
+  return { plano, r, cfg, editalId: e.id, nome: e.nome || cfg.concurso || "",
+           quantos: ativos.length };
+}
+/* (19.309.0) O PLANO DE UM EDITAL, montado como a agenda o monta: o Raio-X e o comando plano.diagnostico usam este */
+function plPlanoDe(e) {
   const r = lerEdital(e.texto || "");
   const cfg = r.cfg || {};
   const s = typeof edSituacao === "function" ? edSituacao(e) : { prova: cfg.prova };
@@ -779,8 +785,7 @@ function plContexto() {
     horasFase: true, horas: Math.max(0.5, edHorasDaFase(cfg) - (typeof dagReservaMin === "function" ? dagReservaMin(e) : 0) / 60), prova: s.prova, feitos: e.progresso || {},
     modos: typeof hubModosLer === "function" ? hubModosLer() : undefined,
   });
-  return { plano, r, cfg, editalId: e.id, nome: e.nome || cfg.concurso || "",
-           quantos: ativos.length };
+  return { plano, r, cfg, s };
 }
 
 function plEl(tag, cls, txt) {

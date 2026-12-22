@@ -44,7 +44,7 @@ async function testes() {
     const lista = eac.comandos();
     const nomes = lista.map((c) => c.nome).join(",");
     ok(nomes === "ajuda.ler,ajuda.pedir,cartoes.anexar,cartoes.editar,cartoes.juntarRepetidos,cartoes.ler,cartoes.listar,cartoes.mover,cobertura.edital,diario.listar,editais.listar,edital.ajustar,edital.ler,"
-      + "estado.resumo,esteira.listar,leis.analisar,leis.dispensar,leis.faltantes,leis.incluir,leis.ligar,leis.listar,material.anexarCartoes,material.ler,questoes.adicionar,questoes.listar,resumo.escrever,topicos.listar,trabalhos.listar",
+      + "estado.resumo,esteira.listar,leis.analisar,leis.dispensar,leis.faltantes,leis.incluir,leis.ligar,leis.listar,material.anexarCartoes,material.ler,plano.agenda,plano.diagnostico,questoes.adicionar,questoes.listar,resumo.escrever,topicos.listar,trabalhos.listar",
       "C1: a lista de comandos mudou (atualize o AGENTS.md junto): " + nomes);
     const guia = require("fs").readFileSync(require("path").join(__dirname, "..", "AGENTS.md"), "utf8");
     lista.forEach((c) => ok(guia.indexOf("`" + c.nome + "`") >= 0, "C1: " + c.nome + " não está no AGENTS.md"));

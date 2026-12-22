@@ -86,7 +86,8 @@ function piaPedido(ctx, partes, fonte) {
     partesEdital: semRamos.partes, outros: semRamos.outros, disciplina: ctx.disciplina, topico: ctx.topico, concurso: ctx.concurso, ramos: ctx.ramos,
     partes, fonte, texto: fonte === "resumo" ? piaResumoDe(ctx.chave) : "",
     tags: matEtiquetasTopico(ctx.disciplina, ctx.topico, ctx.concurso, "resumo"),
-    sufixo: [piaJaTem(ctx, partes), t("pia_p_fim", { l: piaEndereco(ctx) })].filter(Boolean).join("\n\n"),
+    /* (19.309.0) o que o plano diz da disciplina e do tópico (plano-comandos.js): a IA de fora calibra com o mesmo dado do agente */
+    sufixo: [piaJaTem(ctx, partes), typeof pnContextoIA === "function" ? pnContextoIA(ctx) : "", t("pia_p_fim", { l: piaEndereco(ctx) })].filter(Boolean).join("\n\n"),
   });
 }
 function piaPedidoContinua(ctx, falta) {
