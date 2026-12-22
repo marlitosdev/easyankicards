@@ -136,7 +136,7 @@ function ecMistura(r) {
 }
 function ecSomaPontos(r) { const V = r.disciplinas.filter((d) => !d.inativa); return V.length && V.every((d) => d.abs > 0 && d.unidade === "p") ? V.reduce((s, d) => s + d.abs, 0) : 0; }
 
-const EC_FICHA_DESC = { banca: "", cargo: "", vagas: "só o número", inscricoes: "o último dia, AAAA-MM-DD", salario: "como no edital: R$ 22.921,71", taxa: "como no edital", edital: "o endereço (http ou https)" };
+const EC_FICHA_DESC = { banca: "", cargo: "", vagas: "só o número", inscricoes: "o último dia, AAAA-MM-DD", salario: "como no edital: R$ 22.921,71", taxa: "como no edital", zerar: "'elimina' ou 'nao elimina': tirar zero em uma disciplina elimina o candidato?", edital: "o endereço (http ou https)" };
 eacComando("edital.ajustar", {
   descricao: "Propõe corrigir dados de um edital a partir do documento oficial: ficha, quanto cada disciplina vale, blocos com nota mínima e o formato da discursiva. Mande só o que muda. Não mexe em tópicos, na data da prova nem no progresso. 'fonte' é obrigatória: o documento e o item de onde o dado saiu.",
   altera: true, tipo: "edital", umaAUma: true,
@@ -166,6 +166,7 @@ eacComando("edital.ajustar", {
       if (!v) return;
       if (k === "edital" && !gcLinkSeguro(v)) throw new Error(t("gc_ficha_link_ruim"));
       if (k === "inscricoes") { v = gcDataIso(v); if (!v) throw new Error(t("ec_data_ruim", { v: ficha[k] })); }
+      if (k === "zerar") { v = gcZerarDe(v); if (!v) throw new Error(t("ec_zerar_ruim", { v: ficha[k] })); }
       por("ficha." + k, t("gc_f_" + k), v);
     });
     if (pesos) {

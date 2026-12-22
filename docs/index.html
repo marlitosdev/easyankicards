@@ -3108,6 +3108,7 @@ span.mt-bloco{display:block}
  * (19.306.0) PONTUAÇÃO E CORTES (edital-pontua.js): uma tela por vez; só o miolo rola, os botões ficam à vista.
  * ===================================================================== */
 dialog.diag-modal.ep-dlg[open]{display:flex;flex-direction:column;width:min(900px,calc(100vw - 24px));max-width:none;max-height:94vh;box-sizing:border-box;padding:0;overflow:hidden}
+dialog.diag-modal.ep-dlg.ep-larga{width:min(1160px,calc(100vw - 24px))}
 .ep-topo{display:flex;align-items:baseline;gap:var(--esp-2);padding:var(--esp-4) var(--esp-5) var(--esp-2)}
 .ep-topo h3{margin:0;font-size:var(--fs-5);font-weight:var(--peso-f)}
 .ep-topo .dlg-x{margin-left:auto;align-self:center;flex:none}
@@ -3119,9 +3120,9 @@ dialog.diag-modal.ep-dlg[open]{display:flex;flex-direction:column;width:min(900p
 .ep-pe .btn[hidden],.ep-msg[hidden],.ep-cx[hidden]{display:none}
 .ep-msg{flex:none;margin:0;padding:var(--esp-2) var(--esp-5);font-size:var(--fs-3);color:var(--atencao)}
 /* ver: os blocos lado a lado, uma linha por disciplina */
-.ep-grade{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--esp-4) var(--esp-4);align-items:start;margin:0 calc(-1 * var(--esp-2))}
-.ep-grade.ep-uma{grid-template-columns:minmax(0,1fr)}
-.ep-uma .ep-bl-lista{columns:2;column-gap:var(--esp-5)}
+.ep-grade{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:var(--esp-4) var(--esp-4);align-items:start;margin:0 calc(-1 * var(--esp-2))}
+.ep-grade.ep-uma{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
+.ep-uma .ep-bl:not(.ep-bl-disc) .ep-bl-lista{columns:2;column-gap:var(--esp-5)}
 .ep-bl-cab{display:flex;align-items:baseline;gap:var(--esp-2);width:100%;box-sizing:border-box;padding:var(--esp-2);text-align:left;font:inherit;font-size:var(--fs-4);color:var(--texto);background:none;border:0;border-bottom:1px solid var(--borda)}
 .ep-bl-cab b{min-width:0;font-weight:var(--peso-f)}
 .ep-bl-conta{margin-left:auto;flex:none;font-size:var(--fs-3);color:var(--sutil)}
@@ -3140,7 +3141,7 @@ button.ep-bl-cab:focus-visible,.ep-lin:focus-visible{outline:none;border-radius:
 .ep-aberto{background:var(--campo);border-radius:var(--r-m)}
 /* o campo aberto no lugar */
 .ep-ed{display:flex;flex-direction:column;align-items:flex-start;gap:var(--esp-2);padding:var(--esp-2) var(--esp-2) var(--esp-3)}
-.ep-bl>.ep-ed,.ep-disc>.ep-ed{background:var(--campo);border-radius:var(--r-m);padding:var(--esp-3)}
+.ep-bl>.ep-ed{background:var(--campo);border-radius:var(--r-m);padding:var(--esp-3)}
 .ep-ed .nota{margin:0;font-size:var(--fs-3)}
 .ep-bl-aberto{grid-column:1/-1}
 .ep-outra{color:var(--sutil)}
@@ -3152,10 +3153,21 @@ button.ep-bl-cab:focus-visible,.ep-lin:focus-visible{outline:none;border-radius:
 .ep-marcas{display:flex;flex-wrap:wrap;gap:var(--esp-1) var(--esp-3)}
 .ep-marca{display:flex;align-items:center;gap:var(--esp-1);min-height:var(--h-p);font-size:var(--fs-3);cursor:pointer}
 /* a discursiva */
-.ep-disc{margin-top:var(--esp-4);padding:var(--esp-3);border-radius:var(--r-m);background:var(--campo)}
+.ep-da-disc{color:var(--info);font-weight:var(--peso-m)}
+.nota.ep-disc-nada{margin:var(--esp-2);font-size:var(--fs-3)}
+.ep-bl-disc>.btn-min{margin:0 var(--esp-2)}
+.ep-fixa{display:flex;align-items:center;justify-content:space-between;gap:var(--esp-2);min-height:var(--h-m);box-sizing:border-box;padding:var(--esp-1) var(--esp-2);font-size:var(--fs-3)}
+.ep-fixa-tit{padding:var(--esp-2) var(--esp-2) 0;font-size:var(--fs-2);color:var(--sutil)}
+/* o que elimina além do mínimo dos blocos */
+.ep-regras{margin:var(--esp-4) 0 var(--esp-3);border:1px solid var(--borda);border-radius:var(--r-m)}
+.ep-regra{display:flex;align-items:center;gap:var(--esp-2);min-height:var(--h-m);box-sizing:border-box;padding:var(--esp-1) var(--esp-3);font-size:var(--fs-3)}
+.ep-regra+.ep-regra{border-top:1px solid var(--borda)}
+.ep-regra-tx{flex:1 1 auto;min-width:0}
+.ep-regra-aviso{background:color-mix(in srgb,var(--atencao) 12%,transparent)}
+.ep-regra-aviso .ep-regra-tx{color:var(--atencao);font-weight:var(--peso-m)}
+.ep-regra .btn-min{flex:none}
 .ep-disc-cab{display:flex;align-items:center;gap:var(--esp-3)}
 .ep-disc-tx{flex:1 1 auto;min-width:0;font-size:var(--fs-4)}
-.ep-disc-sub{display:block;font-size:var(--fs-3);color:var(--sutil)}
 .ep-disc-cab .btn-min,.ep-falta-l .btn-min{flex:none}
 .ep-disc-res{margin-top:var(--esp-2)}
 .ep-disc-atalhos{display:flex;flex-wrap:wrap;gap:var(--esp-2)}
@@ -3199,6 +3211,12 @@ button.ep-bl-cab:focus-visible,.ep-lin:focus-visible{outline:none;border-radius:
 .ep-mud .ep-sinal{flex:none;width:48px;margin:0}
 .ep-ef-tit{margin:var(--esp-2) 0;font-size:var(--fs-3);font-weight:var(--peso-m);color:var(--sutil)}
 .ep-ef{display:grid;grid-template-columns:minmax(0,1fr) auto 56px;gap:var(--esp-2);padding:var(--esp-2) 0;border-bottom:1px solid color-mix(in srgb,var(--borda) 45%,transparent);font-size:var(--fs-4)}
+.ep-ef-mais>summary{list-style:none;cursor:pointer}
+.ep-ef-mais>summary::-webkit-details-marker{display:none}
+.ep-ef-mais>summary .ep-ef>span:first-child{color:var(--info)}
+.ep-ef-mais>summary .ep-ef>span:first-child::before{content:"▸ "}
+.ep-ef-mais[open]>summary .ep-ef>span:first-child::before{content:"▾ "}
+.ep-ef-mais>summary:focus-visible{outline:none;border-radius:var(--r-p);box-shadow:var(--anel)}
 .ep-ef-v{text-align:right;color:var(--sutil);font-variant-numeric:tabular-nums}
 .ep-ef-v b{color:var(--texto)}
 .ep-ef-d{text-align:right;font-weight:var(--peso-f);font-variant-numeric:tabular-nums;color:var(--sutil)}
@@ -3209,8 +3227,11 @@ button.ep-bl-cab:focus-visible,.ep-lin:focus-visible{outline:none;border-radius:
   .ep-topo h3{flex:1 1 auto}
   .ep-sub{order:3;flex:1 1 100%}
   .ep-corpo{padding:0 var(--esp-4) var(--esp-3)}
-  .ep-grade{grid-template-columns:minmax(0,1fr)}
-  .ep-uma .ep-bl-lista{columns:1}
+  .ep-grade,.ep-grade.ep-uma{grid-template-columns:minmax(0,1fr)}
+  .ep-regra{flex-wrap:wrap}
+  .ep-regra-tx{flex:1 1 100%}
+  .ep-regra-aviso .ep-regra-tx{flex:1 1 60%}
+  .ep-uma .ep-bl:not(.ep-bl-disc) .ep-bl-lista{columns:1}
   .ep-pares{grid-template-columns:repeat(2,minmax(0,1fr))}
   .ep-pe{flex-wrap:wrap;padding:var(--esp-3) var(--esp-4)}
   .ep-pe-tx{flex:1 1 100%}
@@ -10051,7 +10072,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.306.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.307.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>

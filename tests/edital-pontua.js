@@ -134,7 +134,7 @@ async function testes() {
     cd.disc.disciplinas = ["Sistema Tributário Brasileiro"];
     api.epIr("conf");
     const cf = String(api.$("epConf").textContent);
-    ok(/40 pontos/.test(cf) && /25 a 30 linhas/.test(cf) && /50 primeiros/.test(cf) && /Sistema Tributário Brasileiro/.test(cf), "D2 a conferência mostra o valor, as linhas, a classificacao e onde cai: " + cf);
+    ok(/40 pontos/.test(cf) && /25 a 30 linhas/.test(cf) && /Só os 50 melhores da objetiva têm a discursiva corrigida/.test(cf) && /Sistema Tributário Brasileiro/.test(cf), "D2 a conferência mostra o valor, as linhas, a classificacao e onde cai: " + cf);
     ok(api.epMudancas(cd).length === 1, "D2b a discursiva inteira é UMA mudança");
     const tx = api.epNovoTexto(api.$("editalTexto").value, cd);
     const rd = api.lerEdital(tx);
@@ -402,9 +402,44 @@ async function testes() {
     /* a discursiva no mesmo dia entra nos %; com data própria (fase 2), não entra — e o rodapé diz qual dos dois */
     const comD = T.replace("horas: 10", "horas: 10\n# discursiva | pontos: 60 | objetiva: 220 | disciplinas: Auditoria");
     api.$("editalTexto").value = comD; api.epAbrir();
-    ok(/60 na discursiva, já contados nos %/.test(api.$("epPe").textContent), "Q12b no mesmo dia, contada: " + api.$("epPe").textContent);
+    ok(api.$("epPe").textContent === "280 pontos no total (220 objetiva + 60 discursiva)", "Q12b no mesmo dia, o total da prova inteira: " + api.$("epPe").textContent);
+    ok(/50 \+ 60 discursiva/.test(api.$("epVal_4").textContent) && /^\d+ pontos$/.test(api.$("epVal_3").textContent), "Q12b2 a disciplina em que ela cai mostra '50 + 60 discursiva'; as outras, só o número: " + api.$("epVal_4").textContent);
+    ok(/ep-bl-disc/.test(api.$("epVer").children[0].children[2].className) && /60 pontos · sem mínimo/.test(api.$("epBlConta_disc").textContent) && /^\+ 60 pontos$/.test(api.$("epDiscP_0").textContent), "Q12b3 ela é um bloco ao lado dos outros, com os pontos e o mínimo");
+    /* dividida entre duas: na proporção do que cada uma vale, como no plano */
+    api.$("editalTexto").value = comD.replace("disciplinas: Auditoria", "disciplinas: Direito Tributario; Auditoria"); api.epAbrir();
+    ok(/60 \+ 32,7 discursiva/.test(api.$("epVal_3").textContent) && /50 \+ 27,3 discursiva/.test(api.$("epVal_4").textContent) && api.$("epFatia_3").textContent === Math.round((60 + 32.7) / 280 * 100) + "%",
+      "Q12b4 a soma mostrada explica a fatia: " + api.$("epVal_3").textContent + " = " + api.$("epFatia_3").textContent);
     api.$("editalTexto").value = comD.replace("# discursiva", "# fase 2: Escrita | prova: 2031-01-10 | horas: 10\n# discursiva"); api.epAbrir();
-    ok(/60 na discursiva, em outra data \(fora destes %\)/.test(api.$("epPe").textContent) && api.$("epFatia_4").textContent === "23%", "Q12c em data própria, fora: " + api.$("epPe").textContent + " " + api.$("epFatia_4").textContent);
+    ok(/280 pontos no total .*em outra data e não entra nos %/.test(api.$("epPe").textContent) && /também cai na discursiva/.test(api.$("epLinSub_4").textContent) && !/discursiva/.test(api.$("epVal_4").textContent) && api.$("epFatia_4").textContent === "23%", "Q12c em data própria, fora: " + api.$("epPe").textContent + " " + api.$("epFatia_4").textContent);
+    /* (19.307.0) Z: tirar zero em uma disciplina elimina? — pergunta, resposta por um toque ou pela IA, e fica na ficha */
+    const TZ = T.replace("horas: 10", "horas: 10\n# ficha | banca: FGV | cargo: Auditor");
+    api.$("editalTexto").value = TZ; api.epAbrir();
+    ok(/Tirar zero em uma disciplina elimina\?/.test(api.$("epRegrasVer").textContent) && !api.epMudancas(api.epCtxAtual()).length, "Z1 sem resposta, a tela pergunta; não é mudança");
+    api.$("btnEpZerarSim").onclick();
+    ok(/⚠ Tirar zero em uma disciplina elimina\./.test(api.$("epRegrasVer").textContent) && api.epMudancas(api.epCtxAtual()).map((m) => m.tipo + ":" + m.sinal).join() === "zerar:novo", "Z2 um toque responde, e é uma mudança");
+    api.epIr("conf");
+    ok(/⚠ Tirar zero em uma disciplina elimina\./.test(api.$("epRegrasConf").textContent), "Z3 a regra aparece também na conferência");
+    ok(api.epGravar() === true && /# ficha \| banca: FGV \| cargo: Auditor \| zerar: elimina/.test(api.$("editalTexto").value), "Z4 fica na ficha do concurso, sem mexer no resto: " + api.$("editalTexto").value.split("\n").slice(0, 3).join(" / "));
+    ok(api.lerEdital(api.$("editalTexto").value).disciplinas.length === 6, "Z4b e o plano continua inteiro");
+    api.epAbrir();
+    ok(!api.epMudancas(api.epCtxAtual()).length && /⚠ Tirar zero/.test(api.$("epRegrasVer").textContent), "Z5 reabrir lê a regra de volta");
+    api.epCtxAtual().ds[0].abs = 22;
+    ok(api.epGravar() === true && /zerar: elimina/.test(api.$("editalTexto").value), "Z6 gravar outra coisa não apaga a regra");
+    api.$("editalTexto").value = T; api.epAbrir();
+    const rz = api.epLerIA(resp + "\nZerar | SIM");
+    ok(rz.lidas === 8 && !rz.problemas.length && api.epCtxAtual().zerar === "elimina", "Z7 a IA responde 'Zerar | SIM'");
+    ok(api.epGravar() === true && api.lerEdital(api.$("editalTexto").value).cfg.ficha.zerar === "elimina", "Z7b edital sem ficha ganha a linha dela");
+    api.$("editalTexto").value = T; api.epAbrir();
+    const rd2 = api.epLerIA(resp + "\nZerar | NAO DIZ");
+    ok(!rd2.problemas.length && !api.epCtxAtual().zerar && /elimina\?/.test(api.$("epRegrasConf").textContent), "Z8 'NAO DIZ' não vira regra: a pergunta continua");
+    api.$("dlgEdPontua").close();
+    api.$("editalTexto").value = T; api.epAbrir(); api.epLerIA(resp + "\nZerar | NAO");
+    ok(api.epCtxAtual().zerar === "nao elimina" && /não elimina\./.test(api.$("epRegrasConf").textContent) && !/⚠ Tirar zero/.test(api.$("epRegrasConf").textContent), "Z9 'NAO' é dito sem alerta");
+    ok(/Zerar \| SIM/.test(api.epPromptIA()), "Z10 o pedido à IA pergunta isso");
+    /* a conferência não repete as disciplinas que já estão à vista */
+    const ef = String(api.$("epEfeito").textContent);
+    ok((ef.match(/Auditoria/g) || []).length === 1 && (ef.match(/Direito Tributario/g) || []).length === 1, "Q14 cada disciplina uma vez no efeito: " + ef);
+    api.$("dlgEdPontua").close();
     /* bloco que o edital traz sem mínimo não some ao gravar outra coisa */
     const T3 = ["# Q3 | prova: 2030-11-29 | horas: 10", "& Basicos", "@ Alfa :: 5", "+ a :: 5", "@ Beta :: 2", "+ b :: 3"].join("\n");
     api.$("editalTexto").value = T3;
@@ -507,7 +542,7 @@ async function testes() {
     api.$("editalTexto").value = T;
     api.epAbrir();
     const at = api.$("epVer").textContent;
-    ok(/Port20 pontos\d+%/.test(at) && /Log20 pontos\d+%/.test(at) && /Alfapeso 5≈\d+%/.test(at) && /Betapeso 5≈\d+%/.test(at) && /≈ estimado/.test(api.$("epPe").textContent), "H7 na tela, '≈' só nas estimadas, e o rodapé explica: " + at);
+    ok(/Port20 pontos\d+%/.test(at) && /Log20 pontos\d+%/.test(at) && /Alfa(também cai na discursiva)?peso 5≈\d+%/.test(at) && /Betapeso 5≈\d+%/.test(at) && /≈ estimado/.test(api.$("epPe").textContent), "H7 na tela, '≈' só nas estimadas, e o rodapé explica: " + at);
     const r2 = api.lerEdital(T);
     const cx = api.edConferenciaEdital(r2, pl, "h1");
     ok(cx && /divide os 60 que sobram da objetiva \(100\)/.test(cx.textContent), "H8 a conferência explica a divisão");
@@ -611,7 +646,7 @@ async function testes() {
   }
 
   /* ---- textos ---- */
-  ["ep_tit_ver", "ep_tit_colar", "ep_tit_conf", "ep_sub_ver", "ep_btn", "ep_d_nada", "ep_falta_tit", "ep_soma_difere", "ep_trazida", "ep_levada", "ep_desfazer_nao", "ep_n_mud_1", "ep_n_mud_n", "ep_n_iguais_1", "ep_n_lidas_n", "ep_sinal_novo", "ep_sinal_muda", "ep_sinal_sai", "ep_ia_pedido", "ep_gravado", "ed_conf_resolver", "ed_banc_texto", "ed_mud_tit", "ed_mud_aplicar", "ed_prompt_disc", "ed_prompt_rev_disc", "ed_conf_discursiva_tit", "ed_conf_discursiva_curto", "ed_conserto_feito", "ed_conserto_min", "ed_conf_pesos_faltam", "ep_mais", "ep_regra_7", "ep_sair_conf", "ed_colar_so_pesos", "ed_colar_so_pesos_exp", "ed_pp_cab", "ed_pp_r2", "ed_colar_pesos_misto", "ed_colar_sem_pesos", "ep_regra_8", "ed_conf_pesos_hibrida", "ep_fatia_hibrida", "ep_nova_btn", "ep_nova_pergunta", "ep_mud_nova", "ep_nova_ok"].forEach((k) => {
+  ["ep_tit_ver", "ep_tit_colar", "ep_tit_conf", "ep_sub_ver", "ep_btn", "ep_d_nada", "ep_falta_tit", "ep_soma_difere", "ep_conta_total", "ep_regra_corr", "ep_zerar_sim", "ep_zerar_nao", "ep_zerar_perg", "ep_zerar_naodiz", "gc_f_zerar", "gc_zerar_nada", "ec_zerar_ruim", "ep_trazida", "ep_levada", "ep_desfazer_nao", "ep_n_mud_1", "ep_n_mud_n", "ep_n_iguais_1", "ep_n_lidas_n", "ep_sinal_novo", "ep_sinal_muda", "ep_sinal_sai", "ep_ia_pedido", "ep_gravado", "ed_conf_resolver", "ed_banc_texto", "ed_mud_tit", "ed_mud_aplicar", "ed_prompt_disc", "ed_prompt_rev_disc", "ed_conf_discursiva_tit", "ed_conf_discursiva_curto", "ed_conserto_feito", "ed_conserto_min", "ed_conf_pesos_faltam", "ep_mais", "ep_regra_7", "ep_sair_conf", "ed_colar_so_pesos", "ed_colar_so_pesos_exp", "ed_pp_cab", "ed_pp_r2", "ed_colar_pesos_misto", "ed_colar_sem_pesos", "ep_regra_8", "ed_conf_pesos_hibrida", "ep_fatia_hibrida", "ep_nova_btn", "ep_nova_pergunta", "ep_mud_nova", "ep_nova_ok"].forEach((k) => {
     ["pt", "en"].forEach((lg) => { api.setLanguage(lg); ok(api.t(k) && api.t(k) !== k, "I1 falta " + k + " em " + lg); });
   });
   /* ---- (19.80.0) TJ PB: a discursiva sem disciplinas no edital, "30 linhas" e o mínimo do total da objetiva ---- */
@@ -668,7 +703,7 @@ async function testes() {
     api.epIr("conf");
     const msgC = String(api.$("epConf").textContent || "");
     ok(/Bloco Prova Objetiva, mínimo 60%: todas as 6 disciplinas/.test(msgC) && (msgC.match(/Prova Objetiva/g) || []).length === 1, "TJ16 os 6 mínimos iguais viram uma linha: " + msgC.slice(0, 400));
-    ok(/até 30 linhas/.test(msgC) && /300 primeiros/.test(msgC) && /Direito Penal/.test(msgC), "TJ17 a discursiva campo a campo, com linhas e 'corrigida'");
+    ok(/até 30 linhas/.test(msgC) && /Só os 300 melhores da objetiva/.test(msgC) && /Direito Penal/.test(msgC), "TJ17 a discursiva campo a campo, com linhas e 'corrigida'");
     ok(/\d+% → \d+%/.test(msgC) && /[+-]\d/.test(msgC), "TJ18 o efeito no tempo de estudo com antes, depois e a diferença: " + msgC.slice(-400));
     api.$("dlgEdPontua").close();
     api.edApagar(et.id || et);

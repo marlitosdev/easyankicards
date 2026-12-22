@@ -41,7 +41,7 @@ function epEstado(texto) {
   const disc = { pontos: dc ? dc.pontos : 0, objetiva: dc ? dc.objetiva : 0, minimo: dc ? dc.minimo : null,
     linhas: dc && dc.linhas ? { min: dc.linhas.min, max: dc.linhas.max } : null, corrigida: dc ? dc.corrigida : 0,
     disciplinas: dc ? (dc.disciplinas || []).slice() : [] };
-  return { r, ds, grupos, peso: temAbs ? "sim" : "nao", minimo: temMin ? "sim" : "nao", disc, discursiva: dc ? "sim" : "nao" };
+  return { r, ds, grupos, zerar: ((r.cfg && r.cfg.ficha) || {}).zerar || "", peso: temAbs ? "sim" : "nao", minimo: temMin ? "sim" : "nao", disc, discursiva: dc ? "sim" : "nao" };
 }
 
 function epEl(tag, cls, txt) { const x = document.createElement(tag); if (cls) x.className = cls; if (txt != null) x.textContent = txt; return x; }
@@ -80,6 +80,7 @@ function epIr(tela) {
   $("epTitulo").textContent = t("ep_tit_" + tela);
   epDizer("");
   if (tela === "ver") epPintarVer(); else if (tela === "conf") epPintarConf(); else epPe();
+  $("dlgEdPontua").classList.toggle("ep-larga", tela === "ver");
   if ($("epCorpo")) $("epCorpo").scrollTop = 0;
 }
 /* o recado do rodapé (o que falta, o que foi incluído) */
@@ -106,13 +107,20 @@ function epPe() {
   $("epSub").textContent = sub;
   $("epPe").textContent = c.tela === "colar" ? t("ep_pe_colar") : conf ? (n ? t("ep_pe_conf") : "") : n ? t("ep_pe_mudou", { m: epN("ep_n_mud", n) }) : epContaTexto(c);
 }
-/* "220 pontos na objetiva · 60 na discursiva, já contada nos %" */
+/* "280 pontos no total (220 objetiva + 60 discursiva)" */
 function epContaTexto(c) {
   const out = [];
   const un = c.ds.every((d) => d.abs > 0 && d.unidade === c.ds[0].unidade) ? c.ds[0].unidade : "";
+  const comD = c.discursiva === "sim" && c.disc.pontos > 0, obj = epObjetivaPontos();
+  if (comD && obj > 0) {
+    out.push(t("ep_conta_total", { t: obj + c.disc.pontos, o: obj, d: c.disc.pontos }));
+    if (!c.discNosPct && c.disc.disciplinas.length) out.push(t("ep_conta_disc_fora"));
+    if (!un) out.push(t(c.ds.some((d) => d.abs > 0) ? "ep_conta_mista" : "ep_conta_estimada"));
+    return out.join(" · ");
+  }
   if (un) out.push(t(un === "p" ? "ep_conta_pontos" : "ep_conta_questoes", { n: c.ds.reduce((a, d) => a + d.abs, 0) }));
   else out.push(t(c.ds.some((d) => d.abs > 0) ? "ep_conta_mista" : "ep_conta_estimada"));
-  if (c.discursiva === "sim" && c.disc.pontos > 0) out.push(t(c.discNosPct ? "ep_conta_disc" : "ep_conta_disc_fora", { n: c.disc.pontos }));
+  if (comD) out.push(t("ep_conta_disc", { n: c.disc.pontos }));
   return out.join(" · ");
 }
 
@@ -139,7 +147,9 @@ function epPintarVer() {
   if (fora.length) partes.push({ g: null, k: -1, ds: fora });
   const grade = epEl("div", "ep-grade" + (partes.length === 1 ? " ep-uma" : ""));
   partes.forEach((p) => grade.append(epBlocoEl(p, partes.length === 1)));
-  cx.append(grade, epDiscEl());
+  grade.append(epDiscEl());
+  const rg = epEl("div", "ep-regras"); rg.id = "epRegrasVer";
+  cx.append(grade, rg);
   if ($("btnEpTirarNumeros")) $("btnEpTirarNumeros").hidden = !c.ds.some((d) => d.abs > 0);
   epNumeros();
 }
@@ -207,11 +217,16 @@ function epNumeros() {
     const v = f.fatia[d.nome], est = epFatiaEstimada(f, d.nome);
     $("epFatia_" + k).textContent = v == null ? "—" : (est ? "≈" : "") + v + "%";
     $("epFatia_" + k).title = t(!est ? "ep_fatia_exata" : f.hibrida ? "ep_fatia_hibrida" : "ep_fatia_estimada", f.hibrida ? { r: Math.round(f.hibrida.resto), t: f.hibrida.total } : {});
-    $("epVal_" + k).textContent = d.abs > 0 ? epPesoTexto(d) : t("ep_atual_peso_n", { n: d.peso });
+    const parte = epParteDisc(d.nome), cai = c.discursiva === "sim" && epCaiNaDisc(d.nome);
+    const vl = $("epVal_" + k);
+    vl.textContent = "";
+    /* (19.307.0) "24 + 30 discursiva": é por isso que ela pesa mais do que outra com os mesmos 24 pontos */
+    if (parte && d.unidade === "p") vl.append(epEl("span", "", String(d.abs)), epEl("span", "ep-da-disc", " + " + epNum(parte) + " " + t("ep_discursiva")));
+    else vl.append(epEl("span", "", d.abs > 0 ? epPesoTexto(d) : t("ep_atual_peso_n", { n: d.peso })));
     const a = c.orig.ds.find((x) => x.nome === d.nome);
     const era = a && epPesoTexto(a) !== epPesoTexto(d) ? t("ep_era", { v: epPesoTexto(a) }) : "";
     $("epVal_" + k).classList.toggle("ep-mudou", !!era);
-    $("epLinSub_" + k).textContent = [!d.grupo && d.min ? t("ep_min_curto", { m: epMinTexto(d.min) }) : "", era].filter(Boolean).join(" · ");
+    $("epLinSub_" + k).textContent = [!d.grupo && d.min ? t("ep_min_curto", { m: epMinTexto(d.min) }) : "", cai && !(parte && d.unidade === "p") ? (parte ? t("ep_mais_disc", { n: epNum(parte) }) : t("ep_cai_disc")) : "", era].filter(Boolean).join(" · ");
   });
   const conta = (id, ds, min) => {
     if (!$(id)) return;
@@ -220,6 +235,9 @@ function epNumeros() {
   };
   c.grupos.forEach((g, k) => conta("epBlConta_" + k, c.ds.filter((d) => d.grupo === g.nome), g.min ? t("ep_min_curto", { m: epMinTexto(g.min) }) : t("ep_atual_sem_min")));
   conta("epBlConta_fora", c.ds.filter((d) => !d.grupo), "");
+  if ($("epBlConta_disc")) $("epBlConta_disc").textContent = epDiscConta();
+  c.disc.disciplinas.forEach((n, i) => { const p = epParteDisc(n); if ($("epDiscP_" + i)) $("epDiscP_" + i).textContent = p ? "+ " + t("ep_vale_pontos", { n: epNum(p) }) : ""; });
+  epPintarRegras("epRegrasVer");
   epPe();
 }
 
@@ -380,10 +398,11 @@ function epDiscCampos(dd) {
     [t("ep_d_linhas"), dd.linhas && dd.linhas.max ? edLinhasTxt(dd.linhas) : t("ep_d_sem")],
     [t("ep_d_corr"), dd.corrigida > 0 ? t("ep_d_corr_v", { n: dd.corrigida }) : t("ep_d_todos")]];
 }
+/* na conferência. O "só os N primeiros" não vai aqui: é aviso, com as outras regras que eliminam (epPintarRegras) */
 function epDiscResumoEl(dd) {
   const w = epEl("div", "ep-disc-res");
   const g = epEl("div", "ep-pares");
-  epDiscCampos(dd).forEach(([k, v]) => { const p = epEl("div", "ep-par"); p.append(epEl("span", "", k), epEl("b", "", v)); g.append(p); });
+  epDiscCampos(dd).slice(0, dd.corrigida > 0 ? 3 : 4).forEach(([k, v]) => { const p = epEl("div", "ep-par"); p.append(epEl("span", "", k), epEl("b", "", v)); g.append(p); });
   const o = epEl("div", "ep-onde");
   o.append(epEl("span", "", t("ep_d_onde")));
   if (dd.disciplinas.length === epCtx.ds.length) o.append(epEl("span", "ep-chip", t("ep_d_todas", { n: dd.disciplinas.length })));
@@ -392,26 +411,74 @@ function epDiscResumoEl(dd) {
   w.append(g, o);
   return w;
 }
-function epDiscEl() {
-  const c = epCtx, aberto = c.aberto === "disc";
-  const cx = epEl("section", "ep-disc");
-  const cab = epEl("div", "ep-disc-cab");
-  const tx = epEl("div", "ep-disc-tx");
-  tx.append(epEl("b", "", t("ep_d_tit")));
-  const tem = c.discursiva === "sim";
-  if (!tem) tx.append(epEl("span", "ep-disc-sub", t("ep_d_nada")));
-  cab.append(tx, epBt(t(!tem ? "ep_d_incluir" : aberto ? "ep_d_pronto" : "ep_d_corrigir"), "btn-min btn-cinza", "btnEpDisc", () => {
-    if (c.discursiva !== "sim") c.discursiva = "sim";
-    epAbrirCampo("disc", "epDiscPontos");
-  }));
-  cx.append(cab);
-  if (tem && aberto) {
-    const f = epEl("div", "ep-ed"); f.id = "epDiscCx";
-    cx.append(f);
-    epPintarDiscursiva(f);
-  } else if (tem) cx.append(epDiscResumoEl(c.disc));
-  return cx;
+function epNum(n) { return String(Math.round(n * 10) / 10).replace(".", ","); }
+function epCaiNaDisc(nome) { return epCtx.disc.disciplinas.some((n) => n.toLowerCase() === nome.toLowerCase()); }
+/* quantos pontos da discursiva vão para a disciplina: a mesma divisão do plano (montarPlano), na proporção do que cada uma
+ * vale na objetiva. 0 quando não há como dizer: disciplina sem número, ou discursiva em outra data (fora dos %) */
+function epParteDisc(nome) {
+  const c = epCtx;
+  if (c.discursiva !== "sim" || !(c.disc.pontos > 0) || !c.discNosPct || !epCaiNaDisc(nome) || !c.ds.every((d) => d.abs > 0)) return 0;
+  const soma = c.ds.filter((d) => epCaiNaDisc(d.nome)).reduce((a, d) => a + d.abs, 0);
+  const d = c.ds.find((x) => x.nome.toLowerCase() === nome.toLowerCase());
+  return soma && d ? c.disc.pontos * d.abs / soma : 0;
 }
+function epDiscConta() {
+  const d = epCtx.disc;
+  return [d.pontos > 0 ? t("ep_vale_pontos", { n: d.pontos }) : "", d.minimo ? t("ep_min_curto", { m: epMinTexto(d.minimo) }) : t("ep_atual_sem_min")].filter(Boolean).join(" · ");
+}
+/* (19.307.0) A DISCURSIVA É UM BLOCO DA PROVA, ao lado dos outros: o nome com os pontos e o mínimo, e embaixo onde ela cai */
+function epDiscEl() {
+  const c = epCtx, dd = c.disc, tem = c.discursiva === "sim", aberto = tem && c.aberto === "disc";
+  const bx = epEl("section", "ep-bl ep-bl-disc" + (aberto ? " ep-bl-aberto" : ""));
+  const abre = () => { c.discursiva = "sim"; epAbrirCampo("disc", "epDiscPontos"); };
+  const cab = tem ? epBt("", "ep-bl-cab", "btnEpDisc", abre) : epEl("div", "ep-bl-cab");
+  cab.append(epEl("b", "", t("ep_d_tit")));
+  if (tem) {
+    const conta = epEl("span", "ep-bl-conta"); conta.id = "epBlConta_disc";
+    cab.append(conta);
+    cab.setAttribute("aria-expanded", aberto ? "true" : "false");
+    cab.title = t("ep_d_tip");
+  }
+  bx.append(cab);
+  if (!tem) { bx.append(epEl("p", "nota ep-disc-nada", t("ep_d_nada")), epBt(t("ep_d_incluir"), "btn-min btn-cinza", "btnEpDisc", abre)); return bx; }
+  if (aberto) {
+    const f = epEl("div", "ep-ed"); f.id = "epDiscCx";
+    bx.append(f);
+    epPintarDiscursiva(f);
+    return bx;
+  }
+  const li = epEl("div", "ep-bl-lista");
+  const linha = (a, b, cls, id) => { const l = epEl("div", "ep-item ep-fixa"), v = epEl("span", cls || "ep-lin-val", b); if (id) v.id = id; l.append(epEl("span", "ep-lin-nome", a), v); li.append(l); };
+  li.append(epEl("div", "ep-fixa-tit", t("ep_d_onde")));
+  if (dd.disciplinas.length === c.ds.length) linha(t("ep_d_todas", { n: c.ds.length }), "");
+  /* os pontos de cada uma entram em epNumeros, depois da conta do plano */
+  else dd.disciplinas.forEach((n, i) => linha(epCurta(n), "", "ep-lin-val ep-da-disc", "epDiscP_" + i));
+  if (!dd.disciplinas.length) li.append(epEl("b", "ep-falta", t("ep_d_falta_onde")));
+  linha(t("ep_d_linhas"), dd.linhas && dd.linhas.max ? edLinhasTxt(dd.linhas) : t("ep_d_sem"));
+  bx.append(li);
+  return bx;
+}
+
+/* =====================================================================
+ * (19.307.0) O QUE ELIMINA ALÉM DO MÍNIMO DOS BLOCOS, em frase e não em número: o corte da discursiva ("só os 120 melhores
+ * da objetiva têm a discursiva corrigida") e o zero em uma disciplina. Aparece igual na tela de ver e na conferência.
+ * ===================================================================== */
+function epPintarRegras(id) {
+  const c = epCtx, cx = $(id);
+  if (!c || !cx) return;
+  cx.innerHTML = "";
+  const linha = (txt, aviso) => { const l = epEl("div", "ep-regra" + (aviso ? " ep-regra-aviso" : "")); l.append(epEl("span", "ep-regra-tx", (aviso ? "⚠ " : "") + txt)); cx.append(l); return l; };
+  if (c.discursiva === "sim" && c.disc.corrigida > 0) linha(t("ep_regra_corr", { n: c.disc.corrigida }), true);
+  const por = (v) => () => { c.zerar = v; c.zerarAberta = false; if (c.tela === "conf") epPintarConf(); else epNumeros(); };
+  if (!c.zerar || c.zerarAberta) {
+    const l = linha(t("ep_zerar_perg"));
+    l.append(epBt(t("ep_zerar_b_sim"), "btn-min btn-cinza", "btnEpZerarSim", por("elimina")), epBt(t("ep_zerar_b_nao"), "btn-min btn-cinza", "btnEpZerarNao", por("nao elimina")));
+  } else {
+    linha(t(c.zerar === "elimina" ? "ep_zerar_sim" : "ep_zerar_nao"), c.zerar === "elimina")
+      .append(epBt(t("ep_zerar_mudar"), "btn-min btn-cinza", "btnEpZerarMudar", () => { c.zerarAberta = true; epPintarRegras(id); }));
+  }
+}
+function epRegrasConf(cx) { const rg = epEl("div", "ep-regras"); rg.id = "epRegrasConf"; cx.append(rg); epPintarRegras("epRegrasConf"); }
 function epPintarDiscursiva(cx) {
   const c = epCtx, dd = c.disc;
   cx.innerHTML = "";
@@ -470,10 +537,10 @@ function epPintarDiscursiva(cx) {
 /* =====================================================================
  * O QUE MUDOU em relação ao gravado — UMA conta só, usada na tela, no rodapé, ao sair e no registro (antes eram três
  * contas, e a mesma discursiva saía como "2 mudanças" e "5 novos").
- * [{ tipo: "nova"|"peso"|"bloco"|"min"|"disc", sinal: "novo"|"muda"|"sai", txt }]
+ * [{ tipo: "nova"|"peso"|"bloco"|"min"|"disc"|"zerar", sinal: "novo"|"muda"|"sai", txt }]
  * ===================================================================== */
 function epFoto(c) {
-  return JSON.parse(JSON.stringify({ ds: c.ds, grupos: c.grupos, disc: c.disc, discursiva: c.discursiva }));
+  return JSON.parse(JSON.stringify({ ds: c.ds, grupos: c.grupos, disc: c.disc, discursiva: c.discursiva, zerar: c.zerar || "" }));
 }
 function epDiscChave(s) {
   if (s.discursiva !== "sim" || epDiscVazia(s.disc)) return "";
@@ -487,6 +554,7 @@ function epMudancas(c) {
   const add = (tipo, sinal, txt) => out.push({ tipo, sinal, txt });
   const da = epDiscChave(o), db = epDiscChave(c);
   if (da !== db) add("disc", !da ? "novo" : !db ? "sai" : "muda", t(!da ? "ep_mud_disc_nova" : !db ? "ep_mud_disc_sai" : "ep_mud_disc") + (db ? " " + epDiscCampos(c.disc).map((x) => x[0] + " " + x[1]).concat(t("ep_d_onde") + " " + c.disc.disciplinas.map(epCurta).join(", ")).join(" · ") : ""));
+  if ((o.zerar || "") !== (c.zerar || "")) add("zerar", !o.zerar ? "novo" : !c.zerar ? "sai" : "muda", t(c.zerar === "elimina" ? "ep_zerar_sim" : c.zerar ? "ep_zerar_nao" : "ep_zerar_saiu"));
   const membros = (s, nome) => s.ds.filter((d) => d.grupo === nome).map((d) => d.nome);
   const vistos = {};
   c.grupos.forEach((g) => {
@@ -583,7 +651,7 @@ function epPintarConf() {
   const soma = epSomaPontos(c);
   if (c.discursiva === "sim" && soma && c.disc.objetiva > 0 && c.disc.objetiva !== soma)
     cx.append(epEl("p", "ep-cx ep-cx-aviso", t("ep_soma_difere", { s: soma, o: c.disc.objetiva })));
-  if (!mud.length) { cx.append(epEl("p", "ep-cx", t(L ? "ep_nada_mudou_lido" : "ep_nada_mudou"))); epPe(); return; }
+  if (!mud.length) { cx.append(epEl("p", "ep-cx", t(L ? "ep_nada_mudou_lido" : "ep_nada_mudou"))); epRegrasConf(cx); epPe(); return; }
   /* 3. o que muda: a discursiva num cartão, o resto numa linha cada */
   const disc = mud.find((m) => m.tipo === "disc");
   if (disc && c.discursiva === "sim") {
@@ -608,6 +676,7 @@ function epPintarConf() {
     }
     cx.append(g);
   }
+  epRegrasConf(cx);
   /* 4. o efeito no tempo de estudo */
   const ef = epEfeitoEl(c);
   if (ef) cx.append(ef);
@@ -639,10 +708,11 @@ function epEfeitoEl(c) {
     const l = epEl("div", "ep-ef");
     l.append(epEl("span", "", t("ep_ef_outras", { n: resto.length })), epEl("span", "ep-ef-v", t(sobem ? "ep_ef_ganham" : descem ? "ep_ef_cedem" : "ep_ef_mudam")),
       epEl("span", "ep-ef-d" + (sobem ? " ep-sobe" : descem ? " ep-desce" : ""), de === ate ? String(de) : t("ep_ef_faixa", { a: de, b: ate })));
-    cx.append(l);
-    const det = epEl("details", "ep-det");
-    det.append(epEl("summary", "", t("ep_ef_ver", { n: todas.length })));
-    todas.sort((x, y) => y.b - x.b).forEach((x) => det.append(linha(x)));
+    /* a linha somada É o que abre: a lista traz só as que ainda não estão à vista */
+    const det = epEl("details", "ep-ef-mais"), sm = epEl("summary", "");
+    sm.append(l);
+    det.append(sm);
+    resto.sort((x, y) => y.b - x.b).forEach((x) => det.append(linha(x)));
     cx.append(det);
   }
   return cx;
@@ -740,6 +810,8 @@ function epNovoTexto(texto, c) {
     preD = epPorDiscursiva(preD, Object.assign({}, c.disc, { objetiva: c.disc.objetiva || epSomaPontos(c) }));
   }
   const saida = preD;
+  /* (19.307.0) a regra do zero mora na ficha do concurso; sem mudança, a linha fica como está */
+  const zerarAntes = ((lerEdital(texto).cfg || {}).ficha || {}).zerar || "";
   fora.forEach((b) => saida.push(...b.linhas));
   const feitos = new Set();
   const minTxt = (m) => (m.tipo === "pct" ? m.valor + "%" : String(m.valor));
@@ -755,7 +827,9 @@ function epNovoTexto(texto, c) {
       feitos.add(b);
     }
   });
-  return saida.join("\n").replace(/\n{3,}/g, "\n\n");
+  const pronto = saida.join("\n").replace(/\n{3,}/g, "\n\n");
+  if (c.zerar === undefined || c.zerar === zerarAntes) return pronto;
+  return gcFichaGravar(pronto, Object.assign({}, gcFichaDoTexto(pronto), { zerar: c.zerar }));
 }
 
 /* (19.59.1) O QUE IMPEDE GRAVAR, dito por nome e com o campo onde se resolve: [{ txt, alvo }]. Vazio = pode gravar. */
@@ -1034,6 +1108,14 @@ function epLerIA(txt) {
     if (ln.indexOf("|") < 0) { rel(n, ln, "aviso", t("ep_iac_sem_barra")); return; }
     const p = ln.split("|").map((x) => x.trim());
     if (/^disciplina$/i.test(p[0])) { rel(n, ln, "info", t("ep_iac_cabecalho")); return; }
+    /* (19.307.0) "Zerar | SIM" / "Zerar | NAO" / "Zerar | NAO DIZ" */
+    if (/^(?:zerar|zero|nota zero)\b/i.test(p[0])) {
+      const z = gcZerarDe(p[1]);
+      if (z) c.zerar = z;
+      rel(n, ln, z ? "ok" : "info", t(z === "elimina" ? "ep_zerar_sim" : z ? "ep_zerar_nao" : "ep_zerar_naodiz"));
+      lidas++;
+      return;
+    }
     /* (19.56.0) "Discursiva | pontos | objetiva | mínimo | linhas | corrigida | disciplinas (;)" */
     if (/^discursiva$/i.test(p[0])) {
       const dd = c.disc, prob = [];

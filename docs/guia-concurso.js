@@ -25,7 +25,7 @@
  * A FICHA
  * --------------------------------------------------------------------- */
 /* a ordem é a da tela; "chave" é como o campo aparece no texto (sem acento, para digitar fácil) */
-const GC_FICHA_CAMPOS = ["banca", "cargo", "vagas", "inscricoes", "salario", "taxa", "edital"];
+const GC_FICHA_CAMPOS = ["banca", "cargo", "vagas", "inscricoes", "salario", "taxa", "zerar", "edital"];
 const GC_FICHA_RE = /^#\s*ficha\s*(\||$)/i;
 
 function gcNormal(s) {
@@ -41,8 +41,16 @@ function gcCampoDe(k) {
   if (/^inscri/.test(n)) return "inscricoes";
   if (/^salario|^remunera|^vencimento/.test(n)) return "salario";
   if (/^taxa/.test(n)) return "taxa";
+  if (/^zerar|^notazero|^zero/.test(n)) return "zerar";
   if (/^edital|^link|^url|^pdf/.test(n)) return "edital";
   return "";
+}
+/* (19.307.0) "zerar: elimina" — tirar zero em uma disciplina elimina? "elimina" | "nao elimina" | "" (o edital não diz) */
+function gcZerarDe(v) {
+  const n = gcNormal(v);
+  if (/^nao (?:diz|informa|consta|especifica|menciona)/.test(n)) return "";
+  if (/^(?:nao|pode|livre)\b/.test(n)) return "nao elimina";
+  return /^sim\b|elimina|reprova|desclassifica/.test(n) ? "elimina" : "";
 }
 /* um valor nunca pode quebrar a linha: sem "|" e sem quebra */
 function gcLimparValor(v) { return String(v == null ? "" : v).replace(/[|\r\n]+/g, " ").replace(/\s+/g, " ").trim(); }
@@ -61,6 +69,7 @@ function gcLerFicha(partes) {
   });
   if (f.vagas && /^\d+$/.test(f.vagas.replace(/\D/g, "")) && /^\s*\d[\d.\s]*$/.test(f.vagas)) f.vagas = f.vagas.replace(/\D/g, "");
   if (f.inscricoes) f.inscricoes = gcDataIso(f.inscricoes) || f.inscricoes;
+  if (f.zerar) { f.zerar = gcZerarDe(f.zerar); if (!f.zerar) delete f.zerar; }
   return f;
 }
 function gcFichaVazia(f) { return !f || !GC_FICHA_CAMPOS.some((k) => f[k]); }
@@ -471,6 +480,7 @@ function gcPintarGuia() {
     di != null && di >= 0 && di <= 7 ? "gc-urgente" : "");
   item(t("gc_f_salario"), f.salario);
   item(t("gc_f_taxa"), f.taxa);
+  item(t("gc_f_zerar"), f.zerar ? t(f.zerar === "elimina" ? "gc_zerar_sim" : "gc_zerar_nao") : "");
   const link = gcLinkSeguro(f.edital);
   if (link) {
     const a = gcEl("a", "gc-ficha-link", t("gc_abrir_edital"));
@@ -571,10 +581,12 @@ function gcAbrirFicha() {
   GC_FICHA_CAMPOS.forEach((k) => {
     const lab = gcEl("label", "gc-campo");
     lab.append(gcEl("span", "gc-campo-rot", t("gc_f_" + k)));
-    const inp = gcEl("input", "gc-campo-inp");
-    inp.type = k === "inscricoes" ? "date" : k === "vagas" ? "number" : k === "edital" ? "url" : "text";
+    const inp = gcEl(k === "zerar" ? "select" : "input", "gc-campo-inp");
+    if (k === "zerar") {
+      [["", "gc_zerar_nada"], ["elimina", "gc_zerar_sim"], ["nao elimina", "gc_zerar_nao"]].forEach(([v, r]) => { const o = gcEl("option", "", t(r)); o.value = v; inp.append(o); });
+    } else inp.type = k === "inscricoes" ? "date" : k === "vagas" ? "number" : k === "edital" ? "url" : "text";
     inp.value = k === "inscricoes" ? (gcDataIso(f[k]) || "") : (f[k] || "");
-    inp.placeholder = t("gc_ph_" + k);
+    if (k !== "zerar") inp.placeholder = t("gc_ph_" + k);
     inp.setAttribute("data-campo", k);
     campos[k] = inp;
     lab.append(inp);

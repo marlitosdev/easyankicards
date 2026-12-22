@@ -53,6 +53,11 @@ async function testes() {
   ok(f.inscricoes === "2026-10-21", "G1a a data das inscrições vira ISO: " + f.inscricoes);
   ok(f.salario === "R$ 25.270,65" && f.taxa === "300", "G1b salário e taxa como escritos: " + f.salario);
   ok(f.edital === "https://ex.com/a:b?x=1", "G1c o link inteiro, com os ':' de dentro: " + f.edital);
+  /* (19.307.0) a regra do zero: as respostas de uma pessoa ou da IA viram dois valores só; "não diz" não vira regra */
+  const z = (v) => g.gcLerFicha("# ficha | zerar: " + v).zerar;
+  ok(["sim", "Elimina", "SIM, elimina", "eliminado"].every((v) => z(v) === "elimina") && ["não", "nao elimina", "Não elimina"].every((v) => z(v) === "nao elimina")
+    && ["NAO DIZ", "não informa", "-", "talvez"].every((v) => z(v) === undefined), "G1z zerar: " + ["sim", "não", "NAO DIZ", "talvez"].map(z).join());
+  ok(/zerar: elimina/.test(g.gcFichaManter("# X | prova: 2030-01-01\n# ficha | zerar: elimina\n@ A :: 3\n+ a :: 3", "# X | prova: 2030-01-01\n@ A :: 3\n+ a :: 3").txt), "G1z2 a revisão com IA que devolve o plano sem a ficha não apaga a regra");
   ok(Object.keys(g.gcLerFicha("# ficha | cor: azul | | banca:")).length === 0, "G1d campo desconhecido ou vazio não entra");
 
   /* G2 */

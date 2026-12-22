@@ -51,7 +51,7 @@ async function testes() {
     ok(r && r.ficha.salario === "R$ 24.113,71" && r.prova === "2027-03-21" && r.fase2.prova === "2027-03-21", "E1: ficha ou data erradas: " + JSON.stringify(r));
     ok(r.disciplinas.map((d) => d.vale).join() === "10p,24p,24p" && r.disciplinas[1].bloco === "Específicos", "E1: pontos ou blocos errados: " + JSON.stringify(r.disciplinas));
     ok(r.blocos.length === 2 && r.blocos[0].minimo === "50%" && r.discursiva === null, "E1: mínimos ou discursiva errados");
-    ok(r.falta.join() === "ficha.inscricoes,ficha.taxa,ficha.edital,discursiva", "E1: o que falta saiu errado: " + r.falta);
+    ok(r.falta.join() === "ficha.inscricoes,ficha.taxa,ficha.zerar,ficha.edital,discursiva", "E1: o que falta saiu errado: " + r.falta);
     const b = (await eac.executar("edital.ler", { edital: "b" })).resultado;
     ok(!b.edital.aberto && b.disciplinas[0].vale === "" && b.disciplinas[0].peso === 3 && b.falta.indexOf("pesos") >= 0, "E1: o edital fechado foi mal lido: " + JSON.stringify(b));
     const tl = (await eac.executar("topicos.listar", { edital: "a" })).resultado;
@@ -147,6 +147,7 @@ async function testes() {
     await ruim({ ficha: { salrio: "1" } }, /salrio/, "campo da ficha com nome errado");
     await ruim({ ficha: { edital: "javascript:alert(1)" } }, /http/, "endereço que não é http");
     await ruim({ ficha: { inscricoes: "amanhã" } }, /amanhã/, "data sem sentido");
+    await ruim({ ficha: { zerar: "talvez" } }, /talvez/, "regra do zero que não é sim nem não");
     await ruim({}, /nenhum dado/, "pedido vazio");
     await ruim({ ficha: { salario: "24113,71", vagas: "30" } }, /já tem/, "E8, o mesmo dado escrito de outro jeito");
     ok(tx() === A && !api.estPendentes().length, "E6: pedido recusado deixou rastro");

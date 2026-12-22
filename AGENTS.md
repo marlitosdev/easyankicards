@@ -57,7 +57,7 @@ já existe, proposta que já está na esteira, dados ainda carregando), `esteira
 |---|---|---|
 | `estado.resumo` | — | versão e os números do app (cartões, editais, questões, leis…) |
 | `editais.listar` | — | id, nome, se está aberto, data da prova, quantas disciplinas e tópicos |
-| `edital.ler` | `edital?` (id) | ficha, data da prova, quanto cada disciplina vale, blocos com nota mínima, formato da discursiva e o que `falta` |
+| `edital.ler` | `edital?` (id) | ficha (com a regra `zerar`: tirar zero em uma disciplina elimina?), data da prova, quanto cada disciplina vale, blocos com nota mínima, formato da discursiva e o que `falta` |
 | `topicos.listar` | `edital?` (id) | disciplinas (peso e quanto `vale` na prova) e tópicos com peso e **chave** |
 | `material.ler` | `disciplina`, `topico` | o resumo e os cartões guardados do tópico |
 | `questoes.listar` | `disciplina?`, `topico?`, `banca?`, `tipo?` (`ce`/`me`), `soErradas?`, `soIneditas?`, `busca?`, `limite?` | total e as questões, com gabarito e tentativas |
