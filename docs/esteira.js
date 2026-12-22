@@ -46,6 +46,8 @@ const EST_MUITAS = 12;         /* a partir daqui a tela sugere o "uma por vez" *
 const EST_PAGINA = 6;          /* propostas por grupo, antes do "ver mais" */
 const EST_ITENS = 4;           /* itens por proposta, idem */
 const EST_BRUTOS = 8;          /* das leis aceitas, quantas guardam o texto original (para o desfazer) */
+const EST_GRANDE = 8;          /* (19.310.0) proposta com mais itens que isto pede uma amostra antes do aceite */
+const EST_AMOSTRA = 5;         /* quantos itens a amostra mostra, os com alerta primeiro */
 let estLista = [];
 let estLojaUsada = null;
 let estLida = false;           /* a fila já foi lida? Antes disso, o backup não pode dizer "nenhuma proposta" */
@@ -415,7 +417,7 @@ function estTextoDecisoes(lista, inteiro) {
   let g = "", n = 0;
   lista.slice(0, EST_TXT_MAX).forEach((p) => {
     const gp = estGrupo(p);
-    if (gp !== g && !inteiro) { g = gp; L.push("", t("est_t_" + g).toUpperCase()); }
+    if (gp !== g && !inteiro) { g = gp; L.push("", t("est_t_" + g).toUpperCase(), "(" + t("est_exp_" + g) + ")"); }
     n++;
     L.push((inteiro ? "" : n + ". ") + p.titulo + (p.onde ? " — " + p.onde : "") + (p.etapa ? " (" + p.etapa + ")" : ""));
     const pq = estPorQue(p);
@@ -430,6 +432,17 @@ function estTextoDecisoes(lista, inteiro) {
   if (lista.length > EST_TXT_MAX) L.push("", t("est_rel_mais", { n: lista.length - EST_TXT_MAX }));
   L.push("", t(inteiro ? "est_rel_fim_uma" : "est_rel_fim"));
   return L.join("\n");
+}
+/* (19.310.0) O MESMO TEXTO, NUM ARQUIVO: para guardar, mandar para alguém ou anexar a um relato */
+function estNomeArquivo() { return "easyankicards-decisoes-" + leisHojeISO() + ".txt"; }
+function estBaixarDecisoes(lista) {
+  if (!lista.length) return "";
+  const txt = estTextoDecisoes(lista, false), nome = estNomeArquivo();
+  let foi = false;
+  try { baixarArquivo(txt, nome, "text/plain;charset=utf-8"); foi = true; } catch (e) { foi = false; }
+  if (foi) { try { toastMsg(t("est_baixei", { a: nome }), 6000); } catch (e) {} } else uiAlert(t("est_baixar_falhou") + "\n\n" + txt);
+  try { reg("ESTEIRA", "texto das decisões " + (foi ? "baixado" : "mostrado (o navegador não deixou baixar)"), nome + " · " + lista.length + " decisão(ões) · " + txt.length + " caracteres"); } catch (e) {}
+  return foi ? nome : "";
 }
 async function estCopiarDecisoes(lista, inteiro) {
   if (!lista.length) return "";
@@ -449,6 +462,7 @@ const estDesenhos = {};
 /* grupos abertos; quantas propostas e quantos itens já foram mostrados; o modo e onde ele está */
 let estGrAbertos = new Set(), estMostra = {}, estUm = false, estUmPos = 0, estUmItem = {}, estResp = {};
 let estFiltro = "", estAba = "espera", estAbertas = new Set(), estMarc = {}, estAjustando = "", estOcupado = false;
+let estVistas = new Set();     /* (19.310.0) as propostas grandes já abertas nesta sessão: a amostra foi vista */
 
 function estEl(tag, cls, txt) {
   const e = document.createElement(tag);
@@ -486,6 +500,20 @@ function estMarcar(p, it, sim) { (estMarc[p.id] = estMarc[p.id] || {})[it.k] = !
 function estEscolhidos(p) { return p.itens.length === 1 ? [p.itens[0].k] : p.itens.filter((x) => estMarcado(p, x)).map((x) => x.k); }
 function estTemAviso(p) { return p.itens.some((x) => (x.avisos || []).length || x.impedido); }
 function estAvisoTxt(a) { return a.c === "leitor" ? a.x : t("est_av_" + a.c, a); }
+/* (19.310.0) O ALERTA DIZ O QUÊ: o motivo mais comum entre os itens, e não só "N com alerta" */
+function estAvisosResumo(p) {
+  const L = p.itens.filter((x) => (x.avisos || []).length);
+  if (!L.length) return "";
+  const c = {};
+  let top = null;
+  L.forEach((x) => x.avisos.forEach((a) => { c[a.c] = (c[a.c] || 0) + 1; if (!top || c[a.c] > c[top.c]) top = a; }));
+  return t(Object.keys(c).length > 1 ? "est_n_avisos_x2" : "est_n_avisos_x", { n: L.length, x: estAvisoTxt(top) });
+}
+/* a proposta grande que ninguém abriu: o botão é "Conferir 5", e não o aceite às cegas */
+function estPedeAmostra(p) {
+  return p.estado === "pendente" && !estDesenhos[p.tipo] && p.itens.length > EST_GRANDE && !estVistas.has(p.id) && !estEstaAberta(p);
+}
+function estAbrirProp(id) { estAbertas = new Set([id]); estPintarLista(); estRolarPara(id); }
 
 async function estAbrir() {
   if (!$("dlgEsteira")) return false;
@@ -562,11 +590,13 @@ function estLados(p, it) {
     if (it.parecida) { a = estEl("div"); a.append(estEl("div", "esr-rot-par", t("est_q_parecida", { p: Math.round(it.parecida.score * 100) })), estQuestaoEl(it.parecida)); }
     return [a, estQuestaoEl(it.dado), !it.parecida];
   }
+  /* (19.310.0) o repetido não tem "como era / como fica": de um lado o que FICA (com o que entra a mais em destaque),
+   * do outro o que VAI PARA A LIXEIRA */
   if (it.forma === "repetido") {
     const a = estEl("div");
-    it.lista.forEach((x) => a.append(estEl("div", "esr-rot-par", x.onde), estCartaoEl(x.bloco)));
+    a.append(estEl("div", "esr-rot-par", it.onde), estCartaoEl(it.depois, it.lista[0].bloco, "depois"));
     const d = estEl("div");
-    d.append(estEl("div", "esr-rot-par", t("est_fica_em", { o: it.onde })), estCartaoEl(it.depois));
+    it.lista.slice(1).forEach((x) => d.append(estEl("div", "esr-rot-par", x.onde), estCartaoEl(x.bloco)));
     return [a, d, false];
   }
   if (it.forma === "lugar") {
@@ -619,9 +649,10 @@ function estItemEl(p, it) {
   if (cab.children.length) el.append(cab);
   const [a, d, soNovo] = estLados(p, it);
   const g = estEl("div", "esr-lados" + (soNovo ? " esr-so-novo" : ""));
-  const la = estEl("div", "esr-lado esr-era"), ld = estEl("div", "esr-lado esr-fica");
-  la.append(estEl("div", "esr-rot", t("est_era")), a);
-  ld.append(estEl("div", "esr-rot", t("est_fica")));
+  const rep = it.forma === "repetido";
+  const la = estEl("div", "esr-lado " + (rep ? "esr-fica" : "esr-era")), ld = estEl("div", "esr-lado " + (rep ? "esr-lixo" : "esr-fica"));
+  la.append(estEl("div", "esr-rot", t(rep ? "est_rep_fica" : "est_era")), a);
+  ld.append(estEl("div", "esr-rot", rep ? t("est_rep_lixo", { n: it.lista.length - 1 }) : t("est_fica")));
   const chaveAj = p.id + "|" + it.k;
   if (estAjustando === chaveAj) {
     const ta = document.createElement("textarea");
@@ -648,6 +679,13 @@ function estPintarAcoes(p) {
   if (p.estado === "pendente") {
     const ds = estDesenhos[p.tipo];
     if (ds && ds.acoes) { ds.acoes(p, cx); estAcoesComuns(p, cx); return; }
+    if (estPedeAmostra(p)) {
+      const am = estBt(t("est_amostra_bt", { n: EST_AMOSTRA }), "btn-min btn-min-ok", () => estAbrirProp(p.id), "btnEstAmostra_" + p.id);
+      am.title = t("est_amostra_aj", { n: EST_AMOSTRA, t: p.itens.length });
+      cx.append(am);
+      estAcoesComuns(p, cx);
+      return;
+    }
     const n = estEscolhidos(p).length, fora = p.itens.length - n;
     const ac = estBt(p.itens.length === 1 ? t("est_aceitar") : fora ? t("est_aceitar_parte", { n, f: fora }) : t("est_aceitar_n", { n }), "btn-min btn-min-ok", () => estAcaoAceitar([p.id]), "btnEstAc_" + p.id);
     ac.disabled = !n || estOcupado;
@@ -677,7 +715,7 @@ function estPropostaEl(p) {
   const nAv = p.itens.filter((x) => (x.avisos || []).length).length;
   if (p.etapa) tx.append(estEl("span", "esr-sutil", t("est_etapa", { e: p.etapa })));
   if (estUm) cab.append(tx); else cab.append(estEl("span", "esr-seta", aberta ? "▾" : "▸"), tx);
-  if (p.estado === "pendente" && nAv) cab.append(estEl("span", "esr-aviso", t("est_n_avisos", { n: nAv })));
+  if (p.estado === "pendente" && nAv) cab.append(estEl("span", "esr-aviso", estAvisosResumo(p)));
   if (p.estado !== "pendente") cab.append(estEl("span", "esr-selo esr-" + p.estado, t("est_st_" + (p.tipo === "ajuda" && p.estado === "aplicada" ? "respondida" : p.estado))));
   const ac = estEl("div", "esr-acoes"); ac.id = "estAc_" + p.id;
   el.id = "estP_" + p.id;
@@ -690,8 +728,13 @@ function estPropostaEl(p) {
     const ds = estDesenhos[p.tipo];
     if (ds) { p.itens.forEach((it) => el.append(ds.corpo(p, it))); return el; }
     if (estUm && p.estado === "pendente" && p.itens.length > 1) { estUmItemEl(p, el); return el; }
-    const lim = estMostra[p.id] || EST_ITENS, resta = p.itens.length - lim;
-    p.itens.slice(0, lim).forEach((it) => el.append(estItemEl(p, it)));
+    /* (19.310.0) A PROPOSTA GRANDE ABRE NUMA AMOSTRA: os com alerta primeiro, e a nota diz o que acontece com o resto */
+    const grande = p.estado === "pendente" && p.itens.length > EST_GRANDE;
+    if (grande) estVistas.add(p.id);
+    const itens = grande ? p.itens.filter((x) => (x.avisos || []).length).concat(p.itens.filter((x) => !(x.avisos || []).length)) : p.itens;
+    const lim = estMostra[p.id] || (grande ? EST_AMOSTRA : EST_ITENS), resta = itens.length - lim;
+    if (grande && resta > 0) el.append(estEl("p", "esr-amostra", t("est_amostra_nota", { n: lim, t: itens.length, f: resta })));
+    itens.slice(0, lim).forEach((it) => el.append(estItemEl(p, it)));
     if (resta > 0) el.append(estBt(t("est_ver_itens", { n: Math.min(resta, 10), r: resta }), "btn-min esr-mais", () => { estMostra[p.id] = lim + 10; estPintarLista(); }, "btnEstMaisIt_" + p.id));
   }
   return el;
@@ -749,7 +792,7 @@ function estPintarLista() {
     ant.disabled = estUmPos === 0; prox.disabled = estUmPos >= fila.length - 1;
     ant.setAttribute("aria-label", t("est_um_ant")); prox.setAttribute("aria-label", t("est_um_prox"));
     nav.append(ant, estEl("b", "", t("est_um_pos", { n: estUmPos + 1, t: fila.length })), estEl("span", "esr-sutil", t("est_t_" + estGrupo(p))), prox);
-    cx.append(nav, estPropostaEl(p));
+    cx.append(nav, estEl("p", "esr-gr-exp", t("est_exp_" + estGrupo(p))), estPropostaEl(p));
     estPintarAcoes(p);
     estPintarPe();
     return;
@@ -789,6 +832,8 @@ function estGrupoEl(cx, g, G, sozinho) {
   }
   cx.append(cab);
   if (!aberto) return;
+  /* (19.310.0) o que é esta decisão, o que o aceite faz e o que a recusa faz: uma linha, antes das propostas */
+  cx.append(estEl("p", "esr-gr-exp", t("est_exp_" + g)));
   const lim = estMostra[g] || EST_PAGINA;
   /* a que está aberta aparece mesmo que tenha ficado além da página */
   G.filter((p, i) => i < lim || estAbertas.has(p.id)).forEach((p) => { cx.append(estPropostaEl(p)); estPintarAcoes(p); });
@@ -805,7 +850,8 @@ function estTrocarModo(um) {
 /* sem alerta, inteira marcada e de um tipo que pode ir em lote (a lei é sempre uma decisão à parte) */
 function estLivre(p) {
   const d = estDef(p);
-  return p.estado === "pendente" && !p.adiada && !(d && d.umaAUma) && !estTemAviso(p) && p.itens.every((it) => estMarcado(p, it) || p.itens.length === 1);
+  /* (19.310.0) a grande que ninguém abriu também fica de fora: o "aceitar sem alerta" não passa por cima da amostra */
+  return p.estado === "pendente" && !p.adiada && !(d && d.umaAUma) && !estTemAviso(p) && !estPedeAmostra(p) && p.itens.every((it) => estMarcado(p, it) || p.itens.length === 1);
 }
 function estSemAlerta() { return estVisiveis().filter(estLivre); }
 function estPintarPe() {
@@ -815,16 +861,29 @@ function estPintarPe() {
   b.hidden = !L.length;
   b.disabled = estOcupado;
   b.textContent = t("est_tudo", { n: L.length });
-  const c = $("btnEstCopiar");
-  if (c) c.hidden = estAba !== "espera" || !estVisiveis().length;
+  const semTexto = estAba !== "espera" || !estVisiveis().length;
+  ["btnEstCopiar", "btnEstBaixar"].forEach((id) => { const c = $(id); if (c) c.hidden = semTexto; });
+  /* "⋯ Mais" só aparece com algo dentro */
+  const m = $("btnEsrMais");
+  if (m) m.hidden = ["btnEstCopiar", "btnEstBaixar", "btnEstPedir", "btnEstSugerir"].every((id) => !$(id) || $(id).hidden);
+}
+function estMenu(abrir) {
+  const m = $("estMaisMenu"), b = $("btnEsrMais");
+  if (!m || !b) return;
+  const sim = abrir === undefined ? m.hidden : !!abrir;
+  m.hidden = !sim;
+  b.setAttribute("aria-expanded", sim ? "true" : "false");
 }
 function estPintar() {
   if (!$("estLista")) return;
   const pend = estPendentes(), agora = estAgora(), q = agora.filter(estPrecisa).length;
-  $("estResumo").textContent = !pend.length ? t("est_resumo_zero") : [agora.length ? t("est_resumo", { n: agora.length, i: agora.reduce((s, p) => s + p.itens.length, 0) }) : t("est_resumo_so_depois"),
-    q ? t("est_resumo_q", { n: q }) : "", agora.length >= EST_MUITAS && !estUm ? t("est_resumo_um") : "", agora.length && agora.length < pend.length ? t("est_resumo_depois", { n: pend.length - agora.length }) : ""].filter(Boolean).join(" ");
-  const fx = $("estFiltros");
+  /* (19.310.0) singular e plural de verdade: "1 decisão", "3 decisões", nunca "proposta(s)" */
+  const nIt = agora.reduce((s, p) => s + p.itens.length, 0), nDep = pend.length - agora.length;
+  $("estResumo").textContent = !pend.length ? t("est_resumo_zero") : [agora.length ? t(agora.length === 1 ? "est_resumo1" : nIt > agora.length ? "est_resumo_i" : "est_resumo", { n: agora.length, i: nIt }) : t("est_resumo_so_depois"),
+    q ? t(q === 1 ? "est_resumo_q1" : "est_resumo_q", { n: q }) : "", agora.length >= EST_MUITAS && !estUm ? t("est_resumo_um") : "", agora.length && nDep ? t(nDep === 1 ? "est_resumo_depois1" : "est_resumo_depois", { n: nDep }) : ""].filter(Boolean).join(" ");
+  const fx = $("estFiltros"), ch = $("estChips") || fx;
   fx.innerHTML = "";
+  if (ch !== fx) ch.innerHTML = "";
   const aba = (v, rot) => { const b = estBt(rot, "btn-min" + (estAba === v ? " mat-ligado" : ""), () => { estAba = v; estFiltro = ""; estUm = false; estPintar(); }, "btnEstAba_" + v); fx.append(b); };
   aba("espera", t("est_aba_espera", { n: pend.length }));
   aba("feito", t("est_aba_feito", { n: estLista.length - pend.length }));
@@ -838,8 +897,10 @@ function estPintar() {
     pend.forEach((p) => { const g = estGrupo(p); c[g] = (c[g] || 0) + 1; });
     const tipos = EST_GRUPOS.filter((k) => c[k]);
     if (estFiltro && !c[estFiltro]) estFiltro = "";
-    if (tipos.length > 1) tipos.forEach((k) => fx.append(estBt(t("est_t_" + k) + " " + c[k], "btn-min esr-chip" + (estFiltro === k ? " mat-ligado" : ""), () => { estFiltro = estFiltro === k ? "" : k; estUmPos = 0; estPintar(); }, "btnEstF_" + k)));
+    /* os tipos na linha de baixo: no celular eles quebram a linha em vez de sumir para o lado */
+    if (tipos.length > 1) tipos.forEach((k) => ch.append(estBt(t("est_t_" + k) + " " + c[k], "btn-min esr-chip" + (estFiltro === k ? " mat-ligado" : ""), () => { estFiltro = estFiltro === k ? "" : k; estUmPos = 0; estPintar(); }, "btnEstF_" + k)));
   }
+  if (ch !== fx) ch.hidden = !ch.children.length;
   $("btnEstSugerir").hidden = estAba !== "espera";
   $("btnEstPedir").hidden = estAba !== "espera" || !pend.length;     /* vazia, o botão grande do meio já é este */
   estPintarLista();
@@ -985,10 +1046,22 @@ function estIniciar() {
   liga("btnEsteiraX", () => $("dlgEsteira").close());
   liga("btnEstTudo", () => estAcaoAceitar(estSemAlerta().map((p) => p.id)));
   liga("btnEstSugerir", () => estAcaoSugerir());
-  liga("btnEstCopiar", () => estCopiarDecisoes(estAba === "espera" ? estVisiveis() : [], false));
+  /* (19.310.0) "⋯ Mais": copiar, baixar, pedir à IA e procurar moram num menu; tocar num item fecha o menu */
+  liga("btnEsrMais", () => estMenu());
+  liga("btnEstCopiar", () => { estMenu(false); return estCopiarDecisoes(estAba === "espera" ? estVisiveis() : [], false); });
+  liga("btnEstBaixar", () => { estMenu(false); return estBaixarDecisoes(estAba === "espera" ? estVisiveis() : []); });
+  const menu = $("estMaisMenu");
+  if (menu && menu.addEventListener) menu.addEventListener("click", () => estMenu(false));
+  /* tocar fora do menu também fecha */
+  const dlgM = $("dlgEsteira");
+  if (dlgM && dlgM.addEventListener) dlgM.addEventListener("click", (ev) => {
+    const cx = $("btnEsrMais") && $("btnEsrMais").parentNode;
+    if (cx && cx.contains && ev && ev.target && !cx.contains(ev.target)) estMenu(false);
+  });
   /* setas no "uma por vez" (menos quando se está escrevendo) */
   const dlg = $("dlgEsteira");
   if (dlg) dlg.onkeydown = (ev) => {
+    if (ev && ev.key === "Escape" && $("estMaisMenu") && !$("estMaisMenu").hidden) { if (ev.preventDefault) ev.preventDefault(); estMenu(false); return; }
     if (!estUm || !ev || /^(?:INPUT|TEXTAREA|SELECT)$/.test((ev.target && ev.target.tagName) || "")) return;
     const d = ev.key === "ArrowRight" ? 1 : ev.key === "ArrowLeft" ? -1 : 0, n = estFilaUm().length;
     if (d && estUmPos + d >= 0 && estUmPos + d < n) { if (ev.preventDefault) ev.preventDefault(); estUmIr(d); }

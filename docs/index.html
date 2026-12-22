@@ -1263,6 +1263,16 @@ dialog.esr-dlg #estLista{flex:1 1 auto;min-height:0;overflow:auto;color-scheme:l
 .esr-bt-ajuste{margin-top:var(--esp-2)}
 .esr-nada{text-align:center;color:var(--sutil);padding:var(--esp-5) var(--esp-3)}
 .esr-rodape{justify-content:space-between}
+/* (19.310.0) a explicação de cada grupo, a nota da amostra, o lado do que vai para a lixeira, os tipos na segunda linha e o menu "⋯ Mais" */
+.esr-gr-exp{margin:0 0 var(--esp-2);padding:var(--esp-1) var(--esp-2);font-size:var(--fs-2);color:var(--sutil);background:color-mix(in srgb,var(--info) 8%,transparent);border-radius:var(--r-p)}
+.esr-amostra{margin:var(--esp-1) 0;font-size:var(--fs-2);color:var(--sutil)}
+.esr-lixo{border-style:dashed;color:var(--sutil)}
+.esr-chips{display:flex;flex-wrap:wrap;gap:var(--esp-1) var(--esp-2);margin-bottom:var(--esp-2)}
+.esr-modo{margin-left:auto}
+.esr-mais-cx{position:relative}
+.esr-mais-menu{position:absolute;bottom:100%;left:0;margin-bottom:var(--esp-1);display:flex;flex-direction:column;align-items:stretch;gap:var(--esp-1);min-width:240px;padding:var(--esp-2);background:var(--panel);border:1px solid var(--borda);border-radius:var(--r-m);box-shadow:var(--sombra-2);z-index:3}
+.esr-mais-menu[hidden]{display:none}
+.esr-mais-menu>button{text-align:left}
 @media (max-width:640px){.esr-lados,.esr-lados.esr-so-novo{grid-template-columns:1fr}.esr-prop-l1>.esr-acoes{width:100%}
   .esr-filtros{flex-wrap:nowrap;overflow-x:auto;padding-bottom:var(--esp-1)}.esr-filtros>*{flex:0 0 auto}}
 /* (19.296.0) PEDIR À IA: os passos, o recado e os dois botões ficam parados; só o miolo rola. */
@@ -10051,7 +10061,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.309.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.310.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>
@@ -14179,12 +14189,20 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
   </div>
   <p class="nota esr-resumo" id="estResumo"></p>
   <div class="esr-filtros" id="estFiltros"></div>
+  <div class="esr-chips" id="estChips" hidden></div>
   <div id="estLista" class="esr-lista"></div>
+  <!-- (19.310.0) um botão principal só (aceitar o que não tem alerta); o resto mora em "⋯ Mais" -->
   <div class="dlg-rodape esr-rodape">
-    <button type="button" class="btn-min esr-pedir" id="btnEstPedir" data-i18n="pia_titulo" data-i18n-title="pia_botao_aj"></button>
-    <button type="button" class="btn-min" id="btnEstCopiar" data-i18n="est_copiar" data-i18n-title="est_copiar_aj" hidden></button>
-    <button type="button" class="btn-min" id="btnEstSugerir" data-i18n="est_sugerir" data-i18n-title="est_sugerir_aj"></button>
-    <button type="button" class="btn-min btn-min-ok" id="btnEstTudo" hidden></button>
+    <div class="esr-mais-cx">
+      <button type="button" class="btn-min" id="btnEsrMais" aria-haspopup="true" aria-expanded="false" aria-controls="estMaisMenu" data-i18n="est_mais_bt" data-i18n-title="est_mais_aj"></button>
+      <div class="esr-mais-menu" id="estMaisMenu" role="menu" hidden>
+        <button type="button" class="btn-min" role="menuitem" id="btnEstCopiar" data-i18n="est_copiar" data-i18n-title="est_copiar_aj" hidden></button>
+        <button type="button" class="btn-min" role="menuitem" id="btnEstBaixar" data-i18n="est_baixar" data-i18n-title="est_baixar_aj" hidden></button>
+        <button type="button" class="btn-min esr-pedir" role="menuitem" id="btnEstPedir" data-i18n="pia_titulo" data-i18n-title="pia_botao_aj"></button>
+        <button type="button" class="btn-min" role="menuitem" id="btnEstSugerir" data-i18n="est_sugerir" data-i18n-title="est_sugerir_aj"></button>
+      </div>
+    </div>
+    <button type="button" class="btn btn-azul" id="btnEstTudo" hidden></button>
   </div>
 </dialog>
 

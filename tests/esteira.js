@@ -249,7 +249,7 @@ async function testes() {
     await api.estAbrir();
     const lista = el("estLista"), tx = () => lista.textContent;
     ok(el("dlgEsteira").open && /Como era/.test(tx()) && /Como fica/.test(tx()) && /Não existia/.test(tx()) && /à medida que/.test(tx()), "E7: a tela não mostra como era e como fica: " + tx().slice(0, 300));
-    ok(el("btnEstTudo").textContent === "✓ Aceitar tudo sem alerta (1)" && !el("btnEstTudo").hidden, "E4: o aceitar tudo contou o que tem alerta: " + el("btnEstTudo").textContent);
+    ok(el("btnEstTudo").textContent === "✓ Aceitar 1 sem alerta" && !el("btnEstTudo").hidden, "E4: o aceitar tudo contou o que tem alerta: " + el("btnEstTudo").textContent);
     el("btnEstAbre_" + q.id).onclick();
     ok(/Você já tem um parecido em Português › Crase/.test(tx()), "E7: não mostra o parecido: " + tx());
     /* E5 ajustar */
@@ -348,6 +348,76 @@ async function testes() {
       await q.api.bkEsperarDados();
       ok(JSON.parse(q.api.montarBackup().dados.material.eac_esteira || "[]").length === noArq.length, "8 o backup não esperou a fila chegar");
     }
+  }
+
+  /* E9 (19.310.0) o painel explica cada decisão: o grupo diz o que o aceite faz, o alerta diz o quê, o repetido mostra o que
+   * fica e o que vai para a lixeira, a proposta grande abre numa amostra, e o rodapé tem um botão principal e o "⋯ Mais" com o .txt */
+  {
+    const { api, propor, el, janela } = preparar();
+    await api.estIniciar();
+    const blobs = [], urlEra = janela.URL.createObjectURL;
+    janela.URL.createObjectURL = (b) => { blobs.push(b); return "blob:"; };
+    const L = [];
+    const PERG = ["Ocorre crase antes de nomes de cidade sem determinante?", "A expressão 'à vista' recebe acento grave?", "Pronome demonstrativo aquele admite crase?",
+      "Diante de palavra masculina, há crase?", "Antes de pronome de tratamento como Vossa Senhoria cabe crase?", "Na indicação de horas exatas usa-se crase?",
+      "O termo 'a distância' indeterminada exige acento?", "Com a palavra casa no sentido de lar há crase?", "Locução prepositiva à custa de leva crase?",
+      "Quando o verbo ir rege destino feminino determinado aparece crase?", "Pronomes possessivos femininos tornam a crase facultativa?", "Entre palavras repetidas como face a face existe crase?"];
+    for (let i = 1; i <= 12; i++) {
+      const q = PERG[i - 1].replace("?", " (P" + i + ")?");
+      L.push(q + " :: Sim, sempre ocorre. :: regra", q + " :: " + (i >= 11 ? "Depende da regência verbal." : "Sim, sempre ocorre.") + " :: regra\n+ Literalidade — exemplo " + i);
+    }
+    api.cqGravar(K, L.join("\n"), CR);
+    const [p] = await propor("cartoes.juntarRepetidos", {}, 1);
+    /* outra grande, de outra disciplina: fica fechada, e é nela que o "Conferir 5" aparece */
+    const KT = "direito tributário›impostos da união", TR = { disciplina: "Direito Tributário", topico: "Impostos da União" };
+    const TRIB = ["Imposto de importação respeita a anterioridade anual?", "Quem institui o ITR segundo a Constituição?", "IPI pode ter alíquota alterada por decreto?",
+      "Empréstimo compulsório exige lei complementar?", "Imposto sobre grandes fortunas já foi instituído?", "IOF incide sobre operações com ouro ativo financeiro?",
+      "Contribuição de melhoria tem como limite o custo da obra?", "Taxa pode ter base de cálculo própria de imposto?", "Isenção heterônoma é admitida em tratados internacionais?",
+      "Imunidade recíproca alcança empresas públicas exploradoras de atividade econômica?", "Lançamento por homologação admite decadência quinquenal?", "Denúncia espontânea afasta a multa moratória?"];
+    api.cqGravar(KT, TRIB.map((q) => [q + " :: Sim, sempre ocorre. :: regra", q + " :: Sim, sempre ocorre. :: regra\n+ Literalidade — exemplo"].join("\n")).join("\n"), TR);
+    const [p2] = await propor("cartoes.juntarRepetidos", { disciplina: "Direito Tributário" }, 1);
+    ok(p && p.itens.length === 12 && p.itens.filter((x) => (x.avisos || []).length).length === 2, "E9 preparo: " + JSON.stringify(p && p.itens.map((x) => x.avisos)));
+    await api.estAbrir();
+    const tx = () => el("estLista").textContent, res = () => el("estResumo").textContent;
+    ok(/Cartões repetidos/.test(tx()) && /fica um só, o mais completo/.test(tx()) && /lixeira \(dá para desfazer\)/.test(tx()), "E9a o grupo não explica a decisão: " + tx().slice(0, 300));
+    ok(/2 com alerta: as respostas são diferentes/.test(tx()) && !/⚠ 2 com alerta$/.test(tx()), "E9b o alerta não diz o quê: " + tx().slice(0, 400));
+    ok(/^2 decisões esperando você, com 24 itens/.test(res()) && !/\(s\)/.test(res()), "E9c plural: " + res());
+    /* a primeira abre sozinha, já na amostra; a segunda, fechada, pede a amostra antes do aceite */
+    ok(el("btnEstAc_" + p.id) && !el("btnEstAmostra_" + p.id), "E9d a aberta não tem o aceite");
+    ok(el("btnEstAmostra_" + p2.id) && /Conferir 5/.test(el("btnEstAmostra_" + p2.id).textContent) && !el("btnEstAc_" + p2.id), "E9d a proposta grande deixou aceitar sem abrir");
+    ok(el("btnEstTudo").hidden, "E9d o rodapé aceita a grande sem ninguém olhar");
+    el("btnEstAmostra_" + p2.id).onclick();
+    ok(el("btnEstAc_" + p2.id) && !el("btnEstAmostra_" + p.id) && el("btnEstAc_" + p.id), "E9d depois da amostra da segunda, as duas aceitam");
+    ok(!el("btnEstTudo").hidden && el("btnEstTudo").textContent === "✓ Aceitar 1 sem alerta", "E9d vista a amostra, o rodapé conta a grande: " + el("btnEstTudo").textContent);
+    el("btnEstAbre_" + p.id).onclick();
+    ok(/Amostra: 5 de 12, os com alerta primeiro\. Os outros 7/.test(tx()), "E9e a amostra não se apresenta: " + tx().slice(0, 500));
+    /* os dois com alerta são os últimos da lista (P11, P12): na amostra, vêm antes de todos */
+    const p11 = tx().indexOf("(P11)"), p12 = tx().indexOf("(P12)"), p1 = tx().indexOf("(P1)");
+    ok(p11 >= 0 && p12 >= 0 && p1 > p12 && tx().indexOf("(P4)") < 0, "E9e os com alerta não vieram primeiro: " + [p11, p12, p1]);
+    ok(/Fica/.test(tx()) && /Vai para a lixeira \(1\)/.test(tx()) && !/Como era/.test(tx()), "E9f o repetido ainda fala em como era: " + tx().slice(0, 600));
+    ok(el("btnEstAc_" + p.id) && /Aceitar 10, deixar 2 de fora/.test(el("btnEstAc_" + p.id).textContent), "E9g depois da amostra, o aceite não apareceu");
+    /* fechar não volta a pedir amostra */
+    el("btnEstAbre_" + p.id).onclick();
+    ok(!el("btnEstAmostra_" + p.id) && el("btnEstAc_" + p.id), "E9g fechar voltou a pedir a amostra");
+    /* as duas grandes decididas: o resto do teste trata de uma só */
+    await el("btnEstRec_" + p2.id).onclick();
+    /* rodapé: um botão azul; o resto no "⋯ Mais" */
+    await propor("material.anexarCartoes", Object.assign({ texto: "A vírgula separa o aposto explicativo? :: Sim, sempre entre vírgulas." }, PT));
+    api.estPintar();
+    ok(/btn-azul/.test(el("btnEstTudo").className) && !el("btnEstTudo").hidden && el("btnEstTudo").textContent === "✓ Aceitar 1 sem alerta", "E9h o principal: " + el("btnEstTudo").className + " " + el("btnEstTudo").textContent);
+    ok(el("estChips").children.length === 2 && !el("estChips").hidden && !/Cartões novos/.test(el("estFiltros").textContent), "E9i os tipos não foram para a segunda linha");
+    ok(/^2 decisões esperando você, com 13 itens/.test(res()), "E9c plural com itens: " + res());
+    ok(el("estMaisMenu").hidden && !el("btnEsrMais").hidden, "E9j o menu começa fechado");
+    el("btnEsrMais").onclick();
+    ok(!el("estMaisMenu").hidden && el("btnEsrMais").getAttribute("aria-expanded") === "true" && !el("btnEstBaixar").hidden, "E9j o Mais não abriu");
+    el("btnEstBaixar").onclick();
+    ok(/easyankicards-decisoes-\d{4}-\d\d-\d\d\.txt/.test(el("toast").textContent) && el("estMaisMenu").hidden, "E9k baixar sem aviso: " + el("toast").textContent);
+    ok(blobs.length === 1, "E9k o arquivo não foi gerado: " + blobs.length);
+    janela.URL.createObjectURL = urlEra;
+    ok((api.registroAtual() || []).some((e) => e.tipo === "ESTEIRA" && /baixado/.test(e.msg) && /2 decisão/.test(e.extra || "")), "E9k baixar não ficou no registro");
+    const txt = api.estTextoDecisoes(api.estVisiveis(), false);
+    ok(/CARTÕES REPETIDOS\n\(Cartões com a mesma pergunta/.test(txt), "E9l o texto não explica o grupo: " + txt.slice(0, 300));
+    ok(api.estBaixarDecisoes([]) === "", "E9k baixar sem nada");
   }
 
   /* o histórico tem teto; as que esperam nunca saem */

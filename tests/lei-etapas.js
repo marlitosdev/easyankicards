@@ -114,7 +114,7 @@ async function testes() {
     await el("btnEstCopiar").onclick(); await new Promise((r) => setTimeout(r, 5));
     const txt = String(janela.__area || "");
     ok(/^DECISÕES PENDENTES/.test(txt) && /3 no total/.test(txt), "P4 cabeçalho: " + txt.slice(0, 80));
-    ok(/PRECISA DE VOCÊ\n1\. Qual versão da lei vale\?.*1 de 4.*\n.*dois sites\n.*Atualizada \/ Original/.test(txt), "P4 a pergunta com opções: " + txt);
+    ok(/PRECISA DE VOCÊ\n\(A IA \(ou o app\) parou e precisa de você[^\n]*\)\n1\. Qual versão da lei vale\?.*1 de 4.*\n.*dois sites\n.*Atualizada \/ Original/.test(txt), "P4 a pergunta com opções: " + txt);
     ok(/2\. Incluir Lei 9\.784\/1999.*\n.*falta o arquivo oficial.*planalto/.test(txt), "P4 a lei e o que falta: " + txt);
     ok(/3\. 1 cartão novo.*\n.*⚠ .*parecido/.test(txt), "P4 o alerta: " + txt);
     ok(/Responda pelo número/.test(txt) && txt.length < 1500, "P4 sem o fecho, ou longo demais: " + txt.length);
