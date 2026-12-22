@@ -400,7 +400,8 @@ async function testes() {
       html.indexOf("</dialog>", html.indexOf('id="dlgEdColar"')));
 
     /* cada botão tem uma explicação VISÍVEL ao lado, não um title */
-    ["ed_colar_aplicar_exp", "ed_colar_limpar_exp", "ed_colar_fechar_exp",
+    /* (19.308.0) "aplicar" e "fechar" se explicam no rodapé de cada tela (edColarPe) */
+    ["ed_colar_limpar_exp",
      "ed_colar_recolocar_exp", "ed_colar_prompt_exp", "ed_colar_copiar_exp"]
       .forEach((k) => {
         ok(bloco.indexOf('data-i18n="' + k + '"') >= 0,

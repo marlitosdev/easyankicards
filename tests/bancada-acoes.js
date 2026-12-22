@@ -117,7 +117,7 @@ async function testes() {
        "B3c copiar nao avisou nada (na tela, no cartao do passo 1): " + msg.slice(0, 60));
     ok(/\d+ caracteres/.test(msg),
        "B3d o aviso nao diz o tamanho do que foi copiado: " + msg);
-    ok(/passo 2/i.test(msg),
+    ok(/campo abaixo/i.test(msg),
        "B3e o aviso nao diz o que fazer em seguida: " + msg);
   }
 

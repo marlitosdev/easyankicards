@@ -173,7 +173,7 @@ async function testes() {
     const base = api.t("ed_prompt");
     ok(/Se o mínimo for de CADA disciplina/.test(base) && /Se o mínimo for de CADA disciplina/.test(api.edPromptRevisao(["# x", "@ A :: 3", "+ t :: 3"].join("\n"), [])), "K3 criar e revisar levam a mesma regra dos cortes");
     ok(/RAMIFICAÇÕES/.test(api.edPromptEdital(true)) && !/RAMIFICAÇÕES/.test(api.edPromptEdital(false)), "K4 o pedido de montar leva a regra dos ramos quando pedida");
-    ok(api.t("ed_conf_ramos") !== "ed_conf_ramos", "K5 o aviso de ramos que somem existe");
+    ok(api.t("ed_mud_ramos") !== "ed_mud_ramos", "K5 o aviso de ramos que somem existe");
     ok(api.hubConferir(ed.id || ed) === true, "K6 conferir no edital responde (abre, rola ate a conferencia ou abre a janela)");
   }
 
@@ -418,7 +418,8 @@ async function testes() {
     api.$("btnEpZerarSim").onclick();
     ok(/⚠ Tirar zero em uma disciplina elimina\./.test(api.$("epRegrasVer").textContent) && api.epMudancas(api.epCtxAtual()).map((m) => m.tipo + ":" + m.sinal).join() === "zerar:novo", "Z2 um toque responde, e é uma mudança");
     api.epIr("conf");
-    ok(/⚠ Tirar zero em uma disciplina elimina\./.test(api.$("epRegrasConf").textContent), "Z3 a regra aparece também na conferência");
+    const cz = String(api.$("epConf").textContent);
+    ok((cz.match(/Tirar zero em uma disciplina elimina\./g) || []).length === 1 && !/Tirar zero/.test(api.$("epRegrasConf").textContent), "Z3 na conferência a regra aparece UMA vez, na lista do que muda: " + cz);
     ok(api.epGravar() === true && /# ficha \| banca: FGV \| cargo: Auditor \| zerar: elimina/.test(api.$("editalTexto").value), "Z4 fica na ficha do concurso, sem mexer no resto: " + api.$("editalTexto").value.split("\n").slice(0, 3).join(" / "));
     ok(api.lerEdital(api.$("editalTexto").value).disciplinas.length === 6, "Z4b e o plano continua inteiro");
     api.epAbrir();
@@ -434,7 +435,7 @@ async function testes() {
     ok(!rd2.problemas.length && !api.epCtxAtual().zerar && /elimina\?/.test(api.$("epRegrasConf").textContent), "Z8 'NAO DIZ' não vira regra: a pergunta continua");
     api.$("dlgEdPontua").close();
     api.$("editalTexto").value = T; api.epAbrir(); api.epLerIA(resp + "\nZerar | NAO");
-    ok(api.epCtxAtual().zerar === "nao elimina" && /não elimina\./.test(api.$("epRegrasConf").textContent) && !/⚠ Tirar zero/.test(api.$("epRegrasConf").textContent), "Z9 'NAO' é dito sem alerta");
+    ok(api.epCtxAtual().zerar === "nao elimina" && /não elimina\./.test(api.$("epConf").textContent) && !/⚠ Tirar zero/.test(api.$("epConf").textContent), "Z9 'NAO' é dito sem alerta");
     ok(/Zerar \| SIM/.test(api.epPromptIA()), "Z10 o pedido à IA pergunta isso");
     /* a conferência não repete as disciplinas que já estão à vista */
     const ef = String(api.$("epEfeito").textContent);
@@ -482,7 +483,7 @@ async function testes() {
     api.$("edColarTexto").value = R1;
     const c = api.edConferirColagem();
     ok(c && c.soPesos && conta(c.novoTxt) === conta(A) && /Só pesos: 5 disciplina/.test(api.$("edColarAviso").textContent), "S13 a conferência compara o plano mesclado e diz 'só pesos'");
-    ok(!api.$("btnEdColarAplicar").disabled && api.$("btnEdColarAplicar").textContent === "Aplicar os pesos", "S14 o botão de aplicar fica livre e diz o que faz");
+    ok(!api.$("btnEdColarAplicar").disabled && api.$("btnEdColarAplicar").textContent === "Conferir os pesos", "S14 o botão de conferir fica livre e diz o que confere");
     const pa = api.edAplicarColagem();
     for (let i = 0; i < 8; i++) { await Promise.resolve(); api.uiModalResponder(true); }
     await pa;
@@ -646,7 +647,7 @@ async function testes() {
   }
 
   /* ---- textos ---- */
-  ["ep_tit_ver", "ep_tit_colar", "ep_tit_conf", "ep_sub_ver", "ep_btn", "ep_d_nada", "ep_falta_tit", "ep_soma_difere", "ep_conta_total", "ep_regra_corr", "ep_zerar_sim", "ep_zerar_nao", "ep_zerar_perg", "ep_zerar_naodiz", "gc_f_zerar", "gc_zerar_nada", "ec_zerar_ruim", "ep_trazida", "ep_levada", "ep_desfazer_nao", "ep_n_mud_1", "ep_n_mud_n", "ep_n_iguais_1", "ep_n_lidas_n", "ep_sinal_novo", "ep_sinal_muda", "ep_sinal_sai", "ep_ia_pedido", "ep_gravado", "ed_conf_resolver", "ed_banc_texto", "ed_mud_tit", "ed_mud_aplicar", "ed_prompt_disc", "ed_prompt_rev_disc", "ed_conf_discursiva_tit", "ed_conf_discursiva_curto", "ed_conserto_feito", "ed_conserto_min", "ed_conf_pesos_faltam", "ep_mais", "ep_regra_7", "ep_sair_conf", "ed_colar_so_pesos", "ed_colar_so_pesos_exp", "ed_pp_cab", "ed_pp_r2", "ed_colar_pesos_misto", "ed_colar_sem_pesos", "ep_regra_8", "ed_conf_pesos_hibrida", "ep_fatia_hibrida", "ep_nova_btn", "ep_nova_pergunta", "ep_mud_nova", "ep_nova_ok"].forEach((k) => {
+  ["ep_tit_ver", "ep_tit_colar", "ep_tit_conf", "ep_sub_ver", "ep_btn", "ep_d_nada", "ep_falta_tit", "ep_soma_difere", "ep_conta_total", "ep_regra_corr", "ep_zerar_sim", "ep_zerar_nao", "ep_zerar_perg", "ep_zerar_naodiz", "gc_f_zerar", "gc_zerar_nada", "ec_zerar_ruim", "ep_trazida", "ep_levada", "ep_desfazer_nao", "ep_n_mud_1", "ep_n_mud_n", "ep_n_iguais_1", "ep_n_lidas_n", "ep_sinal_novo", "ep_sinal_muda", "ep_sinal_sai", "ep_ia_pedido", "ep_gravado", "ed_conf_resolver", "ed_banc_texto", "ed_prompt_disc", "ed_prompt_rev_disc", "ed_conf_discursiva_tit", "ed_conf_discursiva_curto", "ed_conserto_feito", "ed_conserto_min", "ed_conf_pesos_faltam", "ep_mais", "ep_regra_7", "ep_sair_conf", "ed_colar_so_pesos", "ed_colar_so_pesos_exp", "ed_pp_cab", "ed_pp_r2", "ed_colar_pesos_misto", "ed_colar_sem_pesos", "ep_regra_8", "ed_conf_pesos_hibrida", "ep_fatia_hibrida", "ep_nova_btn", "ep_nova_pergunta", "ep_mud_nova", "ep_nova_ok"].forEach((k) => {
     ["pt", "en"].forEach((lg) => { api.setLanguage(lg); ok(api.t(k) && api.t(k) !== k, "I1 falta " + k + " em " + lg); });
   });
   /* ---- (19.80.0) TJ PB: a discursiva sem disciplinas no edital, "30 linhas" e o mínimo do total da objetiva ---- */

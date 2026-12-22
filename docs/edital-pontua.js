@@ -470,13 +470,17 @@ function epPintarRegras(id) {
   const linha = (txt, aviso) => { const l = epEl("div", "ep-regra" + (aviso ? " ep-regra-aviso" : "")); l.append(epEl("span", "ep-regra-tx", (aviso ? "⚠ " : "") + txt)); cx.append(l); return l; };
   if (c.discursiva === "sim" && c.disc.corrigida > 0) linha(t("ep_regra_corr", { n: c.disc.corrigida }), true);
   const por = (v) => () => { c.zerar = v; c.zerarAberta = false; if (c.tela === "conf") epPintarConf(); else epNumeros(); };
-  if (!c.zerar || c.zerarAberta) {
+  const naLista = id === "epRegrasConf" && !c.zerarAberta && epMudancas(c).some((m) => m.tipo === "zerar");
+  if (naLista) { /* já dito na lista do que muda, com "novo"/"muda" */ }
+  else if (!c.zerar || c.zerarAberta) {
     const l = linha(t("ep_zerar_perg"));
     l.append(epBt(t("ep_zerar_b_sim"), "btn-min btn-cinza", "btnEpZerarSim", por("elimina")), epBt(t("ep_zerar_b_nao"), "btn-min btn-cinza", "btnEpZerarNao", por("nao elimina")));
   } else {
     linha(t(c.zerar === "elimina" ? "ep_zerar_sim" : "ep_zerar_nao"), c.zerar === "elimina")
       .append(epBt(t("ep_zerar_mudar"), "btn-min btn-cinza", "btnEpZerarMudar", () => { c.zerarAberta = true; epPintarRegras(id); }));
   }
+  cx.hidden = !cx.children.length;
+
 }
 function epRegrasConf(cx) { const rg = epEl("div", "ep-regras"); rg.id = "epRegrasConf"; cx.append(rg); epPintarRegras("epRegrasConf"); }
 function epPintarDiscursiva(cx) {
@@ -1066,6 +1070,7 @@ function epLevarPlano(txt) {
   try { $("dlgEdPontua").close(); } catch (e) {}
   edRevisaoAbrir();
   edColarPassos(true);
+  edColarIr("colar");
   $("edColarTexto").value = txt;
   edConferirColagem();
   try { toastMsg(t("ep_levada"), 6000); reg("EDITAL", "pontuação e cortes: plano colado aqui, levado para a revisão do plano", lido.disciplinas.length + " disciplinas"); } catch (e) {}

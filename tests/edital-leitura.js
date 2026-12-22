@@ -130,7 +130,7 @@ async function testes() {
     ok(!!ver, "L5i a faixa tem 'ver o que esta errado'");
     ver.onclick();
     ok(api.$("dlgEdColar").open === true && Array.from(api.$("edAchLista").children).some((x) => /mais de uma vez/.test(x.textContent)), "L5j e ele abre a REVISÃO COM A IA (passo 0) com a repetida");
-    ok(/ponto\(s\) a revisar/.test(api.$("edAchRes").textContent), "L5j2 e o passo 0 resume quantos pontos tem: " + api.$("edAchRes").textContent);
+    ok(/pontos? a revisar/.test(api.$("edAchRes").textContent), "L5j2 e a tela 1 resume quantos pontos tem: " + api.$("edAchRes").textContent);
     api.$("dlgEdColar").open = false;
     await conduzir(fix.onclick());
     ok((api.$("editalTexto").value.match(/@ Português/g) || []).length === 1 && api.lerEdital(api.$("editalTexto").value).disciplinas.length === 3, "L5k 'Unir as repetidas' junta no texto da bancada");
@@ -199,7 +199,7 @@ async function testes() {
     ok(att(btn, "data-n") && Number(att(btn, "data-n")) >= 2, "Y2a o botão 'Revisar o edital com a IA' ganha o selo com a contagem de pontos: " + att(btn, "data-n"));
     btn.onclick();
     const res = api.$("edAchRes").textContent;
-    ok(/ponto\(s\) a revisar · \d+ grave\(s\)/.test(res) && cls(api.$("edAchRes")).includes("ed-ach-grave"), "Y2b o resumo diz quantos pontos e quantos graves (e fica vermelho): " + res);
+    ok(/pontos? a revisar · \d+ graves?$/.test(res) && cls(api.$("edAchRes")).includes("ed-ach-grave"), "Y2b o resumo diz quantos pontos e quantos graves (e fica vermelho): " + res);
     ok(api.$("edAchLista").hidden === false && api.$("btnEdAchAbrir").getAttribute("aria-expanded") === "true" && api.$("edAchSeta").textContent === "▾", "Y2c com problema GRAVE a lista já vem aberta");
     const itens = Array.from(api.$("edAchLista").children);
     const rep = itens.find((x) => /mais de uma vez/.test(x.textContent));
@@ -229,11 +229,11 @@ async function testes() {
     api.$("editalTexto").value = LIMPO5.replace("+ t0a ::", "- t0a ::"); api.edRender(); api.edAchadosPintar();
     const leve = api.edAchadosAtuais();
     ok(leve.length === 1 && leve[0].id === "marcador" && !leve[0].grave, "Y2m só marcador torto: um aviso leve do app: " + leve.map((x) => x.id));
-    ok(api.$("edAchLista").hidden === true && /1 ponto\(s\) a revisar · 0 grave\(s\)/.test(api.$("edAchRes").textContent) && !cls(api.$("edAchRes")).includes("ed-ach-grave") && att(btn, "data-n") === "1", "Y2n aviso leve: lista recolhida, resumo sem vermelho e selo '1'");
+    ok(api.$("edAchLista").hidden === false && /^· 1 ponto a revisar$/.test(api.$("edAchRes").textContent) && !cls(api.$("edAchRes")).includes("ed-ach-grave") && att(btn, "data-n") === "1", "Y2n aviso leve: a lista já vem aberta (é a tela de abertura), '1 ponto' no singular, sem vermelho e selo '1': " + api.$("edAchRes").textContent);
     api.$("btnEdAchAbrir").onclick();
-    ok(api.$("edAchLista").hidden === false && api.$("edAchSeta").textContent === "▾", "Y2o o cabeçalho abre a lista; de novo, recolhe");
+    ok(api.$("edAchLista").hidden === true && api.$("edAchSeta").textContent === "▸", "Y2o o cabeçalho recolhe a lista; de novo, abre");
     api.$("btnEdAchAbrir").onclick();
-    ok(api.$("edAchLista").hidden === true && api.$("edAchSeta").textContent === "▸" && api.$("btnEdAchAbrir").getAttribute("aria-expanded") === "false", "Y2o2 e recolhe de novo");
+    ok(api.$("edAchLista").hidden === false && api.$("edAchSeta").textContent === "▾" && api.$("btnEdAchAbrir").getAttribute("aria-expanded") === "true", "Y2o2 e abre de novo");
     /* o que é da IA não leva botão */
     const IA = LIMPO5.replace(/ :: [345](?= |$)/g, " :: 3");
     api.$("editalTexto").value = ["# C | prova: 2030-05-10 | horas: 20", "@ A :: 3", "+ a1", "+ a2", "+ a3", "@ B :: 3", "+ b1", "+ b2", "+ b3", "@ C :: 3", "+ c1", "+ c2", "+ c3"].join("\n"); api.edRender(); api.edAchadosPintar();
@@ -283,10 +283,10 @@ async function testes() {
     /* abrir: tudo no zero */
     let x = sem();
     ok(tem(api.$("edColarSem"), "sem-vazio") && x.ico === "○" && /RESPOSTA da IA/.test(x.t) && x.ap === true && tem(api.$("edColarTexto"), "ta-vazio"), "Y2b-a ao abrir: semáforo cinza ('cole só a RESPOSTA') e 'Substituir o plano' desligado: " + JSON.stringify(x));
-    ok(api.$("edColarPasso1").className === "ednovo-passo" && api.$("edColarPasso2").className === "ednovo-passo" && api.$("edColarPedidoMsg").textContent === "", "Y2b-b ao abrir nenhum passo está marcado");
+    ok(api.$("edColarTelaVer").hidden === false && api.$("edColarPedidoMsg").textContent === "", "Y2b-b abre na tela 1, sem pedido copiado");
     /* passo 1: copiar marca o passo e diz isso NA TELA */
     await conduzir(api.$("btnEdColarPedido").onclick());
-    ok(api.$("edColarPasso1").className === "ednovo-passo feito" && api.$("edColarPasso2").className === "ednovo-passo ativo" && /✓ Copiado — \d+ linhas, \d+ caracteres/.test(api.$("edColarPedidoMsg").textContent), "Y2b-c copiar marca o passo 1 (✓) e destaca o 2, com a mensagem no próprio cartão: " + api.$("edColarPedidoMsg").textContent);
+    ok(/✓ Pedido copiado \(\d+ linhas, \d+ caracteres\)/.test(api.$("edColarPedidoMsg").textContent), "Y2b-c copiar marca o passo 1 (✓) e destaca o 2, com a mensagem no próprio cartão: " + api.$("edColarPedidoMsg").textContent);
     /* o que se cola: cada tipo de erro tem a sua cor e a sua frase */
     x = colar(PLANO);
     ok(tem(api.$("edColarSem"), "sem-atencao") && /IGUAL ao plano que você já tem/.test(x.t) && x.ap === true && x.bt.includes("btnEdColarLimparSem"), "Y2b-d colou o PRÓPRIO plano de volta: âmbar, diz que é igual, desliga 'Substituir' e oferece limpar: " + JSON.stringify(x));
@@ -304,7 +304,7 @@ async function testes() {
     /* a resposta boa */
     const BOA = PLANO.replace("+ Crase :: 3 :: m", "+ Crase :: 4 :: m");
     x = colar(BOA);
-    ok(tem(api.$("edColarSem"), "sem-ok") && x.ico === "✓" && /Entendi: 3 disciplina\(s\) e 6 tópico\(s\)\. Confira a comparação/.test(x.t) && x.ap === false && x.ta.includes("ta-ok") && api.$("edColarPasso2").className === "ednovo-passo feito", "Y2b-j resposta boa: verde, ✓, diz o que entendeu, liga 'Substituir' e fecha o passo 2: " + JSON.stringify(x));
+    ok(tem(api.$("edColarSem"), "sem-ok") && x.ico === "✓" && /Entendi: 3 disciplina\(s\) e 6 tópico\(s\)\. O próximo passo mostra o que muda/.test(x.t) && x.ap === false && x.ta.includes("ta-ok"), "Y2b-j resposta boa: verde, ✓, diz o que entendeu, liga 'Conferir': " + JSON.stringify(x));
     x = colar(BOA + "\nlinha solta sem sentido\noutra linha solta");
     ok(tem(api.$("edColarSem"), "sem-atencao") && /confira: 2 linha\(s\) ignorada\(s\)/.test(x.t) && x.ap === false, "Y2b-k entendeu mas há linhas ignoradas: âmbar com o motivo, e dá para aplicar (a conferência decide): " + x.t);
     x = colar("");
@@ -312,7 +312,7 @@ async function testes() {
     /* abrir de novo esquece o original guardado e o estado dos passos */
     colar(CRU); api.$("btnEdColarEstruturar").onclick();
     api.$("btnEditalColar").onclick();
-    ok(api.$("edColarTexto").value === "" && !Array.from(api.$("edColarSemAcoes").children).some((b) => b.id === "btnEdColarDesestruturar") && api.$("edColarPasso1").className === "ednovo-passo", "Y2b-m abrir de novo zera a caixa, o 'voltar' e os passos");
+    ok(api.$("edColarTexto").value === "" && !Array.from(api.$("edColarSemAcoes").children).some((b) => b.id === "btnEdColarDesestruturar") && api.$("edColarTelaVer").hidden === false, "Y2b-m abrir de novo zera a caixa, o 'voltar' e os passos");
 
     /* o EDITOR da bancada: colar a resposta da IA ali pergunta antes */
     const ev = (txt) => ({ clipboardData: { getData: () => txt }, preventDefault() { this.parou = true; }, parou: false });
@@ -326,7 +326,7 @@ async function testes() {
     ok(e3.parou === true, "Y2b-p texto longo com disciplinas (parece a resposta da IA) com plano existente: intercepta");
     const r3 = await conduzir(p3);
     ok(r3 === "revisar" && api.$("edColarTexto").value === BOA && api.$("editalTexto").value === PLANO && api.$("dlgEdColar").open === true, "Y2b-q 'sim': o texto vai para o passo 2 da revisão e o plano da bancada NÃO muda");
-    ok(tem(api.$("edColarSem"), "sem-ok") && api.$("edColarPasso1").className === "ednovo-passo feito", "Y2b-r e a revisão abre já com o semáforo verde e o passo 1 dado como feito");
+    ok(tem(api.$("edColarSem"), "sem-ok") && api.$("edColarTelaColar").hidden === false && api.$("edColarTelaVer").hidden === true, "Y2b-r e a revisão abre já na tela de colar, com o semáforo verde");
     ok(api.$("btnEdColarModoCor").getAttribute("aria-pressed") === "true", "Y2b-r2 e já abre no modo 'Corrigir o plano que já tenho' (o texto colado é uma resposta, não um edital novo)");
     api.$("dlgEdColar").open = false;
     api.$("editalTexto").value = PLANO; api.$("editalTexto").selectionStart = 0; api.$("editalTexto").selectionEnd = 0;
@@ -344,7 +344,7 @@ async function testes() {
     janela.navigator.clipboard.writeText = async () => { throw new Error("negado"); };
     await conduzir(api.$("btnEdColarPedido").onclick());
     janela.navigator.clipboard.writeText = wAntes;
-    ok(api.$("edColarPedidoMsg").textContent === "" && api.$("edColarPasso1").className === "ednovo-passo" && api.$("edColarPasso2").className === "ednovo-passo", "Y2b-v copiar falhou: nada de '✓ Copiado' e nenhum passo marcado");
+    ok(api.$("edColarPedidoMsg").textContent === "", "Y2b-v copiar falhou: nada de '✓ Pedido copiado'");
     /* texto cru SEM numeração aproveitável: continua cru e NÃO oferece estruturar */
     const SEMNUM = Array.from({ length: 12 }, () => "Frase solta sem estrutura nenhuma para virar edital").join("\n");
     x = colar(SEMNUM);
@@ -375,7 +375,7 @@ async function testes() {
     ok(rev.includes(miolo), "Y3j0 o bloco FORMATO + REGRAS do ed_prompt entra INTEIRO e idêntico no pedido de revisão (nem uma linha cortada)");
     ok(regras.length >= 12 && regras.every((l) => rev.includes(l)) && rev.includes((regras.length + 1) + ". ESTE É UM PLANO PRONTO"), "Y3j toda regra do ed_prompt (" + regras.length + ") está no pedido de revisão, e a nova vem numerada depois (" + (regras.length + 1) + ")");
     ok(!/Colar plano corrigido/.test(rev + base) && /Passo 2 — traga a resposta da IA para cá/.test(rev) && /Passo 2 — traga a resposta da IA para cá/.test(base), "Y3k os dois pedidos dizem para onde a resposta volta (passo 2), não para o botão antigo");
-    ok(/✓ Copiado/.test(api.$("edColarPedidoMsg").textContent), "Y3l copiar no modo corrigir marca o passo 1");
+    ok(/✓ Pedido copiado/.test(api.$("edColarPedidoMsg").textContent), "Y3l copiar no modo corrigir avisa na tela");
     const LIMPO6 = ["# C | prova: 2030-05-10 | horas: 20"].concat([4, 4, 4, 3, 3].map((p, i) => ["@ D" + i + " :: " + p, "+ t" + i + "a :: 3 :: cai sempre", "+ t" + i + "b :: 3 :: cai bastante", "+ t" + i + "c :: 3 :: cai pouco"].join("\n"))).join("\n");
     api.$("editalTexto").value = LIMPO6; api.edRender();
     const semAch = api.edPromptRevisao(LIMPO6, api.edAchadosAtuais());
@@ -399,41 +399,65 @@ async function testes() {
     /* ---- Y5 (19.262.0): "os botões não avisam o que fazem; não se sabe onde o edital muda; a janela poderia ser maior" ---- */
     {
       const toastTxt = () => (api.$("toast") || {}).textContent || "";
-      const trilha = () => [1, 2, 3].map((n) => api.$("edColarTrilha" + n).className || "-").join(",");
+      /* (19.308.0) a trilha 1 › 2 › 3 virou três telas na mesma janela, cada uma com um só botão principal */
       api.$("editalTexto").value = PLANO; api.edRender();
       api.edRevisaoAbrir();
-      ok(api.$("btnEdColarPedido").textContent === api.t("ed_colar_pedir_cor"), "Y5a o botão do pedido diz QUAL pedido copia: " + api.$("btnEdColarPedido").textContent);
-      ok(trilha() === "atual,-,-" && /\bespera\b/.test(api.$("edColarPasso3").className) && api.$("edColarP3Msg").textContent === api.t("ed_colar_p3_espera"),
-        "Y5b a trilha começa no passo 1, e o passo 3 diz que ainda não há nada a conferir: " + trilha() + " | " + api.$("edColarPasso3").className);
+      const telas = () => ["Ver", "Colar", "Conf"].map((n) => (api.$("edColarTela" + n).hidden ? "" : n)).join("");
+      const vis = (id) => !api.$(id).hidden;
+      ok(telas() === "Ver" && vis("btnEdColarRevisar") && vis("btnEdColarFechar") && !vis("btnEdColarVoltar") && !vis("btnEdColarAplicar") && !vis("btnEdMudAplicar"), "Y5a abre na tela 1, com um botão principal: 'Revisar com a IA' (" + telas() + ")");
+      ok(/\d+ disciplinas · \d+ tópicos · \d+ estudados/.test(api.$("edColarSub").textContent) && api.$("edColarTit").textContent === api.t("ed_colar_tit"), "Y5b o subtítulo resume o plano: " + api.$("edColarSub").textContent);
+      ok(api.$("btnEdColarPedido").textContent === api.t("ed_colar_pedir_cor"), "Y5c o pedido diz QUAL pedido copia: " + api.$("btnEdColarPedido").textContent);
       api.$("btnEdColarModoOrg").onclick();
-      ok(toastTxt() === api.t("ed_colar_modo_ok_org") && api.$("btnEdColarPedido").textContent === api.t("ed_colar_pedir_org"), "Y5c trocar o modo avisa e troca o rótulo do botão: " + toastTxt());
+      ok(toastTxt() === api.t("ed_colar_modo_ok_org") && api.$("btnEdColarPedido").textContent === api.t("ed_colar_pedir_org"), "Y5c2 trocar o modo (nas opções) avisa e troca o rótulo: " + toastTxt());
       api.$("btnEdColarModoCor").onclick();
-      ok(toastTxt() === api.t("ed_colar_modo_ok_cor") && api.$("btnEdColarPedido").textContent === api.t("ed_colar_pedir_cor"), "Y5d e de volta: " + toastTxt());
       api.$("edColarSoPesos").checked = true; api.$("edColarSoPesos").onchange();
       ok(toastTxt() === api.t("ed_colar_so_pesos_ok") && api.$("btnEdColarPedido").textContent === api.t("ed_colar_pedir_pesos"), "Y5e marcar 'só pesos' avisa e o botão diz que o pedido é só de pesos");
       api.$("edColarSoPesos").checked = false; api.$("edColarSoPesos").onchange();
       ok(toastTxt() === api.t("ed_colar_so_pesos_nao") && api.$("btnEdColarPedido").textContent === api.t("ed_colar_pedir_cor"), "Y5f e desmarcar também");
       janela.__area = "";
-      await conduzir(api.$("btnEdColarPedido").onclick());
-      ok(toastTxt() === api.t("ed_colar_pedido_toast") && trilha() === "feito,atual,-", "Y5g copiar avisa e leva a trilha ao passo 2: " + toastTxt() + " | " + trilha());
-      api.$("btnEdColarModoOrg").onclick();
-      ok(api.$("edColarPasso1").className === "ednovo-passo" && api.$("edColarPedidoMsg").textContent === "" && trilha() === "atual,-,-", "Y5h trocar o modo depois de copiar: o pedido copiado era do outro modo, o passo 1 volta a valer");
-      api.$("btnEdColarModoCor").onclick();
+      await conduzir(api.$("btnEdColarRevisar").onclick());
+      ok(telas() === "Colar" && toastTxt() === api.t("ed_colar_pedido_toast") && String(janela.__area).length > 100 && /corrigir o meu plano/.test(api.$("edColarSub").textContent) && api.$("edColarTit").textContent === api.t("ed_colar_tit2"),
+        "Y5g 'Revisar com a IA' vai para a tela 2 e já copia o pedido: " + telas() + " | " + toastTxt() + " | " + api.$("edColarSub").textContent);
+      ok(vis("btnEdColarVoltar") && vis("btnEdColarAplicar") && !vis("btnEdColarRevisar") && !vis("btnEdColarFechar") && api.$("btnEdColarAplicar").disabled === true, "Y5h na tela 2, 'Conferir' só liga com a resposta na caixa");
       api.$("edColarTexto").value = PLANO + "\n+ tópico novo da IA :: 3 :: cai sempre"; api.edConferirColagem();
-      ok(trilha() === "feito,feito,atual" && /\bativo\b/.test(api.$("edColarPasso3").className) && api.$("edColarP3Msg").textContent === api.t("ed_colar_p3_pronto") && api.$("btnEdColarAplicar").disabled === false,
-        "Y5i com a resposta colada, a trilha chega ao passo 3, que diz que só o botão verde troca o plano: " + trilha());
-      api.$("edColarTexto").value = ""; api.edConferirColagem();
-      ok(/\bespera\b/.test(api.$("edColarPasso3").className), "Y5j caixa vazia de novo: o passo 3 volta a esperar");
+      ok(api.$("btnEdColarAplicar").disabled === false && api.$("btnEdColarAplicar").textContent === api.t("ed_colar_conferir"), "Y5i com a resposta, 'Conferir o que muda' liga: " + api.$("btnEdColarAplicar").textContent);
+      const antes = api.$("editalTexto").value;
+      const pr = api.edAplicarColagem();
+      for (let i = 0; i < 4; i++) await Promise.resolve();
+      ok(telas() === "Conf" && vis("btnEdMudAplicar") && !vis("btnEdColarAplicar") && /tópico novo da IA/.test(api.$("edMudCorpo").textContent) && api.$("editalTexto").value === antes && /entram/.test(api.$("edColarSub").textContent),
+        "Y5j 'Conferir' abre a tela 3 com o que entra (e o resumo no subtítulo), e o plano ainda não mudou: " + telas() + " | " + api.$("edColarSub").textContent);
+      api.$("btnEdColarVoltar").onclick();
+      await pr;
+      ok(telas() === "Colar" && api.$("editalTexto").value === antes && /tópico novo/.test(api.$("edColarTexto").value), "Y5k 'Voltar' na tela 3 volta à 2 com o texto, sem mudar o plano");
+      api.$("btnEdColarVoltar").onclick();
+      ok(telas() === "Ver", "Y5k2 e 'Voltar' na tela 2 volta à 1");
+      const pr2 = api.edAplicarColagem();
+      for (let i = 0; i < 4; i++) await Promise.resolve();
+      api.$("btnEdMudAplicar").onclick();
+      await pr2;
+      const depois = api.$("editalTexto").value;
+      ok(/tópico novo da IA/.test(depois) && !api.$("dlgEdColar").open && toastTxt().indexOf(api.t("ed_colado")) === 0, "Y5l 'Substituir o plano' troca, fecha e avisa: " + toastTxt());
+      ok(api.edColarDesfazer(null, antes, depois, "{}") === true && api.$("editalTexto").value === antes && toastTxt() === api.t("ed_colar_desfeito"), "Y5m desfazer devolve o plano de antes");
+      ok(api.edColarDesfazer(null, antes, depois, "{}") === false && api.$("editalTexto").value === antes && toastTxt() === api.t("ed_colar_desf_nao"), "Y5n desfazer de novo, com o plano já mudado, é recusado");
+      /* ramificações que somem: antes era uma pergunta à parte; agora é uma linha vermelha no topo da conferência */
+      const COM_RAMOS = PLANO.replace("+ Crase :: 3 :: m", "+ Crase :: 3 :: m\n++ Crase facultativa\n++ Crase proibida");
+      api.$("editalTexto").value = COM_RAMOS; api.edRender();
+      api.edRevisaoAbrir(); api.edColarIr("colar");
+      api.$("edColarTexto").value = PLANO + "\n+ tópico novo da IA :: 3 :: cai sempre"; api.edConferirColagem();
+      const pr3 = api.edAplicarColagem();
+      for (let i = 0; i < 4; i++) await Promise.resolve();
+      const alerta = api.$("edMudCorpo").children[0];
+      ok(telas() === "Conf" && alerta && /ed-mud-alerta/.test(alerta.className) && /tem 0 ramificações; o atual tem 2/.test(alerta.textContent), "Y5r as ramificações que somem são o primeiro aviso da conferência: " + (alerta ? alerta.textContent : "nada"));
+      api.$("btnEdColarVoltar").onclick(); await pr3;
+      ok(api.$("editalTexto").value === COM_RAMOS, "Y5r2 e voltar não muda nada");
       api.$("dlgEdColar").open = false;
       const fs3 = require("fs"), path3 = require("path");
       const html = fs3.readFileSync(path3.join(__dirname, "..", "docs", "index.html"), "utf8");
       const bloco = html.slice(html.indexOf('id="dlgEdColar"'), html.indexOf("</dialog>", html.indexOf('id="dlgEdColar"')));
-      const p3 = bloco.slice(bloco.indexOf('id="edColarPasso3"'));
-      const p2 = bloco.slice(bloco.indexOf('id="edColarPasso2"'), bloco.indexOf('id="edColarPasso3"'));
-      ok(/class="ui-modal ed-colar-dlg"/.test(bloco) && /dialog\.ui-modal\.ed-colar-dlg\{max-width:min\(920px,96vw\)/.test(html), "Y5k a janela é larga (até 920px), não os 440px dos modais");
-      ok(p3.includes('id="btnEdColarAplicar"') && p3.includes('id="edColarListaCx"') && !p3.includes('id="btnEdColarLimpar"') && p2.includes('id="btnEdColarLimpar"'),
-        "Y5l o que troca o plano mora só no passo 3; 'limpar a caixa' fica no passo 2, junto da caixa");
-      ok(bloco.indexOf('id="edAchCx"') > bloco.indexOf('id="edColarPasso1"') && bloco.indexOf('id="edAchCx"') < bloco.indexOf('id="edColarPasso2"'), "Y5m 'o que o app achou' fica dentro do passo 1 (vai no pedido)");
+      ok(/class="ui-modal diag-modal ep-dlg ed-colar-dlg"/.test(bloco) && !/ed-colar-trilha|edColarPasso/.test(bloco) && !/id="dlgEdMudancas"/.test(html), "Y5o a revisão usa a janela de três telas (sem trilha e sem a segunda janela)");
+      const ver = bloco.slice(bloco.indexOf('id="edColarTelaVer"'), bloco.indexOf('id="edColarTelaColar"'));
+      const col = bloco.slice(bloco.indexOf('id="edColarTelaColar"'), bloco.indexOf('id="edColarTelaConf"'));
+      ok(ver.includes('id="edAchCx"') && col.includes('id="edColarTexto"') && col.includes('id="btnEdColarLimpar"') && col.indexOf('id="edColarOpc"') > col.indexOf('id="edColarTexto"'), "Y5p 'o que o app achou' na tela 1; a caixa, o limpar e as opções na tela 2");
     }
   }
 

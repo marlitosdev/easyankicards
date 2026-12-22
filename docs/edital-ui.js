@@ -1457,7 +1457,9 @@ function edAchadosPintar() {
     resumo.textContent = $("editalTexto").value.trim() ? "· " + t("ed_ach_nenhum") : "";
     resumo.className = "ed-ach-ok";
   } else {
-    resumo.textContent = "· " + t("ed_ach_resumo", { n: res.total, g: res.graves });
+    /* (19.308.0) "1 ponto a revisar", e os graves só quando há */
+    resumo.textContent = "· " + t(res.total === 1 ? "ed_ach_resumo1" : "ed_ach_resumo", { n: res.total })
+      + (res.graves ? " · " + t(res.graves === 1 ? "ed_ach_grave1" : "ed_ach_graves", { g: res.graves }) : "");
     if (res.graves) resumo.className = "ed-ach-grave";
   }
   lista.innerHTML = "";
@@ -1502,8 +1504,9 @@ function edAchadosPintar() {
     nota.textContent = t("ed_ach_ia_nota", { n: edAchadosParaIA(itens).length });
     lista.append(nota);
   }
-  /* aberto sozinho quando há algo GRAVE; os avisos leves ficam numa linha só */
-  edAchadosAbrir(res.graves > 0);
+  /* (19.308.0) é a tela de abertura da revisão: com algo a mostrar, a lista já vem aberta */
+  edAchadosAbrir(itens.length > 0);
+  if (typeof edColarPe === "function") edColarPe();
 }
 
 function edAchadosAbrir(abrir) {
@@ -1566,20 +1569,51 @@ function edColarModoEscolher(modo) {
   reg("EDITAL", "revisão com a IA: pedido escolhido", m);
   return m;
 }
-/* a trilha 1 › 2 › 3 e o passo 3: o que já foi feito, onde a pessoa está, e se o plano já pode mudar */
-function edColarTrilhaPintar() {
-  const p1 = $("edColarPasso1"), p2 = $("edColarPasso2"), p3 = $("edColarPasso3");
-  const f1 = !!(p1 && /\bfeito\b/.test(p1.className)), f2 = !!(p2 && /\bfeito\b/.test(p2.className));
+/* (19.308.0) AS TRÊS TELAS da revisão, uma por vez na mesma janela: "ver" (o que o app achou), "colar" (a resposta da IA)
+ * e "conf" (o que muda). O título, o subtítulo, o rodapé e o único botão principal acompanham a tela. */
+let edColarTela = "ver";
+let edColarCopiado = false;
+function edColarIr(tela) {
+  edColarTela = tela;
+  [["ver", "edColarTelaVer"], ["colar", "edColarTelaColar"], ["conf", "edColarTelaConf"]].forEach(([n, id]) => { if ($(id)) $(id).hidden = n !== tela; });
+  if ($("edColarTit")) $("edColarTit").textContent = t(tela === "ver" ? "ed_colar_tit" : tela === "colar" ? "ed_colar_tit2" : "ed_colar_tit3");
+  edColarPe();
+  if ($("edColarCorpo")) $("edColarCorpo").scrollTop = 0;
+  if (tela === "colar") try { setTimeout(() => { if ($("edColarTexto").focus) $("edColarTexto").focus(); }, 0); } catch (e) {}
+  try { reg("EDITAL", "revisão com a IA: tela", tela); } catch (e) {}
+  return tela;
+}
+/* "15 disciplinas · 312 tópicos · 41 estudados" */
+function edColarResumoPlano() {
+  const raw = $("editalTexto").value;
+  if (!raw.trim()) return "";
+  const r = lerEdital(raw);
+  const itens = priorizar(r);
+  const f = itens.filter((i) => edProgresso[edChave(i)]).length;
+  return t(f === 1 ? "ed_colar_sub_ver1" : "ed_colar_sub_ver", { d: r.disciplinas.length, t: itens.length, f });
+}
+function edColarPe() {
+  const tl = edColarTela, mostra = (id, sim) => { if ($(id)) $(id).hidden = !sim; };
+  mostra("btnEdColarFechar", tl === "ver");
+  mostra("btnEdColarVoltar", tl !== "ver");
+  mostra("btnEdColarRevisar", tl === "ver");
+  mostra("btnEdColarAplicar", tl === "colar");
+  mostra("btnEdMudAplicar", tl === "conf");
+  const nIA = tl === "ver" && $("editalTexto").value.trim() ? edAchadosParaIA(edAchadosAtuais()).length : 0;
+  if ($("edColarPe")) $("edColarPe").textContent = tl === "ver" ? t(nIA ? "ed_colar_pe_ver" : "ed_colar_fechar_exp") : tl === "colar" ? t("ed_colar_pe_colar") : t("ep_pe_conf");
+  if ($("edColarSub") && tl !== "conf") {
+    const nomeEd = (() => { try { const e = (typeof editais !== "undefined" ? editais : []).find((x) => x.id === editalAtual); return e ? e.nome : ""; } catch (e) { return ""; } })();
+    const sub = tl === "ver" ? edColarResumoPlano()
+      : t(edColarPedidoSoPesos() ? "ed_colar_sub_pesos" : edColarModo === "corrigir" ? "ed_colar_sub_cor" : "ed_colar_sub_org");
+    $("edColarSub").textContent = [nomeEd, sub].filter(Boolean).join(" · ");
+  }
+  return tl;
+}
+/* colou e está tudo certo: nada some sem herdeiro, nada estudado fica sem dono, e o app entendeu o texto */
+function edColarSegueSozinho(c) {
   const ap = $("btnEdColarAplicar");
-  const pronto = !!(ap && !ap.disabled && $("edColarTexto") && $("edColarTexto").value.trim());
-  const atual = pronto ? 3 : f1 ? 2 : 1;
-  [1, 2, 3].forEach((n) => {
-    const li = $("edColarTrilha" + n);
-    if (li) li.className = n === atual ? "atual" : (n === 1 && (f1 || pronto)) || (n === 2 && (f2 || pronto)) ? "feito" : "";
-  });
-  if (p3) p3.className = "ednovo-passo ed-colar-p3" + (pronto ? " ativo" : " espera");
-  if ($("edColarP3Msg")) $("edColarP3Msg").textContent = pronto ? t("ed_colar_p3_pronto") : t("ed_colar_p3_espera");
-  return atual;
+  return !!(c && !c.vazio && !c.suspeito && !(c.soPesos && c.soPesos.erro) && ap && !ap.disabled
+    && !(c.orfaos || []).length && !(c.semHerdeiro || []).length && !c.ignoradas);
 }
 /* o texto que o botão do passo 1 copia, conforme o modo */
 function edColarPedidoTexto() {
@@ -1597,10 +1631,8 @@ function edColarPedidoTexto() {
 const ED_COLAR_BLOQUEIA = { vazio: 1, prompt: 1, igual: 1, cru: 1 };
 
 function edColarPassos(copiado) {
-  const p1 = $("edColarPasso1"), p2 = $("edColarPasso2");
-  if (p1) p1.className = "ednovo-passo" + (copiado ? " feito" : "");
-  if (p2) p2.className = "ednovo-passo" + (copiado ? " ativo" : "");
-  edColarTrilhaPintar();
+  edColarCopiado = !!copiado;
+  edColarPe();
 }
 
 function edColarSemaforo() {
@@ -1646,9 +1678,9 @@ function edColarSemaforo() {
   /* (19.60.0) "só pesos" não substitui o plano: o botão e a explicação dizem o que acontece de fato */
   if (ap) ap.textContent = t(est.soPesos ? "ed_colar_aplicar_pesos" : "ed_colar_aplicar");
   if ($("edColarAplicarExp")) $("edColarAplicarExp").textContent = t(est.soPesos ? "ed_colar_aplicar_pesos_exp" : "ed_colar_aplicar_exp");
-  const p2 = $("edColarPasso2");
-  if (p2 && est.estado === "ok") p2.className = "ednovo-passo feito";
-  edColarTrilhaPintar();
+  /* (19.308.0) o botão da tela 2 é "Conferir": diz o que vai conferir */
+  if (ap) ap.textContent = t(est.soPesos ? "ed_colar_conferir_pesos" : "ed_colar_conferir");
+  edColarPe();
   return est;
 }
 
@@ -1688,6 +1720,7 @@ async function edColarNoEditor(ev) {
     edColarPassos(true);
     edColarModoDefinir("corrigir");
     edConferirColagem();
+    edColarIr("colar");
     abrirModal("dlgEdColar");
     return "revisar";
   }
@@ -1708,6 +1741,7 @@ function edRevisaoAbrir() {
   edColarPassos(false);
   edColarModoDefinir(edColarTemPlano() ? "corrigir" : "organizar");
   edColarSemaforo();
+  edColarIr("ver");
   edAchadosPintar();
   const graves = edAchadosAtuais().filter((a) => a.grave).length;
   reg("EDITAL-DIAG", edAchadosAtuais().length + " achado(s)", graves + " grave(s)");
@@ -6427,26 +6461,18 @@ async function edAplicarColagem() {
   let fichaM = null;
   try { if (typeof gcFichaManter === "function") { fichaM = gcFichaManter($("editalTexto").value, previa); previa = fichaM.txt; } } catch (e) { fichaM = null; }
   const mud = edMudancasRevisao($("editalTexto").value, previa, c, manteveP);
-  if (!(await edMudancasAbrir(mud))) {
-    reg("EDITAL-COLAR", "colagem cancelada no painel das mudanças", mud.resumo);
-    return;
-  }
-  /* (19.57.0) depois do painel ficam só as perguntas do que NÃO se desfaz colando de volta: ramos que somem e progresso
-   * sem dono. As outras (disciplinas que saem, pesos, tópicos, "aplicar?") já estão no painel, em cor. */
+  /* (19.308.0) as perguntas em sequência (ramos que somem, estudo sem dono) viraram linhas vermelhas no topo da tela 3:
+   * a decisão é uma só, vendo tudo — "Substituir o plano" ou "Voltar" */
   const nRamos = (txt) => lerEdital(txt || "").disciplinas.reduce((s, d) => s + d.topicos.reduce((x, tp) => x + (tp.ramos || []).length, 0), 0);
   const rA = nRamos($("editalTexto").value), rD = nRamos(previa);
-  if (rD < rA && !(await uiConfirm(t("ed_conf_ramos", { a: rA, d: rD })))) {
-    reg("EDITAL-COLAR", "colagem cancelada: ramos perdidos", rA + " → " + rD);
+  if (rD < rA) mud.alerta.unshift(t("ed_mud_ramos", { a: rA, d: rD }));
+  if (!(await edMudancasAbrir(mud, !!c.soPesos))) {
+    reg("EDITAL-COLAR", "colagem cancelada na conferência", mud.resumo);
     return;
   }
-  if (c.orfaos.length) {
-    if (!(await uiConfirm(t("ed_conf_orfaos", { n: c.orfaos.length,
-        l: c.orfaos.slice(0, 5).map((o) => o.d + " › " + o.t).join("\n· ") })))) {
-      reg("EDITAL-COLAR", "colagem cancelada: progresso em risco", c.orfaos.length + " tópicos");
-      return;
-    }
-  }
 
+  const idEd = typeof editalAtual !== "undefined" ? editalAtual : null;
+  const antesTxt = $("editalTexto").value, antesProg = JSON.stringify(edProgresso || {});
   guardarVersao("antes de colar o plano corrigido", $("editalTexto").value);
   /* (19.56.0) os cortes, os números e a discursiva de "⚖ Pontuação e cortes" vão junto, se o plano novo não os trouxe */
   const novoTxt = previa, manteve = manteveP;
@@ -6463,9 +6489,26 @@ async function edAplicarColagem() {
       + c.orfaos.length + " marcações órfãs");
   $("dlgEdColar").close();
   edRender();
-  if (manteve && (manteve.cortes || manteve.pesos || manteve.discursiva)) { try { toastMsg(t("ed_colado_manteve"), 6000); } catch (e) { toast("ed_colado"); } }
-  else if (fichaM && fichaM.manteve.length) { try { toastMsg(t("ed_colado_ficha"), 5000); } catch (e) { toast("ed_colado"); } }
-  else toast("ed_colado");
+  /* (19.308.0) desfazer logo depois, como em "Pontuação e cortes" (a versão anterior também fica no histórico) */
+  const msgC = t(manteve && (manteve.cortes || manteve.pesos || manteve.discursiva) ? "ed_colado_manteve" : fichaM && fichaM.manteve.length ? "ed_colado_ficha" : "ed_colado");
+  try { toastDesfazer(msgC, () => edColarDesfazer(idEd, antesTxt, novoTxt, antesProg), 12000); } catch (e) { toastMsg(msgC, 6000); }
+}
+
+/* desfazer a revisão: só se o plano ainda está como a revisão o deixou — senão apagaria o que veio depois. As marcas de
+ * estudado de antes voltam junto (as que a troca tirou). */
+function edColarDesfazer(id, antes, novo, prog) {
+  if (id && typeof editalAtual !== "undefined" && editalAtual !== id && typeof hubAbrirEdital === "function") hubAbrirEdital(id);
+  if ($("editalTexto").value !== novo) {
+    toastMsg(t("ed_colar_desf_nao"), 6000);
+    reg("EDITAL-COLAR", "desfazer a revisão recusado", "o plano mudou depois");
+    return false;
+  }
+  $("editalTexto").value = antes;
+  try { const p = JSON.parse(prog || "{}"); Object.keys(p).forEach((k) => { if (!edProgresso[k]) edProgresso[k] = p[k]; }); } catch (e) {}
+  edRender();
+  toastMsg(t("ed_colar_desfeito"), 4000);
+  reg("EDITAL-COLAR", "revisão com a IA desfeita", "");
+  return true;
 }
 
 /* =====================================================================
@@ -6538,17 +6581,11 @@ function edMudancasRevisao(antesTxt, depoisTxt, c, manteve) {
 }
 
 let edMudResolver = null;
-function edMudancasAbrir(mud) {
-  const dlg = $("dlgEdMudancas");
-  if (!dlg) return Promise.resolve(true);
+function edMudancasAbrir(mud, soPesos) {
   const cx = $("edMudCorpo");
+  if (!cx) return Promise.resolve(true);
   cx.innerHTML = "";
   const el = (tag, cls, txt) => { const x = document.createElement(tag); if (cls) x.className = cls; if (txt != null) x.textContent = txt; return x; };
-  cx.append(el("p", "ed-mud-resumo", mud.resumo));
-  const leg = el("div", "ed-mud-legenda");
-  [["sai", "✕", t("ed_mud_leg_sai")], ["entra", "＋", t("ed_mud_leg_entra")], ["muda", "↻", t("ed_mud_leg_muda")], ["mantem", "✓", t("ed_mud_leg_mantem")]]
-    .forEach(([cls, ic, tx]) => leg.append(el("span", "ed-mud-chip ed-mud-" + cls, ic + " " + tx)));
-  cx.append(leg);
   const sec = (cls, ic, tit, itens, aberto) => {
     if (!itens.length) return;
     const d = el("details", "ed-mud-sec ed-mud-" + cls);
@@ -6566,13 +6603,17 @@ function edMudancasAbrir(mud) {
   sec("muda", "↻", t("ed_mud_tit_muda"), mud.muda, mud.muda.length <= 15);
   sec("mantem", "✓", t("ed_mud_tit_mantem"), mud.mantem);
   if (!mud.sai.length && !mud.entra.length && !mud.muda.length && !mud.alerta.length) cx.append(el("p", "nota", t("ed_mud_nada")));
-  abrirModal("dlgEdMudancas");
+  if ($("btnEdMudAplicar")) $("btnEdMudAplicar").textContent = t(soPesos ? "ed_colar_aplicar_pesos" : "ed_colar_aplicar");
+  edColarIr("conf");
+  if ($("edColarSub")) $("edColarSub").textContent = mud.resumo;
+  if ($("dlgEdColar") && !$("dlgEdColar").open) abrirModal("dlgEdColar");
   return new Promise((res) => { edMudResolver = res; });
 }
+/* "Substituir o plano" (sim) ou "Voltar" (não). Voltar leva de novo à tela de colar, com o texto como estava. */
 function edMudancasFechar(sim) {
   const r = edMudResolver;
   edMudResolver = null;
-  try { if ($("dlgEdMudancas").open) $("dlgEdMudancas").close(); } catch (e) {}
+  if (!sim && edColarTela === "conf") edColarIr("colar");
   if (r) r(!!sim);
 }
 
@@ -6851,10 +6892,18 @@ function edIniciar() {
   $("btnEdColarAplicar").onclick = edAplicarColagem;
   /* (19.57.0) o painel das mudanças: aplicar ou voltar (fechar pelo X ou Esc também é voltar) */
   if ($("btnEdMudAplicar")) $("btnEdMudAplicar").onclick = () => edMudancasFechar(true);
-  if ($("btnEdMudVoltar")) $("btnEdMudVoltar").onclick = () => edMudancasFechar(false);
-  if ($("btnEdMudX")) $("btnEdMudX").onclick = () => edMudancasFechar(false);
-  if ($("dlgEdMudancas") && $("dlgEdMudancas").addEventListener) $("dlgEdMudancas").addEventListener("close", () => { if (edMudResolver) edMudancasFechar(false); });
+  /* (19.308.0) as três telas: "Voltar" volta uma tela; fechar (X, Esc) na conferência é desistir dela */
+  if ($("dlgEdColar").addEventListener) $("dlgEdColar").addEventListener("close", () => { if (edMudResolver) edMudancasFechar(false); });
   $("btnEdColarFechar").onclick = () => $("dlgEdColar").close();
+  if ($("btnEdColarX")) $("btnEdColarX").onclick = () => $("dlgEdColar").close();
+  if ($("btnEdColarVoltar")) $("btnEdColarVoltar").onclick = () => { if (edColarTela === "conf") edMudancasFechar(false); else edColarIr("ver"); };
+  /* "Revisar com a IA": vai para a tela de colar e já copia o pedido (o toque é o gesto que a área de transferência pede) */
+  if ($("btnEdColarRevisar")) $("btnEdColarRevisar").onclick = () => { edColarIr("colar"); return $("btnEdColarPedido").onclick(); };
+  /* colou e está tudo certo (nada some, nada estudado fica sem dono): vai sozinho para a conferência */
+  $("edColarTexto").addEventListener("paste", () => setTimeout(() => {
+    const c = edConferirColagem();
+    if (edColarTela === "colar" && edColarSegueSozinho(c)) { reg("EDITAL-COLAR", "resposta colada e entendida: conferência aberta sozinha", ""); edAplicarColagem(); }
+  }, 0));
   if ($("btnEdColarRecolocar")) $("btnEdColarRecolocar").onclick = edColarRecolocar;
   if ($("btnEdColarPrompt")) $("btnEdColarPrompt").onclick = edColarPrompt;
   if ($("btnEdColarLimpar")) $("btnEdColarLimpar").onclick = edColarLimpar;
@@ -6886,8 +6935,7 @@ function edIniciar() {
         const b = $("btnEdColarPedido");
         if (b && b.classList) { b.textContent = t("ed_colar_pedir_de_novo"); b.classList.add("copiado"); }
       }, 1900);
-      const p2 = $("edColarPasso2");
-      try { if (p2 && p2.scrollIntoView) p2.scrollIntoView({ behavior: "smooth", block: "start" }); } catch (e) {}
+      try { if ($("edColarTexto").focus) $("edColarTexto").focus(); } catch (e) {}
       reg("EDITAL", "pedido de revisão copiado", txt.length + " caracteres · " + (edColarPedidoSoPesos() ? "só pesos" : edColarModo));
     } else if (msg) msg.textContent = "";
   };
