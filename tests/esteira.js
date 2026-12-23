@@ -466,6 +466,39 @@ async function testes() {
     ok(!d.classList.contains("esr-cheia") && b.getAttribute("aria-pressed") === "false" && !janela.localStorage.getItem("eac_est_cheia"), "E10n a tela cheia não desligou");
   }
 
+  /* E11 (19.316.0) o tipo à vista e a disciplina fora do cinza: ícone no cabeçalho do grupo, no filtro e em cada proposta;
+   * a disciplina da proposta e a do caminho "Fica / Vai para a lixeira" em destaque */
+  {
+    const { api, propor, el, janela } = preparar();
+    janela.localStorage.setItem("eac_agentes", JSON.stringify({ ag: { "-": { nome: "", bloq: [], barrados: {} } } }));
+    await api.estIniciar();
+    await propor("material.anexarCartoes", Object.assign({ texto: "O imobilizado entra no ativo não circulante? :: Sim." }, CR));
+    await propor("material.anexarCartoes", Object.assign({ texto: "A crase antes de hora exata é obrigatória? :: Sim." }, PT));
+    await propor("edital.ajustar", { fonte: "teste", ficha: { salario: "R$ 9.000,00" } });
+    await api.estAbrir();
+    const lista = el("estLista");
+    const achar = (r, f, acc) => { acc = acc || []; Array.from(r.children || []).forEach((x) => { if (f(x)) acc.push(x); achar(x, f, acc); }); return acc; };
+    const cls = (x, c) => String(x.className || "").split(/\s+/).indexOf(c) >= 0;
+    const cabs = achar(lista, (x) => cls(x, "esr-gr-cab"));
+    const icCab = cabs.map((c) => (achar(c, (x) => cls(x, "esr-ic-gr"))[0] || {}).textContent || "");
+    ok(icCab.indexOf("🃏") >= 0 && icCab.indexOf("📄") >= 0, "E11a o cabeçalho do grupo sem o ícone do tipo: " + JSON.stringify(icCab));
+    const props = achar(lista, (x) => cls(x, "esr-prop"));
+    const icP = props.map((p) => (achar(p, (x) => cls(x, "esr-ic-prop"))[0] || {}).textContent || "");
+    ok(props.length >= 2 && icP.every((x) => x === "🃏" || x === "📄"), "E11b a proposta sem o ícone: " + JSON.stringify(icP));
+    ok(achar(lista, (x) => cls(x, "esr-ic")).every((x) => x.getAttribute("aria-hidden") === "true"), "E11c o ícone não está escondido do leitor de tela");
+    const f1 = el("btnEstF_cartao_novo"), f2 = el("btnEstF_edital");
+    ok(f1 && /^🃏 Cartões novos \d/.test(f1.textContent) && f2 && /^📄 Dados do edital 1/.test(f2.textContent), "E11d o filtro sem ícone: " + (f1 && f1.textContent) + " | " + (f2 && f2.textContent));
+    const onde = achar(lista, (x) => cls(x, "esr-onde")).filter((o) => /›/.test(o.textContent));
+    ok(onde.length >= 2 && onde.every((o) => { const b = achar(o, (x) => cls(x, "esr-disc"))[0]; return b && b.textContent === CR.disciplina && /^Português › /.test(o.textContent); }), "E11e a disciplina da proposta sem destaque: " + JSON.stringify(onde.map((x) => x.textContent)));
+    const css = api.cssDoApp ? api.cssDoApp() : require("fs").readFileSync(require("path").join(__dirname, "..", "docs", "index.html"), "utf8");
+    ok(/\.esr-onde\{[^}]*color:var\(--sutil\)/.test(css) && /\.esr-disc\{[^}]*color:var\(--texto\)/.test(css) && /\.esr-gr-cab\{background:/.test(css), "E11f o CSS da faixa e da disciplina");
+    const d = api.estOndeEl("esr-rot-par", "Direito Financeiro › Créditos Adicionais");
+    const b = achar(d, (x) => cls(x, "esr-disc"))[0];
+    ok(b && b.textContent === "Direito Financeiro" && d.textContent === "Direito Financeiro › Créditos Adicionais", "E11g o caminho sem a disciplina em destaque: " + d.textContent);
+    const s = api.estOndeEl("esr-rot-par", "Só a disciplina");
+    ok(achar(s, (x) => cls(x, "esr-disc"))[0].textContent === "Só a disciplina", "E11h o caminho sem tópico");
+  }
+
   /* o histórico tem teto; as que esperam nunca saem */
   {
     const { api } = preparar();

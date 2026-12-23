@@ -870,7 +870,7 @@ function rodar(opc) {
     leiSujoDefinir: (v) => { leiSujo = v; },
     leiIdAtualValor: () => leiIdAtual,
     /* (19.295.0) a esteira */
-    estMudar, estTextoDecisoes, estCopiarDecisoes, estAdiar, estAcaoAdiar, estResponder, estAcaoResponder, estTrocarModo, estAgora, estPrecisa, estGrupo, estLivre, estVisiveisVer: () => estVisiveis(),
+    estMudar, estOndeEl, estIcone, estTextoDecisoes, estCopiarDecisoes, estAdiar, estAcaoAdiar, estResponder, estAcaoResponder, estTrocarModo, estAgora, estPrecisa, estGrupo, estLivre, estVisiveisVer: () => estVisiveis(),
     piaPodePedir, lpaEndereco, lpaLeiDoNome, lpaAno, lpaEhLocal, leaOnde, leaBusca, leaPiaParaIa, LPA_ONDE, LPA_NOMES,
     leaAnalisar, leaAnalise, leaReceber, leaAcaoArquivo, leaDistribuir, leaAssumir, leaAssumida, leaMudar, leaChave, leaNaBiblioteca, leaEndereco, leaOficial, leaLacunas, leaPiaLer, leaPiaReceber, leaPiaMandar, leaPiaPedido, leaPiaEscolhidas, leiCriarRegistro, leiDupDecisoesPadrao,
     piaTopicos, piaOrdenar, piaContexto, piaPedido, piaLer, piaMandar, piaAbrir, piaPintar, piaCopiar, piaColar, piaReceber, piaIniciar, piaTrocarEdital, piaEscolher, piaEstado: () => pia, estSemAlertaVer: () => estSemAlerta(),

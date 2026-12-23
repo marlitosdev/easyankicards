@@ -132,6 +132,12 @@ async function testes() {
   ok(api.fdTipo({ edital: a.id, disciplina: "Contabilidade Alfa", nome: "PCASP Alfa" }) === "fraco", "F5a o que o Domínio põe em vermelho é ponto fraco");
   const pcasp = tarefas().filter((x) => /PCASP Alfa/.test(x.textContent))[0];
   ok(pcasp && cls(pcasp, "fd-fraco") && /^Ponto fraco/.test(achar(pcasp, (x) => cls(x, "fd-sub"))[0].textContent), "F5b a linha leva a faixa e o tipo escrito: " + (pcasp && pcasp.className));
+  /* (19.316.0) a disciplina sai do cinza: span à parte, logo depois do tipo, na cor do texto */
+  const subP = pcasp && achar(pcasp, (x) => cls(x, "fd-sub"))[0], dP = subP && achar(subP, (x) => cls(x, "fd-disciplina"))[0];
+  ok(dP && dP.textContent === "Contabilidade Alfa" && /^Ponto fraco · Contabilidade Alfa( · |$)/.test(subP.textContent) && achar(subP, (x) => cls(x, "fd-resto") && /Contabilidade Alfa/.test(x.textContent)).length === 0,
+    "F5d a disciplina não está à parte: " + (subP && subP.textContent));
+  ok(/\.fd-disciplina\{color:var\(--texto\);font-weight:var\(--peso-m\)\}/.test(css) && /\.fd-linha\.fd-novo:not\(\.fd-aberta\) \.fd-sep\{display:none\}/.test(css), "F5e a disciplina sem destaque no CSS (ou o separador sobrando na linha fechada)");
+  ok(!/\.fd-disc\{color:var\(--texto\)/.test(css), "F5f o destaque da disciplina pegou o cartão da discursiva (.fd-disc)");
   ok(["novo", "andamento", "fraco", "revisao", "vencida", "disc"].every((k) => new RegExp("\\.fd-" + k + "[,{]").test(css) && api.t("fd_tipo_" + k).indexOf("fd_") < 0), "F5c cada tipo tem cor e nome");
 
   /* ---- F6: os detalhes ---- */

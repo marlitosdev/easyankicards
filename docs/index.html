@@ -1352,6 +1352,14 @@ dialog.pia-dlg #piaCorpo{flex:1 1 auto;min-height:0;overflow:auto;color-scheme:l
 .esr-gr-cab{display:flex;flex-wrap:wrap;align-items:center;gap:var(--esp-1) var(--esp-2);margin:0 0 var(--esp-2);padding:var(--esp-1) 0;position:sticky;top:0;z-index:1;background:var(--panel)}
 .esr-gr-bt{flex:1 1 200px;min-width:0;display:flex;align-items:center;gap:var(--esp-2);background:none;border:0;padding:var(--esp-1) 0;color:var(--texto);font:inherit;font-size:var(--fs-3);text-align:left;cursor:pointer}
 .esr-gr-precisa{border-left:3px solid var(--atencao);padding-left:var(--esp-2)}
+/* (19.316.0) cada grupo é uma faixa com o ícone do tipo; a disciplina sai do cinza */
+.esr-gr-cab{background:color-mix(in srgb,var(--texto) 6%,var(--panel));border-bottom:1px solid var(--borda);border-radius:var(--r-p);padding:var(--esp-1) var(--esp-2);margin-top:var(--esp-3)}
+.esr-gr-bt b{font-size:var(--fs-4)}
+.esr-ic{display:inline-flex;align-items:center;justify-content:center;flex:none;line-height:1}
+.esr-ic-gr{width:var(--h-p);height:var(--h-p);border-radius:var(--r-p);background:color-mix(in srgb,var(--texto) 10%,var(--panel));font-size:var(--fs-4)}
+.esr-ic-prop{font-size:var(--fs-4)}
+.esr-onde{font-size:var(--fs-2);color:var(--sutil)}
+.esr-disc{font-weight:var(--peso-m);color:var(--texto)}
 .esr-prop{scroll-margin-top:3.2em}
 .esr-resposta{min-height:0;margin:var(--esp-2) 0;font-size:var(--fs-3)}
 .esr-mais{display:block;margin:0 0 var(--esp-3)}
@@ -10006,6 +10014,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
 #secEdital .fd .ed-item-nome{color:var(--texto)}
 /* o cartão mostra o nome inteiro; só a linha fechada de "Depois" corta */
 #secEdital .fd .ed-item-titulo{white-space:normal;overflow:visible}
+.fd-disciplina{color:var(--texto);font-weight:var(--peso-m)}
 .fd-sub{display:block;max-width:100%;padding:0;margin:var(--esp-1) 0 0;text-align:left;font:inherit;font-size:var(--fs-3);line-height:1.4;color:var(--sutil);background:none;border:0;cursor:pointer}
 .fd-sub:focus-visible{outline:none;border-radius:var(--r-p);box-shadow:var(--anel)}
 .fd-tipo{font-size:inherit;font-weight:var(--peso-m);color:var(--fd-cor)}
@@ -10072,7 +10081,8 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
 #secEdital .fd-linha:not(.fd-aberta) .ed-item-titulo{font-size:var(--fs-4);font-weight:var(--peso-n);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #secEdital .fd-linha:not(.fd-aberta) .fd-sub{flex:0 1 auto;max-width:45%;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #secEdital .fd-linha.fd-novo:not(.fd-aberta) .fd-tipo{display:none}
-#secEdital .fd-linha.fd-novo:not(.fd-aberta) .fd-resto{margin-left:calc(-1 * var(--esp-2))}
+#secEdital .fd-linha.fd-novo:not(.fd-aberta) .fd-resto:first-of-type{margin-left:calc(-1 * var(--esp-2))}
+#secEdital .fd-linha.fd-novo:not(.fd-aberta) .fd-sep{display:none}
 #secEdital .fd-linha:not(.fd-aberta) .ed-item-acoes>:not(.ed-item-min){display:none}
 #secEdital .fd-linha:not(.fd-aberta) .ed-item-min{min-width:48px;text-align:right}
 /* o pé: a conta da semana */
@@ -10144,7 +10154,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.315.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.316.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>

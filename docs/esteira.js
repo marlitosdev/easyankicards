@@ -555,6 +555,19 @@ function estCheia(sim) {
   try { reg("ESTEIRA", sim ? "tela cheia ligada" : "tela cheia desligada", ""); } catch (e) {}
   return sim;
 }
+/* (19.316.0) O TIPO À VISTA: um ícone por família (cartões, leis, edital…) no cabeçalho do grupo, no filtro e em cada
+   proposta — cor não, porque no app a cor diz ação, sucesso, atenção ou erro */
+const EST_ICONE = { cartao_novo: "🃏", cartao_alterado: "🃏", repetido: "🃏", lugar: "🃏", resumo: "📝", questao: "❓",
+  edital: "📄", lei: "⚖️", lei_nova: "⚖️", ajuda: "💬", depois: "⏳" };
+function estIcone(k) { return EST_ICONE[k] || ""; }
+function estIconeEl(k, cls) { const s = estEl("span", cls || "esr-ic", estIcone(k)); s.setAttribute("aria-hidden", "true"); return s; }
+/* (19.316.0) o caminho "Disciplina › Tópico" com a disciplina em destaque (antes era tudo cinza) */
+function estOndeEl(cls, onde, tag) {
+  const d = estEl(tag || "div", cls), x = String(onde || ""), i = x.indexOf(" › ");
+  if (i < 0) { d.append(estEl("b", "esr-disc", x)); return d; }
+  d.append(estEl("b", "esr-disc", x.slice(0, i)), document.createTextNode(x.slice(i)));
+  return d;
+}
 function estAbrirProp(id) { estAbertas = new Set([id]); estPintarLista(); estRolarPara(id); }
 
 async function estAbrir() {
@@ -637,9 +650,9 @@ function estLados(p, it) {
    * do outro o que VAI PARA A LIXEIRA */
   if (it.forma === "repetido") {
     const a = estEl("div");
-    a.append(estEl("div", "esr-rot-par", it.onde), estCartaoEl(it.depois, it.lista[0].bloco, "depois"));
+    a.append(estOndeEl("esr-rot-par", it.onde), estCartaoEl(it.depois, it.lista[0].bloco, "depois"));
     const d = estEl("div");
-    it.lista.slice(1).forEach((x) => d.append(estEl("div", "esr-rot-par", x.onde), estCartaoEl(x.bloco)));
+    it.lista.slice(1).forEach((x) => d.append(estOndeEl("esr-rot-par", x.onde), estCartaoEl(x.bloco)));
     return [a, d, false];
   }
   if (it.forma === "lugar") {
@@ -754,11 +767,12 @@ function estPropostaEl(p) {
   const cab = estBt("", "esr-prop-cab", () => { if (estUm) return; estAbertas = new Set(estAbertas.has(p.id) ? [] : [p.id]); estPintarLista(); estRolarPara(p.id); }, "btnEstAbre_" + p.id);
   cab.setAttribute("aria-expanded", aberta ? "true" : "false");
   const tx = estEl("span", "esr-prop-tx");
-  tx.append(estEl("b", "", p.titulo), estEl("span", "esr-sutil", p.onde));
+  tx.append(estEl("b", "", p.titulo), estOndeEl("esr-onde", p.onde, "span"));
   if (p.autor) tx.append(estEl("span", "esr-autor" + (p.autor.tipo === "agente" ? " esr-autor-ag" : ""), estAutorRot(p)));
   const nAv = p.itens.filter((x) => (x.avisos || []).length).length;
   if (p.etapa) tx.append(estEl("span", "esr-sutil", t("est_etapa", { e: p.etapa })));
-  if (estUm) cab.append(tx); else cab.append(estEl("span", "esr-seta", aberta ? "▾" : "▸"), tx);
+  const ic = estIcone(p.tipo) ? estIconeEl(p.tipo, "esr-ic esr-ic-prop") : null;
+  if (estUm) cab.append(...[ic, tx].filter(Boolean)); else cab.append(...[estEl("span", "esr-seta", aberta ? "▾" : "▸"), ic, tx].filter(Boolean));
   if (p.estado === "pendente" && nAv) cab.append(estEl("span", "esr-aviso", estAvisosResumo(p)));
   if (p.estado !== "pendente") cab.append(estEl("span", "esr-selo esr-" + p.estado, t("est_st_" + (p.tipo === "ajuda" && p.estado === "aplicada" ? "respondida" : p.estado))));
   const ac = estEl("div", "esr-acoes"); ac.id = "estAc_" + p.id;
@@ -837,7 +851,7 @@ function estPintarLista() {
     const ant = estBt("◀", "btn-min", () => estUmIr(-1), "btnEstUmAnt"), prox = estBt("▶", "btn-min", () => estUmIr(1), "btnEstUmProx");
     ant.disabled = estUmPos === 0; prox.disabled = estUmPos >= fila.length - 1;
     ant.setAttribute("aria-label", t("est_um_ant")); prox.setAttribute("aria-label", t("est_um_prox"));
-    nav.append(ant, estEl("b", "", t("est_um_pos", { n: estUmPos + 1, t: fila.length })), estEl("span", "esr-sutil", t("est_t_" + estGrupo(p))), prox);
+    nav.append(ant, estEl("b", "", t("est_um_pos", { n: estUmPos + 1, t: fila.length })), estEl("span", "esr-sutil", (estIcone(estGrupo(p)) ? estIcone(estGrupo(p)) + " " : "") + t("est_t_" + estGrupo(p))), prox);
     cx.append(nav, estEl("p", "esr-gr-exp", t("est_exp_" + estGrupo(p))), estPropostaEl(p));
     estPintarAcoes(p);
     estPintarPe();
@@ -864,7 +878,7 @@ function estGrupoEl(cx, g, G, sozinho) {
   const cab = estEl("div", "esr-gr-cab" + (g === "precisa" ? " esr-gr-precisa" : ""));
   const b = estBt("", "esr-gr-bt", () => { if (sozinho) return; if (estGrAbertos.has(g)) estGrAbertos.delete(g); else estGrAbertos.add(g); estPintarLista(); }, "btnEstGr_" + g);
   b.setAttribute("aria-expanded", aberto ? "true" : "false");
-  b.append(estEl("span", "esr-seta", aberto ? "▾" : "▸"), estEl("b", "", t("est_t_" + g)), estEl("span", "esr-selo", String(G.length)));
+  b.append(...[estEl("span", "esr-seta", aberto ? "▾" : "▸"), estIcone(g) ? estIconeEl(g, "esr-ic esr-ic-gr") : null, estEl("b", "", t("est_t_" + g)), estEl("span", "esr-selo", String(G.length))].filter(Boolean));
   cab.append(b);
   const livres = G.filter(estLivre);
   if (livres.length > 1 && !sozinho) {
@@ -944,7 +958,7 @@ function estPintar() {
     const tipos = EST_GRUPOS.filter((k) => c[k]);
     if (estFiltro && !c[estFiltro]) estFiltro = "";
     /* os tipos na linha de baixo: no celular eles quebram a linha em vez de sumir para o lado */
-    if (tipos.length > 1) tipos.forEach((k) => ch.append(estBt(t("est_t_" + k) + " " + c[k], "btn-min esr-chip" + (estFiltro === k ? " mat-ligado" : ""), () => { estFiltro = estFiltro === k ? "" : k; estUmPos = 0; estPintar(); }, "btnEstF_" + k)));
+    if (tipos.length > 1) tipos.forEach((k) => ch.append(estBt((estIcone(k) ? estIcone(k) + " " : "") + t("est_t_" + k) + " " + c[k], "btn-min esr-chip" + (estFiltro === k ? " mat-ligado" : ""), () => { estFiltro = estFiltro === k ? "" : k; estUmPos = 0; estPintar(); }, "btnEstF_" + k)));
   }
   if (ch !== fx) ch.hidden = !ch.children.length;
   estPintarAutores(estAba === "espera" ? pend : estLista.filter((p) => p.estado !== "pendente"));

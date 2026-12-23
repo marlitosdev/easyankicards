@@ -75,9 +75,11 @@ function fdLigarToque(cx, sub, chave) {
   cx.onclick = (ev) => { if (!fdEmControle(ev, cx)) fdAlternar(cx, chave); };
 }
 /* a segunda linha da tarefa: o tipo (na cor da faixa) e o resto separado por "·" */
-function fdSub(tipo, partes) {
+/* (19.316.0) disc: a disciplina vai à parte, na cor do texto (antes ficava apagada no meio do cinza) */
+function fdSub(tipo, partes, disc) {
   const b = fdEl("button", "fd-sub");
   b.append(fdEl("b", "fd-tipo", t("fd_tipo_" + tipo)));
+  if (disc) b.append(fdEl("span", "fd-resto fd-sep", " · "), fdEl("span", "fd-disciplina", disc));
   const resto = partes.filter(Boolean).join(" · ");
   if (resto) b.append(fdEl("span", "fd-resto", " · " + resto));
   b.append(fdEl("span", "fd-seta", ""));
@@ -92,7 +94,7 @@ function fdVestir(li, i, o) {
   li.className += " fd fd-" + tipo + (op.hoje ? "" : " fd-linha");
   const meio = li.querySelector(".ed-item-meio"), nome = li.querySelector(".ed-item-nome");
   const come = op.hoje ? fdComecePor(i) : "";
-  const sub = fdSub(tipo, [i.disciplina, op.hoje ? fdFatia(i) : "", op.edital || "", come ? t("fd_comece", { r: come }) : ""]);
+  const sub = fdSub(tipo, [op.hoje ? fdFatia(i) : "", op.edital || "", come ? t("fd_comece", { r: come }) : ""], i.disciplina);
   if (meio && nome) meio.insertBefore(sub, nome.nextSibling);
   fdLigarToque(li, sub, String(i.edital || "") + "|" + (i.chave || i.nome || ""));
   const bt = li.querySelector(".ed-estudar");
