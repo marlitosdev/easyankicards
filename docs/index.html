@@ -1211,7 +1211,11 @@ dialog.lb-dlg[open] .lb-rolagem #leiBibLista,dialog.lb-dlg[open] .lb-rolagem #le
 .esr-btn{font-size:var(--fs-2);padding:0 var(--esp-1)}
 .esr-btn.esr-tem{font-weight:var(--peso-f);color:var(--texto);border:1px solid var(--atencao);border-radius:var(--r-pilula);padding:2px var(--esp-2);
   background:color-mix(in srgb,var(--atencao) 16%,transparent);text-decoration:none}
-dialog.esr-dlg[open]{display:flex;flex-direction:column;width:min(96vw,980px);max-width:none;max-height:92vh;max-height:92dvh;overflow:hidden;box-sizing:border-box}
+dialog.esr-dlg[open]{display:flex;flex-direction:column;width:min(96vw,1400px);max-width:none;max-height:96vh;max-height:96dvh;overflow:hidden;box-sizing:border-box}
+/* (19.315.0) a tela cheia (botão ⛶): a janela toda, sem borda arredondada */
+dialog.esr-dlg.esr-cheia[open]{width:100%;height:100%;max-height:100%;margin:0;border-radius:0}
+.esr-cab-bts{display:flex;align-items:center;gap:var(--esp-1);flex:none}
+.esr-cheia-bt[aria-pressed="true"]{color:var(--acao);background:var(--campo)}
 dialog.esr-dlg[open]>*{flex:0 0 auto}
 dialog.esr-dlg #estLista{flex:1 1 auto;min-height:0;overflow:auto;color-scheme:light dark}
 .esr-resumo{margin:var(--esp-1) 0;font-size:var(--fs-3)}
@@ -10140,7 +10144,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.314.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.315.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>
@@ -14266,7 +14270,10 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
 <dialog id="dlgEsteira" class="ui-modal diag-modal esr-dlg">
   <div class="vka-cab">
     <h3 data-i18n="est_titulo"></h3>
-    <button type="button" class="dlg-x" id="btnEsteiraX" data-i18n-title="help_close" aria-label="Fechar">✖</button>
+    <span class="esr-cab-bts">
+      <button type="button" class="dlg-x esr-cheia-bt" id="btnEstCheia" aria-pressed="false" data-i18n-title="est_cheia" aria-label="Tela cheia">⛶</button>
+      <button type="button" class="dlg-x" id="btnEsteiraX" data-i18n-title="help_close" aria-label="Fechar">✖</button>
+    </span>
   </div>
   <p class="nota esr-resumo" id="estResumo"></p>
   <div class="esr-filtros" id="estFiltros"></div>

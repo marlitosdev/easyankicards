@@ -420,6 +420,52 @@ async function testes() {
     ok(api.estBaixarDecisoes([]) === "", "E9k baixar sem nada");
   }
 
+  /* E10 (19.315.0) o "copiar esta" de um grupo grande: os com alerta vêm primeiro, com o motivo e as cópias que iriam para a
+   * lixeira; o fim pede decisão por número. E a tela cheia: o botão ⛶ liga, fica guardado e o painel abre como estava. */
+  {
+    const { api, el, janela } = preparar();
+    await api.estIniciar();
+    const it = (i, av) => ({ k: "k" + i, forma: "repetido", onde: "D › T" + i, depois: "Pergunta " + i + "? :: Resposta " + i + ".",
+      lista: [{ onde: "D › T" + i, bloco: "Pergunta " + i + "? :: Resposta " + i + "." }, { onde: "D › Outro " + i, bloco: "Pergunta " + i + " de novo? :: Outra resposta " + i + "." }],
+      avisos: av ? [{ c: av }] : [] });
+    const itens = [];
+    for (let i = 1; i <= 20; i++) itens.push(it(i, i === 15 ? "resposta" : i === 18 ? "outro_topico" : ""));
+    const p = { id: "pz", comando: "cartoes.juntarRepetidos", tipo: "repetido", titulo: "Juntar 20 grupos de repetidos", onde: "D", estado: "pendente", itens };
+    const tx = api.estTextoDecisoes([p], true);
+    const L = tx.split("\n");
+    const i1 = L.findIndex((l) => /^   1\) /.test(l)), i2 = L.findIndex((l) => /^   2\) /.test(l)), i3 = L.findIndex((l) => /^   3\) /.test(l));
+    ok(/Os 2 com alerta vêm primeiro/.test(tx), "E10a não avisa que os com alerta vêm primeiro: " + tx.slice(0, 300));
+    ok(/^   1\) ⚠ as respostas são diferentes: pode não ser repetido — 2 cópias viram uma: Pergunta 15\?/.test(L[i1]) && /^   2\) ⚠ sai de outro tópico — 2 cópias viram uma: Pergunta 18\?/.test(L[i2]), "E10b os com alerta não vieram primeiro, com o motivo: " + L[i1] + " | " + L[i2]);
+    ok(/fica \(D › T15\): Pergunta 15\? → Resposta 15\./.test(tx) && /vai para a lixeira \(D › Outro 15\): Pergunta 15 de novo\? → Outra resposta 15\./.test(tx), "E10c as cópias do item com alerta não aparecem: " + tx.slice(0, 600));
+    ok(/^   3\) 2 cópias viram uma: Pergunta 1\?/.test(L[i3]) && !/vai para a lixeira \(D › Outro 1\)/.test(tx), "E10d o sem alerta veio com as cópias ou fora de ordem: " + L[i3]);
+    ok(/… e mais 8 sem alerta\./.test(tx) && (tx.match(/^   \d+\) /gm) || []).length === 12, "E10e a conta dos que ficaram de fora: " + (tx.match(/^   \d+\) /gm) || []).length);
+    ok(/diga pelo número quais juntar e quais deixar de fora/.test(tx), "E10f o fim não pede a decisão por número");
+    /* muitos com alerta: todos aparecem (até 30), mesmo passando de 12 */
+    const muitos = { id: "pm", comando: "cartoes.juntarRepetidos", tipo: "repetido", titulo: "Juntar 40", onde: "D", estado: "pendente", itens: Array.from({ length: 40 }, (_, i) => it(i + 1, "resposta")) };
+    const tm = api.estTextoDecisoes([muitos], true);
+    ok((tm.match(/^   \d+\) ⚠/gm) || []).length === 30 && /… e mais 10\./.test(tm), "E10g os com alerta acima de 12 não apareceram: " + (tm.match(/^   \d+\) ⚠/gm) || []).length);
+    /* sem alerta nenhum: o texto de antes */
+    const limpo = { id: "pl", comando: "cartoes.juntarRepetidos", tipo: "repetido", titulo: "Juntar 2", onde: "D", estado: "pendente", itens: [it(1), it(2)] };
+    const tl = api.estTextoDecisoes([limpo], true);
+    ok(!/com alerta vêm primeiro|lixeira|^   \d+\) ⚠/m.test(tl) && /O que decidir: aceitar, recusar, ajustar ou deixar para depois\?/.test(tl), "E10h sem alerta mudou: " + tl);
+    /* os itens daqui não existem no material: o impedimento conta como alerta (antes saía "0 de 2 com alerta") */
+    ok(/⚠ 2 de 2 com alerta: o original mudou/.test(tl), "E10o a conta do impedimento: " + tl.split("\n")[2]);
+    /* o texto de todas continua curto, sem os itens */
+    ok(!/fica \(D/.test(api.estTextoDecisoes([p], false)), "E10i o texto de todas trouxe os itens");
+
+    /* a tela cheia */
+    const d = el("dlgEsteira"), b = el("btnEstCheia");
+    ok(b && !d.classList.contains("esr-cheia") && b.getAttribute("aria-pressed") === "false" && b.title === "Tela cheia: a lista ocupa a janela toda", "E10j o botão ⛶ não começa desligado: " + (b && b.title));
+    b.onclick();
+    ok(d.classList.contains("esr-cheia") && b.getAttribute("aria-pressed") === "true" && b.title === "Sair da tela cheia" && janela.localStorage.getItem("eac_est_cheia") === "1", "E10k a tela cheia não ligou");
+    ok((api.registroAtual() || []).some((e) => e.tipo === "ESTEIRA" && /tela cheia ligada/.test(e.msg)), "E10l a tela cheia não ficou no registro");
+    d.classList.remove("esr-cheia");
+    await api.estAbrir();
+    ok(d.classList.contains("esr-cheia"), "E10m ao abrir de novo, a tela cheia não voltou");
+    b.onclick();
+    ok(!d.classList.contains("esr-cheia") && b.getAttribute("aria-pressed") === "false" && !janela.localStorage.getItem("eac_est_cheia"), "E10n a tela cheia não desligou");
+  }
+
   /* o histórico tem teto; as que esperam nunca saem */
   {
     const { api } = preparar();

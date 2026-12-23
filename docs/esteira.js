@@ -394,6 +394,7 @@ function estBlocosTirar(chave, blocos) {
  * O TEXTO RÁPIDO (19.297.0): o que falta decidir, curto, para colar numa conversa — com uma IA, um professor, o suporte
  * ------------------------------------------------------------------- */
 const EST_TXT_MAX = 40;        /* decisões no texto; o resto é contado */
+const EST_TXT_ALERTA = 30;     /* (19.315.0) itens com alerta no "copiar esta": todos, até este tanto */
 function estCorta(x, n) { const v = String(x || "").replace(/\s+/g, " ").trim(); return v.length > n ? v.slice(0, n - 1) + "…" : v; }
 /* um item em uma ou duas linhas: como era → como fica */
 function estItemTexto(p, it, n) {
@@ -412,14 +413,15 @@ function estPorQue(p) {
   const ds = estDesenhos[p.tipo];
   const proprio = ds && ds.texto ? ds.texto(p) : "";
   const L = [], prec = estPrecisa(p);
-  p.itens.forEach((it) => { (it.avisos || []).forEach((a) => L.push(estAvisoTxt(a))); const imp = prec ? "" : estImpedimento(p, it); if (imp) L.push(t("est_imp_" + imp)); });
-  const av = Array.from(new Set(L)), n = p.itens.filter((x) => (x.avisos || []).length).length;
+  let n = 0;     /* (19.315.0) conta o item com alerta OU impedido: antes dava "0 de 2 com alerta" quando o original mudou */
+  p.itens.forEach((it) => { const a0 = L.length; (it.avisos || []).forEach((a) => L.push(estAvisoTxt(a))); const imp = prec ? "" : estImpedimento(p, it); if (imp) L.push(t("est_imp_" + imp)); if (L.length > a0) n++; });
+  const av = Array.from(new Set(L));
   return [proprio, av.length ? "⚠ " + (p.itens.length > 1 ? t("est_rel_com", { n, t: p.itens.length }) + " " : "") + av.slice(0, 4).join("; ") : ""].filter(Boolean).join("\n   ");
 }
 /* lista = as propostas, na ordem da tela; inteiro = com o conteúdo de cada item (o "copiar esta") */
 function estTextoDecisoes(lista, inteiro) {
   const L = [inteiro ? t("est_rel_uma", { v: VERSAO }) : t("est_rel_cab", { n: lista.length, d: leisHojeISO().split("-").reverse().join("/"), v: VERSAO })];
-  let g = "", n = 0;
+  let g = "", n = 0, temAlerta = false;
   lista.slice(0, EST_TXT_MAX).forEach((p) => {
     const gp = estGrupo(p);
     if (gp !== g && !inteiro) { g = gp; L.push("", t("est_t_" + g).toUpperCase(), "(" + t("est_exp_" + g) + ")"); }
@@ -432,11 +434,25 @@ function estTextoDecisoes(lista, inteiro) {
     if (p.fonte) L.push("   " + t("est_fonte", { f: p.fonte }));
     if (p.autor) L.push("   " + t("est_autor_rel", { a: estAutorRot(p) }));
     if (estDesenhos[p.tipo]) return;
-    p.itens.slice(0, 12).forEach((it, i) => L.push("   " + (p.itens.length > 1 ? (i + 1) + ") " : "") + estItemTexto(p, it, 500)));
-    if (p.itens.length > 12) L.push("   " + t("est_rel_mais", { n: p.itens.length - 12 }));
+    /* (19.315.0) OS COM ALERTA PRIMEIRO, cada um com o motivo e as cópias que iriam para a lixeira: são eles que
+       precisam de opinião. Os sem alerta completam até 12. */
+    const varios = p.itens.length > 1, alerta = (it) => (it.avisos || []).length > 0;
+    const com = p.itens.filter(alerta), sem = p.itens.filter((it) => !alerta(it));
+    const mostra = com.slice(0, EST_TXT_ALERTA).concat(sem.slice(0, Math.max(0, 12 - Math.min(com.length, EST_TXT_ALERTA))));
+    if (varios && com.length) { temAlerta = true; L.push("   " + t("est_rel_alerta_1o", { n: com.length })); }
+    mostra.forEach((it, i) => {
+      const av = alerta(it) ? "⚠ " + Array.from(new Set(it.avisos.map(estAvisoTxt))).join("; ") + " — " : "";
+      L.push("   " + (varios ? (i + 1) + ") " : "") + av + estItemTexto(p, it, 500));
+      if (av && it.forma === "repetido") {
+        L.push("      " + t("est_rel_fica_em", { o: it.onde || "", x: estCorta(String(it.lista[0].bloco || "").split(" :: ").slice(0, 2).join(" → "), 400) }));
+        it.lista.slice(1).forEach((x) => L.push("      " + t("est_rel_lixo_em", { o: x.onde || "", x: estCorta(String(x.bloco || "").split(" :: ").slice(0, 2).join(" → "), 400) })));
+      }
+    });
+    const falta = p.itens.length - mostra.length, faltaCom = com.length - Math.min(com.length, EST_TXT_ALERTA);
+    if (falta > 0) L.push("   " + (faltaCom ? t("est_rel_mais", { n: falta }) : t("est_rel_mais_sem", { n: falta })));
   });
   if (lista.length > EST_TXT_MAX) L.push("", t("est_rel_mais", { n: lista.length - EST_TXT_MAX }));
-  L.push("", t(inteiro ? "est_rel_fim_uma" : "est_rel_fim"));
+  L.push("", t(inteiro ? (temAlerta ? "est_rel_fim_itens" : "est_rel_fim_uma") : "est_rel_fim"));
   return L.join("\n");
 }
 /* (19.310.0) O MESMO TEXTO, NUM ARQUIVO: para guardar, mandar para alguém ou anexar a um relato */
@@ -520,6 +536,25 @@ function estAvisosResumo(p) {
 function estPedeAmostra(p) {
   return p.estado === "pendente" && !estDesenhos[p.tipo] && p.itens.length > EST_GRANDE && !estVistas.has(p.id) && !estEstaAberta(p);
 }
+/* (19.315.0) A TELA CHEIA: o botão ⛶ ao lado do ✖ faz a tela ocupar a janela toda; a escolha fica guardada neste aparelho */
+const EST_CHEIA = "eac_est_cheia";
+function estCheiaLigada() { try { return localStorage.getItem(EST_CHEIA) === "1"; } catch (e) { return false; } }
+function estCheiaPintar() {
+  const d = $("dlgEsteira"), b = $("btnEstCheia"), sim = estCheiaLigada();
+  if (d && d.classList) d.classList.toggle("esr-cheia", sim);
+  if (b) {
+    const rot = t(sim ? "est_cheia_sair" : "est_cheia");
+    b.setAttribute("aria-pressed", sim ? "true" : "false");
+    b.setAttribute("aria-label", rot);
+    b.title = rot;
+  }
+}
+function estCheia(sim) {
+  try { if (sim) localStorage.setItem(EST_CHEIA, "1"); else localStorage.removeItem(EST_CHEIA); } catch (e) {}
+  estCheiaPintar();
+  try { reg("ESTEIRA", sim ? "tela cheia ligada" : "tela cheia desligada", ""); } catch (e) {}
+  return sim;
+}
 function estAbrirProp(id) { estAbertas = new Set([id]); estPintarLista(); estRolarPara(id); }
 
 async function estAbrir() {
@@ -527,6 +562,7 @@ async function estAbrir() {
   estFiltro = ""; estAutor = ""; estAba = "espera"; estMarc = {}; estAjustando = ""; estCopiaFeita = false;
   estMostra = {}; estUm = false; estUmPos = 0; estUmItem = {}; estResp = {};
   await estCarregar();
+  estCheiaPintar();
   const L = estVisiveis(), p0 = L[0];     /* a primeira da tela, não a mais antiga */
   estAbertas = new Set(p0 ? [p0.id] : []);
   const gs = L.map(estGrupo).filter((g, i, a) => a.indexOf(g) === i);
@@ -1078,6 +1114,8 @@ function estIniciar() {
   const liga = (id, fn) => { const b = $(id); if (b) b.onclick = fn; };
   liga("btnEsteira", () => estAbrir());
   liga("btnEsteiraX", () => $("dlgEsteira").close());
+  liga("btnEstCheia", () => estCheia(!estCheiaLigada()));
+  estCheiaPintar();
   liga("btnEstTudo", () => estAcaoAceitar(estSemAlerta().map((p) => p.id)));
   liga("btnEstSugerir", () => estAcaoSugerir());
   /* (19.310.0) "⋯ Mais": copiar, baixar, pedir à IA e procurar moram num menu; tocar num item fecha o menu */
