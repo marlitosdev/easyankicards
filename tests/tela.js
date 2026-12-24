@@ -808,6 +808,7 @@ async function testes() {
 
     /* V — backup: um arquivo, tudo dentro, e ida e volta sem perda. */
     api.matIniciar();
+    api.edIniciar();   /* (19.320.0) antes de abrir a tela do edital nada é gravado, como no app */
     api.bkIniciar();
     api.trocarModo("edital");
     /* bloco isolado: o resumo do backup passou a somar TODOS os editais da

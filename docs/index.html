@@ -10241,7 +10241,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.319.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.320.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>
@@ -11087,6 +11087,9 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
     <div class="rel-diag-bts" id="relDiagBts"></div>
     <p class="rel-sutil" data-i18n="rel_diag_aj"></p>
     <details id="relDiagLst"><summary id="relDiagTit"></summary><div id="relDiagLista"></div></details>
+    <!-- (19.320.0) o agente conectado consulta isto sozinho (registros-comandos.js) -->
+    <p class="rel-sutil" data-i18n="rg_agente_aj"></p>
+    <div class="rel-diag-bts"><button type="button" class="btn-min" id="btnRgPedir" data-i18n="rg_pedir"></button></div>
   </div>
 
   <!-- UM SÓ MODELO DE FILTRO: assunto, período, gravidade. O que aparece
@@ -16405,6 +16408,7 @@ window.__sqlPromise = initSqlJs({
 <script src="agentes.js"></script>
 <script src="ponte-mcp.js"></script>
 <script src="relatar-tela.js"></script>
+<script src="relatar-fichas.js"></script>
 <script src="comandos.js"></script>
 <script src="pedir-ia.js"></script>
 <script src="leis-planalto.js"></script>
@@ -16413,6 +16417,7 @@ window.__sqlPromise = initSqlJs({
 <script src="foco-do-dia.js"></script>
 <script src="edital-comandos.js"></script>
 <script src="plano-comandos.js"></script>
+<script src="registros-comandos.js"></script>
 <script src="copiar-pedido.js"></script>
 <script>
 /* Separados de propósito: se a tela do edital falhar, a barra de modos ainda
@@ -16462,6 +16467,7 @@ try { jcfIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao 
 try { ledIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao iniciar as leis do edital: " + (e && e.message)); } catch (x) {} }
 try { estIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao iniciar a esteira: " + (e && e.message), ""); } catch (x) {} }
 try { pmIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao iniciar a ponte MCP: " + (e && e.message), ""); } catch (x) {} }
+try { rgIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao iniciar rgIniciar", String(e && e.message)); } catch (x) {} }
 try { relIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao iniciar o relatório de tela: " + (e && e.message), ""); } catch (x) {} }
 try { agIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao iniciar a tela de agentes: " + (e && e.message), ""); } catch (x) {} }
 try { piaIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao iniciar o pedir à IA: " + (e && e.message), ""); } catch (x) {} }

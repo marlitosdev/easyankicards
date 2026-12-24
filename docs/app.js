@@ -29,7 +29,7 @@
  *     automática de que todo $("id") existe no index.html.
  */
 
-const VERSAO = "19.319.0";
+const VERSAO = "19.320.0";
 const $ = (id) => document.getElementById(id);
 let ultimoResult = null;
 let previewTimer = null;
@@ -152,8 +152,13 @@ try {
 const REG_FIXOS = ["ERRO", "BLOQUEIO", "APAGAR", "RESTAURAR", "TEXTO", "INTEGRIDADE"];
 /* (19.282.0) TAMBÉM FICAM, de qualquer tipo: o que foi RECUSADO ou FALHOU, e os restauros. Em 14/12/2026 a pista de um
  * defeito foi "[EDITAL] gravacao recusada" — e EDITAL é um tipo comum, que a rotação descarta junto com a rotina. */
-const REG_FIXO_MSG = /recusad|falhou|restaurad|restauro/i;
-function regEhFixo(r) { return !!r && (REG_FIXOS.includes(r.tipo) || REG_FIXO_MSG.test(String(r.msg || ""))); }
+const REG_FIXO_MSG = /recusad|falhou|n[ãa]o gravou|restaurad|restauro/i;
+/* (19.320.0) "não gravou" também fica; a recusa de uma proposta é decisão da pessoa, e não defeito: roda com a rotina */
+function regEhFixo(r) {
+  if (!r) return false;
+  const m = String(r.msg || "");
+  return REG_FIXOS.includes(r.tipo) || (r.tipo === "ESTEIRA" ? /falhou|n[ãa]o deu/i.test(m) : REG_FIXO_MSG.test(m));
+}
 
 /* Com o PWA e o navegador abertos ao mesmo tempo, os eventos das duas
  * execucoes se intercalam no mesmo registro. Quatro caracteres bastam

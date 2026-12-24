@@ -777,6 +777,8 @@ function hubPintarAgenda() {
   /* na visão Semana os dias seguintes já mostram por onde seguir: hoje fica só com o que cabe na cota de hoje */
   const nCartoes = vistaSemana ? nHoje : (nHoje || (discHoje ? 0 : Math.min(1, linhas.length)));
   const nDepois = linhas.length - nCartoes;
+  /* (19.320.0) o que explica os números da tela (relatar-fichas.js) */
+  Object.assign(hubUltimaAgenda, { discHojeMin: minDisc, reservaDiscMin, dispMin, tirados, escondidas, fundidos, nCartoes });
   const curta = Math.max(HUB_AGENDA_CURTA, nHoje);
   const mostrar = vistaSemana ? linhas.slice(0, nCartoes) : hubAgendaAberta ? linhas : linhas.slice(0, curta);
   /* hoje sem vaga na cota: por quê */
@@ -2412,6 +2414,7 @@ function hubAbrirEdital(id) {
   /* o progresso é POR EDITAL: sem trocar aqui, marcar um tópico no TCU
    * apareceria marcado no TCE-PE */
   if (typeof edProgresso !== "undefined") edProgresso = e.progresso || {};
+  if (typeof edPronto !== "undefined") edPronto = true;   /* (19.320.0) o texto e as marcações já são deste edital: pode gravar */
   try {
     localStorage.setItem("eac_edital_texto", e.texto || "");
     localStorage.setItem("eac_edital_progresso", JSON.stringify(e.progresso || {}));
@@ -3926,7 +3929,13 @@ function hubIniciar() {
   /* o edital aberto manda o seu texto para a bancada */
   const a = edAberto();
   const ta = document.getElementById("editalTexto");
-  if (a && ta && !ta.value) ta.value = a.texto || "";
+  if (a && ta && !ta.value && a.texto) {
+    /* (19.320.0) o texto e as marcações voltam JUNTOS: só o texto voltava, e a gravação seguinte levava as marcações vazias
+     * da cópia de trabalho para dentro do edital */
+    ta.value = a.texto;
+    edProgresso = a.progresso || {};
+    if (Object.keys(edProgresso).length) { try { reg("EDITAL", "cópia de trabalho vazia: texto e marcações trazidos do edital aberto", Object.keys(edProgresso).length + " marcação(ões)"); } catch (x) {} }
+  }
   hubRender();
 }
 

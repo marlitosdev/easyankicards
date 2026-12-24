@@ -94,6 +94,10 @@ já existe, proposta que já está na esteira, dados ainda carregando), `esteira
 | `leis.analisar` | `proposta` ou `lei` (id) | o que o app leu da lei: artigos, anexos, dúvidas e alertas; nunca o texto |
 | `esteira.listar` | `estado?`, `trabalho?` | as propostas e o que a pessoa decidiu |
 | `esteira.resultado` | `ids?`, `trabalho?`, `limite?` | item por item: `entrou`, `entrou_ajustado` (com `textoFinal`), `recusado` (com `motivo`), `depois` ou `esperando` |
+| `registros.resumo` | `dias?` | os erros e avisos agrupados, com versões e o `id` da última vez; **comece por aqui** para investigar um problema |
+| `registros.listar` | `gravidade?` (`tudo`/`problemas`/`erros`), `assunto?`, `busca?`, `dias?`, `desde?`, `ate?`, `versao?`, `sessao?`, `perto?` (id) + `minutos?`, `telas?`, `antesDe?`, `limite?` (até 200) | os eventos do registro do app |
+| `melhorias.listar` | `estado?` (`aberta`/`resolvida`/`todas`), `tela?` | o que a pessoa anotou das telas |
+| `melhorias.ler` | `id` | uma melhoria com o relatório da tela |
 | `ajuda.ler` | `trabalho?`, `todas?` | as respostas da pessoa ainda não lidas (ler marca como lida) |
 | `trabalhos.listar` | — | cada trabalho: o que espera, o que precisa da pessoa, o que foi aceito ou recusado, a última etapa |
 
@@ -126,6 +130,12 @@ das disciplinas em risco → `material.ler` → `material.anexarCartoes` com
 mudança, ele fica de fora e volta em `jaRecusados: [{ item, motivo }]`, na simulação e na proposta; se só havia itens assim, a
 resposta é `recusado`. Corrija o que o motivo aponta: a versão nova entra normalmente. O texto final dos itens que a pessoa ajustou
 (`textoFinal`) mostra como ela prefere.
+
+**Investigar um problema do app** (v19.320.0, `docs/registros-comandos.js`): `registros.resumo` → o problema com
+`aconteceNaVersaoAtual: true` → `registros.listar` com `perto: <id>`, que traz o que houve antes e depois, na ordem. Cada evento é
+`{ id, quando, nivel, assuntos, origem, tipo, mensagem, detalhe, versao, sessao, vezes?, primeiraVez? }`: `quando` é a hora local com
+o fuso, `sessao` é uma abertura do app e `nivel` é `erro`, `aviso`, `info` ou `detalhe`. O registro tem limite: antes de concluir que
+algo nunca aconteceu, veja `guarda` no resumo. E-mail, CPF, telefone e chaves saem mascarados.
 
 Corrigir um edital pelo documento oficial: `edital.ler` → comparar com o PDF → `edital.ajustar` só com o que muda:
 ```js

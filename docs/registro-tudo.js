@@ -37,12 +37,24 @@ const RT_NIVEIS = ["erro", "aviso", "info", "detalhe"];
 
 const RT_ERRO = /^(erro|falha)\b|\bexception\b|is not a function|is not defined|Uncaught/i;
 const RT_AVISO = /recusad|ignorad|cancelad|dispensad|sem chave|nao foi possivel|não foi possível|vazio|invalid|conflito|duplicad|sem v[íi]nculo/i;
+/* (19.320.0) MEDIDO NO REGISTRO DE VERDADE: "backup automático falhou" e "não gravou" saíam como andamento normal, e
+ * "0 linhas ignoradas" saía como aviso (metade dos avisos era isso).
+ *   RT_FALHOU   o que não deu certo, dito em qualquer lugar da linha: aviso
+ *   RT_ZERO     "0 linhas ignoradas" não é problema: sai antes de procurar
+ *   RT_NO_DET   as palavras que também são nome de matéria ("Conflito de leis") só valem na mensagem, e não no detalhe
+ *   RT_DECISAO  o que a pessoa decidiu na esteira ou cancelou não é defeito */
+const RT_FALHOU = /\bfalh(?:ou|aram)\b|\bfalha (?:ao|na|no|em)\b|\bn[ãa]o (?:gravou|gravei|gravado|abriu|carregou|consegui(?:u|ram)?|p[ôo]de|salvou|respondeu|copiei|baixei|deu para)\b/i;
+const RT_ZERO = /(^|[^\d.,])0 (?:[\p{L}()\-]+ ){0,2}?(?:recusad|ignorad|cancelad|dispensad|duplicad|inv[áa]lid|falh|erro)[\p{L}()]*/giu;
+const RT_NO_DET = /recusad|ignorad|sem chave|nao foi possivel|não foi possível/i;
+const RT_DECISAO = /^ESTEIRA (?:aceita|recusad|motivo da recusa|barrados|deixadas|trazidas|desfeita)|cancelad[ao] por você/i;
 const RT_DETALHE = /^(modo|diagnostico|plano-log)$|aberta?$|aberto$|em tela cheia|em janela|tamanho da caixa|painel aberto/i;
 
 function rtNivel(tag, msg, extra) {
   const tudo = String(tag || "") + " " + String(msg || "") + " " + String(extra || "");
   if (RT_ERRO.test(tudo)) return "erro";
-  if (RT_AVISO.test(tudo)) return "aviso";
+  const m = String(msg || "").replace(RT_ZERO, "$1"), x = String(extra || "").replace(RT_ZERO, "$1");
+  if (RT_FALHOU.test(m) || RT_FALHOU.test(x)) return "aviso";
+  if (!RT_DECISAO.test(String(tag || "") + " " + m) && (RT_AVISO.test(m) || RT_NO_DET.test(x))) return "aviso";
   if (RT_DETALHE.test(String(tag || "")) || RT_DETALHE.test(String(msg || ""))) {
     return "detalhe";
   }
@@ -183,14 +195,16 @@ function rtTudo(opc) {
   let L = [].concat(rtDoRegistroGeral(), rtDoMaterial(),
                     rtDaGeracao(), rtDaVinculacao(), rtDaLei());
   L = L.filter((x) => x && x.quando > 0);
-  L.forEach((x) => {
+  L.forEach((x, i) => {
+    x.ord = i;
     x.nivel = rtNivel(x.tag, x.msg, x.extra);
     x.msg = rtMascarar(x.msg);
     x.extra = rtMascarar(x.extra);
     x.assuntos = rtAssuntosDe(x);
   });
   /* MAIS NOVO PRIMEIRO: investigar é olhar para trás a partir de agora. */
-  L.sort((a, b) => b.quando - a.quando);
+  /* (19.320.0) no mesmo segundo, o gravado por último vem antes: era o contrário, e a causa aparecia depois do efeito */
+  L.sort((a, b) => b.quando - a.quando || b.ord - a.ord);
   if (o.semRepetidos) L = rtSemRepetidos(L);
   if (o.nivel && o.nivel !== "tudo") {
     const ate = RT_NIVEIS.indexOf(o.nivel);
@@ -225,12 +239,15 @@ function rtTudo(opc) {
  * a etiqueta ERRO, que nenhum modo reconhecia, e sumia do relatório
  * justamente do assunto onde aconteceu).
  * ===================================================================== */
-const RT_ASSUNTOS = ["tudo", "questoes", "leis", "material", "cartoes", "edital"];
+const RT_ASSUNTOS = ["tudo", "questoes", "leis", "material", "cartoes", "edital", "ia", "backup"];
 
 const RT_RE_CARTOES = /^(CORRIGIR|LIMPAR|COLAR|APLICAR|EXCLUIR|RECORTAR|RECORTES|FOCO|EXPORTAR|REVISAO|PROMPT)/;
 const RT_RE_QUESTOES = /^(QUESTOES?|MATERIAL-QUESTOES?|GRIFO|RASCUNHO)/;
-const RT_RE_LEIS = /^(LEI|MATERIAL-LEI)$/;
-const RT_RE_EDITAL = /^(EDITAL|VINCULO|PLANO)/;
+const RT_RE_LEIS = /^(LEI|MATERIAL-LEI|JURIS)$/;
+const RT_RE_EDITAL = /^(EDITAL|VINCULO|PLANO|VIRADA|PAINEL|ANALISE)/;
+/* (19.320.0) quase metade dos eventos não tinha assunto nenhum: a esteira, os agentes e o backup só apareciam em "Tudo" */
+const RT_RE_IA = /^(ESTEIRA|AGENTES?|MCP|PEDIR IA|PEDIDO IA|IA)$/;
+const RT_RE_BACKUP = /^(BACKUP|ARMAZEN|RESTAURAR|INTEGRIDADE)$/;
 /* linhas de QUESTOES que são sobre uma LEI (citação, sigla, vínculo) */
 const RT_RE_QUESTAO_DE_LEI = /\blei\b|leis\b|cita[çc][aã]o|sigla|vinculad|apelido/i;
 
@@ -248,6 +265,8 @@ function rtAssuntosDe(x) {
     if (a.indexOf("leis") < 0 && a.indexOf("questoes") < 0) mais("material");
   }
   if (RT_RE_EDITAL.test(tag) || x.fonte === "vinculo") mais("edital");
+  if (RT_RE_IA.test(tag)) mais("ia");
+  if (RT_RE_BACKUP.test(tag)) mais("backup");
   return a;
 }
 

@@ -12,7 +12,13 @@ let edCorrecaoPendente = null;
  * assunto" (docs/horas-assunto.js); o estado que sobrevive é só a seleção em si. */
 let edSelecao = new Set();
 
+/* (19.320.0) ANTES DE LER O QUE ESTÁ GUARDADO, NÃO SE GRAVA. Numa abertura lenta (a primeira depois de uma atualização), a
+ * repintura marcada por edAvisarMudanca caía antes do edIniciar: a caixa ainda vazia era gravada por cima da cópia de
+ * trabalho, e o edital aberto perdia as marcações (a trava de edSalvarLista só segura de 3 marcações para cima). */
+let edPronto = false;
+
 function edSalvar() {
+  if (!edPronto) return;
   try {
     /* Os dois slots antigos continuam sendo a cópia de trabalho do edital
      * ABERTO — é o que a bancada inteira já lê e escreve. O que mudou em
@@ -6744,9 +6750,10 @@ function edRender() {
 function edIniciar() {
   const guardado = localStorage.getItem("eac_edital_texto");
   if (guardado) $("editalTexto").value = guardado;
-  carregarDiario();
   try { edProgresso = JSON.parse(localStorage.getItem("eac_edital_progresso") || "{}"); }
   catch (e) { edProgresso = {}; }
+  edPronto = true;
+  carregarDiario();
 
   $("editalTexto").addEventListener("input", edRender);
   if ($("btnRamRenLevar")) $("btnRamRenLevar").onclick = () => {

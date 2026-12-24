@@ -130,6 +130,7 @@ async function testes() {
       const texto = "# SEFAZ AL | prova: 2027-03-20 | horas: 20\n@ Direito Tributário :: 5\n+ Lançamento :: 5\n@ Contabilidade Geral :: 5\n+ Balanço :: 5\n@ Língua Portuguesa :: 5\n+ Crase :: 5";
       const e = api.edCriar("SEFAZ AL", texto);
       api.edAbrir(e.id);
+      api.edIniciar();
       api.$("editalTexto").value = texto;
       api.gcPintarGuia();
       ok(box && !box.hidden && /gc-vazio/.test(html(box)), "G9 edital aberto sem ficha: o guia aparece e diz o que falta");
