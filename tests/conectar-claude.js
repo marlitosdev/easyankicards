@@ -10,6 +10,7 @@
  *      uma vez, como aviso; liberar nas configurações tenta de novo na hora.
  *  C5. Instalar copia e baixa num toque, e diz o que falhou sem esconder o comando.
  *  C9. Várias conversas: a lista no passo 3; o programa velho pede troca no passo 2, com o comando certo.
+ *  C10. A ajuda do PowerShell: aberta para quem nunca instalou, e o fim diz o que cada comando mostra.
  *  C6. No celular não há passos: só a explicação. C7. Os pedidos prontos citam ferramentas que existem.
  *  C8. Tudo ligado no index.html e no sw.js; a tela Agentes leva à janela.
  * ===================================================================== */
@@ -140,6 +141,22 @@ async function testes() {
     ok(passo(el, 2) === "ok" && el("cncCmdCx").hidden === true && el("cncTit2").textContent === "Instalar no Claude (uma vez só)", "C9e trocado o programa, o aviso ficou");
     ws[0].onclose();
     ok(el("cncLista").hidden === true && el("cncLista").children.length === 0, "C9f a lista depois da queda");
+  }
+
+  /* ---- C10 (19.323.0): a ajuda do PowerShell ---- */
+  {
+    const { api, el } = cria({ eac_mcp_ligado: "1" });
+    api.cncIniciar(); api.cncAbrir();
+    ok(el("cncPs").hidden === false && el("cncPs").open === true && /“Added”/.test(el("cncPsFimT").textContent) && /^Added/.test(el("cncPsFim").textContent) && /Ctrl e V/.test(el("cncPsI2").getAttribute("aria-label")), "C10a quem nunca instalou não encontra os passos: " + el("cncPsFimT").textContent);
+    await api.cncInstalar("desktop");
+    ok(/chaves/.test(el("cncPsFimT").textContent), "C10b o fim do Claude Desktop");
+    const { api: a2, el: e2, ws } = cria({ eac_mcp_ligado: "1", eac_mcp_visto: "1" });
+    a2.pmIniciar(); a2.cncIniciar(); a2.cncAbrir();
+    ok(e2("cncPs").hidden === true && e2("cncPs").open === false, "C10c já instalado, a ajuda sobra na tela");
+    ws[0].onopen(); ws[0].onmessage({ data: JSON.stringify({ t: "conversas", lista: [{ id: "a", nome: "Claude Code", pasta: "x", versao: "19.321.0" }] }) });
+    ok(e2("cncPs").hidden === false && /nenhuma mensagem|mensagem nenhuma/.test(e2("cncPsFimT").textContent), "C10d o programa velho pede troca sem ensinar: " + e2("cncPsFimT").textContent);
+    const hh = src("index.html"), dl = hh.slice(hh.indexOf('id="cncPs"'), hh.indexOf('id="cncP3"'));
+    ok((dl.match(/<li>/g) || []).length === 3 && !/<img|https?:\/\/[a-z]/.test(dl), "C10e os três desenhos, sem imagem de fora");
   }
 
   /* ---- C6 ---- */

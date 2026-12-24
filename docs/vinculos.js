@@ -944,6 +944,12 @@ function vkSugRecusar(pares) {
   (pares || []).forEach((p) => { const k = [p.a, p.b].sort().join("|"); if (L.indexOf(k) < 0) L.push(k); });
   try { localStorage.setItem(VK_SUG_RECUSADOS, JSON.stringify(L.slice(-3000))); } catch (e) {}
 }
+/* (19.323.0) o desfazer: estes pares voltam a poder ser sugeridos */
+function vkSugRecusarVoltar(pares) {
+  const K = new Set((pares || []).map((p) => [p.a, p.b].sort().join("|")));
+  if (!K.size) return;
+  try { localStorage.setItem(VK_SUG_RECUSADOS, JSON.stringify(vkSugRecusados().filter((k) => !K.has(k)))); } catch (e) {}
+}
 /* disciplinas COMPATÍVEIS para a sugestão por nome: tiradas as palavras genéricas ("Direito", "Noções", "Legislação"),
  * o núcleo de uma está contido no da outra, comparando o começo das palavras ("Português" × "Língua Portuguesa",
  * "Direito Tributário" × "Legislação Tributária"). vkParDisciplina é mais frouxa de propósito (escolhe a disciplina do
@@ -969,7 +975,7 @@ function vkSugeridos(lista, leis, opc) {
   const porNome = {}, porChave = {};
   (lista || []).forEach((E) => (E.topicos || []).forEach((tp) => {
     const nm = vkNormal(tp.nome);
-    const x = { ed: E.id, edNome: E.nome, disciplina: tp.disciplina, topico: tp.nome, chave: vkChave(tp.disciplina, tp.nome) };
+    const x = { ed: E.id, edNome: E.nome, disciplina: tp.disciplina, topico: tp.nome, chave: vkChave(tp.disciplina, tp.nome), ramos: tp.ramos || [] };
     porChave[x.chave] = porChave[x.chave] || [];
     porChave[x.chave].push(x);
     if (nm.length < 8) return;
@@ -1007,12 +1013,14 @@ function vkSugeridos(lista, leis, opc) {
 }
 
 /* confirma a lista: os marcados viram vínculos ALTA "ambos" (o mesmo assunto nos dois editais, nada marcado como
- * estudado); os desmarcados não voltam a ser sugeridos */
+ * estudado); os desmarcados não voltam a ser sugeridos. (19.323.0) p.parte = "em parte": vínculo MEDIA, que liga os dois e
+ * não junta as linhas da agenda; p.ia e p.por = quem respondeu foi a IA, e o motivo que ela deu */
 function vkSugConfirmar(marcados, desmarcados) {
   let novos = 0;
   (marcados || []).forEach((p) => {
-    const r = vkAplicar([{ de: p.de, para: p.para, conf: "ALTA", origem: p.motivo === "lei" ? "auto_lei" : "auto_nome",
-      por: p.motivo === "lei" ? (p.lei || "lei") : "" }], p.para.ed, "ambos");
+    const r = vkAplicar([{ de: p.de, para: p.para, conf: p.parte ? "MEDIA" : "ALTA", sugestao: p.parte ? "RECORTE" : "",
+      origem: p.ia ? "ia" : p.motivo === "lei" ? "auto_lei" : "auto_nome",
+      por: p.por || (p.motivo === "lei" ? (p.lei || "lei") : "") }], p.para.ed, "ambos");
     novos += r.novos;
   });
   vkSugRecusar(desmarcados || []);

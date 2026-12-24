@@ -225,7 +225,8 @@ async function testes() {
     const chip = achar(api.$("edAgendaTopo"), /(^| )hub-aviso-chip( |$)/).filter((c) => c.id === "hubAviso_vinc")[0];
     ok(chip && chip.textContent.indexOf(api.t("hub_av_vinc", { n: 1 })) === 0, "S7 a agenda mostra o chip de vínculos sugeridos: " + (chip && chip.textContent));
     const antes = linhasDaAgenda(api).length;
-    await conduzir(api, api.hubVincRevisar(api.hubVinculosSugeridos(api.editaisLista())), true);
+    api.masAbrir(api.hubVinculosSugeridos(api.editaisLista()));
+    api.masGuardar();
     ok(api.vinculosAtual().length === 1, "S8 confirmar a lista cria o vínculo: " + api.vinculosAtual().length);
     const depois = linhasDaAgenda(api).length;
     ok(depois === antes - 1 && !achar(api.$("edAgendaTopo"), /(^| )hub-aviso-chip( |$)/).some((c) => c.id === "hubAviso_vinc"), "S8b depois de ligar, o par vira uma linha e o chip some: " + antes + " → " + depois);

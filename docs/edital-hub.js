@@ -1781,7 +1781,7 @@ function hubVinculosSugeridos(lista) {
     let r = null;
     try { r = lerEdital(e.texto || ""); } catch (err) { r = null; }
     const tps = [];
-    ((r && r.disciplinas) || []).forEach((d) => (d.topicos || []).forEach((tp) => tps.push({ disciplina: d.nome, nome: tp.nome })));
+    ((r && r.disciplinas) || []).forEach((d) => (d.topicos || []).forEach((tp) => tps.push({ disciplina: d.nome, nome: tp.nome, ramos: (tp.ramos || []).map((r) => r.nome) })));
     return { id: e.id, nome: e.nome || ((r && r.cfg) || {}).concurso || "", topicos: tps };
   });
   let leis = [];
@@ -1805,48 +1805,8 @@ function hubVincPainel(p, sugs) {
   const b = document.createElement("button");
   b.type = "button"; b.className = "btn-min hub-vinc-rev";
   b.textContent = t("hub_vinc_revisar", { n: sugs.length });
-  b.onclick = () => hubVincRevisar(sugs);
+  b.onclick = () => masAbrir(sugs);
   p.append(tx, ex, b);
-}
-
-/* a lista para conferir: um quadrinho por par, marcado; o motivo (mesmo nome / a lei) ao lado. Desmarcar = "não é o
- * mesmo assunto", e o par não volta. Cancelar não muda nada. */
-async function hubVincRevisar(sugs) {
-  const corpo = document.createElement("div");
-  corpo.className = "hub-vinc-lista";
-  const caixas = [];
-  const grupos = {};
-  sugs.forEach((s) => { const g = s.de.edNome + " ↔ " + s.para.edNome; (grupos[g] = grupos[g] || []).push(s); });
-  Object.keys(grupos).forEach((g) => {
-    const h = document.createElement("div");
-    h.className = "hub-vinc-grupo";
-    h.textContent = g + " (" + grupos[g].length + ")";
-    corpo.append(h);
-    grupos[g].forEach((s) => {
-      const lb = document.createElement("label");
-      lb.className = "hub-vinc-item";
-      const cb = document.createElement("input");
-      cb.type = "checkbox"; cb.checked = true;
-      caixas.push({ cb, s });
-      const nm = document.createElement("span");
-      nm.className = "hub-vinc-nome";
-      nm.textContent = s.de.topico === s.para.topico ? s.de.topico : s.de.topico + " ↔ " + s.para.topico;
-      nm.title = s.de.disciplina + " › " + s.de.topico + "\n" + s.para.disciplina + " › " + s.para.topico;
-      const mt = document.createElement("span");
-      mt.className = "hub-vinc-motivo";
-      mt.textContent = s.motivo === "lei" ? t("hub_vinc_m_lei", { l: s.lei || "?" }) : t("hub_vinc_m_nome");
-      lb.append(cb, nm, mt);
-      corpo.append(lb);
-    });
-  });
-  const ok = await uiConfirm(t("hub_vinc_conf"), { corpo, ok: t("hub_vinc_ok") });
-  if (!ok) return;
-  const marcados = caixas.filter((c) => c.cb.checked).map((c) => c.s);
-  const desmarcados = caixas.filter((c) => !c.cb.checked).map((c) => c.s);
-  const n = vkSugConfirmar(marcados, desmarcados);
-  try { reg("VINC", "sugeridos confirmados", n + " ligados · " + desmarcados.length + " recusados"); } catch (e) {}
-  try { toastMsg(t("hub_vinc_feito", { n, r: desmarcados.length }), 2600); } catch (e) {}
-  hubPintarAgenda();
 }
 
 /* =====================================================================

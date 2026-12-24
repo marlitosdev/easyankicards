@@ -126,11 +126,22 @@ function cncPintar() {
   if ($("cncCmdCx")) $("cncCmdCx").hidden = !cncJeito;
   if (cncJeito) { $("cncCmd").textContent = cncTexto(cncJeito); $("cncCmdAj").textContent = t("cnc_cmd_" + cncJeito); }
   if ($("cncInstRes")) { $("cncInstRes").textContent = cncResultado; $("cncInstRes").hidden = !cncResultado; }
+  cncPsPintar(!!velho, inst);
   const varias = pmConversas.length > 1;
   cncPor(3, con ? "ok" : inst && s1 === "ligado" ? "vez" : "depois", con ? t(varias ? "cnc_p3_con_n" : "cnc_p3_con") : t(e === "programa" ? "cnc_p3_prog" : "cnc_p3"));
   if ($("cncTit3")) $("cncTit3").textContent = con ? (varias ? t("cnc_p3_tit_n", { n: pmConversas.length }) : t("cnc_p3_tit_1")) : t("cnc_p3_tit");
   cncListar(con);
   if ($("cncPedidos")) $("cncPedidos").hidden = !con;
+}
+/* (19.323.0) a ajuda do PowerShell: à vista enquanto há comando para colar; o fim muda conforme o que o comando faz */
+function cncPsPintar(velho, inst) {
+  const d = $("cncPs");
+  if (!d) return;
+  d.hidden = inst && !velho && !cncJeito;
+  const j = cncJeito || (velho ? "atualizar" : "code");
+  [1, 2, 3].forEach((n) => $("cncPsI" + n).setAttribute("aria-label", t("cps_img" + n)));
+  $("cncPsFim").textContent = t("cps_fim_" + j);
+  $("cncPsFimT").textContent = t("cps_3t_" + j);
 }
 /* quem está conectado agora, uma linha por conversa, com o que ela já leu e propôs */
 function cncListar(con) {
@@ -163,6 +174,8 @@ function cncAbrir() {
   if (!$("dlgClaude")) return false;
   cncResultado = ""; cncJeito = "";
   cncPintar();
+  /* quem ainda não instalou encontra os passos abertos; quem já instalou abre se precisar */
+  if ($("cncPs")) $("cncPs").open = !cncJaViu();
   abrirModal("dlgClaude");
   try { reg("AGENTES", "janela Conectar o Claude aberta", "passo 1: " + cncPasso1() + " · programa já visto: " + (cncJaViu() ? "sim" : "não")); } catch (e) {}
   cncVerPermissao().then(() => cncPintar());
@@ -195,6 +208,7 @@ function cncIniciar() {
   liga("btnCncDeNovo", () => cncVerPermissao().then((s) => { cncDeNovo(); cncPintar(); try { toastMsg(t(s === "denied" ? "cnc_ainda_bloq" : "cnc_tentando"), 5000); } catch (e) {} }));
   liga("btnCncInstalar", () => cncInstalar(pmEstadoAgora() === "conectado" && pmVelho() ? "atualizar" : "code"));
   liga("btnCncDesktop", () => cncInstalar("desktop"));
+  if ($("cncPs")) $("cncPs").ontoggle = () => { if ($("cncPs").open && $("dlgClaude").open) { try { reg("AGENTES", "ajuda do PowerShell aberta", ""); } catch (e) {} } };
   liga("btnCncPerm", () => { $("dlgClaude").close(); agAbrir(); });
   liga("btnPmGuiar", () => { $("dlgAgentes").close(); cncAbrir(); });
   liga("btnCncPedHoje", () => relCopiar(t("cnc_ped_hoje_txt"), "btnCncPedHoje"));
