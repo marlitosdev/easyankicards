@@ -27,7 +27,7 @@ function iamMenu(abrir, foco) {
   if (sim) iamPintar();
   m.hidden = !sim;
   b.setAttribute("aria-expanded", sim ? "true" : "false");
-  if (sim) { iamCaber(m); const p = $("iamGemini"); if (p && p.focus) p.focus(); } else if (foco && b.focus) b.focus();
+  if (sim) { iamCaber(m); const p = $("iamPedir"); if (p && p.focus) p.focus(); } else if (foco && b.focus) b.focus();
 }
 /* no celular o botão não fica na ponta: o menu anda para o lado o que faltar para caber */
 function iamCaber(m) {
@@ -47,6 +47,12 @@ function iamClaudeTxt() {
 function iamPintar() {
   const tem = iamTemChave(), con = pmEstadoAgora() === "conectado";
   const por = (id, cls, txt) => { const x = $(id); if (x) { if (cls !== null) x.className = cls; if (txt !== undefined) x.textContent = txt; } };
+  /* (19.325.0) os pedidos: o que há para ver vem antes do que falta fazer */
+  if (typeof pdConta === "function") {
+    const c = pdConta();
+    if (cncCelular()) por("iamPedAj", null, t("pd_menu_cel"));
+    por("iamPedEst", "iam-est" + (c.prontos ? " iam-ok" : ""), c.prontos ? estN("pd_n_prontos", c.prontos) : c.fazendo ? t("pd_fazendo") : c.fila ? estN("pd_n_fila", c.fila) : "");
+  }
   por("iamGemLuz", "hdr-ia-luz" + (tem ? " acesa" : ""));
   por("iamGemEst", "iam-est" + (tem ? " iam-ok" : ""), t(tem ? "iam_g_tem" : "iam_g_falta"));
   por("iamClaLuz", "hdr-ia-luz" + (con ? " acesa" : ""));
@@ -184,6 +190,7 @@ function cncAbrir() {
 function cncIniciar() {
   const liga = (id, fn) => { const b = $(id); if (b) b.onclick = fn; };
   liga("btnHdrIa", () => iamMenu());
+  liga("iamPedir", () => { iamMenu(false); return pdAbrir(); });
   liga("iamGemini", () => { iamMenu(false); if (typeof vzAbrirChave === "function") vzAbrirChave(); });
   liga("iamClaude", () => { iamMenu(false); cncAbrir(); });
   liga("iamAgentes", () => { iamMenu(false); agAbrir(); });
@@ -198,7 +205,7 @@ function cncIniciar() {
     const d = ev.key === "ArrowDown" ? 1 : ev.key === "ArrowUp" ? -1 : 0;
     if (!d) return;
     ev.preventDefault();
-    const ids = ["iamGemini", "iamClaude", "iamAgentes"], i = ids.indexOf(document.activeElement && document.activeElement.id);
+    const ids = ["iamPedir", "iamGemini", "iamClaude", "iamAgentes"], i = ids.indexOf(document.activeElement && document.activeElement.id);
     $(ids[(i + d + ids.length) % ids.length]).focus();
   };
   liga("btnCncX", () => $("dlgClaude").close());

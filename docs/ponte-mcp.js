@@ -35,7 +35,7 @@ const PM_USO = "eac_mcp_uso";
 const PM_PORTA = 47321;
 const PM_ESPERAS = [2000, 5000, 10000, 20000, 30000];    /* procurando o programa: espera crescente, até 30 s */
 let pmWs = null, pmEstado = "desligado", pmAgente = "", pmTentativa = 0, pmTimer = null, pmVersaoProg = "";
-const PM_PROG = "19.322.0";                              /* a versão do docs/mcp/eac-mcp.js que acompanha este app */
+const PM_PROG = "19.325.0";                              /* a versão do docs/mcp/eac-mcp.js que acompanha este app */
 let pmConversas = [];                                    /* { id, nome, pasta, versao, leituras, propostas } */
 
 function pmLigado() { try { return localStorage.getItem(PM_LOCAL) === "1"; } catch (e) { return false; } }
@@ -163,9 +163,11 @@ async function pmExecutar(m) {
   const conv = pmConversas.filter((c) => c.id === m.conversa)[0] || (m.conversa == null ? pmConversas[0] : null);
   const quem = conv ? conv.nome : (typeof agNomeLimpo === "function" ? agNomeLimpo(m.agente) : "") || pmAgente;
   const rotulo = conv ? pmRotulos()[pmConversas.indexOf(conv)] : quem;
+  const conversa = conv ? conv.id : "";
   let r;
   try {
-    r = await eacExecutar(nome, args, { autor: { tipo: "agente", nome: quem }, simular: !!m.simular });
+    try { pdSinal({ autor: { nome: quem }, conversa }); } catch (e) {}
+    r = await eacExecutar(nome, args, { autor: { tipo: "agente", nome: quem }, conversa, simular: !!m.simular });
   } catch (e) {
     r = { ok: false, comando: nome, erro: "falhou", mensagem: (e && e.message) || String(e) };
   }
@@ -218,6 +220,7 @@ function pmPintar() {
   /* (19.321.0) a luz do botão IA e a janela Conectar o Claude acompanham */
   try { iacPintarSelo(); cncPintar(); } catch (e) {}
   try { asChegou(); } catch (e) {}
+  try { pdChegou(); } catch (e) {}
 }
 
 /* ---------------- como instalar ----------------

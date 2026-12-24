@@ -204,6 +204,7 @@ function estPropor(comando, tipo, plano0, extras) {
       etapa: String(x.etapa || "").slice(0, 60),
       /* (19.313.0) quem propôs: um agente (com o nome que ele diz), a resposta colada, ou o próprio app */
       autor: typeof agAutorLimpo === "function" ? agAutorLimpo(x.autor) : null,
+      pedido: String(x.pedido || ""),     /* (19.325.0) o pedido da fila de onde veio (pedidos.js) */
       estado: "pendente", itens: plano.itens.map((it) => Object.assign({ avisos: [], marcado: !(it.avisos || []).length }, it)),
     };
     lista.push(p);
@@ -584,7 +585,7 @@ function estBotao() {
 let estAvisoTimer = null, estChegaram = 0;
 function estAvisarChegada(quantas) {
   estChegaram += quantas || 1;
-  try { asChegou(); } catch (e) {}
+  try { asChegou(); pdChegou(); } catch (e) {}
   if (estAvisoTimer) clearTimeout(estAvisoTimer);
   estAvisoTimer = setTimeout(() => {
     const n = estChegaram; estChegaram = 0; estAvisoTimer = null;
@@ -926,7 +927,7 @@ function estPintarLista() {
   if (pn) cx.append(pn);
   if (!L.length) {
     const v = estEl("div", "esr-nada");
-    if (estAba === "espera") v.append(piaPassosEl(0), estEl("p", "", t("est_nada")), estBt(t("pia_titulo"), "btn btn-azul", () => piaAbrir(), "btnEstPedirVazio"));
+    if (estAba === "espera") v.append(piaPassosEl(0), estEl("p", "", t("est_nada")), estBt(t("pia_titulo"), "btn btn-azul", () => pdAbrir(), "btnEstPedirVazio"));
     else v.append(estEl("p", "", t("est_nada_hist")));
     cx.append(v);
     estPintarPe();

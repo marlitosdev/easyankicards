@@ -17,6 +17,7 @@
  *  S8. Mensagens grandes (acima de 64 KB) nos dois sentidos.
  *  S9. A saída padrão só tem JSON-RPC, uma mensagem por linha.
  *  S10. --config mostra o trecho do Claude Desktop com o caminho do próprio arquivo.
+ *  S12. O comando pronto (19.325.0): prompts/list mostra "pedidos"; prompts/get traz o texto, que manda parar; nome errado dá -32602.
  *  S11. Prazo: o app não respondeu, o agente recebe isError e o pedido não fica pendurado.
  * ===================================================================== */
 const { spawn, execFileSync } = require("child_process");
@@ -85,6 +86,14 @@ async function testes() {
     const q = await s.esperar((m) => m.error && m.error.code === -32700);
     ok(q && (await s.pedir("ping")).result, "S1d JSON quebrado derrubou o programa");
 
+    /* ---- S12 ---- */
+    {
+      const pl = await s.pedir("prompts/list", {}), pg = await s.pedir("prompts/get", { name: "pedidos" }), pe = await s.pedir("prompts/get", { name: "x" });
+      ok(pl.result.prompts.length === 1 && pl.result.prompts[0].name === "pedidos" && !pl.result.prompts[0].texto && pl.result.prompts[0].description, "S12 a lista: " + JSON.stringify(pl));
+      const m = pg.result && pg.result.messages[0];
+      ok(m && m.role === "user" && m.content.type === "text" && /pedidos_proximo[\s\S]*pedidos_concluir[\s\S]*pare[\s\S]*Não fique esperando/.test(m.content.text), "S12 o texto: " + JSON.stringify(pg));
+      ok(pe.error && pe.error.code === -32602, "S12 nome errado: " + JSON.stringify(pe));
+    }
     /* ---- S2 ---- */
     const l0 = await s.pedir("tools/list");
     ok(l0.result.tools.length === 1 && l0.result.tools[0].name === "app_estado", "S2a sem o app, ferramentas demais: " + JSON.stringify(l0.result.tools.map((x) => x.name)));

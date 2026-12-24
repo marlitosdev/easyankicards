@@ -1344,6 +1344,31 @@ dialog.pia-dlg #piaCorpo{flex:1 1 auto;min-height:0;overflow:auto;color-scheme:l
 .pia-espera{border-color:var(--info)}
 .pia-nada{text-align:center;color:var(--sutil);padding:var(--esp-5) var(--esp-3)}
 .pia-rodape{flex-wrap:wrap;justify-content:space-between}
+/* (19.325.0) a fila de pedidos */
+dialog.pd-dlg[open]{display:flex;flex-direction:column;width:min(96vw,760px);max-width:none;max-height:92vh;max-height:92dvh;overflow:hidden;box-sizing:border-box}
+.pd-corpo{flex:1 1 auto;min-height:0;overflow:auto;color-scheme:light dark;padding-right:var(--esp-1)}
+.pd-corpo h4{margin:var(--esp-3) 0 var(--esp-1);font-size:var(--fs-3);font-weight:var(--peso-m)}
+.pd-corpo h4:first-child{margin-top:0}
+.pd-novo{display:flex;flex-wrap:wrap;align-items:center;gap:var(--esp-2);margin-top:var(--esp-3)}
+.pd-novo .pia-caixa{flex:1 1 280px;width:auto;margin:0;font-size:var(--fs-3)}
+.pd-entendi{display:flex;flex-wrap:wrap;align-items:center;gap:var(--esp-1) var(--esp-2);margin-top:var(--esp-2);font-size:var(--fs-2);color:var(--sutil)}
+.pd-entendi[hidden]{display:none}
+.pd-lista{list-style:none;margin:0;padding:0}
+.pd-ped{display:flex;flex-wrap:wrap;align-items:center;gap:var(--esp-1) var(--esp-3);padding:var(--esp-2) 0;border-top:1px solid var(--borda);font-size:var(--fs-3)}
+.pd-vazia{padding:var(--esp-3) 0;border-top:1px solid var(--borda);font-size:var(--fs-3);color:var(--sutil)}
+.pd-tx{flex:1 1 260px;min-width:0;display:flex;flex-direction:column;overflow-wrap:anywhere}
+.pd-tx b{font-weight:var(--peso-m)}
+.pd-est{font-size:var(--fs-2);color:var(--sutil);white-space:nowrap}
+.pd-pronto{color:var(--ok)}.pd-fazendo{color:var(--info)}.pd-parou{color:var(--atencao)}
+.pd-bts{display:flex;align-items:center;gap:var(--esp-2);margin-left:auto}
+@media (max-width:560px){.pd-tx{flex-basis:150px}.pd-ped{column-gap:var(--esp-2)}}
+.pd-resp{flex:1 1 100%;font-size:var(--fs-3);white-space:pre-wrap;overflow-wrap:anywhere;color:var(--texto)}
+.pd-mandar{margin:var(--esp-3) 0;padding:var(--esp-3);border:1px solid var(--info);border-radius:var(--r-m);font-size:var(--fs-3)}
+.pd-mandar p{margin:var(--esp-1) 0 var(--esp-2)}
+.pd-cmd{display:flex;flex-wrap:wrap;align-items:center;gap:var(--esp-2)}
+.pd-cmd code{flex:1 1 240px;min-width:0;box-sizing:border-box;padding:var(--esp-2);border:1px solid var(--borda);border-radius:var(--r-p);background:var(--campo);font-size:var(--fs-2);overflow-wrap:anywhere;user-select:all}
+.pd-rodape{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--esp-1) var(--esp-3);padding-top:var(--esp-2);border-top:1px solid var(--borda)}
+.pd-rodape .btn-link{font-size:var(--fs-2);min-height:var(--h-p)}
 .esr-pedir{font-weight:var(--peso-f)}
 /* (19.297.0) MUITA DECISÃO, POUCA ROLAGEM: grupos que dobram (o cabeçalho fica à vista), "ver mais" e "uma por vez". */
 .esr-gr-cab{display:flex;flex-wrap:wrap;align-items:center;gap:var(--esp-1) var(--esp-2);margin:0 0 var(--esp-2);padding:var(--esp-1) 0;position:sticky;top:0;z-index:1;background:var(--panel)}
@@ -10333,7 +10358,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.324.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.325.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>
@@ -10354,6 +10379,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
   <span class="iam-cx" id="iaCx">
     <button class="hdr-btn hdr-ia" id="btnHdrIa" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="iaMenu"><span class="hdr-ia-luz" id="hdrIaLuz" aria-hidden="true"></span><span class="hdr-ia-luz hdr-ia-luz2" id="hdrIaLuzC" aria-hidden="true"></span><span id="hdrIaTxt">IA</span><span aria-hidden="true">▾</span></button>
     <div class="iam-menu" id="iaMenu" role="menu" hidden>
+      <button type="button" class="iam-i" role="menuitem" id="iamPedir"><span class="iam-tx"><b data-i18n="pd_menu"></b><span class="iam-aj" id="iamPedAj" data-i18n="pd_menu_aj"></span></span><span class="iam-est" id="iamPedEst"></span></button>
       <button type="button" class="iam-i" role="menuitem" id="iamGemini"><span class="hdr-ia-luz" id="iamGemLuz" aria-hidden="true"></span><span class="iam-tx"><b>Gemini</b><span class="iam-aj" data-i18n="iam_g_aj"></span></span><span class="iam-est" id="iamGemEst"></span></button>
       <button type="button" class="iam-i" role="menuitem" id="iamClaude"><span class="hdr-ia-luz" id="iamClaLuz" aria-hidden="true"></span><span class="iam-tx"><b>Claude</b><span class="iam-aj" data-i18n="iam_c_aj"></span></span><span class="iam-est" id="iamClaEst"></span></button>
       <button type="button" class="iam-i iam-fim" role="menuitem" id="iamAgentes"><span class="iam-tx" data-i18n="iam_perm"></span></button>
@@ -14633,6 +14659,32 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
   <div class="dlg-rodape pia-rodape">
     <button type="button" class="btn btn-azul" id="btnPiaCopiar" data-cp=""></button>
     <button type="button" class="btn btn-cinza" id="btnPiaColar" data-i18n="pia_colar"></button>
+    <button type="button" class="btn btn-cinza" id="btnPiaFila" data-i18n="pd_bt_fila" data-i18n-title="pd_bt_fila_aj" hidden></button>
+  </div>
+</dialog>
+
+<!-- (19.325.0) A FILA DE PEDIDOS (pedidos.js): a pessoa pede, o Claude conectado faz todos com um comando e para -->
+<dialog id="dlgPedidos" class="ui-modal diag-modal pd-dlg">
+  <div class="vka-cab">
+    <h3 data-i18n="pia_titulo"></h3>
+    <button type="button" class="dlg-x" id="btnPdX" data-i18n-title="help_close" aria-label="Fechar">✖</button>
+  </div>
+  <div class="pd-corpo">
+    <h4 id="pdSugTit" data-i18n="pd_sug"></h4>
+    <div id="pdSug" class="pia-chips"></div>
+    <div class="pd-novo">
+      <textarea id="pdTexto" class="pia-caixa" rows="2" maxlength="2000" data-i18n-ph="pd_ph"></textarea>
+      <button type="button" class="btn btn-cinza" id="btnPdAdd" data-i18n="pd_add"></button>
+    </div>
+    <div id="pdEntendi" class="pd-entendi" aria-live="polite" hidden></div>
+    <div id="pdMsg" class="pia-msg" role="status" aria-live="polite" hidden></div>
+    <h4 data-i18n="pd_seus"></h4>
+    <ul id="pdLista" class="pd-lista"></ul>
+    <section id="pdMandar" class="pd-mandar" hidden></section>
+  </div>
+  <div class="pd-rodape">
+    <span class="pia-sutil" data-i18n="pd_rodape"></span>
+    <button type="button" class="btn-link" id="btnPdOutra" data-i18n="pd_outra"></button>
   </div>
 </dialog>
 
@@ -16581,6 +16633,7 @@ window.__sqlPromise = initSqlJs({
 <script src="plano-comandos.js"></script>
 <script src="registros-comandos.js"></script>
 <script src="assuntos-comandos.js"></script>
+<script src="pedidos.js"></script>
 <script src="copiar-pedido.js"></script>
 <script>
 /* Separados de propósito: se a tela do edital falhar, a barra de modos ainda
@@ -16636,6 +16689,7 @@ try { rgIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao i
 try { relIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao iniciar o relatório de tela: " + (e && e.message), ""); } catch (x) {} }
 try { agIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao iniciar a tela de agentes: " + (e && e.message), ""); } catch (x) {} }
 try { piaIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao iniciar o pedir à IA: " + (e && e.message), ""); } catch (x) {} }
+try { pdIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao iniciar a fila de pedidos: " + (e && e.message), ""); } catch (x) {} }
 try { intIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao iniciar a conferência de integridade: " + (e && e.message)); } catch (x) {} }
 try { montarBarraModos(); } catch (e) { console.error(e);
   try { reg("ERRO", "falha ao iniciar montarBarraModos: " + (e && e.message),

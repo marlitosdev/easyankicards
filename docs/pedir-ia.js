@@ -284,6 +284,8 @@ function piaPintar() {
   ["btnPiaCopiar", "btnPiaColar"].forEach((id) => { if ($(id)) $(id).disabled = !tem || !piaPodePedir(); });
   /* um botão em destaque por vez: o do próximo passo */
   if ($("btnPiaCopiar")) $("btnPiaCopiar").className = "btn " + (pia.copiado || (pia.leis && !piaPodePedir()) ? "btn-cinza" : "btn-azul");
+  /* (19.325.0) no computador, o mesmo pedido pode ir para a fila do Claude (pedidos.js) */
+  if ($("btnPiaFila")) { $("btnPiaFila").hidden = cncCelular() || !tem || !piaPodePedir(); $("btnPiaFila").className = "btn btn-cinza"; }
   if ($("btnPiaColar")) $("btnPiaColar").className = "btn " + (pia.copiado ? "btn-azul" : "btn-cinza");
   if (!tem) { cx.append(estEl("p", "pia-nada", t("pia_sem_edital"))); piaPintarMsg(); return; }
   /* 1. o quê */
@@ -442,5 +444,4 @@ function piaIniciar() {
   liga("btnPiaX", () => $("dlgPedirIA").close());
   liga("btnPiaCopiar", () => piaCopiar());
   liga("btnPiaColar", () => piaColar());
-  liga("btnEstPedir", () => piaAbrir());
 }

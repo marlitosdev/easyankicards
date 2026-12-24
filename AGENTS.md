@@ -99,6 +99,10 @@ já existe, proposta que já está na esteira, dados ainda carregando), `esteira
 | `leis.analisar` | `proposta` ou `lei` (id) | o que o app leu da lei: artigos, anexos, dúvidas e alertas; nunca o texto |
 | `esteira.listar` | `estado?`, `trabalho?` | as propostas e o que a pessoa decidiu |
 | `esteira.resultado` | `ids?`, `trabalho?`, `limite?` | item por item: `entrou`, `entrou_ajustado` (com `textoFinal`), `recusado` (com `motivo`), `depois` ou `esperando` |
+| `pedidos.listar` | — | a fila de pedidos da pessoa, em que pé está cada um, e as `sugestoes` (com `codigo`) |
+| `pedidos.criar` | `texto` ou `sugestao`; `topicos?`, `entregar?` (`cartoes`/`resumo`/`questoes`), `edital?`, `depois?` | registra o pedido feito na conversa e devolve o que fazer e o contexto; não muda o material |
+| `pedidos.proximo` | — | pega o próximo da fila: `pedido`, `comoFazer`, `topicos` (com o que já existe e o que foi recusado) ou `fim: true` |
+| `pedidos.concluir` | `pedido`, `resposta` | entrega a resposta que a pessoa lê no app; devolve `continuar` |
 | `registros.resumo` | `dias?` | os erros e avisos agrupados, com versões e o `id` da última vez; **comece por aqui** para investigar um problema |
 | `registros.listar` | `gravidade?` (`tudo`/`problemas`/`erros`), `assunto?`, `busca?`, `dias?`, `desde?`, `ate?`, `versao?`, `sessao?`, `perto?` (id) + `minutos?`, `telas?`, `antesDe?`, `limite?` (até 200) | os eventos do registro do app |
 | `assuntos.pares` | `limite?` (até 200) | os pares de tópicos que se repetem entre os editais em andamento e esperam resposta: `codigo`, os dois lados, por que o app desconfiou e o `criterio`; os sem avaliação vêm primeiro (`faltaAvaliar`) |
@@ -137,6 +141,12 @@ das disciplinas em risco → `material.ler` → `material.anexarCartoes` com
 mudança, ele fica de fora e volta em `jaRecusados: [{ item, motivo }]`, na simulação e na proposta; se só havia itens assim, a
 resposta é `recusado`. Corrija o que o motivo aponta: a versão nova entra normalmente. O texto final dos itens que a pessoa ajustou
 (`textoFinal`) mostra como ela prefere.
+
+**Os pedidos** (v19.325.0, `docs/pedidos.js`). A pessoa junta pedidos na janela "Pedir à IA"; o agente faz: `pedidos.proximo` → o que
+está em `comoFazer`, com o contexto que já vem junto → as propostas → `pedidos.concluir`, até `continuar: false` ou `fim: true`. Aí
+**pare**: não fique esperando pedidos novos. Pedido feito na conversa do agente segue o mesmo caminho: `pedidos.criar` com as palavras
+da pessoa registra, mostra na tela dela e devolve o mesmo contexto. As propostas nascem ligadas ao pedido sozinhas. No Claude Code, o
+programa oferece o comando `/mcp__easyankicards__pedidos` (no menu `/`, "easyankicards:pedidos").
 
 **Avaliar os assuntos repetidos** (v19.324.0, `docs/assuntos-comandos.js`): `assuntos.pares` → `material.ler` só nos tópicos em que o nome não
 basta → `assuntos.avaliar` com todos os pares de uma vez. `mesmo` tira uma linha da agenda da pessoa: na dúvida, `parte`.
