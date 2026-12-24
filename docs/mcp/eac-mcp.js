@@ -5,7 +5,7 @@
  * COMO SE USA
  *   Claude Code (PowerShell):  claude mcp add --scope user easyankicards -- node "$env:USERPROFILE\Downloads\eac-mcp.js"
  *   Claude Desktop:            node "<onde está>\eac-mcp.js" --config     (mostra o trecho para o claude_desktop_config.json)
- *   Depois, no app: Para conferir › ⋯ Mais › 🤖 Agentes › ligar "Conectar agentes deste computador".
+ *   Depois, no app: botão IA (no alto) › Claude › Ligar a conexão.
  *
  * O CAMINHO
  *   agente ──MCP (stdin/stdout, JSON-RPC)──▶ este programa ──WebSocket em 127.0.0.1──▶ o app aberto (ponte-mcp.js)
@@ -27,7 +27,7 @@
 const http = require("http");
 const crypto = require("crypto");
 
-const VERSAO = "19.314.0";
+const VERSAO = "19.321.0";
 const PORTA = Number(process.env.EAC_PORTA) || 47321;
 const PRAZO_MS = Number(process.env.EAC_PRAZO_MS) || 120000;
 const ORIGENS = ["https://marlitosdev.github.io"].concat(String(process.env.EAC_ORIGENS || "").split(",").map((x) => x.trim()).filter(Boolean));
@@ -61,7 +61,7 @@ function enviar(msg) { process.stdout.write(JSON.stringify(msg) + "\n"); }
 function responder(id, result) { enviar({ jsonrpc: "2.0", id, result }); }
 function falhar(id, code, message) { enviar({ jsonrpc: "2.0", id, error: { code, message } }); }
 
-const COMO_LIGAR = "O EasyAnkiCards não está conectado. Peça à pessoa: abrir o app no navegador, ir em Para conferir › ⋯ Mais › 🤖 Agentes e ligar \"Conectar agentes deste computador\".";
+const COMO_LIGAR = "O EasyAnkiCards não está conectado. Peça à pessoa: abrir o app no navegador deste computador, tocar no botão IA (no alto) › Claude e seguir os três passos. Se já fez isso, a conexão pode levar até 30 s: espere e chame app_estado de novo.";
 
 function nomeFerramenta(cmd) { return cmd.replace(/\./g, "_"); }
 function ferramentas() {

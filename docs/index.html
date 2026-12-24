@@ -1291,11 +1291,7 @@ dialog.ag-dlg{max-width:640px}
 .pm-e-procurando{color:var(--atencao)}
 .pm-uso{margin:var(--esp-1) 0 0;font-size:var(--fs-2);color:var(--sutil)}
 .pm-nota{margin:var(--esp-2) 0 0}
-.pm-inst{margin-top:var(--esp-2)}
-.pm-inst summary{cursor:pointer;color:var(--acao);font-size:var(--fs-2)}
-.pm-passos{margin:var(--esp-2) 0 0;padding-left:var(--esp-5);display:flex;flex-direction:column;gap:var(--esp-2);font-size:var(--fs-2)}
 .pm-bts{display:flex;flex-wrap:wrap;gap:var(--esp-2);margin-top:var(--esp-1)}
-.pm-sutil{color:var(--sutil);margin:var(--esp-1) 0 0}
 .pm-selo{font:inherit;font-size:var(--fs-1);padding:0 var(--esp-2);min-height:var(--h-p);border-radius:var(--r-pilula);border:1px solid color-mix(in srgb,var(--ok) 45%,var(--borda));color:var(--ok);background:color-mix(in srgb,var(--ok) 12%,transparent);cursor:pointer}
 .pm-selo:focus-visible{outline:none;box-shadow:var(--anel)}
 .ag-lista{display:flex;flex-direction:column;gap:var(--esp-3);margin:var(--esp-3) 0}
@@ -6183,7 +6179,39 @@ dialog.plog-cheia[open]{max-width:100vw;width:100vw;height:100dvh;max-height:100
 .hdr-ia[hidden]{display:none}
 /* (19.135.0) a luz da chave: verde com chave guardada, cinza sem */
 .hdr-ia-luz{width:8px;height:8px;border-radius:50%;background:var(--sutil);flex:none}
-.hdr-ia.tem .hdr-ia-luz{background:var(--ok)}
+.hdr-ia.tem #hdrIaLuz,.hdr-ia.claude #hdrIaLuzC,.hdr-ia-luz.acesa{background:var(--ok)}
+/* (19.321.0) o menu do botão IA e a janela Conectar o Claude (conectar-claude.js) */
+.hdr-ia-luz2{margin-left:calc(-1 * var(--esp-1))}
+.iam-cx{position:relative;flex:none}
+.iam-menu{position:absolute;top:100%;right:0;z-index:30;margin-top:var(--esp-1);width:max-content;max-width:min(400px,94vw);box-sizing:border-box;padding:var(--esp-1);display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--borda);border-radius:var(--r-m);box-shadow:var(--sombra-2)}
+.iam-menu[hidden]{display:none}
+header:has(.iam-menu:not([hidden])){z-index:50}
+.iam-i{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:var(--esp-3);min-height:var(--h-g);padding:var(--esp-2) var(--esp-3);border-radius:var(--r-p);font-size:var(--fs-3);color:var(--texto)}
+.iam-i:hover{background:var(--campo)}
+.iam-i:focus-visible{box-shadow:var(--anel)}
+.iam-tx{flex:1 1 auto;min-width:0;display:flex;flex-direction:column}
+.iam-aj{font-size:var(--fs-1);color:var(--sutil)}
+.iam-est{flex:none;font-size:var(--fs-1);color:var(--acao);font-weight:var(--peso-m)}
+.iam-est.iam-ok{color:var(--ok)}
+.iam-est.iam-alerta{color:var(--atencao)}
+.iam-fim{border-top:1px solid var(--borda);border-radius:0;font-size:var(--fs-2);color:var(--sutil)}
+dialog.cnc-dlg{max-width:min(600px,94vw)}
+.cnc-celular{margin:var(--esp-3) 0;padding:var(--esp-3);border:1px solid var(--atencao);border-radius:var(--r-m);color:var(--atencao);font-size:var(--fs-3)}
+.cnc-passos{list-style:none;margin:var(--esp-3) 0;padding:0;display:flex;flex-direction:column;gap:var(--esp-3)}
+.cnc-passos[hidden]{display:none}
+.cnc-passo{display:flex;gap:var(--esp-3);padding:var(--esp-3);border:1px solid var(--borda);border-radius:var(--r-m);font-size:var(--fs-3)}
+.cnc-c{flex:1 1 auto;min-width:0}
+.cnc-n{flex:none;display:inline-flex;align-items:center;justify-content:center;width:var(--h-p);height:var(--h-p);border-radius:50%;border:1px solid var(--borda);font-size:var(--fs-2);font-weight:var(--peso-f);color:var(--sutil)}
+.cnc-vez{border-color:var(--acao)}
+.cnc-vez .cnc-n{border-color:var(--acao);color:var(--info)}
+.cnc-ok .cnc-n{border-color:var(--ok);color:var(--ok)}
+.cnc-alerta{border-color:var(--atencao)}
+.cnc-alerta .cnc-n{border-color:var(--atencao);color:var(--atencao)}
+.cnc-t{margin:var(--esp-1) 0 0;font-size:var(--fs-2);color:var(--sutil)}
+.cnc-c .pm-bts:not([hidden]){margin-top:var(--esp-2)}
+.cnc-res{margin:var(--esp-2) 0 0;font-size:var(--fs-2);font-weight:var(--peso-m)}
+.cnc-cmd{display:block;margin-top:var(--esp-2);padding:var(--esp-2);border:1px solid var(--borda);border-radius:var(--r-p);background:var(--campo);font-size:var(--fs-1);overflow-wrap:anywhere;user-select:all}
+@media (max-width:640px){.cnc-dlg .btn-min,.cnc-dlg .btn{min-height:var(--h-m)}}
 .vz-bloco{border:1px solid var(--borda);border-radius:var(--r-m);padding:var(--esp-3) var(--esp-4);margin:var(--esp-3) 0}
 .vz-bloco-tit{margin:0 0 var(--esp-2);font-size:var(--fs-3);font-weight:var(--peso-f)}
 .vz-bloco .jur-ia-optin{margin-top:var(--esp-2);font-size:var(--fs-3);display:flex;gap:var(--esp-2);align-items:flex-start}
@@ -10241,7 +10269,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.320.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.321.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>
@@ -10258,7 +10286,15 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
        O "Ajuda" saiu (o guia não era usado; os prompts estão em "Gerar prompt"; "Procurar atualizações" foi para ⚙). -->
   <!-- (19.173.0) a pausa ativa de 3 minutos (fuga.js) -->
   <button class="hdr-btn hdr-fuga" id="btnHdrFuga" type="button" data-i18n="fuga_btn" data-i18n-title="fuga_tip"></button>
-  <button class="hdr-btn hdr-ia" id="btnHdrIa" type="button"><span class="hdr-ia-luz" id="hdrIaLuz" aria-hidden="true"></span><span id="hdrIaTxt">Gemini</span></button>
+  <!-- (19.321.0) o botão IA: uma luz para o Gemini, outra para o Claude, e o menu dos dois (conectar-claude.js) -->
+  <span class="iam-cx" id="iaCx">
+    <button class="hdr-btn hdr-ia" id="btnHdrIa" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="iaMenu"><span class="hdr-ia-luz" id="hdrIaLuz" aria-hidden="true"></span><span class="hdr-ia-luz hdr-ia-luz2" id="hdrIaLuzC" aria-hidden="true"></span><span id="hdrIaTxt">IA</span><span aria-hidden="true">▾</span></button>
+    <div class="iam-menu" id="iaMenu" role="menu" hidden>
+      <button type="button" class="iam-i" role="menuitem" id="iamGemini"><span class="hdr-ia-luz" id="iamGemLuz" aria-hidden="true"></span><span class="iam-tx"><b>Gemini</b><span class="iam-aj" data-i18n="iam_g_aj"></span></span><span class="iam-est" id="iamGemEst"></span></button>
+      <button type="button" class="iam-i" role="menuitem" id="iamClaude"><span class="hdr-ia-luz" id="iamClaLuz" aria-hidden="true"></span><span class="iam-tx"><b>Claude</b><span class="iam-aj" data-i18n="iam_c_aj"></span></span><span class="iam-est" id="iamClaEst"></span></button>
+      <button type="button" class="iam-i iam-fim" role="menuitem" id="iamAgentes"><span class="iam-tx" data-i18n="iam_perm"></span></button>
+    </div>
+  </span>
   <button class="hdr-btn hdr-config" id="btnHdrConfig" type="button"
           data-i18n-title="cfg_titulo">⚙</button>
   <!-- BASE E DIAGNÓSTICO, PERTO DA VERSÃO — de propósito enquanto o app
@@ -14441,23 +14477,45 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
     <p id="pmEstado" class="pm-estado" role="status"></p>
     <p id="pmUso" class="pm-uso" hidden></p>
     <p class="nota pm-nota" data-i18n="pm_explica"></p>
-    <details class="pm-inst">
-      <summary data-i18n="pm_instalar"></summary>
-      <ol class="pm-passos">
-        <li><span data-i18n="pm_passo1"></span> <button type="button" class="btn-min" id="btnPmBaixar" data-i18n="pm_baixar"></button></li>
-        <li><span data-i18n="pm_passo2"></span>
-          <div class="pm-bts"><button type="button" class="btn-min" id="btnPmCopiarCode" data-i18n="pm_copiar_code"></button>
-          <button type="button" class="btn-min" id="btnPmCopiarDesktop" data-i18n="pm_copiar_desktop"></button></div>
-          <p class="nota pm-sutil" data-i18n="pm_passo2_aj"></p></li>
-        <li data-i18n="pm_passo3"></li>
-      </ol>
-    </details>
+    <div class="pm-bts"><button type="button" class="btn-min" id="btnPmGuiar" data-i18n="cnc_titulo"></button></div>
   </section>
   <p class="nota" data-i18n="ag_explica"></p>
   <div id="agLista" class="ag-lista"></div>
   <p class="nota ag-sutil" data-i18n="ag_nota_novo"></p>
   <div class="dlg-rodape">
     <button type="button" class="btn-min" id="btnAgVoltar" data-i18n="ag_voltar"></button>
+  </div>
+</dialog>
+
+<!-- (19.321.0) CONECTAR O CLAUDE (conectar-claude.js): três passos, cada um fica verde sozinho -->
+<dialog id="dlgClaude" class="ui-modal diag-modal cnc-dlg">
+  <div class="vka-cab">
+    <h3 data-i18n="cnc_titulo"></h3>
+    <button type="button" class="dlg-x" id="btnCncX" data-i18n-title="help_close" aria-label="Fechar">✖</button>
+  </div>
+  <p class="cnc-t" data-i18n="cnc_explica"></p>
+  <p class="cnc-celular" id="cncCelular" role="status" data-i18n="cnc_celular" hidden></p>
+  <ol class="cnc-passos" id="cncPassos">
+    <li class="cnc-passo" id="cncP1"><span class="cnc-n" id="cncN1" aria-hidden="true">1</span><div class="cnc-c">
+      <b id="cncTit1"></b><p class="cnc-t" id="cncT1" role="status"></p>
+      <div class="pm-bts"><button type="button" class="btn btn-azul" id="btnCncLigar" data-i18n="cnc_ligar"></button>
+        <button type="button" class="btn btn-azul" id="btnCncDeNovo" data-i18n="cnc_denovo" hidden></button>
+        <button type="button" class="btn-min" id="btnCncDesligar" data-i18n="cnc_desligar" hidden></button></div></div></li>
+    <li class="cnc-passo" id="cncP2"><span class="cnc-n" id="cncN2" aria-hidden="true">2</span><div class="cnc-c">
+      <b data-i18n="cnc_p2_tit"></b><p class="cnc-t" id="cncT2"></p>
+      <div class="pm-bts"><button type="button" class="btn btn-azul" id="btnCncInstalar"></button>
+        <button type="button" class="btn-min" id="btnCncDesktop" data-i18n="cnc_inst_desktop"></button></div>
+      <p class="cnc-res" id="cncInstRes" role="status" hidden></p>
+      <div id="cncCmdCx" hidden><code class="cnc-cmd" id="cncCmd"></code><p class="cnc-t" id="cncCmdAj"></p></div></div></li>
+    <li class="cnc-passo" id="cncP3"><span class="cnc-n" id="cncN3" aria-hidden="true">3</span><div class="cnc-c">
+      <b data-i18n="cnc_p3_tit"></b><p class="cnc-t" id="cncT3" role="status"></p>
+      <div class="pm-bts" id="cncPedidos" hidden><button type="button" class="btn-min" id="btnCncPedHoje" data-i18n="cnc_ped_hoje"></button>
+        <button type="button" class="btn-min" id="btnCncPedFraco" data-i18n="cnc_ped_fraco"></button>
+        <button type="button" class="btn-min" id="btnCncPedReg" data-i18n="cnc_ped_reg"></button></div></div></li>
+  </ol>
+  <div class="dlg-rodape">
+    <button type="button" class="btn-min" id="btnCncPerm" data-i18n="iam_perm"></button>
+    <button type="button" class="btn-min" id="btnCncFechar" data-i18n="help_close"></button>
   </div>
 </dialog>
 
@@ -16407,6 +16465,7 @@ window.__sqlPromise = initSqlJs({
 <script src="recusas.js"></script>
 <script src="agentes.js"></script>
 <script src="ponte-mcp.js"></script>
+<script src="conectar-claude.js"></script>
 <script src="relatar-tela.js"></script>
 <script src="relatar-fichas.js"></script>
 <script src="comandos.js"></script>
@@ -16467,6 +16526,7 @@ try { jcfIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao 
 try { ledIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao iniciar as leis do edital: " + (e && e.message)); } catch (x) {} }
 try { estIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao iniciar a esteira: " + (e && e.message), ""); } catch (x) {} }
 try { pmIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao iniciar a ponte MCP: " + (e && e.message), ""); } catch (x) {} }
+try { cncIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao iniciar cncIniciar", String(e && e.message)); } catch (x) {} }
 try { rgIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao iniciar rgIniciar", String(e && e.message)); } catch (x) {} }
 try { relIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao iniciar o relatório de tela: " + (e && e.message), ""); } catch (x) {} }
 try { agIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao iniciar a tela de agentes: " + (e && e.message), ""); } catch (x) {} }

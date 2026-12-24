@@ -189,10 +189,13 @@ function iacPintarSelo() {
   if (!b) return;
   const tem = typeof vzChaveApi === "function" && !!vzChaveApi();
   b.hidden = false;
-  b.className = "hdr-btn hdr-ia" + (tem ? " tem" : "");
-  if ($("hdrIaTxt")) $("hdrIaTxt").textContent = "Gemini";
-  b.title = t(tem ? "iac_selo_aj_tem" : "iac_selo_aj_falta");
-  b.setAttribute("aria-label", "Gemini — " + b.title);
+  /* (19.321.0) duas luzes: a do Gemini (há chave) e a do Claude (conectado agora) */
+  const con = typeof pmEstado !== "undefined" && pmEstado === "conectado";
+  b.className = "hdr-btn hdr-ia" + (tem ? " tem" : "") + (con ? " claude" : "");
+  if ($("hdrIaTxt")) $("hdrIaTxt").textContent = t("iam_rot");
+  b.title = t("iam_aj", { g: t(tem ? "iam_g_tem" : "iam_g_falta"), c: iamClaudeTxt() });
+  b.setAttribute("aria-label", t("iam_rot") + " — " + b.title);
+  iamPintar();
 }
 
 /* (19.135.0) os links do Google, em cartões, na aba da chave */
@@ -325,7 +328,6 @@ function iacIniciarTela() {
     if ($("iacFatMsg")) $("iacFatMsg").textContent = f ? t("iac_fat_ok", { m: f.competencia.split("-").reverse().join("/") }) : t("iac_fat_erro");
     iacPintarFaturas();
   };
-  if ($("btnHdrIa")) $("btnHdrIa").onclick = () => { if (typeof vzAbrirChave === "function") vzAbrirChave(); };
   ["btnIacFechar1", "btnIacFechar2"].forEach((id) => { if ($(id)) $(id).onclick = () => $("dlgVzChave").close(); });
   iacPintarSelo();
 }

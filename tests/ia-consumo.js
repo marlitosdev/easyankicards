@@ -104,7 +104,7 @@ async function testes() {
     const { api: a, janela: J } = rodar();
     a.iacIniciarTela();
     a.vkIniciarTela();
-    ok(a.$("btnHdrIa").hidden === false && !/\btem\b/.test(a.$("btnHdrIa").className) && /colar/.test(a.$("btnHdrIa").title), "K6 sem chave: o botão Gemini aparece, de luz apagada, e diz para colar a chave");
+    ok(a.$("btnHdrIa").hidden === false && !/\btem\b/.test(a.$("btnHdrIa").className) && /colar/.test(a.$("btnHdrIa").title), "K6 sem chave: o botão IA aparece, de luz apagada, e diz para colar a chave");
     ok(!a.$("btnAjuda") && !a.$("dlgAjuda") && a.$("btnCheckUpdate"), "K6-ajuda (19.135.0) o 'Ajuda' saiu do cabeçalho; 'Procurar atualizações' mora em Configurações");
     a.vzGuardarChave("AIzaTESTE123456");
     a.jurIaLigar(true);
@@ -114,8 +114,9 @@ async function testes() {
     await a.jurIaPerguntar("p", { busca: false });
     a.soltarAdiados();
     a.iacPintarSelo();
-    ok(/\btem\b/.test(a.$("btnHdrIa").className) && a.$("hdrIaTxt").textContent === "Gemini", "K6a com chave: a luz do botão Gemini acende");
-    a.$("btnHdrIa").onclick();
+    ok(/\btem\b/.test(a.$("btnHdrIa").className) && a.$("hdrIaTxt").textContent === "IA", "K6a com chave: a luz do Gemini, no botão IA, acende");
+    a.cncIniciar();
+    a.$("btnHdrIa").onclick(); a.$("iamGemini").onclick();   /* (19.321.0) pelo menu do botão IA */
     ok(a.$("dlgVzChave").open && a.$("vzAba_chave").hidden === false && a.$("vzAba_consumo").hidden === true, "K6b o botão abre na aba da chave");
     ok(a.$("iacLinks").childNodes.length === 6 && a.$("iacLink_chave") && /apikey/.test(a.$("iacLink_chave").href),
        "K6b1 os 6 links do Google (com 'criar ou ver suas chaves') em cartões, na aba da chave");

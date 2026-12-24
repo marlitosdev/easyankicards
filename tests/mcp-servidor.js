@@ -89,7 +89,7 @@ async function testes() {
     const l0 = await s.pedir("tools/list");
     ok(l0.result.tools.length === 1 && l0.result.tools[0].name === "app_estado", "S2a sem o app, ferramentas demais: " + JSON.stringify(l0.result.tools.map((x) => x.name)));
     const e0 = await s.pedir("tools/call", { name: "app_estado", arguments: {} });
-    ok(e0.result.isError === true && /Para conferir › ⋯ Mais › 🤖 Agentes/.test(e0.result.content[0].text), "S2b app_estado sem o app: " + JSON.stringify(e0.result));
+    ok(e0.result.isError === true && /botão IA \(no alto\) › Claude/.test(e0.result.content[0].text), "S2b app_estado sem o app: " + JSON.stringify(e0.result));
     const c0 = await s.pedir("tools/call", { name: "editais_listar", arguments: {} });
     ok(c0.result.isError === true && /não está conectado/.test(c0.result.content[0].text), "S2c ferramenta sem o app: " + JSON.stringify(c0.result));
 

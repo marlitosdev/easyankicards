@@ -10,8 +10,8 @@
  *   · programa (conectou ao programa; o agente ainda não disse o nome) · conectado (o agente disse quem é)
  *
  * O QUE A PESSOA VÊ
- *   - o selo "🔌 <agente> conectado" no topo (#pmSelo), só enquanto conectado; tocar abre a tela Agentes
- *   - na tela Agentes, a seção Conexão: a chave, o estado, o uso de hoje e "Como instalar"
+ *   - o selo "🔌 <agente> conectado" no topo (#pmSelo), só enquanto conectado; tocar abre a janela Conectar o Claude
+ *   - na tela Agentes, a seção Conexão: a chave, o estado e o uso de hoje. Instalar é na janela Conectar o Claude
  *
  * ┌── MAPA DO ARQUIVO ───────────────────────────────────────────────┐
  * │ pmLigado, pmLigar          a chave (guardada neste aparelho)     │
@@ -172,6 +172,8 @@ function pmPintar() {
     selo.textContent = t("pm_selo", { a: pmAgente || t("ag_sem_nome") });
     selo.title = t("pm_selo_aj");
   }
+  /* (19.321.0) a luz do botão IA e a janela Conectar o Claude acompanham */
+  try { iacPintarSelo(); cncPintar(); } catch (e) {}
 }
 
 /* ---------------- como instalar ---------------- */
@@ -210,10 +212,7 @@ async function pmCopiar(txt, qual) {
 function pmIniciar() {
   const liga = (id, fn) => { const b = $(id); if (b) b.onclick = fn; };
   liga("pmChave", () => pmLigar(!pmLigado()));
-  liga("pmSelo", () => { try { agAbrir(); } catch (e) {} });
-  liga("btnPmBaixar", () => pmBaixarPrograma());
-  liga("btnPmCopiarCode", () => pmCopiar(pmTextoCode(), "Claude Code"));
-  liga("btnPmCopiarDesktop", () => pmCopiar(pmTextoDesktop(), "Claude Desktop"));
+  liga("pmSelo", () => { try { cncAbrir(); } catch (e) {} });
   pmPintar();
   if (pmLigado()) pmConectar();
 }

@@ -41,7 +41,7 @@ Antes de um trabalho grande, consulte `eac.permissoes(nome)`. O nome é declarad
 
 **Por MCP, de fora do navegador** (v19.314.0). O programa `docs/mcp/eac-mcp.js` (Node, sem dependências) é um servidor
 MCP por stdio: o agente o abre, e ele espera o app em `ws://127.0.0.1:47321` (só aceita a origem do app). No app, a pessoa
-liga a chave em Para conferir › ⋯ Mais › 🤖 Agentes; enquanto conectado, o topo mostra "🔌 <agente> conectado". Cada
+liga a conexão no botão IA (no alto) › Claude, que guia os três passos (v19.321.0); enquanto conectado, o topo mostra "🔌 <agente> conectado". Cada
 comando vira uma ferramenta com `_` no lugar do ponto (`editais_listar`, `material_anexarCartoes`), com o mesmo esquema;
 há também `app_estado` (chame primeiro) e `app_simular` (`{ comando, argumentos }`). O nome do agente é o `clientInfo` do
 `initialize`, e as permissões da tela Agentes valem do mesmo jeito. A resposta é o mesmo objeto de `eac.executar`, em
