@@ -1440,6 +1440,25 @@ dialog.cnc-dlg{color-scheme:light dark}
 .cps-teclas kbd{border:1px solid var(--sutil);border-radius:var(--r-p);padding:0 var(--esp-2);background:var(--campo);font:inherit;font-weight:var(--peso-m)}
 .cps-erro{margin:var(--esp-3) 0 0;padding:var(--esp-2);border:1px solid var(--atencao);border-radius:var(--r-p)}
 @media (max-width:560px){.cps-l>li{grid-template-columns:minmax(0,1fr);gap:var(--esp-2)}}
+/* (19.327.0) COMO USAR O /easyankicards (ajuda-skill.js): reaproveita os desenhos da ajuda do PowerShell */
+dialog.ask-dlg{max-width:min(680px,94vw)}
+.ask-dlg h4{margin:var(--esp-4) 0 var(--esp-2);font-size:var(--fs-3);font-weight:var(--peso-m)}
+.ask-dlg .cps-l{font-size:var(--fs-2)}
+.ask-dlg .cps-l>li{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.ask-estado{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--esp-2) var(--esp-3);margin-top:var(--esp-3);padding:var(--esp-3);border:1px solid var(--borda);border-radius:var(--r-m);font-size:var(--fs-3)}
+.ask-estado p{flex:1 1 260px;margin:0}
+.ask-ok{border-color:var(--ok)}
+.ask-falta{border-color:var(--atencao)}
+.ask-conversa{align-self:flex-start;padding:var(--esp-1) var(--esp-3);border-radius:var(--r-pilula);background:color-mix(in srgb,var(--acao) 24%,var(--panel));overflow-wrap:anywhere}
+.ask-ou{color:var(--sutil);font-size:var(--fs-1)}
+.ask-jeitos{list-style:none;margin:0;padding:0}
+.ask-jeitos li{display:flex;align-items:center;gap:var(--esp-3);padding:var(--esp-2) 0;border-top:1px solid var(--borda);font-size:var(--fs-2)}
+.ask-j{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:var(--esp-1);color:var(--sutil)}
+.ask-j code{color:var(--texto);font-size:var(--fs-2);overflow-wrap:anywhere}
+.ask-jeitos .btn-min{flex:none}
+.ask-dlg .cps p,.ask-dlg .cps ul{margin:var(--esp-1) 0 var(--esp-2);color:var(--sutil)}
+.ask-dlg .cps ul{padding-left:var(--esp-4)}
+@media (max-width:640px){.ask-dlg .btn-min,.ask-dlg .btn{min-height:var(--h-m)}.ask-dlg .cps-l>li{grid-template-columns:minmax(0,1fr)}}
 /* (19.317.0) REPORTAR ESTA TELA (relatar-tela.js): o título e os botões ficam parados; só o miolo rola */
 dialog.rel-dlg[open]{display:flex;flex-direction:column;width:min(96vw,760px);max-width:none;max-height:92vh;max-height:92dvh;overflow:hidden;box-sizing:border-box}
 dialog.rel-dlg[open]>*{flex:0 0 auto}
@@ -1478,6 +1497,27 @@ dialog.rel-dlg .rel-corpo{flex:1 1 auto;min-height:0;overflow:auto;padding-right
 .esr-abas{display:flex;flex-wrap:wrap;align-items:center;gap:var(--esp-1) var(--esp-2);margin:var(--esp-2) 0}
 .esr-aviso-tit{font-size:var(--fs-3);font-weight:var(--peso-m)}
 .esr-item-pos{margin-left:auto}
+/* (19.328.0) A CONFERÊNCIA AUTOMÁTICA (conferir-tela.js): a faixa do alto, a lei ao lado do cartão, os prontos em linha */
+.cnf{margin:var(--esp-2) 0;padding:var(--esp-2) var(--esp-3);border:1px solid var(--borda);border-radius:var(--r-m);background:var(--campo);font-size:var(--fs-3);display:flex;flex-wrap:wrap;align-items:center;gap:var(--esp-1) var(--esp-4)}
+.cnf>small{flex:1 1 100%;font-size:var(--fs-2);color:var(--sutil)}
+.cnf>small>.btn-link{font-size:var(--fs-2)}
+.cnf-ok{color:var(--ok)}
+.cnf-at{color:var(--atencao)}
+.cnf-pq{font-size:var(--fs-3);margin-bottom:var(--esp-2);overflow-wrap:anywhere}
+.cnf-pq>p{margin:0 0 var(--esp-1)}
+.cnf-lei{border-color:color-mix(in srgb,var(--info) 55%,var(--borda))}
+.cnf-lei-so{margin-bottom:var(--esp-2)}
+.esr-lado mark{color:var(--texto);border-radius:var(--r-p);padding:0 2px}
+.cnf-certo{background:color-mix(in srgb,var(--ok) 24%,transparent)}
+.cnf-ruim{background:color-mix(in srgb,var(--atencao) 30%,transparent)}
+.cnf-bts{display:flex;flex-wrap:wrap;gap:var(--esp-2);margin:var(--esp-2) 0}
+.cnf-bts>.esr-bt-ajuste{margin-top:0}
+.cnf-como{align-self:center}
+.cnf-pedido{flex:1 1 100%;border:1px solid var(--acao);border-radius:var(--r-m);padding:var(--esp-2) var(--esp-3);margin:var(--esp-1) 0;font-size:var(--fs-3);background:var(--panel)}
+.cnf-pedido>.dlg-x{float:right}
+.cnf-pedido>p{margin:0 0 var(--esp-1)}
+.cnf-lin{border-top:1px solid var(--borda);padding:var(--esp-2) 0;font-size:var(--fs-3);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--esp-1) var(--esp-3);align-items:center;overflow-wrap:anywhere}
+.cnf-lin>.esr-selos{grid-column:1/-1;margin:0}
 /* os repetidos, linha a linha: o mesmo campo dos dois cartões na mesma altura */
 .esr-cmp{display:grid;grid-template-columns:auto 1fr 1fr;font-size:var(--fs-3);border:1px solid var(--borda);border-radius:var(--r-p);overflow:hidden}
 .esr-cmp-3{grid-template-columns:auto 1fr 1fr 1fr}
@@ -10358,7 +10398,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.326.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.328.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>
@@ -12930,6 +12970,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
   <div class="dlg-rodape">
     <button type="button" class="btn-quieto" id="btnPrepDesfazer" data-i18n="prep_desfazer" data-i18n-title="prep_desfazer_tip" hidden></button>
     <button type="button" class="btn-min" id="btnPrepFechar" data-i18n="help_close"></button>
+    <button type="button" class="btn-min btn-min-ok" id="btnPrepIrConferir" data-i18n="cnf_prep_ir" hidden></button>
     <button type="button" class="btn btn-azul" id="btnPrepGravar" data-i18n="prep_gravar" disabled></button>
   </div>
 </dialog>
@@ -14622,9 +14663,36 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
         <button type="button" class="btn-min" id="btnCncPedReg" data-i18n="cnc_ped_reg"></button></div></div></li>
   </ol>
   <div class="dlg-rodape">
+    <button type="button" class="btn-min" id="btnCncAjuda" data-i18n="ask_abrir"></button>
     <button type="button" class="btn-min" id="btnCncPerm" data-i18n="iam_perm"></button>
     <button type="button" class="btn-min" id="btnCncFechar" data-i18n="help_close"></button>
   </div>
+</dialog>
+
+<!-- (19.327.0) COMO USAR O /easyankicards (ajuda-skill.js): se já está pronto, os três passos com o menu da pessoa, exemplos -->
+<dialog id="dlgSkill" class="ui-modal diag-modal cnc-dlg ask-dlg">
+  <div class="vka-cab">
+    <h3 data-i18n="ask_tit"></h3>
+    <button type="button" class="dlg-x" id="btnAskX" data-i18n-title="help_close" aria-label="Fechar">✖</button>
+  </div>
+  <p class="cnc-t" data-i18n="ask_explica"></p>
+  <div id="askSit" class="ask-estado" role="status"></div>
+  <h4 data-i18n="ask_como"></h4>
+  <ol class="cps-l">
+    <li><div class="cps-img" role="img" id="askI1"><div class="cps-term"><code id="askCmdDes"></code></div>
+        <div class="cps-teclas"><kbd>Enter ↵</kbd></div></div>
+      <div><b data-i18n="ask_1"></b><p data-i18n="ask_1t"></p></div></li>
+    <li><div class="cps-img"><div class="cps-term"><code id="askMenu"></code></div></div>
+      <div><b data-i18n="ask_2"></b><p data-i18n="ask_2t"></p></div></li>
+    <li><div class="cps-img" role="img" id="askI3"><span class="ask-conversa">2</span><span class="ask-ou" data-i18n="ask_ou"></span><span class="ask-conversa" id="askPedido"></span></div>
+      <div><b data-i18n="ask_3"></b><p data-i18n="ask_3t"></p></div></li>
+  </ol>
+  <h4 data-i18n="ask_jeitos"></h4>
+  <ul id="askJeitos" class="ask-jeitos"></ul>
+  <details class="cps"><summary data-i18n="ask_q1"></summary><p data-i18n="ask_r1"></p></details>
+  <details class="cps"><summary data-i18n="ask_q2"></summary><ul><li data-i18n="ask_r2a"></li><li data-i18n="ask_r2b"></li><li data-i18n="ask_r2c"></li><li data-i18n="ask_r2d"></li></ul></details>
+  <details class="cps"><summary data-i18n="ask_q3"></summary><p data-i18n="ask_r3"></p>
+    <code class="cnc-cmd" id="askTirar"></code><div class="pm-bts"><button type="button" class="btn-min" id="btnAskTirar" data-i18n="ask_copiar"></button></div></details>
 </dialog>
 
 <!-- (19.323.0) SÃO O MESMO ASSUNTO? (mesmo-assunto.js): os pares que se repetem entre os editais, com a ajuda da IA -->
@@ -14685,6 +14753,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
   </div>
   <div class="pd-rodape">
     <span class="pia-sutil" data-i18n="pd_rodape"></span>
+    <button type="button" class="btn-link" id="btnPdAjuda" data-i18n="ask_abrir"></button>
     <button type="button" class="btn-link" id="btnPdOutra" data-i18n="pd_outra"></button>
   </div>
 </dialog>
@@ -16615,6 +16684,7 @@ window.__sqlPromise = initSqlJs({
 <script src="lei-vigencia.js"></script>
 <script src="lei-pre-ia.js"></script>
 <script src="modos.js"></script>
+<script src="conferir-material.js"></script>
 <script src="esteira.js"></script>
 <script src="esteira-decidir.js"></script>
 <script src="recusas.js"></script>
@@ -16625,6 +16695,7 @@ window.__sqlPromise = initSqlJs({
 <script src="relatar-tela.js"></script>
 <script src="relatar-fichas.js"></script>
 <script src="comandos.js"></script>
+<script src="conferir-tela.js"></script>
 <script src="pedir-ia.js"></script>
 <script src="leis-planalto.js"></script>
 <script src="lei-etapas.js"></script>
@@ -16636,6 +16707,7 @@ window.__sqlPromise = initSqlJs({
 <script src="assuntos-comandos.js"></script>
 <script src="pedidos.js"></script>
 <script src="menu-agente.js"></script>
+<script src="ajuda-skill.js"></script>
 <script src="copiar-pedido.js"></script>
 <script>
 /* Separados de propósito: se a tela do edital falhar, a barra de modos ainda
@@ -16692,6 +16764,7 @@ try { relIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao 
 try { agIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao iniciar a tela de agentes: " + (e && e.message), ""); } catch (x) {} }
 try { piaIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao iniciar o pedir à IA: " + (e && e.message), ""); } catch (x) {} }
 try { pdIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao iniciar a fila de pedidos: " + (e && e.message), ""); } catch (x) {} }
+try { askIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao iniciar a ajuda do /easyankicards: " + (e && e.message), ""); } catch (x) {} }
 try { intIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao iniciar a conferência de integridade: " + (e && e.message)); } catch (x) {} }
 try { montarBarraModos(); } catch (e) { console.error(e);
   try { reg("ERRO", "falha ao iniciar montarBarraModos: " + (e && e.message),

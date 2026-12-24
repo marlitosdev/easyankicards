@@ -57,7 +57,7 @@ async function testes() {
     return Object.assign(r, { el, exec, est, secoes, arq, fila });
   };
   /* n resumos-cartão de frentes bem diferentes, uma proposta cada */
-  const muitas = async (c, n) => { for (let i = 0; i < n; i++) { const x = await c.exec("cartoes.anexar", { texto: "Onde nasce a fruta " + FRUTAS[i] + "? :: No quintal " + (i * 7 + 3), motivo: "m" + i }); ok(x.ok, "preparo: " + JSON.stringify(x)); } };
+  const muitas = async (c, n) => { for (let i = 0; i < n; i++) { const x = await c.exec("cartoes.anexar", { texto: "Onde nasce a fruta " + FRUTAS[i] + "? :: No quintal " + (i * 7 + 3) + ", perto do muro da casa antiga, onde a terra é funda e recebe sol durante a manhã inteira.\n+ Saiba mais — a muda pega melhor no começo das chuvas.", motivo: "m" + i }); ok(x.ok, "preparo: " + JSON.stringify(x)); } };
 
   /* P1, P3 */
   {

@@ -178,6 +178,9 @@ async function eacExecutar(nome, args, opc) {
     catch (e) { return eacErro(nome, "falhou", eacMsg(e)); }
     if (plano && plano.recusa) return eacErro(nome, "recusado", plano.recusa, { plano: plano.resumo || null });
     const resumo = plano.resumo || {};
+    /* (19.328.0) a conferência do material ANTES de a pessoa (ou o agente, na simulação) ver: conferir-material.js */
+    try { const com = cnfPlanos(c.tipo, plano.planos); if (com !== null && "comAlerta" in resumo) resumo.comAlerta = com; }
+    catch (e) { try { reg("ERRO", "conferência do material falhou", (e && e.stack) || String(e)); } catch (x) {} }
     /* (19.319.0) o que a pessoa já recusou igual, com o motivo que ela deu: a simulação avisa, a proposta barra */
     if (o.simular) return Object.assign({ ok: true, comando: nome, simulado: true, resumo, detalhes: plano.detalhes || null, previa: eacPrevia(plano.planos) }, eacJaRecusados([].concat(...plano.planos.map((pl) => recSeparar(c.tipo, pl).fora))),
       bloqueado ? { permitido: false, aviso: t("eac_sem_permissao", { a: autor.nome || t("ag_sem_nome"), t: t("est_t_" + c.tipo) }) } : {});
@@ -198,7 +201,7 @@ async function eacExecutar(nome, args, opc) {
     if (cheia) return eacErro(nome, "esteira_cheia", t("eac_esteira_cheia"), { ids });
     if (!ids.length) return eacErro(nome, "recusado", fora.length && !jaEstavam ? estN("eac_ja_recusados", fora.length) : t("eac_ja_na_esteira"), Object.assign({ plano: resumo }, eacJaRecusados(fora)));
     if (o.perguntar) { try { await estAbrir(); } catch (e) {} }
-    return Object.assign({ ok: true, comando: nome, proposto: true, ids, jaEstavam, resumo, detalhes: plano.detalhes || null, mensagem: t("eac_proposto", { n: ids.length }) + (fora.length ? " " + estN("eac_ja_recusados", fora.length) : "") }, eacJaRecusados(fora));
+    return Object.assign({ ok: true, comando: nome, proposto: true, ids, jaEstavam, resumo, detalhes: plano.detalhes || null, mensagem: t("eac_proposto", { n: ids.length }) + (fora.length ? " " + estN("eac_ja_recusados", fora.length) : "") }, cnfRetorno(ids, autor), eacJaRecusados(fora));
   });
   eacFila = vez.catch(() => null);
   return vez;
@@ -207,7 +210,7 @@ async function eacExecutar(nome, args, opc) {
 /* o autor da chamada: a porta pública manda { tipo: "agente" }, e o nome vem de args.agente ou opc.agente */
 function eacAutor(o, a) {
   const x = o.autor && typeof o.autor === "object" ? o.autor : { tipo: "app" };
-  if (x.tipo !== "agente") return { tipo: x.tipo === "colada" ? "colada" : "app" };
+  if (x.tipo !== "agente") return { tipo: x.tipo === "colada" || x.tipo === "gemini" ? x.tipo : "app" };
   const nome = (a && typeof a.agente === "string" && a.agente) || x.nome || "";
   return { tipo: "agente", nome: typeof agNomeLimpo === "function" ? agNomeLimpo(nome) : String(nome).slice(0, 40) };
 }

@@ -207,6 +207,7 @@ function estPropor(comando, tipo, plano0, extras) {
       pedido: String(x.pedido || ""),     /* (19.325.0) o pedido da fila de onde veio (pedidos.js) */
       estado: "pendente", itens: plano.itens.map((it) => Object.assign({ avisos: [], marcado: !(it.avisos || []).length }, it)),
     };
+    if (CNF_TIPOS[tipo]) p.confB = cnfBiblioteca();     /* com qual biblioteca foi conferida (conferir-material.js) */
     lista.push(p);
     try { reg("ESTEIRA", "proposta recebida: " + comando, p.titulo + " · " + p.itens.length + " item(ns)" + (p.trabalho ? " · " + p.trabalho : "") + (p.autor ? " · de " + estAutorRot(p) : "")); } catch (e) {}
     return { id: p.id, recusados: fora };
@@ -374,7 +375,11 @@ function estAjustar(id, k, texto) {
     if (!it || it.forma !== "cartao") return false;
     if (!it.original) it.original = it.depois;     /* o que o agente mandou: é por ele que a recusa reconhece o item */
     it.depois = b.map((x) => x.bloco).join("\n");
-    it.ajustado = true; it.marcado = true; it.avisos = [];
+    it.ajustado = true;
+    /* (19.328.0) o texto da pessoa também é conferido: antes o ajuste apagava os alertas sem olhar */
+    it.avisos = [].concat(...b.map((x) => (x.card.issues || []).map((y) => ({ c: "leitor", x: String(y) }))));
+    try { cnfItem(it, p.dados, cnfContexto("")); } catch (e) {}
+    it.marcado = !it.avisos.length;
     return true;
   });
 }
@@ -594,7 +599,7 @@ function estAvisarChegada(quantas) {
 }
 /* a escolha de cada item (estEscolha, estMarcado, estEscolhidos…) mora em esteira-decidir.js */
 function estTemAviso(p) { return p.itens.some((x) => (x.avisos || []).length || x.impedido); }
-function estAvisoTxt(a) { return a.c === "leitor" ? a.x : t("est_av_" + a.c, a); }
+function estAvisoTxt(a) { return a.c === "leitor" ? a.x : cnfOrd(t("est_av_" + a.c, a)); }
 /* (19.310.0) O ALERTA DIZ O QUÊ: o motivo mais comum entre os itens, e não só "N com alerta" */
 function estAvisosResumo(p) {
   const L = p.itens.filter((x) => (x.avisos || []).length);
@@ -651,6 +656,9 @@ async function estAbrir() {
   estFiltro = ""; estAutor = ""; estAba = "espera"; estMarc = {}; estAjustando = ""; estCopiaFeita = false;
   estMostra = {}; estUm = false; estUmPos = 0; estUmItem = {}; estResp = {};
   await estCarregar();
+  /* (19.328.0) a pessoa pode ter incluído a lei que faltava: o que espera é conferido de novo */
+  try { await cnfRever(); } catch (e) { try { reg("ERRO", "conferir de novo falhou", (e && e.message) || String(e)); } catch (x) {} }
+  cnfPed = null; cnfAbertos = new Set();
   estCheiaPintar();
   estItAba = {}; estFaixa = null; recAgora = null; recMudando = ""; estMenu(false);
   const L = estVisiveis();
@@ -771,8 +779,12 @@ function estItemEl(p, it, pos) {
   if (pos && pos.n > 1) cab.append(estEl("span", "esr-sutil esr-item-pos", t("est_um_pos", { n: pos.i + 1, t: pos.n })));
   const mu = decidido ? recMudarEl(p, it) : [];     /* fechado: um botão ao lado do selo; aberto: os motivos embaixo */
   if (mu.length === 1) cab.append(mu[0]);
+  if (!decidido && cnfTem(p)) cab.append(...cnfSelosEl(it));
   if (cab.children.length) el.append(cab);
   if (mu.length > 1) el.append(...mu);
+  /* (19.328.0) o defeito explicado, a lei ao lado do cartão e o que dá para fazer (conferir-tela.js) */
+  const cf = !decidido && cnfTem(p) ? cnfExtras(p, it) : null;
+  if (cf && cf.porque) el.append(cf.porque);
   const decide = p.estado === "pendente" && p.itens.length > 1 && !imp;
   if (it.forma === "repetido") {
     el.append(estComparaEl(it));
@@ -782,8 +794,13 @@ function estItemEl(p, it, pos) {
   const [a, d, soNovo] = estLados(p, it);
   const g = estEl("div", "esr-lados" + (soNovo ? " esr-so-novo" : ""));
   const la = estEl("div", "esr-lado esr-era"), ld = estEl("div", "esr-lado esr-fica");
-  la.append(estEl("div", "esr-rot", t("est_era")), a);
-  ld.append(estEl("div", "esr-rot", t("est_fica")));
+  if (cf && cf.lei && soNovo) { la.className = "esr-lado cnf-lei"; g.className = "esr-lados"; la.append(...cf.lei); }
+  else {
+    la.append(estEl("div", "esr-rot", t("est_era")), a);
+    if (cf && cf.lei) { const x = estEl("div", "esr-lado cnf-lei cnf-lei-so"); x.append(...cf.lei); el.append(x); }
+  }
+  ld.append(estEl("div", "esr-rot", t(cf && cf.lei && soNovo && it.forma === "cartao" ? "cnf_no_cartao" : "est_fica")));
+  if (cf) cnfMarcar(d, cf.ruins, "cnf-ruim");
   const chaveAj = p.id + "|" + it.k;
   if (estAjustando === chaveAj) {
     const ta = document.createElement("textarea");
@@ -792,15 +809,21 @@ function estItemEl(p, it, pos) {
     l.append(estBt(t("est_aj_guardar"), "btn-min btn-min-ok", async () => {
       const okk = await estAjustar(p.id, it.k, ta.value);
       if (!okk) { try { toastMsg(t("eac_sem_cartoes"), 4500); } catch (e) {} return; }
-      estAjustando = ""; estMarcar(p, it, true); estPintarLista();
+      estAjustando = "";
+      cnfDepoisDoAjuste(p.id, it.k);
     }, "btnEstAjGuardar"), estBt(t("cancel_btn"), "btn-min", () => { estAjustando = ""; estPintarLista(); }));
     ld.append(ta, l);
   } else {
     ld.append(d);
-    if (p.estado === "pendente" && it.forma === "cartao" && !imp) ld.append(estBt(t("est_ajustar"), "btn-min esr-bt-ajuste", () => { estAjustando = chaveAj; estPintarLista(); }));
+    if (p.estado === "pendente" && it.forma === "cartao" && !imp && !(cf && cf.botoes)) ld.append(estBt(t("est_ajustar"), "btn-min esr-bt-ajuste", () => { estAjustando = chaveAj; estPintarLista(); }));
   }
   g.append(la, ld); el.append(g);
-  if (decide) el.append(estEscolhaEl(p, it, pos && pos.avanca));
+  if (cf && cf.botoes && estAjustando !== chaveAj) el.append(cf.botoes);
+  if (decide) {
+    const e = estEscolhaEl(p, it, pos && pos.avanca);
+    if (cf && cf.botoes) e.insertBefore(estEl("span", "esr-sutil cnf-como", t("cnf_como_esta")), e.children[0] || null);
+    el.append(e);
+  }
   return el;
 }
 function estMaiuscula(x) { const v = String(x || ""); return v.charAt(0).toUpperCase() + v.slice(1); }
@@ -878,12 +901,15 @@ function estPropostaEl(p) {
     if (ds) { p.itens.forEach((it) => el.append(ds.corpo(p, it))); return el; }
     if (estUm && p.estado === "pendente" && p.itens.length > 1) { estUmItemEl(p, el); return el; }
     /* (19.318.0) os com alerta e os sem alerta em abas, com as contagens: dá para ver o que vai entrar, e não só o que preocupa */
+    if (cnfTem(p)) el.append(cnfFaixaEl(p));
     const varios = p.estado === "pendente" && estVarios(p);
     if (varios) estConferirItens(p);
     const q = varios ? estItensDaAba(p) : null, itens = q ? q.L : p.itens;
     if (varios) { estVistas.add(p.id); el.append(estAbasEl(p, q)); }
-    const lim = estMostra[p.id] || EST_ITENS, resta = itens.length - lim;
-    itens.slice(0, lim).forEach((it, i) => el.append(estItemEl(p, it, varios ? { i, n: itens.length } : null)));
+    const curta = varios && cnfTem(p) && q.aba === "sem";     /* (19.328.0) os prontos em linha curta: cabem mais */
+    const lim = estMostra[p.id] || (curta ? 12 : EST_ITENS), resta = itens.length - lim;
+    /* (19.328.0) os prontos em linha curta, com o que foi conferido; "Ver" abre o cartão inteiro */
+    itens.slice(0, lim).forEach((it, i) => el.append(curta && !cnfVendo(p, it) ? cnfLinhaEl(p, it) : estItemEl(p, it, varios ? { i, n: itens.length } : null)));
     if (resta > 0) el.append(estBt(t("est_ver_itens", { n: Math.min(resta, 10), r: resta }), "btn-min esr-mais", () => { estMostra[p.id] = lim + 10; estPintarLista(); }, "btnEstMaisIt_" + p.id));
   }
   return el;

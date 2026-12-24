@@ -25,6 +25,10 @@ const VERBO = "Pode haver crase antes de verbo no infinitivo? :: Não, porque o 
 const HORA = "Há crase antes de horas determinadas, como em 'às 10 horas'? :: Sim, sempre. :: regra";
 const VIRG = "A vírgula pode separar o sujeito do predicado na ordem direta? :: Não pode. :: virgula";
 
+/* (19.328.0) o cartão fraco nasce desmarcado (conferir-material.js); quem testa outra coisa usa cartões completos */
+const forte = (txt) => txt.split("\n").map((l, i, L) => (/^[@+]/.test(l) ? l : l + " A regra geral é a fusão da preposição exigida pelo termo anterior com o artigo feminino do seguinte."
+  + (/^\+/.test(L[i + 1] || "") ? "" : "\n+ Saiba mais — a troca por palavra masculina revela o artigo."))).join("\n");
+
 async function testes() {
   const falhas = [];
   const ok = (c, m) => { if (!c) falhas.push(m); };
@@ -55,7 +59,7 @@ async function testes() {
   {
     const { api, propor, T, antes } = preparar();
     const era = T(K);
-    const [p] = await propor("material.anexarCartoes", Object.assign({ texto: "@ Crase > Casos\nUsa-se crase na locução 'à medida que'? :: Sim, é locução conjuntiva feminina.\n+ Literalidade — à medida que chove\nDiante de pronome pessoal reto existe acento grave? :: Nunca ocorre." }, CR));
+    const [p] = await propor("material.anexarCartoes", Object.assign({ texto: forte("@ Crase > Casos\nUsa-se crase na locução 'à medida que'? :: Sim, é locução conjuntiva feminina.\n+ Literalidade — à medida que chove\nDiante de pronome pessoal reto existe acento grave? :: Nunca ocorre.") }, CR));
     ok(T(K) === era, "E1: propor mudou o material");
     ok(p.itens.length === 2 && p.itens.every((x) => x.marcado && x.antes === ""), "E4: cartão novo sem alerta deveria nascer marcado: " + JSON.stringify(p.itens.map((x) => x.avisos)));
     ok(/top_Crase/.test(p.itens[0].depois) && /disc_Portugues/.test(p.itens[0].depois) && /^@ Crase/.test(p.itens[0].depois) && /\n\+ Literalidade/.test(p.itens[0].depois),
@@ -85,7 +89,7 @@ async function testes() {
   /* E4 alertas: parecido e fora do edital */
   {
     const { api, propor, T } = preparar();
-    const [p] = await propor("material.anexarCartoes", Object.assign({ texto: "Pode haver crase antes de verbo no infinitivo? :: Não, o verbo não aceita artigo feminino.\nO travessão duplo isola aposto explicativo? :: Sim, isola." }, PT));
+    const [p] = await propor("material.anexarCartoes", Object.assign({ texto: forte("Pode haver crase antes de verbo no infinitivo? :: Não, o verbo não aceita artigo feminino.\nO travessão duplo isola aposto explicativo? :: Sim, isola.") }, PT));
     const par = p.itens.find((x) => /infinitivo/.test(x.depois)), outro = p.itens.find((x) => x !== par);
     ok(par.parecido && /Crase/.test(par.parecido.onde) && !par.marcado && outro.marcado, "E4: o parecido não foi marcado como alerta: " + JSON.stringify(p.itens));
     await api.estAceitar([p.id]);
@@ -104,9 +108,10 @@ async function testes() {
     const { api, propor, doc } = preparar();
     const ed = doc.getElementById("editor");
     ed.value = "Velho assunto :: cartão guardado";
-    const [p] = await propor("cartoes.anexar", { texto: "Capital da França :: Paris\nMoeda do Japão :: Iene" });
+    const BANC = forte("Capital da França :: Paris\nMoeda do Japão :: Iene");
+    const [p] = await propor("cartoes.anexar", { texto: BANC });
     await api.estAceitar([p.id]);
-    ok(ed.value === "Velho assunto :: cartão guardado\n\nCapital da França :: Paris\nMoeda do Japão :: Iene", "bancada: " + JSON.stringify(ed.value));
+    ok(ed.value === "Velho assunto :: cartão guardado\n\n" + BANC, "bancada: " + JSON.stringify(ed.value));
     ok(!doc.getElementById("btnDesfazerColagem").disabled, "bancada: não passou por bancadaAnexar (a mesma função da tela)");
     await api.estDesfazer(p.id);
     ok(ed.value === "Velho assunto :: cartão guardado", "bancada: desfazer deixou " + JSON.stringify(ed.value));
@@ -243,7 +248,7 @@ async function testes() {
     const { api, propor, T, el, fila } = preparar();
     await api.estIniciar();
     ok(el("btnEsteira").textContent === "📥", "E7: botão sem propostas: " + el("btnEsteira").textContent);
-    const [p] = await propor("material.anexarCartoes", Object.assign({ texto: "Usa-se crase na locução 'à medida que'? :: Sim, é locução conjuntiva feminina." }, CR));
+    const [p] = await propor("material.anexarCartoes", Object.assign({ texto: "Usa-se crase na locução 'à medida que'? :: Sim, é locução conjuntiva feminina: a preposição se funde com o artigo que acompanha a palavra medida.\n+ Saiba mais — “na medida em que” indica causa." }, CR));
     const [q] = await propor("material.anexarCartoes", Object.assign({ texto: "Pode haver crase antes de verbo no infinitivo? :: Não, o verbo não aceita artigo feminino." }, PT));
     ok(el("btnEsteira").textContent === "📥 2 para conferir", "E7: o botão do topo não conta: " + el("btnEsteira").textContent);
     await api.estAbrir();
@@ -258,7 +263,7 @@ async function testes() {
     ok(/Você já tem um parecido em Português › Crase/.test(tx()), "E7: não mostra o parecido: " + tx());
     /* E5 ajustar */
     ok(await api.estAjustar(p.id, p.itens[0].k, "sem formato de cartão") === false && est(api, p.id).itens[0].depois === p.itens[0].depois, "E5: ajuste que não forma cartão passou");
-    ok(await api.estAjustar(p.id, p.itens[0].k, "À medida que leva acento grave? :: Sim, leva.") === true, "E5: ajuste válido recusado");
+    ok(await api.estAjustar(p.id, p.itens[0].k, "À medida que leva acento grave? :: Sim, leva: é locução conjuntiva feminina, e a preposição se funde com o artigo que acompanha medida.\n+ Saiba mais — “na medida em que” indica causa.") === true, "E5: ajuste válido recusado");
     /* E5 recusar e voltar */
     const era = T(KP);
     await el("btnEstRec_" + q.id).onclick();
@@ -295,7 +300,7 @@ async function testes() {
   {
     const um = preparar();
     const [p1] = await um.propor("cartoes.anexar", { texto: "O que é crase? :: Fusão de a com a." }).catch(() => []) || [];
-    const [p] = await um.propor("material.anexarCartoes", { disciplina: CR.disciplina, topico: CR.topico, texto: "Quando a crase é proibida? :: Antes de palavra masculina." }, 1);
+    const [p] = await um.propor("material.anexarCartoes", { disciplina: CR.disciplina, topico: CR.topico, texto: forte("Quando a crase é proibida? :: Antes de palavra masculina.") }, 1);
     const [q] = await um.propor("material.anexarCartoes", { disciplina: PT.disciplina, topico: PT.topico, texto: "Para que serve o ponto e vírgula? :: Separar itens de uma enumeração." }, 1);
     const n0 = um.api.estPendentes().length;
     await um.api.estRecusar([q.id]);
@@ -415,7 +420,7 @@ async function testes() {
     /* as duas grandes decididas: o resto do teste trata de uma só */
     await el("btnEstRec_" + p2.id).onclick();
     /* rodapé: um botão azul; o resto no "⋯ Mais" */
-    await propor("material.anexarCartoes", Object.assign({ texto: "A vírgula separa o aposto explicativo? :: Sim, sempre entre vírgulas." }, PT));
+    await propor("material.anexarCartoes", Object.assign({ texto: forte("A vírgula separa o aposto explicativo? :: Sim, sempre entre vírgulas.") }, PT));
     /* a única que sobrou abriu sozinha; fechada, o rodapé volta ao aceitar de uma vez */
     ok(!el("estBarra").hidden && el("btnEstTudo").hidden, "E9h a que sobrou não abriu, ou há dois botões principais");
     el("btnEstAbre_" + p.id).onclick();
@@ -521,10 +526,12 @@ async function testes() {
     const { api, propor, T, el, fila } = preparar();
     await api.estIniciar();
     const era = T(K);
-    const [p] = await propor("material.anexarCartoes", Object.assign({ texto: "Usa-se crase em 'às pressas'? :: Sim, é locução adverbial.\nO nome Maria admite crase? :: É facultativa antes de nome próprio feminino.\nHá crase em 'a bordo'? :: Não, bordo é masculino.\nDiante de 'Vossa Excelência' ocorre crase? :: Não ocorre com pronome de tratamento." }, CR), 1);
+    const [p] = await propor("material.anexarCartoes", Object.assign({ texto: forte("Usa-se crase em 'às pressas'? :: Sim, é locução adverbial.\nO nome Maria admite crase? :: É facultativa antes de nome próprio feminino.\nHá crase em 'a bordo'? :: Não, bordo é masculino.\nDiante de 'Vossa Excelência' ocorre crase? :: Não ocorre com pronome de tratamento.") }, CR), 1);
     const [a, b, c, d] = p.itens.map((x) => x.k);
     await api.estAbrir();
     ok(el("btnEstAc_" + p.id) && el("btnEstAc_" + p.id).textContent === "Aceitar 4", "E12a a única decisão não abriu sozinha: " + el("estBarra").textContent);
+    /* (19.328.0) os prontos ficam em linha curta: "Ver" abre o cartão com os botões */
+    [c, d].forEach((k) => el("btnCnfVer_" + p.id + "_" + k).onclick());
     el("btnEstIt_nao_" + p.id + "_" + c).onclick(); el("btnEstIt_depois_" + p.id + "_" + d).onclick();
     ok(/^2 entram\. 1 recusado\. 1 fica em Depois\./.test(el("estBarra").textContent) && el("btnEstAc_" + p.id).textContent === "Aceitar 2 e guardar 1", "E12b a barra: " + el("estBarra").textContent);
     await el("btnEstAc_" + p.id).onclick();
@@ -547,10 +554,10 @@ async function testes() {
     const r = await api.estAceitar([p.id]);
     const q = api.estListaVer().find((y) => y.id === (r.restos[0] || {}).id);
     /* e ao abrir, a barra já não promete o que não pode entrar */
-    const [m] = await propor("material.anexarCartoes", Object.assign({ texto: "Em 'à moda de' ocorre crase? :: Sim, mesmo com moda oculta.\nHá crase em 'à noite'? :: Sim, locução adverbial de tempo." }, CR), 1);
+    const [m] = await propor("material.anexarCartoes", Object.assign({ texto: forte("Em 'à moda de' ocorre crase? :: Sim, mesmo com moda oculta.\nHá crase em 'à noite'? :: Sim, locução adverbial de tempo.") }, CR), 1);
     api.cqGravar(K, T(K) + "\nHá crase em 'à noite'? :: Já tenho.", CR);
     await api.estAbrir();
-    ok(/^1 entra\. 1 com alerta fica em Depois\./.test(el("estBarra").textContent) && /Com alerta \(1\)/.test(tx()) && /⛔/.test(tx()), "E12n a barra prometeu o que não pode entrar: " + el("estBarra").textContent);
+    ok(/^1 entra\. 1 com alerta fica em Depois\./.test(el("estBarra").textContent) && /Precisam de você \(1\)/.test(tx()) && /⛔/.test(tx()), "E12n a barra prometeu o que não pode entrar: " + el("estBarra").textContent);
     await api.estRecusar([m.id]);
     ok(r.itens === 1 && r.pulados === 1 && q && q.adiada && q.itens[0].k === b && q.itens[0].impedido, "E12l o impedido sumiu: " + JSON.stringify(r));
     /* a mesma proposta de novo, já guardada em Depois, não duplica */

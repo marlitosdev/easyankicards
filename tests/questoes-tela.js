@@ -477,9 +477,9 @@ async function testes() {
       "[QUESTAO]", "TIPO: ME", "RAMO: Suspensão da exigibilidade", "ENUNCIADO: Suspende a exigibilidade do crédito:", "A) o pagamento", "B) o depósito do montante integral", "C) a remissão", "GABARITO: B", "COMENTARIO: Art. 151, II, do CTN.", "[/QUESTAO]",
       "[QUESTAO]", "TIPO: CE", "ENUNCIADO: Questão sem gabarito para ficar de fora.", "COMENTARIO: nada.", "[/QUESTAO]",
       "[/QUESTOES]",
-      "[CARTOES]", "## Ramo — Suspensão da exigibilidade", "O que suspende a exigibilidade? :: Moratória, depósito integral, reclamações e recursos, liminar e parcelamento. :: disc_Tributario",
-      "+ Literalidade — art. 151 do CTN", "", "Certo ou errado: o depósito parcial suspende? :: ERRADO — só o montante integral. :: disc_Tributario",
-      "## Ramo — Extinção do crédito", "O que extingue o crédito? :: Pagamento, compensação, transação e remissão, entre outros. :: disc_Tributario", "[/CARTOES]",
+      "[CARTOES]", "## Ramo — Suspensão da exigibilidade", "O que suspende a exigibilidade? :: Moratória, depósito integral, reclamações e recursos administrativos, liminar em mandado de segurança, tutela antecipada e parcelamento. :: disc_Tributario",
+      "+ Literalidade — art. 151 do CTN", "", "Certo ou errado: o depósito parcial suspende? :: ERRADO — só o depósito do montante integral, e em dinheiro, suspende a exigibilidade do crédito tributário. :: disc_Tributario", "+ Saiba mais — Súmula 112 do STJ.",
+      "## Ramo — Extinção do crédito", "O que extingue o crédito? :: Pagamento, compensação, transação e remissão, prescrição e decadência, conversão do depósito em renda e pagamento antecipado, entre outros. :: disc_Tributario", "+ Saiba mais — a anistia não extingue: exclui.", "[/CARTOES]",
       "FALTA: questões do ramo Extinção do crédito",
     ].join("\n");
     const l = api.prepLerResposta(RESP, ctx, { resumo: true, questoes: true, cartoes: true });

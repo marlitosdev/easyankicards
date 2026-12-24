@@ -98,6 +98,7 @@ já existe, proposta que já está na esteira, dados ainda carregando), `esteira
 | `leis.faltantes` | `edital?` | as leis que o edital cobra e não estão na biblioteca |
 | `leis.analisar` | `proposta` ou `lei` (id) | o que o app leu da lei: artigos, anexos, dúvidas e alertas; nunca o texto |
 | `esteira.listar` | `estado?`, `trabalho?` | as propostas e o que a pessoa decidiu |
+| `esteira.corrigir` | `proposta`, `itens: [{ k, texto }]` (até 40) | conserta itens de uma proposta **sua** que ainda espera, quando `conferencia.defeitos` apontou problema; só entra o que ficou melhor |
 | `esteira.resultado` | `ids?`, `trabalho?`, `limite?` | item por item: `entrou`, `entrou_ajustado` (com `textoFinal`), `recusado` (com `motivo`), `depois` ou `esperando` |
 | `menu.ver` | — | o menu em texto (`texto`, para mostrar como veio) e as `opcoes` numeradas, cada uma com a `ferramenta` e os `dados` |
 | `pedidos.listar` | — | a fila de pedidos da pessoa, em que pé está cada um, e as `sugestoes` (com `codigo`) |
@@ -134,6 +135,13 @@ O que o app confere sozinho: o que já existe não entra; cartão ou questão pa
 que perde conteúdo e tópico fora dos editais nascem **desmarcados**, com o alerta à vista; e, na hora do aceite, o item
 cujo original mudou é pulado. O `id` de um cartão muda quando o cartão muda: leia de novo antes de editar.
 
+**A conferência automática** (v19.328.0, `docs/conferir-material.js`). Cartões, questões e resumos são conferidos antes de a pessoa
+ver: cartão fraco, artigo que não existe na lei guardada, trecho de "Literalidade" que não é igual ao da lei, questão malformada. Na
+simulação, o defeito aparece em `previa` (`alertas`); na proposta, em `conferencia: { itens, comDefeito, leisForaDaBiblioteca,
+defeitos: [{ proposta, k, item, defeito, lei: { nome, artigo, texto, palpite } }] }`. Simule antes e mande já certo; o que ainda
+vier em `defeitos`, conserte **uma vez** com `esteira.corrigir`. Não invente artigo: sem certeza, tire a citação. Lei fora da
+biblioteca não vira defeito, fica como "não conferido".
+
 Um trabalho bem feito (v19.309.0): `plano.diagnostico` (onde está o risco) → `cobertura.edital` (o que falta) → escolher poucos tópicos
 das disciplinas em risco → `material.ler` → `material.anexarCartoes` com
 `motivo` e `fonte` → esperar a decisão → `esteira.resultado` com os `ids` da proposta.
@@ -151,7 +159,8 @@ programa oferece o comando `/mcp__easyankicards__pedidos` (no menu `/`, "easyank
 
 **O /easyankicards** (v19.326.0, `docs/menu-agente.js`). Uma skill do Claude Code, gravada por `eac-mcp.js --skill` (apagada por
 `--tirar-skill`): chama `menu.ver`, mostra o texto que o app monta na hora e leva a escolha para `pedidos.criar`. O arquivo não lista
-opções, para não envelhecer; ao mudar o texto da skill, mude no programa e suba a `VERSAO` dele com o `PM_PROG`.
+opções, para não envelhecer; ao mudar o texto da skill, mude no programa e suba a `VERSAO` dele com o `PM_PROG`. A pessoa aprende a
+usá-lo em IA › Claude › "Como usar o /easyankicards" (`docs/ajuda-skill.js`, v19.327.0).
 
 **Avaliar os assuntos repetidos** (v19.324.0, `docs/assuntos-comandos.js`): `assuntos.pares` → `material.ler` só nos tópicos em que o nome não
 basta → `assuntos.avaliar` com todos os pares de uma vez. `mesmo` tira uma linha da agenda da pessoa: na dúvida, `parte`.

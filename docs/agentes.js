@@ -5,7 +5,7 @@
  * (window.eac), da resposta que a pessoa colou do chat da IA, ou do próprio app (juntar repetidos, a virada do edital).
  * Agora cada proposta leva o AUTOR, e a pessoa escolhe, por agente, que TIPOS de proposta ele pode deixar.
  *
- * O AUTOR: { tipo: "agente" | "colada" | "app", nome }
+ * O AUTOR: { tipo: "agente" | "colada" | "gemini" | "app", nome }
  *   agente  chamou pela porta pública (window.eac). O nome é o que ELE diz ser (args.agente ou opc.agente): sem login,
  *           um agente pode mentir o nome — a tela diz isso. Sem nome, é o "Agente sem nome", que também tem permissões.
  *   colada  a resposta que a pessoa colou em "Pedir à IA" (pedir-ia.js, lei-etapas.js)
@@ -31,7 +31,7 @@ const AG_BLOQ_NOVO = ["edital", "lei_nova"];
 const AG_MAX = 30;                 /* agentes guardados; acima disto sai o visto há mais tempo */
 const AG_NOME_MAX = 40;
 const AG_VISTO_MS = 60000;         /* "visto" não é regravado a cada leitura: um agente em laço faria centenas de gravações */
-const AG_AUTORES = ["agente", "colada", "app"];
+const AG_AUTORES = ["agente", "colada", "gemini", "app"];
 
 /* ---------------- onde mora ---------------- */
 function agNomeLimpo(n) { return String(n == null ? "" : n).replace(/[\u0000-\u001f<>]/g, "").replace(/\s+/g, " ").trim().slice(0, AG_NOME_MAX); }
@@ -140,7 +140,7 @@ function agAutorLimpo(x) {
 function agRotulo(autor) {
   if (!autor) return t("ag_sem_registro");
   if (autor.tipo === "agente") return "🤖 " + (autor.nome || t("ag_sem_nome"));
-  return t(autor.tipo === "colada" ? "ag_colada" : "ag_app");
+  return t(autor.tipo === "colada" ? "ag_colada" : autor.tipo === "gemini" ? "ag_gemini" : "ag_app");
 }
 /* para o filtro "De quem": o mesmo agente com o nome escrito de outro jeito ("claude", "Claude") é um só */
 function agFiltroChave(p) {

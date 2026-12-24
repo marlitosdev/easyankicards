@@ -63,8 +63,8 @@ function estOrigem(p) { return p.autor ? estAutorRot(p) : estDoApp(p) ? t("ag_ap
 function estSelosEl(p) {
   const com = p.itens.filter(estComAlerta).length, sem = p.itens.length - com, L = [];
   if (p.itens.length === 1) return com ? [estEl("span", "esr-aviso", "⚠ " + (p.itens[0].avisos || []).map(estAvisoTxt).join("; "))] : [];
-  if (sem) L.push(estEl("span", "esr-selo esr-selo-ok", t("est_n_sem", { n: sem })));
-  if (com) { const s = estEl("span", "esr-aviso", "⚠ " + t("est_n_com", { n: com })); s.title = estAvisosResumo(p); L.push(s); }
+  if (sem) L.push(estEl("span", "esr-selo esr-selo-ok", cnfTem(p) ? "✓ " + estN("cnf_prontos", sem) : t("est_n_sem", { n: sem })));
+  if (com) { const s = estEl("span", "esr-aviso", "⚠ " + (cnfTem(p) ? estN("cnf_precisam", com) : t("est_n_com", { n: com }))); s.title = estAvisosResumo(p); L.push(s); }
   return L;
 }
 /* a proposta de um item só se lê sem abrir: o valor de agora e o que ele vira */
@@ -183,11 +183,12 @@ function estAbasEl(p, q) {
   const cx = estEl("div", "esr-abas");
   cx.setAttribute("role", "tablist");
   [["com", q.com], ["sem", q.sem]].forEach(([v, n]) => {
-    const b = estBt(t("est_ab_" + v, { n }), "btn-min" + (q.aba === v ? " mat-ligado" : ""), () => { estItAba[p.id] = v; delete estMostra[p.id]; estPintarLista(); try { $("btnEstItAba_" + v + "_" + p.id).focus(); } catch (e) {} }, "btnEstItAba_" + v + "_" + p.id);
+    const b = estBt(t((cnfTem(p) ? "cnf_ab_" : "est_ab_") + v, { n }), "btn-min" + (q.aba === v ? " mat-ligado" : ""), () => { estItAba[p.id] = v; delete estMostra[p.id]; estPintarLista(); try { $("btnEstItAba_" + v + "_" + p.id).focus(); } catch (e) {} }, "btnEstItAba_" + v + "_" + p.id);
     b.setAttribute("role", "tab"); b.setAttribute("aria-selected", q.aba === v ? "true" : "false");
     if (n) cx.append(b);
   });
   if (p.tipo === "repetido") cx.append(estEl("span", "esr-sutil", t("est_ab_ordem")));
+  if (q.aba === "com" && cnfTem(p)) { const b = cnfFracosBt(p); if (b) cx.append(b); }
   return cx;
 }
 
@@ -223,6 +224,7 @@ function estBarraTexto(p, c) {
   return L.join(" ");
 }
 function estBarraBotao(p, c) {
+  if (c.sim && c.depois && cnfTem(p) && c.alerta === c.depois) return estN("cnf_bb", c.sim);
   if (c.sim) return c.depois ? t(estFala(p, "est_bb_sim_dep"), { n: c.sim, d: c.depois }) : estN(estFala(p, "est_bb_sim"), c.sim);
   if (c.nao) return c.depois ? t(estFala(p, "est_bb_nao_dep"), { n: c.nao, d: c.depois }) : estN(estFala(p, "est_bb_nao"), c.nao);
   return t(estFala(p, "est_bb_escolha"));

@@ -19,8 +19,8 @@ const EDITAL = [
 ].join("\n");
 const CR = { disciplina: "Português", topico: "Crase" }, K = "português›crase", KP = "português›pontuação";
 const FIXO = "Pode haver crase antes de verbo no infinitivo? :: Não, porque o verbo não aceita artigo.";
-const CART = ["[CARTOES]", "## Ramo — Casos proibidos", "Há crase antes de palavra masculina? :: Não. A palavra masculina não aceita o artigo feminino.",
-  "Há crase antes de pronome pessoal? :: Não. O pronome pessoal não aceita artigo.", "+ Exceção — senhora e senhorita aceitam.", "[/CARTOES]"].join("\n");
+const CART = ["[CARTOES]", "## Ramo — Casos proibidos", "Há crase antes de palavra masculina? :: Não. A palavra masculina não aceita o artigo feminino, e sem ele não há o que fundir com a preposição.", "+ Saiba mais — “à moda de” subentendido é exceção: bife à milanesa.",
+  "Há crase antes de pronome pessoal? :: Não. O pronome pessoal reto ou oblíquo não aceita artigo, logo o a que o antecede é só preposição, sem fusão nem acento.", "+ Exceção — senhora e senhorita aceitam.", "[/CARTOES]"].join("\n");
 const QUEST = ["[QUESTOES]", "[QUESTAO]", "TIPO: CE", "RAMO: Casos proibidos", "ENUNCIADO: A crase é obrigatória antes de verbo no infinitivo.", "GABARITO: E", "COMENTARIO: O verbo não aceita artigo.", "[/QUESTAO]", "[/QUESTOES]"].join("\n");
 const RESU = ["[RESUMO]", "# Resumo geral", "Crase é a fusão da preposição a com o artigo a.", "## Ramo — Casos proibidos", "Antes de palavra masculina não há crase.", "[/RESUMO]"].join("\n");
 
@@ -125,7 +125,7 @@ async function testes() {
     /* cortada: o último item chega desmarcado, com alerta, e a continuação fica a um toque */
     await api.piaReceber(R("Crase", CART.replace("\n[/CARTOES]", "\nHá crase antes de 'casa'? :: Depen")));
     let p = api.estPendentes()[0];
-    ok(p && p.itens.length === 3 && !p.itens[2].marcado && p.itens[2].avisos[0].c === "cortado" && p.itens[0].marcado && !p.itens[0].avisos.length, "5 cortada: " + JSON.stringify(p && p.itens.map((x) => [x.marcado, x.avisos])));
+    ok(p && p.itens.length === 3 && !p.itens[2].marcado && p.itens[2].avisos.some((a) => a.c === "cortado") && p.itens[0].marcado && !p.itens[0].avisos.length, "5 cortada: " + JSON.stringify(p && p.itens.map((x) => [x.marcado, x.avisos])));
     ok(/parou no meio/.test(msg()) && api.piaEstado().continua && /TOPICO: Português › Crase/.test(api.piaEstado().continua), "5 cortada sem continuação: " + msg());
     ok(api.piaLer(api.piaEstado().continua, null).estado === "pedido", "5 a continuação colada de volta não é reconhecida como pedido");
     /* a IA avisou o que faltou */

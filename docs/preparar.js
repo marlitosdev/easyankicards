@@ -33,6 +33,7 @@ let prepIaRodando = false;
 /* o contexto: { disciplina, topico, chave, editalId, concurso, ramos:[{id, nome, nota}] } */
 let prepCtx = null;
 let prepLido = null;
+let prepDaIa = false;      /* (19.328.0) o texto da resposta veio do Gemini, e não colado */
 let prepRecibo = null;
 
 function prepFonteLer(chave) {
@@ -377,6 +378,7 @@ function prepDesfazer(rec) {
   if (rec.questoes && rec.questoes.ids) { try { qsDesfazer(rec.questoes); } catch (e) {} }
   if (rec.cartoes) { try { matGravarCartoes(rec.chave, rec.cartoes.antes, meta); } catch (e) {} }
   if (rec.resumo) { try { matGravar(rec.chave, rec.resumo.antes, meta); } catch (e) {} }
+  if ((rec.propostas || []).length) { try { cnfPreparoDesfazer(rec.propostas); } catch (e) {} }
   try { reg("PREPARAR", "preparo desfeito", String(reg0.topico || rec.chave)); } catch (e) {}
   return true;
 }
@@ -522,6 +524,10 @@ function prepPintarConferencia() {
   chip(t("prep_c_resumo", { n: n.resumo }), n.resumo ? "" : "mc-chip-rep");
   chip(t("prep_c_questoes", { n: n.questoes }), n.questoes ? "" : "mc-chip-rep");
   chip(t("prep_c_cartoes", { n: n.cartoes }), n.cartoes ? "" : "mc-chip-rep");
+  /* (19.328.0) o que a conferência automática achou: não entra direto, vai para "Para conferir" com o motivo */
+  let sep = null;
+  try { sep = cnfPreparo(l, prepCtx || {}); } catch (e) { try { reg("ERRO", "preparar: a conferência falhou", (e && e.stack) || String(e)); } catch (x) {} }
+  if (sep && sep.n) chip("⚠ " + estN("cnf_precisam", sep.n), "mc-chip-av");
   if (n.avisos) chip(t("mc_chip_avisos", { a: n.avisos }), "mc-chip-av");
   cx.append(chips);
   if (l.semBlocos && !n.questoes) cx.append(prepEl("p", "prep-aviso", t("prep_c_sem_blocos")));
@@ -566,6 +572,7 @@ function prepPintarConferencia() {
 
   /* só as exceções, agrupadas */
   const avisos = [];
+  if (sep && sep.n) { cx.append(prepEl("p", "prep-aviso", estN("cnf_prep_vao", sep.n))); sep.lista.forEach((x) => avisos.push(x)); }
   l.questoes.ignoradas.forEach((x) => avisos.push({ onde: t("prep_h_questoes"), motivo: x.motivo, txt: x.txt }));
   l.cartoes.avisos.forEach((x) => avisos.push({ onde: t("prep_h_cartoes"), motivo: x.motivo, txt: x.txt }));
   if (l.cartoes.repetidos) avisos.push({ onde: t("prep_h_cartoes"), motivo: t("prep_c_repetidos", { n: l.cartoes.repetidos }), txt: "" });
@@ -582,7 +589,12 @@ function prepPintarConferencia() {
     cx.append(ul);
   }
   if (b) b.disabled = !(n.questoes || n.cartoes || n.resumo || n.ramos);
-  if (b) b.textContent = t("prep_gravar_n", { q: n.questoes, c: n.cartoes, r: n.resumo });
+  /* (19.328.0) o botão conta só o que entra; o resto ele manda para conferir */
+  if (b) {
+    const g = sep ? prepContagem(sep.bons) : n, tem = g.questoes || g.cartoes || g.resumo;
+    b.textContent = !tem && sep && sep.n ? estN("cnf_prep_bt_so", sep.n)
+      : t(sep && sep.n ? "prep_gravar_bons" : "prep_gravar_n", { q: g.questoes, c: g.cartoes, r: g.resumo });
+  }
 }
 
 /* (19.124.0) A FONTE DO TÓPICO e a cobertura dela. Devolve true quando há trecho sem cobertura. */
@@ -686,7 +698,8 @@ function prepPintar() {
   $("prepPedidoTxt").value = ""; $("prepPedidoTxt").hidden = true;
   $("prepMsg").textContent = ""; $("prepMsg").hidden = true;
   if ($("btnPrepDesfazer")) $("btnPrepDesfazer").hidden = true;
-  prepLido = null;
+  prepLido = null; prepDaIa = false;
+  if ($("btnPrepIrConferir")) $("btnPrepIrConferir").hidden = true;
   if ($("prepIaSt")) { $("prepIaSt").textContent = ""; $("prepIaSt").hidden = true; }
   prepPintarConferencia();
   prepPintarConferenciaOuFonte();
@@ -717,8 +730,12 @@ async function prepAplicar() {
   if (!prepCtx || !prepLido) return null;
   const n = prepContagem(prepLido);
   if (!(n.questoes || n.cartoes || n.resumo || n.ramos)) return null;
-  prepRecibo = prepGravar(prepLido, prepCtx, {});
-  const r = prepRecibo;
+  /* (19.328.0) o que tem problema não entra por conta própria */
+  let sep = null;
+  try { sep = cnfPreparo(prepLido, prepCtx); } catch (e) { sep = null; try { reg("ERRO", "preparar: a conferência falhou", (e && e.stack) || String(e)); } catch (x) {} }
+  prepRecibo = prepGravar(sep ? sep.bons : prepLido, prepCtx, {});
+  const r = prepRecibo, daIa = prepDaIa;
+  prepDaIa = false;
   $("prepResposta").value = "";
   prepLido = null;
   prepPintarConferencia();
@@ -738,7 +755,25 @@ async function prepAplicar() {
   try { if (typeof hubPintarAgenda === "function") hubPintarAgenda(); } catch (e) {}
   prepPintarCabecalho();
   prepPintarConferenciaOuFonte();
+  if (sep && sep.n) await prepMandarConferir(sep.ruins, r, daIa);
   return r;
+}
+/* (19.328.0) os que têm problema viram propostas em "Para conferir"; com o Gemini ligado, ele tenta consertar uma vez */
+async function prepMandarConferir(ruins, rec, daIa) {
+  const diz = (s) => { $("prepMsg").textContent += " " + s; };
+  let m;
+  try { m = await cnfPreparoMandar(ruins, prepCtx, daIa); }
+  catch (e) { try { reg("ERRO", "preparar: não consegui mandar para conferir", (e && e.stack) || String(e)); } catch (x) {} diz(t("cnf_prep_falhou")); return; }
+  rec.propostas = m.ids;
+  if (m.n) diz(estN("cnf_prep_foram", m.n));
+  m.recusas.forEach(diz);
+  if ($("btnPrepIrConferir")) $("btnPrepIrConferir").hidden = !m.ids.length;
+  try { reg("PREPARAR", "com problema: foram para conferir", prepCtx.topico + " · " + m.n + " item(ns)" + (m.recusas.length ? " · " + m.recusas.join(" | ") : "")); } catch (e) {}
+  if (!daIa || !m.ids.length || !cnfGemini()) return;
+  const msg = $("prepMsg").textContent;
+  $("prepMsg").textContent = msg + " " + t("cnf_prep_corrigindo");
+  const n = await cnfAuto(m.ids);
+  $("prepMsg").textContent = msg + " " + (n ? estN("cnf_prep_corrigiu", n) : t("cnf_prep_nao_corrigiu"));
 }
 function prepPintarCabecalho() {
   if (!prepCtx || !$("prepSub")) return;
@@ -839,6 +874,7 @@ function prepIniciar() {
     let lido = "";
     try { lido = await navigator.clipboard.readText(); } catch (e) { lido = ""; }
     if (!String(lido).trim()) { $("prepMsg").textContent = t("prep_colar_vazio"); $("prepMsg").hidden = false; return; }
+    prepDaIa = false;
     const antes = String($("prepResposta").value || "");
     /* acrescenta: a continuação entra depois do que já veio, e a conferência lê tudo junto */
     $("prepResposta").value = antes.trim() ? antes.replace(/\s*$/, "") + "\n\n" + lido : lido;
@@ -855,10 +891,12 @@ function prepIniciar() {
   liga("btnPrepFonteResumo", () => prepFonteDoResumo());
   liga("btnPrepFonteTirar", () => { if (prepCtx) { cfFonteEsquecer(prepCtx.chave); prepAula = null; prepPintarConferenciaOuFonte(); prepIaPintar(); } });
   liga("btnPrepGravar", () => prepAplicar());
+  liga("btnPrepIrConferir", () => { $("btnPrepIrConferir").hidden = true; $("dlgPreparar").close(); return estAbrir(); });
   liga("btnPrepDesfazer", () => {
     if (!prepRecibo) return;
     prepDesfazer(prepRecibo); prepRecibo = null;
     $("btnPrepDesfazer").hidden = true;
+    if ($("btnPrepIrConferir")) $("btnPrepIrConferir").hidden = true;
     $("prepMsg").textContent = t("prep_desfeito"); $("prepMsg").hidden = false;
     try { if (typeof hubPintarAgenda === "function") hubPintarAgenda(); } catch (e) {}
     prepPintarCabecalho();
@@ -868,7 +906,7 @@ function prepIniciar() {
   /* (19.269.0) fechou (Fechar, ✕ ou Esc): volta à ficha de onde veio */
   const dlgP = $("dlgPreparar");
   if (!dlgP._prepVolta) { dlgP.addEventListener("close", () => { try { prepVoltarFicha(); } catch (e) {} }); dlgP._prepVolta = true; }
-  if ($("prepResposta")) $("prepResposta").addEventListener("input", () => prepConferir());
+  if ($("prepResposta")) $("prepResposta").addEventListener("input", () => { if (!$("prepResposta").value.trim()) prepDaIa = false; prepConferir(); });
   ["prepPResumo", "prepPQuestoes", "prepPCartoes"].forEach((id) => { if ($(id)) $(id).onchange = () => { if (prepLido) prepConferir(); }; });
 }
 
@@ -956,6 +994,7 @@ async function prepIaGerar(soFalta) {
     const antes = String(cx.value || "");
     /* acrescenta: a continuação entra depois do que já veio, e a conferência lê tudo junto */
     cx.value = antes.trim() ? antes.replace(/\s*$/, "") + "\n\n" + r.texto : r.texto;
+    prepDaIa = !antes.trim() || prepDaIa;
     prepConferir();
     const cortou = /MAX_TOKENS/i.test(String(r.fim || ""));
     dizer(t(cortou ? "prep_ia_ok_cortou" : "prep_ia_ok", { s: seg(), n: r.texto.length }), cortou ? "prep-msg-erro" : "");

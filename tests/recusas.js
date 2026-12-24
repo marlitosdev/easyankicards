@@ -113,8 +113,9 @@ async function testes() {
   /* R5 em parte: o painel fala só do recusado, Decididas e o agente dizem o mesmo de cada item */
   {
     const { api, el, est, propor, lista, eac } = await preparar();
-    const p = await propor([A, B, C, D].join("\n"), { trabalho: "Crase" }), [a, b, c, d] = p.itens.map((x) => x.k);
-    await api.estAjustar(p.id, b, "Diante de pronome reto existe crase? :: Não. O pronome reto rejeita artigo feminino.");
+    /* (19.328.0) o cartão fraco nasce desmarcado: aqui A e B são completos */
+    const p = await propor([A + " feminina: a preposição exigida pela expressão se funde com o artigo que acompanha a palavra pressas.\n+ Saiba mais — vale para “às vezes”.", B, C, D].join("\n"), { trabalho: "Crase" }), [a, b, c, d] = p.itens.map((x) => x.k);
+    await api.estAjustar(p.id, b, "Diante de pronome reto existe crase? :: Não. O pronome reto rejeita artigo feminino, e sem o artigo não há fusão com a preposição que o antecede.\n+ Saiba mais — “dirigi-me a ela” fica sem acento.");
     await api.estAbrir();
     el("btnEstIt_nao_" + p.id + "_" + c).onclick(); el("btnEstIt_depois_" + p.id + "_" + d).onclick();
     await el("btnEstAc_" + p.id).onclick();

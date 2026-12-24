@@ -114,6 +114,7 @@ function cncPintar() {
   const e = pmEstadoAgora(), con = e === "conectado";
   if ((con || e === "programa") && !cncJaViu()) { try { localStorage.setItem(CNC_VISTO, "1"); } catch (x) {} }
   iamPintar();
+  if (typeof askChegou === "function") askChegou();      /* (19.327.0) a ajuda do /easyankicards diz se ele está pronto */
   if (!$("dlgClaude")) return;
   const cel = cncCelular(), s1 = cncPasso1(), inst = cncJaViu();
   if ($("cncCelular")) $("cncCelular").hidden = !cel;
