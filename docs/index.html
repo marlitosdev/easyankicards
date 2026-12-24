@@ -1352,6 +1352,28 @@ dialog.pia-dlg #piaCorpo{flex:1 1 auto;min-height:0;overflow:auto;color-scheme:l
 .esr-gr-cab{display:flex;flex-wrap:wrap;align-items:center;gap:var(--esp-1) var(--esp-2);margin:0 0 var(--esp-2);padding:var(--esp-1) 0;position:sticky;top:0;z-index:1;background:var(--panel)}
 .esr-gr-bt{flex:1 1 200px;min-width:0;display:flex;align-items:center;gap:var(--esp-2);background:none;border:0;padding:var(--esp-1) 0;color:var(--texto);font:inherit;font-size:var(--fs-3);text-align:left;cursor:pointer}
 .esr-gr-precisa{border-left:3px solid var(--atencao);padding-left:var(--esp-2)}
+/* (19.317.0) REPORTAR ESTA TELA (relatar-tela.js): o título e os botões ficam parados; só o miolo rola */
+dialog.rel-dlg[open]{display:flex;flex-direction:column;width:min(96vw,760px);max-width:none;max-height:92vh;max-height:92dvh;overflow:hidden;box-sizing:border-box}
+dialog.rel-dlg[open]>*{flex:0 0 auto}
+dialog.rel-dlg .rel-corpo{flex:1 1 auto;min-height:0;overflow:auto;padding-right:var(--esp-1);color-scheme:light dark}
+.rel-corpo h4{margin:var(--esp-3) 0 var(--esp-1);font-size:var(--fs-3)}
+.rel-chip-sim{border-color:var(--acao);background:color-mix(in srgb,var(--acao) 14%,var(--campo))}
+.rel-comentario{display:block;width:100%;min-height:0;box-sizing:border-box;margin:var(--esp-3) 0 0;font:inherit;font-size:var(--fs-3);background:var(--campo);color:var(--texto);border:1px solid var(--borda);border-radius:var(--r-p);padding:var(--esp-2)}
+.rel-pre{margin:0;padding:var(--esp-3);max-height:34vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font-family:ui-monospace,Consolas,monospace;font-size:var(--fs-2);color:var(--texto);background:var(--campo);border:1px solid var(--borda);border-radius:var(--r-p)}
+@media (max-width:600px){.rel-pre{max-height:24vh}}
+.rel-op{display:flex;align-items:center;gap:var(--esp-2);min-height:var(--h-m);font-size:var(--fs-3);cursor:pointer}
+.rel-rodape{flex-wrap:wrap;gap:var(--esp-2)}
+.rel-diag{margin:var(--esp-2) 0 var(--esp-3);padding:var(--esp-2) var(--esp-3);border:1px solid var(--borda);border-radius:var(--r-m)}
+.rel-diag-bts{display:flex;flex-wrap:wrap;gap:var(--esp-2)}
+.rel-diag summary{cursor:pointer;margin-top:var(--esp-2);font-size:var(--fs-3)}
+.rel-item{display:flex;flex-wrap:wrap;align-items:flex-start;gap:var(--esp-2);margin-top:var(--esp-2);padding:var(--esp-2);border:1px solid var(--borda);border-radius:var(--r-p)}
+.rel-item-tx{flex:1 1 240px;min-width:0;overflow-wrap:anywhere;font-size:var(--fs-3)}
+.rel-item-cab{display:flex;flex-wrap:wrap;align-items:center;gap:var(--esp-1) var(--esp-2)}
+.rel-item-ac{display:flex;flex-wrap:wrap;gap:var(--esp-1)}
+.rel-sutil{color:var(--sutil);font-size:var(--fs-2)}
+.rel-coment{margin-top:var(--esp-1);white-space:pre-wrap}
+.rel-selo{padding:0 var(--esp-2);border:1px solid var(--atencao);border-radius:var(--r-pilula);font-size:var(--fs-1)}
+.rel-selo-ok{border-color:var(--ok)}
 /* (19.316.0) cada grupo é uma faixa com o ícone do tipo; a disciplina sai do cinza */
 .esr-gr-cab{background:color-mix(in srgb,var(--texto) 6%,var(--panel));border-bottom:1px solid var(--borda);border-radius:var(--r-p);padding:var(--esp-1) var(--esp-2);margin-top:var(--esp-3)}
 .esr-gr-bt b{font-size:var(--fs-4)}
@@ -10154,7 +10176,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.316.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.317.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>
@@ -10995,6 +11017,12 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
   </div>
   <!-- (19.292.0) o que o app conserta com um toque, no alto (só aparece quando há) -->
   <div class="diag-consertos" id="diagConsertos" hidden></div>
+  <!-- (19.317.0) reportar a tela de trás ou a última janela fechada, e a lista Melhorias (relatar-tela.js) -->
+  <div class="rel-diag" id="relDiag">
+    <div class="rel-diag-bts" id="relDiagBts"></div>
+    <p class="rel-sutil" data-i18n="rel_diag_aj"></p>
+    <details id="relDiagLst"><summary id="relDiagTit"></summary><div id="relDiagLista"></div></details>
+  </div>
 
   <!-- UM SÓ MODELO DE FILTRO: assunto, período, gravidade. O que aparece
        na prévia abaixo é exatamente o que os botões de cima levam. -->
@@ -14300,9 +14328,32 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
         <button type="button" class="btn-min esr-pedir" role="menuitem" id="btnEstPedir" data-i18n="pia_titulo" data-i18n-title="pia_botao_aj"></button>
         <button type="button" class="btn-min" role="menuitem" id="btnEstSugerir" data-i18n="est_sugerir" data-i18n-title="est_sugerir_aj"></button>
         <button type="button" class="btn-min" role="menuitem" id="btnEstAgentes" data-i18n="est_agentes" data-i18n-title="est_agentes_aj"></button>
+        <button type="button" class="btn-min" role="menuitem" id="btnEstRelatar" data-i18n="rel_menu" data-i18n-title="rel_menu_aj"></button>
       </div>
     </div>
     <button type="button" class="btn btn-azul" id="btnEstTudo" hidden></button>
+  </div>
+</dialog>
+
+<!-- (19.317.0) REPORTAR ESTA TELA (relatar-tela.js): a tela em texto, para uma IA avaliar. Nada sai sozinho. -->
+<dialog id="dlgRelatar" class="ui-modal diag-modal rel-dlg" aria-labelledby="relTit">
+  <div class="vka-cab">
+    <h3 id="relTit" data-i18n="rel_titulo"></h3>
+    <button type="button" class="dlg-x" id="btnRelX" data-i18n-title="help_close" aria-label="Fechar">✖</button>
+  </div>
+  <p class="nota" id="relQual"></p>
+  <div class="rel-corpo">
+    <h4 data-i18n="rel_atrapalhou"></h4>
+    <div class="pia-chips" id="relChips"></div>
+    <textarea class="rel-comentario" id="relComentario" rows="2" maxlength="2000" data-i18n-ph="rel_coment_ph" data-i18n-title="rel_coment_ph"></textarea>
+    <h4 data-i18n="rel_previa"></h4>
+    <pre class="rel-pre" id="relPre" tabindex="0"></pre>
+    <label class="rel-op"><input type="checkbox" id="chkRelTextos"> <span data-i18n="rel_incluir"></span></label>
+  </div>
+  <div class="dlg-rodape rel-rodape">
+    <button type="button" class="btn btn-cinza" id="btnRelBaixar" data-i18n="rel_baixar"></button>
+    <button type="button" class="btn btn-cinza" id="btnRelGuardar" data-i18n="rel_guardar"></button>
+    <button type="button" class="btn btn-azul" id="btnRelCopiar" data-i18n="rel_copiar_ia"></button>
   </div>
 </dialog>
 
@@ -16285,6 +16336,7 @@ window.__sqlPromise = initSqlJs({
 <script src="esteira.js"></script>
 <script src="agentes.js"></script>
 <script src="ponte-mcp.js"></script>
+<script src="relatar-tela.js"></script>
 <script src="comandos.js"></script>
 <script src="pedir-ia.js"></script>
 <script src="leis-planalto.js"></script>
@@ -16342,6 +16394,7 @@ try { jcfIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao 
 try { ledIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao iniciar as leis do edital: " + (e && e.message)); } catch (x) {} }
 try { estIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao iniciar a esteira: " + (e && e.message), ""); } catch (x) {} }
 try { pmIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao iniciar a ponte MCP: " + (e && e.message), ""); } catch (x) {} }
+try { relIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao iniciar o relatório de tela: " + (e && e.message), ""); } catch (x) {} }
 try { agIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao iniciar a tela de agentes: " + (e && e.message), ""); } catch (x) {} }
 try { piaIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao iniciar o pedir à IA: " + (e && e.message), ""); } catch (x) {} }
 try { intIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao iniciar a conferência de integridade: " + (e && e.message)); } catch (x) {} }

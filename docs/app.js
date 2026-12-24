@@ -29,7 +29,7 @@
  *     automática de que todo $("id") existe no index.html.
  */
 
-const VERSAO = "19.316.0";
+const VERSAO = "19.317.0";
 const $ = (id) => document.getElementById(id);
 let ultimoResult = null;
 let previewTimer = null;
@@ -5317,6 +5317,7 @@ async function abrirDiagnostico(opc) {
   if (g) g.open = false;
   montarPainelDiag();
   diagPintarConsertos();
+  try { if (typeof relPintarDiag === "function") relPintarDiag(); } catch (e) { reg("ERRO", "não montei Reportar e Melhorias", (e && e.message) || ""); }
   reg("DIAGNOSTICO", "painel aberto",
       rtRelatorio(rtOpcoesAtuais()).n + " eventos, assunto: " + diagAssunto);
   abrirModal("dlgDiagnostico");

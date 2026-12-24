@@ -925,7 +925,7 @@ function estPintarPe() {
   ["btnEstCopiar", "btnEstBaixar"].forEach((id) => { const c = $(id); if (c) c.hidden = semTexto; });
   /* "⋯ Mais" só aparece com algo dentro */
   const m = $("btnEsrMais");
-  if (m) m.hidden = ["btnEstCopiar", "btnEstBaixar", "btnEstPedir", "btnEstSugerir", "btnEstAgentes"].every((id) => !$(id) || $(id).hidden);
+  if (m) m.hidden = ["btnEstCopiar", "btnEstBaixar", "btnEstPedir", "btnEstSugerir", "btnEstAgentes", "btnEstRelatar"].every((id) => !$(id) || $(id).hidden);
 }
 function estMenu(abrir) {
   const m = $("estMaisMenu"), b = $("btnEsrMais");

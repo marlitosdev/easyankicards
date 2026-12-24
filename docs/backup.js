@@ -118,6 +118,8 @@ const BK_CHAVES = {
     "eac_meta_ramos",
     /* a agenda de estudo dos cartões (quando cada um volta), o modo e o limite de novos por dia */
     "eac_cartao_estudo", "eac_cartao_estudo_dia", "eac_est_modo", "eac_est_novos_dia",
+    /* (19.317.0) a lista Melhorias: os relatórios de tela guardados (relatar-tela.js) */
+    "eac_melhorias",
     /* (19.313.0) o que cada agente pode propor (agentes.js): uma decisão sua, como as outras preferências */
     "eac_agentes"],
 };
@@ -392,7 +394,7 @@ const BK_PARTES = {
   eac_questoes: "questões", eac_figuras: "figuras das questões", eac_edital_diario: "diário de estudos",
   eac_leis: "leis", eac_decisoes: "decisões na lei seca", eac_juris: "julgados", eac_tinta: "marcas do lápis",
   eac_disc_redacoes: "redações da discursiva", eac_disc_propostas: "propostas da discursiva",
-  eac_esteira: "propostas da IA para conferir",
+  eac_esteira: "propostas da IA para conferir", eac_melhorias: "melhorias anotadas das telas",
 };
 /* as chaves do edital aberto e da bancada são contadas edital por edital (bkMudancasDeConteudo.editais) */
 const BK_PARTES_DO_EDITAL = ["eac_editais", "eac_edital_texto", "eac_edital_progresso", "eac_edital_atual", "eac_edital_texto_de"];
