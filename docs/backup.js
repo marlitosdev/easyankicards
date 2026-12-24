@@ -122,6 +122,8 @@ const BK_CHAVES = {
     "eac_melhorias",
     /* (19.318.0) os grupos que você disse que não são repetidos: sem isto, o app sugeriria todos de novo */
     "eac_cq_ignorados",
+    /* (19.319.0) o que você recusou, com o motivo: sem isto, a IA mandaria tudo de novo */
+    "eac_recusas",
     /* (19.313.0) o que cada agente pode propor (agentes.js): uma decisão sua, como as outras preferências */
     "eac_agentes"],
 };
@@ -396,7 +398,7 @@ const BK_PARTES = {
   eac_questoes: "questões", eac_figuras: "figuras das questões", eac_edital_diario: "diário de estudos",
   eac_leis: "leis", eac_decisoes: "decisões na lei seca", eac_juris: "julgados", eac_tinta: "marcas do lápis",
   eac_disc_redacoes: "redações da discursiva", eac_disc_propostas: "propostas da discursiva",
-  eac_esteira: "propostas da IA para conferir", eac_melhorias: "melhorias anotadas das telas",
+  eac_esteira: "propostas da IA para conferir", eac_melhorias: "melhorias anotadas das telas", eac_recusas: "itens que você recusou, com o motivo",
 };
 /* as chaves do edital aberto e da bancada são contadas edital por edital (bkMudancasDeConteudo.editais) */
 const BK_PARTES_DO_EDITAL = ["eac_editais", "eac_edital_texto", "eac_edital_progresso", "eac_edital_atual", "eac_edital_texto_de"];

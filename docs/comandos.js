@@ -135,6 +135,7 @@ function eacPrevia(planos) {
     itens: pl.itens.filter(() => n++ < EAC_PREVIA_ITENS).map((it) => ({ onde: it.onde || "", antes: corta(it.antes), depois: corta(it.depois), alertas: (it.avisos || []).map(estAvisoTxt) })) }));
   return { propostas, cortada: n > EAC_PREVIA_ITENS };
 }
+function eacJaRecusados(fora) { return fora.length ? { jaRecusados: fora } : {}; }
 async function eacExecutar(nome, args, opc) {
   const o = opc || {};
   const c = EAC_COMANDOS[nome];
@@ -174,24 +175,27 @@ async function eacExecutar(nome, args, opc) {
     catch (e) { return eacErro(nome, "falhou", eacMsg(e)); }
     if (plano && plano.recusa) return eacErro(nome, "recusado", plano.recusa, { plano: plano.resumo || null });
     const resumo = plano.resumo || {};
-    if (o.simular) return Object.assign({ ok: true, comando: nome, simulado: true, resumo, detalhes: plano.detalhes || null, previa: eacPrevia(plano.planos) },
+    /* (19.319.0) o que a pessoa já recusou igual, com o motivo que ela deu: a simulação avisa, a proposta barra */
+    if (o.simular) return Object.assign({ ok: true, comando: nome, simulado: true, resumo, detalhes: plano.detalhes || null, previa: eacPrevia(plano.planos) }, eacJaRecusados([].concat(...plano.planos.map((pl) => recSeparar(c.tipo, pl).fora))),
       bloqueado ? { permitido: false, aviso: t("eac_sem_permissao", { a: autor.nome || t("ag_sem_nome"), t: t("est_t_" + c.tipo) }) } : {});
 
     const ids = [];
-    let jaEstavam = 0, cheia = false;
+    let jaEstavam = 0, cheia = false, fora = [];
     try {
       for (const pl of plano.planos) {
         eacAvisosExtras(pl, o.avisos);
         const r = await estPropor(nome, c.tipo, pl, Object.assign({}, extras, { autor }));
         if (r.cheia) { cheia = true; break; }
+        fora = fora.concat(r.recusados || []);
+        if (!r.id && !r.repetida) continue;
         if (r.repetida) jaEstavam++; else ids.push(r.id);
       }
     } catch (e) { return eacErro(nome, "falhou", eacMsg(e)); }
     if (ids.length) { try { estAvisarChegada(ids.length); } catch (e) {} }
     if (cheia) return eacErro(nome, "esteira_cheia", t("eac_esteira_cheia"), { ids });
-    if (!ids.length) return eacErro(nome, "recusado", t("eac_ja_na_esteira"), { plano: resumo });
+    if (!ids.length) return eacErro(nome, "recusado", fora.length && !jaEstavam ? estN("eac_ja_recusados", fora.length) : t("eac_ja_na_esteira"), Object.assign({ plano: resumo }, eacJaRecusados(fora)));
     if (o.perguntar) { try { await estAbrir(); } catch (e) {} }
-    return { ok: true, comando: nome, proposto: true, ids, jaEstavam, resumo, detalhes: plano.detalhes || null, mensagem: t("eac_proposto", { n: ids.length }) };
+    return Object.assign({ ok: true, comando: nome, proposto: true, ids, jaEstavam, resumo, detalhes: plano.detalhes || null, mensagem: t("eac_proposto", { n: ids.length }) + (fora.length ? " " + estN("eac_ja_recusados", fora.length) : "") }, eacJaRecusados(fora));
   });
   eacFila = vez.catch(() => null);
   return vez;
@@ -474,7 +478,7 @@ eacComando("trabalhos.listar", {
   },
 });
 eacComando("esteira.listar", {
-  descricao: "As propostas na esteira e o que a pessoa decidiu. Leia antes de propor de novo o que já foi recusado.",
+  descricao: "As propostas na esteira e o que a pessoa decidiu. O resultado item por item, com o motivo das recusas, está em esteira.resultado.",
   esquema: { type: "object", properties: {
     estado: { type: "string", enum: ["pendente", "aplicada", "recusada"] }, trabalho: { type: "string" } } },
   simular: async ({ estado, trabalho }) => {
@@ -482,6 +486,24 @@ eacComando("esteira.listar", {
     const L = estLista.filter((p) => (!estado || p.estado === estado) && (!trabalho || p.trabalho === trabalho));
     return { total: L.length, propostas: L.map((p) => ({ id: p.id, comando: p.comando, estado: p.estado, titulo: p.titulo, onde: p.onde, trabalho: p.trabalho, etapa: p.etapa || "", precisaDaPessoa: estPrecisa(p), paraDepois: !!p.adiada,
       quando: p.q, decidida: p.decidida || null, criadaEm: p.criadaEm || "", decididaEm: p.decididaEm || "", itens: p.itens.length, aceitos: p.aceitos ? p.aceitos.length : 0, parteDe: p.de || "" })) };
+  },
+});
+
+/* (19.319.0) o que aconteceu com CADA item: é o mesmo que a pessoa vê em "Decididas" */
+eacComando("esteira.resultado", {
+  descricao: "O que a pessoa decidiu, item por item: entrou, entrou com ajuste dela (com o texto final), recusado (com o motivo, se ela disse), em Depois ou esperando. Use os ids que a proposta devolveu, ou o trabalho. Leia antes de propor de novo: item recusado não volta igual, versão corrigida sim.",
+  esquema: { type: "object", properties: {
+    ids: { type: "array", maxItems: 50, items: { type: "string" } }, trabalho: { type: "string" }, limite: { type: "integer", minimum: 1, maximum: 60 } } },
+  simular: async ({ ids, trabalho, limite }) => {
+    await estCarregar();
+    /* aceitar em parte divide a proposta: quem pede pelo id de origem recebe todas as partes */
+    const quer = ids ? new Set(ids) : null;
+    const T = estLista.filter((p) => p.tipo !== "ajuda" && (!quer || quer.has(p.id) || quer.has(p.de)) && (!trabalho || p.trabalho === trabalho) && (quer || trabalho || p.estado !== "pendente"))
+      .sort((a, b) => String(b.decidida || b.q).localeCompare(String(a.decidida || a.q)));
+    const L = T.slice(0, limite || 20), conta = {};
+    const propostas = L.map((p) => { const itens = recResultado(p); itens.forEach((x) => { conta[x.resultado] = (conta[x.resultado] || 0) + 1; });
+      return { id: p.id, parteDe: p.de || "", comando: p.comando, titulo: p.titulo, onde: p.onde, estado: p.estado, decidida: p.decidida || null, itens }; });
+    return { total: T.length, conta, propostas, naoAchei: quer ? ids.filter((x) => !T.some((p) => p.id === x || p.de === x)) : [] };
   },
 });
 

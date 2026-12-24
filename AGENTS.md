@@ -93,6 +93,7 @@ já existe, proposta que já está na esteira, dados ainda carregando), `esteira
 | `leis.faltantes` | `edital?` | as leis que o edital cobra e não estão na biblioteca |
 | `leis.analisar` | `proposta` ou `lei` (id) | o que o app leu da lei: artigos, anexos, dúvidas e alertas; nunca o texto |
 | `esteira.listar` | `estado?`, `trabalho?` | as propostas e o que a pessoa decidiu |
+| `esteira.resultado` | `ids?`, `trabalho?`, `limite?` | item por item: `entrou`, `entrou_ajustado` (com `textoFinal`), `recusado` (com `motivo`), `depois` ou `esperando` |
 | `ajuda.ler` | `trabalho?`, `todas?` | as respostas da pessoa ainda não lidas (ler marca como lida) |
 | `trabalhos.listar` | — | cada trabalho: o que espera, o que precisa da pessoa, o que foi aceito ou recusado, a última etapa |
 
@@ -119,7 +120,12 @@ cujo original mudou é pulado. O `id` de um cartão muda quando o cartão muda: 
 
 Um trabalho bem feito (v19.309.0): `plano.diagnostico` (onde está o risco) → `cobertura.edital` (o que falta) → escolher poucos tópicos
 das disciplinas em risco → `material.ler` → `material.anexarCartoes` com
-`motivo` e `fonte` → esperar a decisão → `esteira.listar`.
+`motivo` e `fonte` → esperar a decisão → `esteira.resultado` com os `ids` da proposta.
+
+**O que foi recusado não volta igual** (v19.319.0, `docs/recusas.js`). O app lembra cada item recusado e o motivo. Reenviado sem
+mudança, ele fica de fora e volta em `jaRecusados: [{ item, motivo }]`, na simulação e na proposta; se só havia itens assim, a
+resposta é `recusado`. Corrija o que o motivo aponta: a versão nova entra normalmente. O texto final dos itens que a pessoa ajustou
+(`textoFinal`) mostra como ela prefere.
 
 Corrigir um edital pelo documento oficial: `edital.ler` → comparar com o PDF → `edital.ajustar` só com o que muda:
 ```js

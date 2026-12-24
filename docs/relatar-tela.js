@@ -312,6 +312,7 @@ const REL_FICHAS = {
     n.push(agora.reduce((s, p) => s + p.itens.length, 0) + " itens = " + (soma(agora.map((p) => p.itens.length)) || "0") + " (um número por decisão)");
     if (pend.length > agora.length) n.push((pend.length - agora.length) + " deixadas para depois não entram nas contas acima");
     n.push((estLista.length - pend.length) + " já decididas (o app guarda as " + EST_HIST_MAX + " últimas)");
+    { const R = recLer(), cm = R.filter((x) => x.m).length; if (R.length) n.push(R.length + " itens recusados lembrados, " + cm + " com motivo (o app guarda até " + REC_MAX + "; não voltam iguais)"); }
     estVisiveis().filter((p) => p.estado === "pendente").forEach((p, i) => {
       const av = p.itens.filter((x) => (x.avisos || []).length), sim = estEscolhidos(p).length, cod = {};
       av.forEach((x) => x.avisos.forEach((a) => { const x1 = relSoDoApp(estAvisoTxt(a)); cod[x1] = (cod[x1] || 0) + 1; }));

@@ -250,14 +250,15 @@ function estFaixaGuardar(p, r) {
   estFaixa = r && r.itens && (r.restos.length || r.recusados) ? { n: r.itens, tipo: p.tipo, id: p.id, restos: r.restos.map((x) => x.id), nr: r.restos.reduce((s, x) => s + x.n, 0), nao: r.recusados } : null;
 }
 function estEntrou(tipo, n) { return estN(tipo === "repetido" ? "est_fx_rep" : /^cartao_/.test(tipo) ? "est_fx_cartao" : "est_fx_item", n); }
-function estFaixaEl() {
+function estFaixaEl(semNao) {
   const f = estFaixa;
   if (!f || estAba !== "espera") return null;
   /* o resto que já foi decidido não conta mais */
   const vivos = f.restos.map(estDe).filter((p) => p && p.estado === "pendente"), nr = vivos.reduce((s, p) => s + p.itens.length, 0);
   const el = estEl("div", "esr-faixa");
   el.setAttribute("role", "status");
-  el.append(estEl("span", "esr-faixa-tx", ["✓ " + estEntrou(f.tipo, f.n), f.nao ? estN(f.tipo === "repetido" ? "est_bl_nao_r" : "est_bl_nao", f.nao) : "", nr ? estN("est_fx_resto", nr) : ""].filter(Boolean).join(" ")));
+  /* semNao: o painel do motivo, logo abaixo, já diz quantos foram recusados */
+  el.append(estEl("span", "esr-faixa-tx", ["✓ " + estEntrou(f.tipo, f.n), f.nao && !semNao ? estN(f.tipo === "repetido" ? "est_bl_nao_r" : "est_bl_nao", f.nao) : "", nr ? estN("est_fx_resto", nr) : ""].filter(Boolean).join(" ")));
   if (nr) el.append(estBt(estN("est_fx_conferir", nr), "btn-min btn-min-ok", () => { estFaixa = null; estFiltro = "depois"; estAutor = ""; estUm = false; estAbertas = new Set([vivos[0].id]); estGrAbertos.add("depois"); estPintar(); estRolarPara(vivos[0].id); }, "btnEstFxVer"),
     estBt(estN("est_fx_recusar", nr), "btn-min", () => { const ids = vivos.map((p) => p.id); estFaixa = null; return estAcaoRecusar(ids); }, "btnEstFxRec"));
   el.append(estBt(t("est_desfazer"), "btn-min", () => { const id = f.id; estFaixa = null; return estAcaoDesfazer(id); }, "btnEstFxDes"));

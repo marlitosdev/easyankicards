@@ -87,7 +87,7 @@ function piaPedido(ctx, partes, fonte) {
     partes, fonte, texto: fonte === "resumo" ? piaResumoDe(ctx.chave) : "",
     tags: matEtiquetasTopico(ctx.disciplina, ctx.topico, ctx.concurso, "resumo"),
     /* (19.309.0) o que o plano diz da disciplina e do tópico (plano-comandos.js): a IA de fora calibra com o mesmo dado do agente */
-    sufixo: [piaJaTem(ctx, partes), typeof pnContextoIA === "function" ? pnContextoIA(ctx) : "", t("pia_p_fim", { l: piaEndereco(ctx) })].filter(Boolean).join("\n\n"),
+    sufixo: [piaJaTem(ctx, partes), recParaPedido(ctx.chave, partes), typeof pnContextoIA === "function" ? pnContextoIA(ctx) : "", t("pia_p_fim", { l: piaEndereco(ctx) })].filter(Boolean).join("\n\n"),
   });
 }
 function piaPedidoContinua(ctx, falta) {
@@ -148,7 +148,11 @@ async function piaMandar(r, fonte) {
   const todos = fonte === "saber" ? ["sem_fonte"] : [];
   const manda = async (parte, nome, args) => {
     const x = await eacExecutar(nome, Object.assign({}, base, args, extras), { autor: { tipo: "colada" }, avisos: { todos, ultimo: r.cortadaEm === parte ? ["cortado"] : [] } });
-    if (x.ok) { out.ids = out.ids.concat(x.ids); out[parte] = parte === "cartoes" ? x.resumo.cartoes : parte === "questoes" ? x.resumo.novas : 1; }
+    const fora = (x.jaRecusados || []).length;
+    if (x.ok) {
+      out.ids = out.ids.concat(x.ids); out[parte] = parte === "cartoes" ? x.resumo.cartoes - fora : parte === "questoes" ? x.resumo.novas - fora : 1;
+      if (fora) out.recusas.push(t("pia_parte_" + parte) + ": " + estN("eac_ja_recusados", fora));
+    }
     else out.recusas.push(t("pia_parte_" + parte) + ": " + x.mensagem);
   };
   if (r.resumo) await manda("resumo", "resumo.escrever", { texto: r.resumo, modo: "acrescentar" });

@@ -187,11 +187,15 @@ function estSoNovos(tipo, plano, pend) {
 function estPropor(comando, tipo, plano0, extras) {
   const x = extras || {};
   return estMudar((lista) => {
-    const pend = lista.filter((p) => p.estado === "pendente"), plano = estSoNovos(tipo, plano0, pend);
-    if (plano.repetida) return { repetida: plano.repetida };
+    /* (19.319.0) o que a pessoa já recusou não volta igual; o resto da proposta segue */
+    const sep = recSeparar(tipo, plano0), fora = sep.fora;
+    if (fora.length) try { reg("ESTEIRA", "barrados: já recusados antes", comando + " · " + fora.length + " item(ns)"); } catch (e) {}
+    if (!sep.plano) return { recusados: fora };
+    const pend = lista.filter((p) => p.estado === "pendente"), plano = estSoNovos(tipo, sep.plano, pend);
+    if (plano.repetida) return { repetida: plano.repetida, recusados: fora };
     const ass = cqHash(estAssinatura(comando + "|" + (plano.onde || ""), plano.itens));
     const igual = pend.find((p) => p.ass === ass);
-    if (igual) return { repetida: igual.id };
+    if (igual) return { repetida: igual.id, recusados: fora };
     if (pend.length >= EST_PEND_MAX) return { cheia: true };
     const p = {
       id: "e" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), q: new Date().toISOString(), ass, criadaEm: estAparelho(),
@@ -204,7 +208,7 @@ function estPropor(comando, tipo, plano0, extras) {
     };
     lista.push(p);
     try { reg("ESTEIRA", "proposta recebida: " + comando, p.titulo + " · " + p.itens.length + " item(ns)" + (p.trabalho ? " · " + p.trabalho : "") + (p.autor ? " · de " + estAutorRot(p) : "")); } catch (e) {}
-    return { id: p.id };
+    return { id: p.id, recusados: fora };
   });
 }
 
@@ -245,6 +249,8 @@ function estAcerta(q, era) {
 }
 /* avisa o comando que a pessoa recusou (ou voltou atrás): os repetidos deixam de ser sugeridos */
 function estAvisarRecusa(p, itens, volta) {
+  /* (19.319.0) a lista curta de recusas: o mesmo item não volta igual (recusas.js) */
+  try { (volta ? recTirar : recGuardar)(p, itens); } catch (e) { try { reg("ERRO", "recusas: a lista não foi atualizada", (e && e.message) || String(e)); } catch (x) {} }
   const d = estDef(p), f = d && (volta ? d.aoVoltar : d.aoRecusar);
   if (!f) return;
   try { f(p, itens); } catch (e) { try { reg("ERRO", "esteira: a recusa não ficou guardada", (e && e.message) || String(e)); } catch (x) {} }
@@ -253,7 +259,7 @@ function estAvisarRecusa(p, itens, volta) {
  * (19.318.0) NADA SOME: o item que não foi aceito nem recusado vira uma proposta em "Depois", e o recusado, uma recusada.
  * Cada parte tem o seu desfazer. Devolve o que entrou, o que não entrou e as partes (restos). */
 async function estAceitar(ids, escolhas, recusas) {
-  const r = { propostas: 0, itens: 0, pulados: 0, recusados: 0, falhas: [], ids: [], restos: [] };
+  const r = { propostas: 0, itens: 0, pulados: 0, recusados: 0, falhas: [], ids: [], restos: [], nao: [] };
   if (!estCopiaFeita) {
     try { await bkGuardarAntes(t("est_motivo_copia")); estCopiaFeita = true; }
     catch (e) { r.falhas.push(t("eac_sem_copia", { e: (e && e.message) || String(e) })); r.semCopia = true; return r; }
@@ -286,6 +292,7 @@ async function estAceitar(ids, escolhas, recusas) {
           estAvisarRecusa(era, nao);
           r.recusados += nao.length;
           if (itens.length) partes.push(estParte(era, nao, { estado: "recusada", decidida: agora }));
+          r.nao.push(itens.length ? partes[partes.length - 1].id : p.id);
         }
         if (resto.length) {
           const q = estParte(era, resto, { estado: "pendente", adiada: agora });
@@ -337,7 +344,7 @@ function estVoltar(id) {
   return estMudar((lista) => {
     const p = lista.find((x) => x.id === id);
     if (!p || p.estado !== "recusada") return false;
-    p.estado = "pendente"; delete p.decidida;
+    p.estado = "pendente"; delete p.decidida; delete p.motivos;
     estAvisarRecusa(p, p.itens, true);
     return true;
   });
@@ -364,6 +371,7 @@ function estAjustar(id, k, texto) {
     const p = lista.find((x) => x.id === id);
     const it = p && p.estado === "pendente" && p.itens.find((x) => x.k === k);
     if (!it || it.forma !== "cartao") return false;
+    if (!it.original) it.original = it.depois;     /* o que o agente mandou: é por ele que a recusa reconhece o item */
     it.depois = b.map((x) => x.bloco).join("\n");
     it.ajustado = true; it.marcado = true; it.avisos = [];
     return true;
@@ -642,7 +650,7 @@ async function estAbrir() {
   estMostra = {}; estUm = false; estUmPos = 0; estUmItem = {}; estResp = {};
   await estCarregar();
   estCheiaPintar();
-  estItAba = {}; estFaixa = null; estMenu(false);
+  estItAba = {}; estFaixa = null; recAgora = null; recMudando = ""; estMenu(false);
   const L = estVisiveis();
   /* (19.318.0) abre na LISTA, com todas à vista; se só há uma decisão, ela já vem aberta */
   estAbertas = new Set();
@@ -751,14 +759,18 @@ function estItemEl(p, it, pos) {
   const imp = p.estado === "pendente" ? estImpedimento(p, it) : "";
   const el = estEl("div", "esr-item" + (imp ? " esr-parado" : ""));
   const cab = estEl("div", "esr-item-cab");
-  if (p.estado === "aplicada" && p.itens.length > 1) cab.append(estEl("span", "esr-selo", t((p.aceitos || []).indexOf(it.k) >= 0 ? "est_item_entrou" : "est_item_fora")));
+  const decidido = p.estado !== "pendente";
+  if (decidido && (p.itens.length > 1 || it.ajustado)) cab.append(recSeloEl(p, it));
   if (it.forma === "campo" || (it.forma === "lei" && p.itens.length > 1)) cab.append(estEl("b", "", it.onde));
   /* (19.318.0) o alerta é o título do item: é por causa dele que a pessoa está olhando */
   (it.avisos || []).forEach((a) => cab.append(estEl("b", "esr-aviso esr-aviso-tit", "⚠ " + estMaiuscula(estAvisoTxt(a)))));
   if (imp) cab.append(estEl("span", "esr-aviso", "⛔ " + t("est_imp_" + imp)));
-  if (it.ajustado) cab.append(estEl("span", "esr-selo", t("est_ajustado")));
+  if (it.ajustado && !decidido) cab.append(estEl("span", "esr-selo", t("est_ajustado")));
   if (pos && pos.n > 1) cab.append(estEl("span", "esr-sutil esr-item-pos", t("est_um_pos", { n: pos.i + 1, t: pos.n })));
+  const mu = decidido ? recMudarEl(p, it) : [];     /* fechado: um botão ao lado do selo; aberto: os motivos embaixo */
+  if (mu.length === 1) cab.append(mu[0]);
   if (cab.children.length) el.append(cab);
+  if (mu.length > 1) el.append(...mu);
   const decide = p.estado === "pendente" && p.itens.length > 1 && !imp;
   if (it.forma === "repetido") {
     el.append(estComparaEl(it));
@@ -848,7 +860,7 @@ function estPropostaEl(p) {
     /* aberta, as abas e o título de cada item já dizem os alertas */
     if (!aberta || p.itens.length === 1) { const sl = estEl("span", "esr-selos"); sl.append(...estSelosEl(p)); if (sl.children.length) tx.append(sl); }
   } else if (p.estado === "pendente" && p.itens.some((x) => (x.avisos || []).length)) cab.append(estEl("span", "esr-aviso", estAvisosResumo(p)));
-  if (p.estado !== "pendente") cab.append(estEl("span", "esr-selo esr-" + p.estado, t("est_st_" + (p.tipo === "ajuda" && p.estado === "aplicada" ? "respondida" : p.estado))));
+  if (p.estado !== "pendente") cab.append(estEl("span", "esr-selo esr-" + p.estado, recEstadoTxt(p)));
   const ac = estEl("div", "esr-acoes"); ac.id = "estAc_" + p.id;
   el.id = "estP_" + p.id;
   const l1 = estEl("div", "esr-prop-l1"); l1.append(cab, ac);
@@ -858,6 +870,8 @@ function estPropostaEl(p) {
     el.append(estEl("div", "esr-sutil esr-meta", meta));
     const pq = estPorQueApareceu(p);
     if (pq) el.append(estEl("div", "esr-motivo", pq));
+    const fam = p.estado === "pendente" ? "" : recFamiliaTxt(p);
+    if (fam) el.append(estEl("div", "esr-sutil", fam));
     const ds = estDesenhos[p.tipo];
     if (ds) { p.itens.forEach((it) => el.append(ds.corpo(p, it))); return el; }
     if (estUm && p.estado === "pendente" && p.itens.length > 1) { estUmItemEl(p, el); return el; }
@@ -906,8 +920,9 @@ function estPintarLista() {
   if (!cx) return;
   const topo = cx.scrollTop;
   cx.innerHTML = "";
-  const L = estVisiveis(), fx = estFaixaEl();
+  const L = estVisiveis(), pn = recPainelEl(), fx = estFaixaEl(!!pn);
   if (fx) cx.append(fx);
+  if (pn) cx.append(pn);
   if (!L.length) {
     const v = estEl("div", "esr-nada");
     if (estAba === "espera") v.append(piaPassosEl(0), estEl("p", "", t("est_nada")), estBt(t("pia_titulo"), "btn btn-azul", () => piaAbrir(), "btnEstPedirVazio"));
@@ -930,6 +945,7 @@ function estPintarLista() {
     return;
   }
   if (estAba === "feito") {
+    if (L.some((p) => p.autor && p.autor.tipo !== "app" && p.tipo !== "ajuda")) cx.append(estEl("p", "esr-gr-exp", t("rec_dec_nota")));
     const lim = estMostra.feito || EST_PAGINA * 2;
     L.slice(0, lim).forEach((p) => { cx.append(estPropostaEl(p)); estPintarAcoes(p); });
     if (L.length > lim) cx.append(estMaisBt("feito", lim, L.length - lim));
@@ -1158,13 +1174,16 @@ async function estAcaoAceitar(ids) {
   estOcupado = false;
   ids.forEach((id) => estAbertas.delete(id));
   if (um) estFaixaGuardar(um, r); else estFaixa = null;
+  const pede = recPerguntar(r.nao || []);
   estAbrirSeSo();
   estRepintarApp();
   estPintar(); estAoTopo();
   /* a faixa do que entrou fica no alto: a lista sobe até ela (e o aviso solto não repete a mesma coisa) */
-  if (estFaixa) try { $("estLista").scrollTop = 0; } catch (e) {}
+  if (estFaixa || pede) try { $("estLista").scrollTop = 0; } catch (e) {}
   if (r.falhas.length) uiAlert(t("est_falhou", { l: r.falhas.join("\n") }));
-  else if (!estFaixa || r.pulados) try { toastMsg(r.pulados ? t("est_ok_pulados", { n: r.itens, p: r.pulados }) : r.itens ? (tipo ? "✓ " + estEntrou(tipo, r.itens) + " " + t("est_ef_dec") : estN("est_ok", r.itens)) : t(tipo === "repetido" ? "est_separados" : "est_recusada"), 5000); } catch (e) {}
+  else if ((!estFaixa && !pede) || r.pulados) try { toastMsg(r.pulados ? t("est_ok_pulados", { n: r.itens, p: r.pulados }) : r.itens ? (tipo ? "✓ " + estEntrou(tipo, r.itens) + " " + t("est_ef_dec") : estN("est_ok", r.itens)) : t(tipo === "repetido" ? "est_separados" : "est_recusada"), 5000); } catch (e) {}
+  /* o que houve está escrito no alto da lista; o aviso solto só troca o "aplicando…", que já acabou */
+  else try { toastMsg(t("rec_feito"), 1800); } catch (e) {}
   return r;
 }
 async function estAcaoRecusar(ids) {
@@ -1172,8 +1191,11 @@ async function estAcaoRecusar(ids) {
   await estRecusar(ids);
   ids.forEach((id) => estAbertas.delete(id));
   estAbrirSeSo();
+  /* a recusa já valeu; o motivo é opcional e aparece no alto da lista */
+  const pede = recPerguntar(ids);
   estPintar(); estAoTopo();
-  try { toastMsg(t(rep ? "est_separados" : "est_recusada"), 5000); } catch (e) {}
+  if (pede) try { $("estLista").scrollTop = 0; } catch (e) {}
+  else try { toastMsg(t(rep ? "est_separados" : "est_recusada"), 5000); } catch (e) {}
 }
 async function estAcaoAdiar(ids, sim) {
   await estAdiar(ids, sim);
@@ -1201,7 +1223,7 @@ async function estAcaoSugerir() {
   const r2 = await eacExecutar("leis.ligar", extras);
   estOcupado = false;
   await estCarregar();
-  const n = (r1.ok ? r1.resumo.grupos : 0) + (r2.ok ? r2.resumo.vinculos : 0);
+  const n = (r1.ok ? r1.resumo.grupos : 0) + (r2.ok ? r2.resumo.vinculos - (r2.jaRecusados || []).length : 0);
   estPintar();
   try { toastMsg(t(n ? "est_sugeriu" : "est_sugeriu_nada", { n }), 5000); } catch (e) {}
 }

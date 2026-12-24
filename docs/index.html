@@ -1419,6 +1419,13 @@ dialog.rel-dlg .rel-corpo{flex:1 1 auto;min-height:0;overflow:auto;padding-right
 .esr-faixa{display:flex;flex-wrap:wrap;align-items:center;gap:var(--esp-2);margin-bottom:var(--esp-3);padding:var(--esp-2) var(--esp-3);border-radius:var(--r-m);font-size:var(--fs-3);background:color-mix(in srgb,var(--ok) 12%,transparent)}
 .esr-faixa-tx{flex:1 1 200px}
 .esr-faixa>.dlg-x{order:1}
+/* (19.319.0) o motivo da recusa: a pergunta, os itens com os botões e o fim */
+.esr-rec-painel{background:color-mix(in srgb,var(--texto) 6%,transparent)}
+.esr-rec-painel>.dlg-x{order:0}
+.esr-rec-corpo{flex:1 1 100%;display:grid;gap:var(--esp-3)}
+.esr-rec-item{padding-top:var(--esp-2);border-top:1px solid var(--borda)}
+.esr-rec-outro{flex:1 1 220px}
+.esr-rec-outro[hidden]{display:none}
 /* alvos de toque: 28 px no computador, 36 no celular */
 dialog.esr-dlg .btn-min{min-height:var(--h-p)}
 .esr-cab-bts .dlg-x{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-width:var(--h-p);min-height:var(--h-p)}
@@ -10234,7 +10241,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.318.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.319.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>
@@ -16394,6 +16401,7 @@ window.__sqlPromise = initSqlJs({
 <script src="modos.js"></script>
 <script src="esteira.js"></script>
 <script src="esteira-decidir.js"></script>
+<script src="recusas.js"></script>
 <script src="agentes.js"></script>
 <script src="ponte-mcp.js"></script>
 <script src="relatar-tela.js"></script>

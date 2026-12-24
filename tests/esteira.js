@@ -535,7 +535,7 @@ async function testes() {
     ok(nao && nao.itens.length === 1 && nao.itens[0].k === c && nao.de === p.id, "E12f o recusado se perdeu");
     ok(fila.lista.length === 3, "E12g as partes não foram gravadas");
     const tx = () => el("estLista").textContent;
-    ok(/2 cartões entraram\. 1 recusado\. Mais 1 está em Depois\./.test(tx()) && el("btnEstFxVer") && el("btnEstFxRec") && el("btnEstFxDes"), "E12h a faixa: " + tx().slice(0, 200));
+    ok(/2 cartões entraram\. Mais 1 está em Depois\./.test(tx()) && /1 cartão recusado\./.test(tx()) && el("btnEstFxVer") && el("btnEstFxRec") && el("btnEstFxDes"), "E12h a faixa: " + tx().slice(0, 200));
     ok((api.registroAtual() || []).some((e) => e.tipo === "ESTEIRA" && /2 de 4 item\(ns\) · 1 recusado\(s\) · 1 em Depois/.test(e.extra || "")), "E12i não ficou no registro");
     el("btnEstFxVer").onclick();
     ok(/Excelência/.test(tx()) && !/Mais 1 está/.test(tx()) && !el("estChips").hidden === (el("estChips").children.length > 0), "E12j conferir o que ficou: " + tx().slice(0, 200));
