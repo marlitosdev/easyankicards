@@ -1374,6 +1374,8 @@ dialog.cnc-dlg{color-scheme:light dark}
 .mas-tp{font-size:var(--fs-4);font-weight:var(--peso-m);color:var(--texto)}
 .mas-disc,.mas-ed,.mas-pq{font-size:var(--fs-2);color:var(--sutil)}
 .mas-ed{display:none}
+/* (19.324.0) a avaliação do agente, em Para conferir: sem o título do grupo, cada lado diz o edital */
+.as-par .mas-ed{display:block}
 .mas-pq{grid-column:1/-1;overflow-wrap:anywhere}
 .mas-rs{display:flex;border:1px solid var(--borda);border-radius:var(--r-p);overflow:hidden}
 .mas-r{min-height:var(--h-m);padding:0 var(--esp-3);border:0;border-left:1px solid var(--borda);border-radius:0;background:var(--campo);color:var(--sutil);font:inherit;font-size:var(--fs-2);cursor:pointer;white-space:nowrap}
@@ -10331,7 +10333,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.323.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.324.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>
@@ -16578,6 +16580,7 @@ window.__sqlPromise = initSqlJs({
 <script src="edital-comandos.js"></script>
 <script src="plano-comandos.js"></script>
 <script src="registros-comandos.js"></script>
+<script src="assuntos-comandos.js"></script>
 <script src="copiar-pedido.js"></script>
 <script>
 /* Separados de propósito: se a tela do edital falhar, a barra de modos ainda

@@ -192,11 +192,13 @@ function estAbasEl(p, q) {
 }
 
 /* ---------------- a barra fixa ---------------- */
-/* a proposta que a barra decide: a de vários itens que está aberta na tela */
+/* a proposta que a barra decide: a de vários itens que está aberta na tela. (19.324.0) O tipo que desenha os próprios itens
+   também pode usá-la: estDesenhos[tipo].barra(p) → { texto, efeito, botao, pode, aceitar } */
+function estNaBarra(p) { return estVarios(p) || !!(estDesenhos[p.tipo] || {}).barra; }
 function estDaBarra() {
   if (estAba !== "espera") return null;
-  if (estUm) { const p = estFilaUm()[estUmPos]; return p && estVarios(p) ? p : null; }
-  const L = estVisiveis(), p = L.find((x) => estAbertas.has(x.id) && estVarios(x));
+  if (estUm) { const p = estFilaUm()[estUmPos]; return p && estNaBarra(p) ? p : null; }
+  const L = estVisiveis(), p = L.find((x) => estAbertas.has(x.id) && estNaBarra(x));
   if (!p) return null;
   const g = estGrupo(p), sozinho = L.every((x) => estGrupo(x) === g);
   return sozinho || estGrAbertos.has(g) ? p : null;
@@ -233,12 +235,13 @@ function estBarraPintar() {
   cx.hidden = !p;
   if ($("dlgEsteira") && $("dlgEsteira").classList) $("dlgEsteira").classList.toggle("esr-decidindo", !!p);
   if (!p) return null;
-  const c = estConta(p), tx = estEl("div", "esr-barra-tx");
+  const ds = estDesenhos[p.tipo], c = ds ? null : estConta(p), tx = estEl("div", "esr-barra-tx");
+  const B = ds ? ds.barra(p) : { texto: estBarraTexto(p, c), efeito: estEfeito(p, c.sim, c.lixo), botao: estBarraBotao(p, c), pode: !!(c.sim + c.nao), aceitar: () => estAcaoAceitar([p.id]) };
   tx.setAttribute("aria-live", "polite");
-  tx.append(estEl("b", "", estBarraTexto(p, c)), estEl("span", "esr-sutil", estEfeito(p, c.sim, c.lixo)));
+  tx.append(estEl("b", "", B.texto), estEl("span", "esr-sutil", B.efeito));
   const ac = estEl("div", "esr-barra-bts");
-  const ok = estBt(estBarraBotao(p, c), "btn btn-azul", () => estAcaoAceitar([p.id]), "btnEstAc_" + p.id);
-  ok.disabled = estOcupado || !(c.sim + c.nao);
+  const ok = estBt(B.botao, "btn btn-azul", B.aceitar, "btnEstAc_" + p.id);
+  ok.disabled = estOcupado || !B.pode;
   ac.append(ok, estBt(t("est_b_recusar_tudo"), "btn-min", () => estAcaoRecusar([p.id]), "btnEstRec_" + p.id),
     estBt(t(p.adiada ? "est_trazer" : "est_b_depois_tudo"), "btn-min", () => estAcaoAdiar([p.id], !p.adiada), "btnEstDepois_" + p.id));
   cx.append(tx, ac);
@@ -249,7 +252,7 @@ function estBarraPintar() {
 function estFaixaGuardar(p, r) {
   estFaixa = r && r.itens && (r.restos.length || r.recusados) ? { n: r.itens, tipo: p.tipo, id: p.id, restos: r.restos.map((x) => x.id), nr: r.restos.reduce((s, x) => s + x.n, 0), nao: r.recusados } : null;
 }
-function estEntrou(tipo, n) { return estN(tipo === "repetido" ? "est_fx_rep" : /^cartao_/.test(tipo) ? "est_fx_cartao" : "est_fx_item", n); }
+function estEntrou(tipo, n) { return estN(tipo === "repetido" ? "est_fx_rep" : tipo === "assunto" ? "est_fx_assunto" : /^cartao_/.test(tipo) ? "est_fx_cartao" : "est_fx_item", n); }
 function estFaixaEl(semNao) {
   const f = estFaixa;
   if (!f || estAba !== "espera") return null;

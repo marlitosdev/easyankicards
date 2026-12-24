@@ -94,7 +94,7 @@ function masLado(l) {
 }
 function masPedido(itens) {
   const pares = itens.map((x) => "[" + x.cod + "]\n" + masLado(x.s.de) + "\n" + masLado(x.s.para) + "\n  " + t("mas_ped_motivo") + ": " + masMotivo(x.s)).join("\n\n");
-  return t("mas_pedido", { n: itens.length, pares });
+  return t("mas_pedido", { n: itens.length, criterio: t("mas_criterio"), pares });
 }
 
 /* ---------------- a resposta ---------------- */
@@ -242,11 +242,16 @@ function masPintarIa() {
   const c = $("masIa");
   if (!c) return;
   const tem = masTemGemini(), bs = masEl("div", "mas-ia-bts");
-  const g = masBt(t(tem ? "mas_gemini" : "mas_gemini_ligar"), tem ? "btn btn-azul" : "btn-min", masGemini, "btnMasGemini");
+  /* (19.324.0) o Claude conectado responde aqui mesmo, em "Para conferir" (assuntos-comandos.js); um botão azul só */
+  const veio = asNaJanela(), claude = pmEstadoAgora() === "conectado", azul = veio ? "ver" : claude ? "claude" : tem ? "gemini" : "";
+  const cls = (q) => (azul === q ? "btn btn-azul" : "btn-min");
+  const g = masBt(t(tem ? "mas_gemini" : "mas_gemini_ligar"), cls("gemini"), masGemini, "btnMasGemini");
   g.disabled = !!masRelogio;
+  if (veio) bs.append(masBt(estN("as_ver", veio.n), cls("ver"), asVer, "btnMasVer"));
+  if (!cncCelular()) bs.append(masBt(t("as_pedir"), cls("claude"), asPedir, "btnMasClaude"));
   bs.append(g, masBt(t("mas_copiar"), "btn-min", masCopiar, "btnMasCopiar"), masBt(t("mas_colar"), "btn-min", masColar, "btnMasColar"));
   c.innerHTML = "";
-  c.append(masEl("b", "", t("mas_ia_tit")), masEl("p", "mas-sutil", t("mas_ia_txt")), bs);
+  c.append(masEl("b", "", t("mas_ia_tit")), masEl("p", "mas-sutil", veio ? estN("as_veio", veio.n, { a: (veio.p.autor && veio.p.autor.nome) || "IA" }) : t(claude ? "as_txt" : "mas_ia_txt")), bs);
   if (masColando) {
     const ta = masEl("textarea", "mas-cola");
     ta.id = "masCola"; ta.rows = 4; ta.placeholder = t("mas_cola_ph");

@@ -39,7 +39,7 @@ const EST_LOCAL = "eac_esteira";
 const EST_IDB = "eac_idb_esteira";
 const EST_HIST_MAX = 60;
 const EST_PEND_MAX = 300;
-const EST_TIPOS = ["ajuda", "lei_nova", "cartao_novo", "cartao_alterado", "repetido", "lugar", "resumo", "questao", "lei", "edital"];
+const EST_TIPOS = ["ajuda", "lei_nova", "cartao_novo", "cartao_alterado", "repetido", "lugar", "resumo", "questao", "lei", "edital", "assunto"];
 const EST_GRUPOS = ["precisa"].concat(EST_TIPOS, ["depois"]);
 const EST_POUCAS = 8;          /* até aqui todos os grupos abrem; acima, só o primeiro */
 const EST_MUITAS = 12;         /* a partir daqui a tela sugere o "uma por vez" */
@@ -173,7 +173,7 @@ function estAparelho() { try { return bkaAparelho(); } catch (e) { return ""; } 
 /* guarda a proposta; devolve { id } ou { repetida: id } ou { cheia: true } */
 /* (19.318.0) o que já espera a sua decisão (também em "Depois") não volta em outra proposta: a mesma ligação de lei, o mesmo
  * grupo de repetidos. A assinatura não basta: ela muda quando o tópico ganha outra lei ou quando a proposta se divide. */
-const EST_SEM_REPETIR = { lei: (dados, it) => ((dados || {}).lei || "") + "|" + it.k, repetido: (dados, it) => (it.lista || []).map((y) => y.id || y.bloco).sort().join("|") };
+const EST_SEM_REPETIR = { assunto: (dados, it) => it.k, lei: (dados, it) => ((dados || {}).lei || "") + "|" + it.k, repetido: (dados, it) => (it.lista || []).map((y) => y.id || y.bloco).sort().join("|") };
 function estSoNovos(tipo, plano, pend) {
   const ch = EST_SEM_REPETIR[tipo];
   if (!ch) return plano;
@@ -226,7 +226,7 @@ function estImpedimento(p, it) {
 function estTituloPara(p, itens) {
   const n = itens.length;
   const par = { repetido: ["est_tit_junta1", "est_tit_junta"], cartao_novo: ["est_tit_novo1", "est_tit_novos"], cartao_alterado: ["est_tit_edita1", "est_tit_edita"],
-    lugar: ["est_tit_move1", "est_tit_move"], questao: ["est_tit_q1", "est_tit_q"], lei: ["est_tit_lei1", "est_tit_lei"], edital: ["ec_tit1", "ec_tit"] }[p.tipo];
+    lugar: ["est_tit_move1", "est_tit_move"], questao: ["est_tit_q1", "est_tit_q"], lei: ["est_tit_lei1", "est_tit_lei"], edital: ["ec_tit1", "ec_tit"], assunto: ["as_tit1", "as_tit"] }[p.tipo];
   if (!par) return p.titulo;
   const nomeLei = p.tipo === "lei" && p.dados && typeof leiDe === "function" ? (leiDe(p.dados.lei) || {}).nome || p.dados.lei : "";
   const faz = (L) => t(par[L.length === 1 ? 0 : 1], { n: L.length, l: nomeLei, r: (L[0] || {}).onde || "" });
@@ -584,6 +584,7 @@ function estBotao() {
 let estAvisoTimer = null, estChegaram = 0;
 function estAvisarChegada(quantas) {
   estChegaram += quantas || 1;
+  try { asChegou(); } catch (e) {}
   if (estAvisoTimer) clearTimeout(estAvisoTimer);
   estAvisoTimer = setTimeout(() => {
     const n = estChegaram; estChegaram = 0; estAvisoTimer = null;
@@ -628,7 +629,7 @@ function estCheia(sim) {
 /* (19.316.0) O TIPO À VISTA: um ícone por família (cartões, leis, edital…) no cabeçalho do grupo, no filtro e em cada
    proposta — cor não, porque no app a cor diz ação, sucesso, atenção ou erro */
 const EST_ICONE = { cartao_novo: "🃏", cartao_alterado: "🃏", repetido: "🃏", lugar: "🃏", resumo: "📝", questao: "❓",
-  edital: "📄", lei: "⚖️", lei_nova: "⚖️", ajuda: "💬", depois: "⏳" };
+  edital: "📄", lei: "⚖️", lei_nova: "⚖️", ajuda: "💬", assunto: "🔗", depois: "⏳" };
 function estIcone(k) { return EST_ICONE[k] || ""; }
 function estIconeEl(k, cls) { const s = estEl("span", cls || "esr-ic", estIcone(k)); s.setAttribute("aria-hidden", "true"); return s; }
 /* (19.316.0) o caminho "Disciplina › Tópico" com a disciplina em destaque (antes era tudo cinza) */
@@ -808,10 +809,10 @@ function estPintarAcoes(p) {
   if (!cx) return;
   cx.innerHTML = "";
   if (p.estado === "pendente") {
+    /* (19.318.0) vários itens: fechada, só dá para conferir; aberta, quem decide é a barra fixa (estBarraPintar) */
+    if (estNaBarra(p) && estEstaAberta(p)) { cx.classList.add("esr-acoes-so"); cx.append(estCopiaBt(p)); return; }
     const ds = estDesenhos[p.tipo];
     if (ds && ds.acoes) { ds.acoes(p, cx); estAcoesComuns(p, cx); return; }
-    /* (19.318.0) vários itens: fechada, só dá para conferir; aberta, quem decide é a barra fixa (estBarraPintar) */
-    if (estVarios(p) && estEstaAberta(p)) { cx.classList.add("esr-acoes-so"); cx.append(estCopiaBt(p)); return; }
     /* a de um item só, com alerta, também se confere antes: o "Aceitar" aparece com ela aberta */
     if (!estEstaAberta(p) && (estVarios(p) || estTemAviso(p))) {
       const am = estBt(t("est_conferir"), "btn-min btn-min-ok", () => { estGrAbertos.add(estGrupo(p)); estAbrirProp(p.id); }, "btnEstConf_" + p.id);

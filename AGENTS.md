@@ -101,6 +101,7 @@ já existe, proposta que já está na esteira, dados ainda carregando), `esteira
 | `esteira.resultado` | `ids?`, `trabalho?`, `limite?` | item por item: `entrou`, `entrou_ajustado` (com `textoFinal`), `recusado` (com `motivo`), `depois` ou `esperando` |
 | `registros.resumo` | `dias?` | os erros e avisos agrupados, com versões e o `id` da última vez; **comece por aqui** para investigar um problema |
 | `registros.listar` | `gravidade?` (`tudo`/`problemas`/`erros`), `assunto?`, `busca?`, `dias?`, `desde?`, `ate?`, `versao?`, `sessao?`, `perto?` (id) + `minutos?`, `telas?`, `antesDe?`, `limite?` (até 200) | os eventos do registro do app |
+| `assuntos.pares` | `limite?` (até 200) | os pares de tópicos que se repetem entre os editais em andamento e esperam resposta: `codigo`, os dois lados, por que o app desconfiou e o `criterio`; os sem avaliação vêm primeiro (`faltaAvaliar`) |
 | `melhorias.listar` | `estado?` (`aberta`/`resolvida`/`todas`), `tela?` | o que a pessoa anotou das telas |
 | `melhorias.ler` | `id` | uma melhoria com o relatório da tela |
 | `ajuda.ler` | `trabalho?`, `todas?` | as respostas da pessoa ainda não lidas (ler marca como lida) |
@@ -121,6 +122,7 @@ já existe, proposta que já está na esteira, dados ainda carregando), `esteira
 | `leis.ligar` | nada, ou `edital`, ou `lei` + `disciplina` + `topico` | ligar leis da biblioteca aos tópicos que as citam |
 | `leis.incluir` | `leis: [{ nome, endereco?, observacao? }]` (até 40), `edital?` | a lei que falta, à espera do arquivo oficial que a pessoa entrega |
 | `leis.dispensar` | `leis` (nomes), `edital?` | tirar leis da lista das que faltam |
+| `assuntos.avaliar` | `pares: [{ codigo, resposta, motivo }]` (até 200; `mesmo`/`parte`/`diferente`) | a resposta de cada par de `assuntos.pares`; a pessoa corrige o que quiser antes de aceitar, e o que ela já respondeu não muda |
 | `ajuda.pedir` | `pergunta`, `tentei?`, `opcoes?` (até 6), `onde?` | nada: pergunta à pessoa e espera |
 
 O que o app confere sozinho: o que já existe não entra; cartão ou questão parecidos com um que a pessoa já tem, reescrita
@@ -135,6 +137,9 @@ das disciplinas em risco → `material.ler` → `material.anexarCartoes` com
 mudança, ele fica de fora e volta em `jaRecusados: [{ item, motivo }]`, na simulação e na proposta; se só havia itens assim, a
 resposta é `recusado`. Corrija o que o motivo aponta: a versão nova entra normalmente. O texto final dos itens que a pessoa ajustou
 (`textoFinal`) mostra como ela prefere.
+
+**Avaliar os assuntos repetidos** (v19.324.0, `docs/assuntos-comandos.js`): `assuntos.pares` → `material.ler` só nos tópicos em que o nome não
+basta → `assuntos.avaliar` com todos os pares de uma vez. `mesmo` tira uma linha da agenda da pessoa: na dúvida, `parte`.
 
 **Investigar um problema do app** (v19.320.0, `docs/registros-comandos.js`): `registros.resumo` → o problema com
 `aconteceNaVersaoAtual: true` → `registros.listar` com `perto: <id>`, que traz o que houve antes e depois, na ordem. Cada evento é

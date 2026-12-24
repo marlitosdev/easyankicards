@@ -25,7 +25,7 @@ const REC_FORA = ["ajuda", "lei_nova"];
 /* os motivos que fazem sentido para cada tipo; "outro" abre um campo */
 const REC_MOTIVOS = ["errado", "ja_tenho", "mal_escrito", "nao_cai", "outro"];
 const REC_DO_TIPO = { cartao_alterado: ["prefiro", "errado", "mal_escrito", "outro"], lugar: ["prefiro", "errado", "outro"],
-  lei: ["errado", "nao_cai", "outro"], edital: ["errado", "prefiro", "outro"] };
+  lei: ["errado", "nao_cai", "outro"], edital: ["errado", "prefiro", "outro"], assunto: ["errado", "outro"] };
 
 function recMotivosDe(tipo) { return REC_DO_TIPO[tipo] || REC_MOTIVOS; }
 function recLer() { try { const L = JSON.parse(localStorage.getItem(REC_CHAVE) || "[]"); return Array.isArray(L) ? L.filter((x) => x && x.a) : []; } catch (e) { return []; } }

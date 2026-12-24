@@ -217,6 +217,7 @@ function pmPintar() {
   }
   /* (19.321.0) a luz do botão IA e a janela Conectar o Claude acompanham */
   try { iacPintarSelo(); cncPintar(); } catch (e) {}
+  try { asChegou(); } catch (e) {}
 }
 
 /* ---------------- como instalar ----------------
