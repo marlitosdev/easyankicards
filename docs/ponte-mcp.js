@@ -9,6 +9,12 @@
  * ESTADOS (pmEstado): desligado · procurando (chave ligada, programa não achado: tenta de novo, com espera crescente)
  *   · programa (conectou ao programa; o agente ainda não disse o nome) · conectado (o agente disse quem é)
  *
+ * VÁRIAS CONVERSAS (19.322.0). O programa divide a conexão entre as conversas do agente e manda a lista delas
+ * ({ id, nome, pasta, versao }); cada pedido vem com o "conversa" de quem pediu, e é esse o autor da proposta.
+ *
+ * O PROGRAMA ENVELHECE: é um arquivo no computador da pessoa. PM_PROG é a versão que este app espera (o teste confere
+ * com a do eac-mcp.js); conversa com programa mais velho vira aviso na janela, com o comando que troca o arquivo.
+ *
  * O QUE A PESSOA VÊ
  *   - o selo "🔌 <agente> conectado" no topo (#pmSelo), só enquanto conectado; tocar abre a janela Conectar o Claude
  *   - na tela Agentes, a seção Conexão: a chave, o estado e o uso de hoje. Instalar é na janela Conectar o Claude
@@ -18,8 +24,9 @@
  * │ pmConectar, pmTentarDeNovo, pmFechar   a conexão                 │
  * │ pmMensagem, pmExecutar     o que chega do programa               │
  * │ pmContar                   o uso de hoje                         │
+ * │ pmConversasNovas, pmRotulos, pmVelho   as conversas              │
  * │ pmPintar                   a seção e o selo do topo              │
- * │ pmBaixarPrograma, pmTextoCode, pmTextoDesktop   "Como instalar"  │
+ * │ pmTextoCode, pmTextoDesktop, pmTextoAtualizar   os comandos      │
  * └──────────────────────────────────────────────────────────────────┘
  * A chave NÃO vai no backup: ligar a ponte é decisão deste computador, não do material.
  * ===================================================================== */
@@ -28,6 +35,8 @@ const PM_USO = "eac_mcp_uso";
 const PM_PORTA = 47321;
 const PM_ESPERAS = [2000, 5000, 10000, 20000, 30000];    /* procurando o programa: espera crescente, até 30 s */
 let pmWs = null, pmEstado = "desligado", pmAgente = "", pmTentativa = 0, pmTimer = null, pmVersaoProg = "";
+const PM_PROG = "19.322.0";                              /* a versão do docs/mcp/eac-mcp.js que acompanha este app */
+let pmConversas = [];                                    /* { id, nome, pasta, versao, leituras, propostas } */
 
 function pmLigado() { try { return localStorage.getItem(PM_LOCAL) === "1"; } catch (e) { return false; } }
 function pmPorta() { try { return Number(localStorage.getItem("eac_mcp_porta")) || PM_PORTA; } catch (e) { return PM_PORTA; } }
@@ -65,14 +74,14 @@ function pmConectar() {
     pmMudarEstado(pmAgente ? "conectado" : "programa");
     let comandos = [];
     try { comandos = eacLista(); } catch (e) {}
-    pmEnviar({ t: "ola", versao: typeof VERSAO !== "undefined" ? VERSAO : "", comandos });
+    pmEnviar({ t: "ola", versao: typeof VERSAO !== "undefined" ? VERSAO : "", comandos, conversas: true });
   };
   ws.onmessage = (ev) => { if (pmWs === ws) pmMensagem(ev && ev.data); };
   ws.onclose = () => {
     if (pmWs !== ws) return;
     pmWs = null;
     const era = pmEstado;
-    pmAgente = "";
+    pmAgente = ""; pmConversas = [];
     if (!pmLigado()) { pmMudarEstado("desligado"); return; }
     if (era === "conectado" || era === "programa") { try { toastMsg(t("pm_caiu"), 4000); } catch (e) {} }
     pmMudarEstado("procurando");
@@ -90,7 +99,7 @@ function pmTentarDeNovo() {
 function pmFechar() {
   clearTimeout(pmTimer); pmTimer = null;
   const ws = pmWs;
-  pmWs = null; pmAgente = "";
+  pmWs = null; pmAgente = ""; pmConversas = [];
   if (ws) { try { ws.close(); } catch (e) {} }
 }
 function pmEnviar(obj) {
@@ -104,33 +113,67 @@ function pmMensagem(txt) {
   let m;
   try { m = JSON.parse(String(txt)); } catch (e) { try { reg("ERRO", "MCP: mensagem que não é JSON", String(txt).slice(0, 80)); } catch (x) {} return; }
   if (!m || typeof m !== "object") return;
-  if (m.t === "ola" || m.t === "agente") {
+  if (m.t === "ola" || m.t === "agente" || m.t === "conversas") {
     if (m.versao) pmVersaoProg = String(m.versao).slice(0, 20);
-    const nome = typeof agNomeLimpo === "function" ? agNomeLimpo(m.nome != null ? m.nome : m.agente) : String(m.nome || m.agente || "").slice(0, 40);
-    if (nome) {
-      const novo = nome !== pmAgente;
-      pmAgente = nome;
-      if (novo) { try { reg("AGENTES", "MCP: agente conectado", nome + (pmVersaoProg ? " · programa " + pmVersaoProg : "")); } catch (e) {} }
-      if (novo) { try { toastMsg(t("pm_conectou", { a: nome }), 3500); } catch (e) {} }
-      pmMudarEstado("conectado");
-      pmPintar();
-    }
+    const lista = m.t === "conversas" ? m.lista : m.conversas;
+    if (Array.isArray(lista)) { pmConversasNovas(lista); return; }
+    /* o programa de antes da 19.322.0: uma conversa só, sem lista */
+    const nome = m.nome != null ? m.nome : m.agente;
+    if (nome) pmConversasNovas([{ id: "unica", nome, pasta: "", versao: pmVersaoProg }]);
     return;
   }
   if (m.t === "executar") { pmExecutar(m); return; }
 }
+/* a lista que veio do programa: quem entrou, quem saiu, e a contagem de cada uma */
+function pmConversasNovas(lista) {
+  const limpo = (x) => typeof agNomeLimpo === "function" ? agNomeLimpo(x) : String(x == null ? "" : x).slice(0, 40);
+  const antes = pmConversas, vistas = {};
+  pmConversas = lista.filter((c) => c && typeof c === "object" && c.id != null).slice(0, 30).map((c) => {
+    const id = String(c.id).slice(0, 20), velha = antes.filter((x) => x.id === id)[0] || {};
+    return { id, nome: limpo(c.nome), pasta: limpo(c.pasta), versao: String(c.versao || "").slice(0, 20), leituras: velha.leituras || 0, propostas: velha.propostas || 0 };
+  }).filter((c) => c.nome && !vistas[c.id] && (vistas[c.id] = true));
+  const dito = (c) => c.nome + (c.pasta ? " · " + c.pasta : "") + (c.versao ? " · programa " + c.versao : "");
+  const novas = pmConversas.filter((c) => !antes.some((x) => x.id === c.id && x.nome === c.nome));
+  const idas = antes.filter((c) => !pmConversas.some((x) => x.id === c.id));
+  pmAgente = pmConversas.length ? pmConversas[0].nome : "";
+  try { novas.forEach((c) => reg("AGENTES", "MCP: agente conectado", dito(c))); idas.forEach((c) => reg("AGENTES", "MCP: conversa saiu", dito(c))); } catch (e) {}
+  if (novas.length) { try { toastMsg(t("pm_conectou", { a: pmRotulos()[pmConversas.indexOf(novas[novas.length - 1])] }), 3500); } catch (e) {} }
+  pmMudarEstado(pmConversas.length ? "conectado" : "programa");
+  pmPintar();
+}
+/* o nome de cada conversa na tela: agente e pasta; iguais (ou sem pasta) ganham número */
+function pmRotulos() {
+  const base = pmConversas.map((c) => c.nome + (c.pasta ? " · " + c.pasta : ""));
+  return base.map((b, i) => base.filter((x) => x === b).length > 1 ? t("pm_conversa_n", { a: b, n: base.slice(0, i + 1).filter((x) => x === b).length }) : b);
+}
+function pmQuem() { return pmConversas.length > 1 ? t("pm_n_conversas", { n: pmConversas.length }) : pmAgente; }
+/* a versão do programa mais velho em uso, ou "" se estão todos em dia */
+function pmMaisVelha(a, b) {
+  const x = String(a).split(".").map(Number), y = String(b).split(".").map(Number);
+  for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0);
+  return false;
+}
+function pmVelho() {
+  return pmConversas.map((c) => c.versao).filter((v) => /^\d+(\.\d+)*$/.test(v) && pmMaisVelha(v, PM_PROG)).sort((a, b) => pmMaisVelha(a, b) ? -1 : 1)[0] || "";
+}
 async function pmExecutar(m) {
   const nome = String(m.nome || "");
   const args = m.args && typeof m.args === "object" && !Array.isArray(m.args) ? m.args : {};
+  /* quem pediu: a conversa do pedido, e não a primeira da lista */
+  const conv = pmConversas.filter((c) => c.id === m.conversa)[0] || (m.conversa == null ? pmConversas[0] : null);
+  const quem = conv ? conv.nome : (typeof agNomeLimpo === "function" ? agNomeLimpo(m.agente) : "") || pmAgente;
+  const rotulo = conv ? pmRotulos()[pmConversas.indexOf(conv)] : quem;
   let r;
   try {
-    r = await eacExecutar(nome, args, { autor: { tipo: "agente", nome: pmAgente }, simular: !!m.simular });
+    r = await eacExecutar(nome, args, { autor: { tipo: "agente", nome: quem }, simular: !!m.simular });
   } catch (e) {
     r = { ok: false, comando: nome, erro: "falhou", mensagem: (e && e.message) || String(e) };
   }
   const def = typeof EAC_COMANDOS !== "undefined" ? EAC_COMANDOS[nome] : null;
-  pmContar(m.simular ? "simulacoes" : def && def.altera ? (r && r.ok ? "propostas" : "recusas") : "leituras");
-  try { reg("AGENTES", "MCP: " + nome + (m.simular ? " (simulação)" : ""), (pmAgente || t("ag_sem_nome")) + " · " + (r && r.ok ? "ok" : (r && r.erro) || "erro")); } catch (e) {}
+  const conta = m.simular ? "simulacoes" : def && def.altera ? (r && r.ok ? "propostas" : "recusas") : "leituras";
+  if (conv && conv[conta] !== undefined) conv[conta]++;
+  pmContar(conta);
+  try { reg("AGENTES", "MCP: " + nome + (m.simular ? " (simulação)" : ""), (rotulo || t("ag_sem_nome")) + " · " + (r && r.ok ? "ok" : (r && r.erro) || "erro")); } catch (e) {}
   pmEnviar({ t: "resposta", id: m.id, resposta: r });
 }
 
@@ -149,7 +192,7 @@ function pmContar(k) {
 
 /* ---------------- a tela ---------------- */
 function pmEstadoTexto() {
-  if (pmEstado === "conectado") return t("pm_e_conectado", { a: pmAgente });
+  if (pmEstado === "conectado") return t("pm_e_conectado", { a: pmQuem() });
   if (pmEstado === "programa") return t("pm_e_programa");
   if (pmEstado === "procurando") return t("pm_e_procurando");
   return t("pm_e_desligado");
@@ -169,32 +212,21 @@ function pmPintar() {
   const selo = $("pmSelo");
   if (selo) {
     selo.hidden = pmEstado !== "conectado";
-    selo.textContent = t("pm_selo", { a: pmAgente || t("ag_sem_nome") });
+    selo.textContent = t(pmConversas.length > 1 ? "pm_selo_n" : "pm_selo", { a: pmAgente || t("ag_sem_nome"), n: pmConversas.length });
     selo.title = t("pm_selo_aj");
   }
   /* (19.321.0) a luz do botão IA e a janela Conectar o Claude acompanham */
   try { iacPintarSelo(); cncPintar(); } catch (e) {}
 }
 
-/* ---------------- como instalar ---------------- */
-function pmTextoCode() { return 'claude mcp add --scope user easyankicards -- node "$env:USERPROFILE\\Downloads\\eac-mcp.js"'; }
-function pmTextoDesktop() { return 'node "$env:USERPROFILE\\Downloads\\eac-mcp.js" --config'; }
-async function pmBaixarPrograma() {
-  try {
-    const r = await window.fetch("mcp/eac-mcp.js", { cache: "no-cache" });
-    if (!r.ok) throw new Error("HTTP " + r.status);
-    const txt = await r.text();
-    if (!/eac-mcp\.js/.test(txt)) throw new Error("o arquivo veio diferente do esperado");
-    (window.baixarArquivo || baixarArquivo)(txt, "eac-mcp.js", "text/javascript");
-    try { reg("AGENTES", "MCP: programa baixado", txt.length + " caracteres"); } catch (e) {}
-    try { toastMsg(t("pm_baixou"), 5000); } catch (e) {}
-    return true;
-  } catch (e) {
-    try { reg("ERRO", "MCP: não baixei o programa", (e && e.message) || String(e)); } catch (x) {}
-    try { toastMsg(t("pm_baixar_falhou"), 6000); } catch (x) {}
-    return false;
-  }
-}
+/* ---------------- como instalar ----------------
+ * (19.322.0) O PRÓPRIO COMANDO BAIXA o programa. Pelo navegador, com o arquivo já em Downloads, o novo virava
+ * "eac-mcp (1).js" e o Claude seguia abrindo o velho. */
+const PM_ARQ = '"$env:USERPROFILE\\Downloads\\eac-mcp.js"';
+function pmUrlProg() { return String(location.href).replace(/[?#].*$/, "").replace(/[^/]*$/, "") + "mcp/eac-mcp.js"; }      /* o mesmo endereço de onde o app abriu */
+function pmTextoAtualizar() { return 'iwr -UseBasicParsing "' + pmUrlProg() + '" -OutFile ' + PM_ARQ; }
+function pmTextoCode() { return pmTextoAtualizar() + "; claude mcp add --scope user easyankicards -- node " + PM_ARQ; }
+function pmTextoDesktop() { return pmTextoAtualizar() + "; node " + PM_ARQ + " --config"; }
 /* copia o comando; sem permissão de copiar, o aviso traz o próprio comando para a pessoa selecionar */
 async function pmCopiar(txt, qual) {
   try {

@@ -39,7 +39,7 @@ function iamCaber(m) {
 }
 function iamTemChave() { return typeof vzChaveApi === "function" && !!vzChaveApi(); }
 function iamClaudeTxt() {
-  if (pmEstadoAgora() === "conectado") return t("iam_c_con", { a: pmAgente || "Claude" });
+  if (pmEstadoAgora() === "conectado") return pmConversas.length > 1 ? t("pm_n_conversas", { n: pmConversas.length }) : t("iam_c_con", { a: pmAgente || "Claude" });
   if (cncCelular()) return t("iam_c_cel");
   if (cncPasso1() === "bloqueado") return t("iam_c_bloq");
   return t(pmLigado() ? "iam_c_esp" : "iam_c_off");
@@ -115,27 +115,49 @@ function cncPintar() {
   cncPor(1, s1 === "ligado" ? "ok" : s1 === "bloqueado" ? "alerta" : "vez", t("cnc_p1_" + s1));
   if ($("cncTit1")) $("cncTit1").textContent = t(s1 === "bloqueado" ? "cnc_p1_tit_bloq" : "cnc_p1_tit");
   cncVer("btnCncLigar", s1 === "desligado"); cncVer("btnCncDeNovo", s1 === "bloqueado"); cncVer("btnCncDesligar", s1 !== "desligado");
-  const vez2 = !inst && s1 === "ligado";
-  cncPor(2, inst ? "ok" : vez2 ? "vez" : "depois", t(inst ? "cnc_p2_ok" : "cnc_p2"));
-  cncVer("btnCncInstalar", true, vez2);
-  if ($("btnCncInstalar")) $("btnCncInstalar").textContent = t(inst ? "cnc_inst_denovo" : "cnc_inst");
+  /* (19.322.0) o programa em uso é mais velho que o deste app: o passo 2 volta a pedir atenção */
+  const velho = con ? pmVelho() : "", vez2 = !inst && s1 === "ligado";
+  if (!velho && cncJeito === "atualizar") cncJeito = "";
+  cncPor(2, velho ? "alerta" : inst ? "ok" : vez2 ? "vez" : "depois", velho ? t("cnc_p2_velho", { v: velho, n: PM_PROG }) : t(inst ? "cnc_p2_ok" : "cnc_p2"));
+  if ($("cncTit2")) $("cncTit2").textContent = t(velho ? "cnc_p2_tit_velho" : "cnc_p2_tit");
+  cncVer("btnCncInstalar", true, vez2 || !!velho);
+  if ($("btnCncInstalar")) $("btnCncInstalar").textContent = t(velho ? "cnc_atualizar" : inst ? "cnc_inst_denovo" : "cnc_inst");
+  cncVer("btnCncDesktop", !velho);
   if ($("cncCmdCx")) $("cncCmdCx").hidden = !cncJeito;
-  if (cncJeito) { $("cncCmd").textContent = cncJeito === "desktop" ? pmTextoDesktop() : pmTextoCode(); $("cncCmdAj").textContent = t(cncJeito === "desktop" ? "cnc_cmd_desktop" : "cnc_cmd_code"); }
+  if (cncJeito) { $("cncCmd").textContent = cncTexto(cncJeito); $("cncCmdAj").textContent = t("cnc_cmd_" + cncJeito); }
   if ($("cncInstRes")) { $("cncInstRes").textContent = cncResultado; $("cncInstRes").hidden = !cncResultado; }
-  cncPor(3, con ? "ok" : inst && s1 === "ligado" ? "vez" : "depois", t(con ? "cnc_p3_con" : e === "programa" ? "cnc_p3_prog" : "cnc_p3", { a: pmAgente || "Claude" }));
+  const varias = pmConversas.length > 1;
+  cncPor(3, con ? "ok" : inst && s1 === "ligado" ? "vez" : "depois", con ? t(varias ? "cnc_p3_con_n" : "cnc_p3_con") : t(e === "programa" ? "cnc_p3_prog" : "cnc_p3"));
+  if ($("cncTit3")) $("cncTit3").textContent = con ? (varias ? t("cnc_p3_tit_n", { n: pmConversas.length }) : t("cnc_p3_tit_1")) : t("cnc_p3_tit");
+  cncListar(con);
   if ($("cncPedidos")) $("cncPedidos").hidden = !con;
 }
+/* quem está conectado agora, uma linha por conversa, com o que ela já leu e propôs */
+function cncListar(con) {
+  const ul = $("cncLista");
+  if (!ul) return;
+  ul.innerHTML = ""; ul.hidden = !con;
+  if (!con) return;
+  const nomes = pmRotulos();
+  pmConversas.forEach((c, i) => {
+    const li = document.createElement("li"), luz = document.createElement("span"), nome = document.createElement("span"), uso = document.createElement("span");
+    li.className = "cnc-conv"; luz.className = "hdr-ia-luz acesa"; luz.setAttribute("aria-hidden", "true");
+    nome.className = "cnc-conv-nome"; nome.textContent = nomes[i];
+    uso.className = "cnc-conv-uso"; uso.textContent = t("cnc_conv_uso", { l: c.leituras, p: c.propostas });
+    li.append(luz, nome, uso); ul.append(li);
+  });
+}
+function cncTexto(jeito) { return jeito === "atualizar" ? pmTextoAtualizar() : jeito === "desktop" ? pmTextoDesktop() : pmTextoCode(); }
 
-/* baixa o programa e copia o comando num toque só. Copia ANTES: o navegador só deixa copiar logo depois do toque */
+/* um toque copia o comando, que baixa o programa e o instala (ou só troca o arquivo, em "atualizar") */
 async function cncInstalar(jeito) {
-  cncJeito = jeito === "desktop" ? "desktop" : "code"; cncResultado = "";
+  cncJeito = jeito === "desktop" || jeito === "atualizar" ? jeito : "code"; cncResultado = "";
   cncPintar();
-  const cop = await pmCopiar(cncJeito === "desktop" ? pmTextoDesktop() : pmTextoCode(), cncJeito === "desktop" ? "Claude Desktop" : "Claude Code");
-  const bai = await pmBaixarPrograma();
-  cncResultado = t(bai ? (cop ? "cnc_r_ok" : "cnc_r_semcopia") : "cnc_r_sembaixar");
-  try { toastMsg(cncResultado, bai && cop ? 5000 : 8000); } catch (e) {}
+  const cop = await pmCopiar(cncTexto(cncJeito), cncJeito === "desktop" ? "Claude Desktop" : cncJeito === "atualizar" ? "atualizar o programa" : "Claude Code");
+  cncResultado = t(cop ? "cnc_r_ok" : "cnc_r_semcopia");
+  try { toastMsg(cncResultado, cop ? 5000 : 8000); } catch (e) {}
   cncPintar();
-  return bai && cop;
+  return cop;
 }
 function cncAbrir() {
   if (!$("dlgClaude")) return false;
@@ -171,7 +193,7 @@ function cncIniciar() {
   liga("btnCncLigar", () => { pmLigar(true); return cncVerPermissao().then(() => { cncPintar(); if (cncPasso1() === "bloqueado") { try { toastMsg(t("cnc_ainda_bloq"), 6000); } catch (e) {} } }); });
   liga("btnCncDesligar", () => pmLigar(false));
   liga("btnCncDeNovo", () => cncVerPermissao().then((s) => { cncDeNovo(); cncPintar(); try { toastMsg(t(s === "denied" ? "cnc_ainda_bloq" : "cnc_tentando"), 5000); } catch (e) {} }));
-  liga("btnCncInstalar", () => cncInstalar("code"));
+  liga("btnCncInstalar", () => cncInstalar(pmEstadoAgora() === "conectado" && pmVelho() ? "atualizar" : "code"));
   liga("btnCncDesktop", () => cncInstalar("desktop"));
   liga("btnCncPerm", () => { $("dlgClaude").close(); agAbrir(); });
   liga("btnPmGuiar", () => { $("dlgAgentes").close(); cncAbrir(); });

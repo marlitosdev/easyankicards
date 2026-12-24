@@ -12,7 +12,13 @@
  *   O app roda o comando pela mesma porta dos agentes (comandos.js): ler devolve dados; escrever vira PROPOSTA em
  *   "Para conferir", que só a pessoa aceita. O nome do agente é o que o próprio cliente MCP diz em "initialize".
  *
+ * VÁRIAS CONVERSAS (19.322.0)
+ *   Cada conversa do agente abre a sua cópia deste programa, mas a porta é uma só. A primeira cópia fica com ela (a
+ *   PRINCIPAL, que fala com o app); as outras entram por ela (RAMOS) e pedem do mesmo jeito. Cada pedido vai ao app com o
+ *   nome de quem pediu. A principal fechou? Um ramo assume a porta e o app se liga de novo sozinho.
+ *
  * SEGURANÇA
+ *   - Os ramos entram por um "Upgrade: eac-conversa" sem Origin: página de navegador nenhuma consegue mandar isso.
  *   - Escuta só em 127.0.0.1 (nada de fora do computador chega aqui).
  *   - Só aceita a conexão do navegador vinda do endereço do app (EAC_ORIGENS acrescenta outros): outro site aberto no
  *     navegador não consegue usar o programa.
@@ -26,14 +32,17 @@
 "use strict";
 const http = require("http");
 const crypto = require("crypto");
+const os = require("os");
+const path = require("path");
 
-const VERSAO = "19.321.0";
+const VERSAO = "19.322.0";
 const PORTA = Number(process.env.EAC_PORTA) || 47321;
 const PRAZO_MS = Number(process.env.EAC_PRAZO_MS) || 120000;
 const ORIGENS = ["https://marlitosdev.github.io"].concat(String(process.env.EAC_ORIGENS || "").split(",").map((x) => x.trim()).filter(Boolean));
 const ORIGEM_LOCAL = /^http:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?$/;      /* o app servido no próprio computador */
 const WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 const MAX_MSG = 32 * 1024 * 1024;
+const RETENTA_MS = Number(process.env.EAC_RETENTA_MS) || 5000;      /* a porta ocupada por quem não divide: tenta de novo */
 
 /* ---------------- avisos (stderr) ---------------- */
 function aviso(...a) { try { process.stderr.write("[eac-mcp] " + a.join(" ") + "\n"); } catch (e) {} }
@@ -48,13 +57,34 @@ if (process.argv.includes("--config")) {
 }
 
 /* ---------------- o estado ---------------- */
+let saindo = false;
 let cliente = process.env.EAC_AGENTE || "";   /* o nome do agente, do initialize */
-let app = null;                                /* a conexão com o navegador */
+const EU = crypto.randomBytes(4).toString("hex");      /* esta conversa */
+let papel = "buscando";                        /* buscando · principal (dona da porta) · ramo (entra pela principal) */
+let app = null;                                /* só na principal: a conexão com o navegador */
+let principal = null;                          /* só no ramo: a conexão com a principal */
+let ramoApp = false;                           /* só no ramo: o app está ligado à principal? */
+const conversas = new Map();                   /* só na principal: id → { id, nome, pasta, versao, sock } */
+let trocaAte = 0, trocaTimer = null;           /* a principal fechou há pouco: o app está voltando */
+const TROCA_MS = 12000;
 let appComandos = [];                          /* o que o app disse que sabe fazer */
 let appVersao = "";
+let appSoUmNome = false;                       /* página aberta antes da 19.322.0 */
 let portaErro = "";
 let seq = 0;
 const pendentes = new Map();                   /* id → { ok, timer } */
+
+function temApp() { return papel === "ramo" ? ramoApp : !!app; }
+/* a pasta em que a conversa foi aberta: é o que distingue duas conversas do mesmo agente. Só o último nome, e nunca as
+ * pastas do sistema ou a pasta pessoal (que traz o nome da pessoa) */
+function minhaPasta() {
+  try {
+    const p = path.resolve(process.env.CLAUDE_PROJECT_DIR || process.cwd());
+    if (p === path.resolve(os.homedir()) || /[\\/](?:windows|program files[^\\/]*|windowsapps|appdata)(?:[\\/]|$)/i.test(p)) return "";
+    return path.basename(p).slice(0, 40);
+  } catch (e) { return ""; }
+}
+const PASTA = minhaPasta();
 
 /* ---------------- MCP: JSON-RPC por linhas no stdin/stdout ---------------- */
 function enviar(msg) { process.stdout.write(JSON.stringify(msg) + "\n"); }
@@ -70,7 +100,7 @@ function ferramentas() {
     description: "Diz se o EasyAnkiCards está aberto e conectado, a versão, e o que fazer se não estiver. Chame primeiro.",
     inputSchema: { type: "object", properties: {} },
   };
-  if (!app) return [estado];
+  if (!temApp() && !(trocando() && appComandos.length)) return [estado];
   const simular = {
     name: "app_simular",
     description: "Mostra o que um comando de ESCRITA mudaria, sem propor nada. Use antes de propor muitos itens.",
@@ -92,20 +122,41 @@ function textoResultado(obj, erro) {
   return { content: [{ type: "text", text: typeof obj === "string" ? obj : JSON.stringify(obj, null, 2) }], isError: !!erro };
 }
 function estadoTexto() {
-  if (portaErro) return "Este programa não conseguiu abrir a porta " + PORTA + ": " + portaErro + ". Talvez outra cópia (de outro agente) já esteja usando. Feche a outra ou use EAC_PORTA.";
-  if (!app) return COMO_LIGAR;
-  return "Conectado ao EasyAnkiCards " + (appVersao || "") + ". " + appComandos.length + " comandos. Ler devolve dados; escrever vira proposta que a pessoa aceita em 'Para conferir'. Comece por estado_resumo ou plano_diagnostico.";
+  if (portaErro) return portaErro;
+  if (!temApp()) return COMO_LIGAR;
+  return "Conectado ao EasyAnkiCards " + (appVersao || "") + ". " + appComandos.length + " comandos. " + (papel === "ramo" || conversas.size > 1 ? "A conexão é dividida com outras conversas. " : "") + "Ler devolve dados; escrever vira proposta que a pessoa aceita em 'Para conferir'. Comece por estado_resumo ou plano_diagnostico.";
 }
 
-/* manda um comando ao app e espera a resposta */
-function noApp(nome, args, simular) {
+/* ---------------- os pedidos ---------------- */
+function trocando() { return Date.now() < trocaAte; }
+/* a conversa principal acabou de fechar: espera o app voltar, em vez de responder "não está conectado" */
+function esperarApp() {
   return new Promise((ok) => {
-    if (!app) { ok(textoResultado(COMO_LIGAR, true)); return; }
-    const id = "c" + (++seq);
-    const timer = setTimeout(() => { pendentes.delete(id); ok(textoResultado("O app não respondeu em " + Math.round(PRAZO_MS / 1000) + " s. A página pode estar em segundo plano ou ocupada; tente de novo.", true)); }, PRAZO_MS);
-    pendentes.set(id, { ok: (r) => { clearTimeout(timer); ok(textoResultado(r, !(r && r.ok))); }, timer });
-    wsEnviar(app, { t: "executar", id, nome, args: args || {}, simular: !!simular });
+    const ver = () => { if (temApp() || !trocando()) ok(temApp()); else setTimeout(ver, 100); };
+    ver();
   });
+}
+function semResposta() { return { texto: "O app não respondeu em " + Math.round(PRAZO_MS / 1000) + " s. A página pode estar em segundo plano ou ocupada; tente de novo." }; }
+function saida(r) { return r && typeof r.texto === "string" ? textoResultado(r.texto, true) : textoResultado(r, !(r && r.ok)); }
+/* guarda o pedido e o manda por "mandar"; a resposta (ou o prazo, ou a queda) chega em ok */
+function pendurar(prazo, mandar) {
+  return new Promise((ok) => {
+    const id = "c" + (++seq);
+    const timer = setTimeout(() => { pendentes.delete(id); ok(semResposta()); }, prazo);
+    pendentes.set(id, { ok: (r) => { clearTimeout(timer); ok(r); }, timer });
+    mandar(id);
+  });
+}
+/* na principal: o pedido desta conversa ou de um ramo, com o nome de quem pediu */
+function executarNoApp(conv, nome, args, simular) {
+  if (!app) return Promise.resolve({ texto: COMO_LIGAR });
+  return pendurar(PRAZO_MS, (id) => wsEnviar(app, { t: "executar", id, nome, args: args || {}, simular: !!simular, conversa: conv.id, agente: conv.nome }));
+}
+async function noApp(nome, args, simular) {
+  if (!temApp() && trocando()) await esperarApp();
+  if (!temApp()) return textoResultado(portaErro || COMO_LIGAR, true);
+  if (papel === "ramo") return saida(await pendurar(PRAZO_MS + 2000, (id) => linha(principal, { t: "executar", id, nome, args: args || {}, simular: !!simular })));
+  return saida(await executarNoApp(conversas.get(EU), nome, args, simular));
 }
 function soltarPendentes(motivo) {
   pendentes.forEach((p) => { clearTimeout(p.timer); p.ok({ ok: false, erro: "desconectado", mensagem: motivo }); });
@@ -122,7 +173,7 @@ async function tratar(msg) {
       const ci = (params && params.clientInfo) || {};
       if (!process.env.EAC_AGENTE) cliente = String(ci.title || ci.name || "").slice(0, 40);
       aviso("agente:", cliente || "(sem nome)");
-      if (app) wsEnviar(app, { t: "agente", nome: cliente });
+      apresentar();
       return responder(id, {
         protocolVersion: (params && params.protocolVersion) || "2025-06-18",
         capabilities: { tools: { listChanged: true } },
@@ -136,13 +187,14 @@ async function tratar(msg) {
     if (method === "tools/list") return responder(id, { tools: ferramentas() });
     if (method === "tools/call") {
       const nome = params && params.name, a = (params && params.arguments) || {};
-      if (nome === "app_estado") return responder(id, textoResultado(estadoTexto(), !app));
+      if (nome === "app_estado") return responder(id, textoResultado(estadoTexto(), !temApp()));
       if (nome === "app_simular") {
         if (!a.comando) return responder(id, textoResultado("Falta 'comando'.", true));
         return responder(id, await noApp(String(a.comando), a.argumentos || {}, true));
       }
+      if (!temApp() && trocando()) await esperarApp();
       const c = appComandos.find((x) => nomeFerramenta(x.nome) === nome);
-      if (!app) return responder(id, textoResultado(COMO_LIGAR, true));
+      if (!temApp()) return responder(id, textoResultado(portaErro || COMO_LIGAR, true));
       if (!c) return responder(id, textoResultado("Ferramenta desconhecida: " + nome + ". Veja tools/list.", true));
       return responder(id, await noApp(c.nome, a, false));
     }
@@ -212,6 +264,127 @@ function wsLer(sock, buf, aoTexto) {
   return buf;
 }
 
+function mudouFerramentas() { enviar({ jsonrpc: "2.0", method: "notifications/tools/list_changed" }); }
+
+/* ---------------- as conversas ---------------- */
+function linha(sock, obj) { if (sock && !sock.destroyed) sock.write(JSON.stringify(obj) + "\n"); }
+function lerLinhas(sock, inicio, aoObjeto) {
+  let r = "";
+  const dec = new (require("string_decoder").StringDecoder)("utf8");
+  const come = (d) => {
+    r += dec.write(d);
+    if (r.length > MAX_MSG) { sock.destroy(); return; }
+    let i;
+    while ((i = r.indexOf("\n")) >= 0) {
+      const l = r.slice(0, i); r = r.slice(i + 1);
+      let m = null;
+      try { m = JSON.parse(l); } catch (e) { aviso("mensagem de conversa que não é JSON"); }
+      if (m && typeof m === "object") aoObjeto(m);
+    }
+  };
+  if (inicio && inicio.length) come(inicio);
+  sock.on("data", come);
+}
+function listaConversas() { return Array.from(conversas.values()).map((c) => ({ id: c.id, nome: c.nome, pasta: c.pasta, versao: c.versao })); }
+function avisarConversas() {
+  if (!app) return;
+  wsEnviar(app, { t: "conversas", lista: listaConversas() });
+  if (appSoUmNome && cliente) wsEnviar(app, { t: "agente", nome: cliente });
+}
+/* diz quem é esta conversa: direto ao app (principal) ou à principal (ramo) */
+function apresentar() {
+  if (papel === "principal") { conversas.set(EU, { id: EU, nome: cliente, pasta: PASTA, versao: VERSAO, sock: null }); avisarConversas(); }
+  else if (papel === "ramo") linha(principal, { t: "ola", id: EU, nome: cliente, pasta: PASTA, versao: VERSAO });
+}
+function estadoDoApp() { return { t: "app", conectado: !!app && !!appVersao, versao: appVersao, comandos: appComandos }; }
+function contarAosRamos() { conversas.forEach((c) => { if (c.sock) linha(c.sock, estadoDoApp()); }); }
+
+/* um ramo entrou (na principal) */
+function entrouRamo(sock, inicio) {
+  const conv = { id: "", nome: "", pasta: "", versao: "", sock };
+  sock.setNoDelay(true);
+  sock.write("HTTP/1.1 101 Switching Protocols\r\nUpgrade: eac-conversa\r\nConnection: Upgrade\r\n\r\n");
+  lerLinhas(sock, inicio, (m) => {
+    if (m.t === "ola") {
+      if (!conv.id) { const id = String(m.id || ""); conv.id = /^[0-9a-f]{8}$/.test(id) && !conversas.has(id) ? id : crypto.randomBytes(4).toString("hex"); aviso("outra conversa entrou"); }
+      conv.nome = String(m.nome || "").slice(0, 40); conv.pasta = String(m.pasta || "").slice(0, 40); conv.versao = String(m.versao || "").slice(0, 20);
+      conversas.set(conv.id, conv);
+      avisarConversas();
+      linha(sock, estadoDoApp());
+    } else if (m.t === "executar" && conv.id && typeof m.nome === "string") {
+      executarNoApp(conv, m.nome, m.args, m.simular).then((resposta) => linha(sock, { t: "resposta", id: m.id, resposta }));
+    }
+  });
+  const fim = () => { if (conv.id && conversas.get(conv.id) === conv) { conversas.delete(conv.id); aviso("uma conversa saiu"); avisarConversas(); } };
+  sock.on("close", fim);
+  sock.on("error", fim);
+}
+
+/* a porta já tem dona: entra por ela */
+function entrarPelaPrincipal() {
+  const req = http.request({ host: "127.0.0.1", port: PORTA, path: "/conversa", headers: { Connection: "Upgrade", Upgrade: "eac-conversa" } });
+  req.setTimeout(3000, () => req.destroy(new Error("a porta não respondeu")));
+  req.on("upgrade", (res, sock, inicio) => {
+    sock.setTimeout(0); sock.setNoDelay(true);
+    papel = "ramo"; principal = sock; portaErro = "";
+    aviso("entrei pela conversa que já estava ligada");
+    lerLinhas(sock, inicio, (m) => {
+      if (m.t === "app") {
+        const tinha = ramoApp;
+        ramoApp = !!m.conectado;
+        if (ramoApp) { appComandos = Array.isArray(m.comandos) ? m.comandos.filter((c) => c && typeof c.nome === "string") : []; appVersao = String(m.versao || ""); trocaFim(); }
+        else if (!trocando()) { appComandos = []; appVersao = ""; }
+        if (ramoApp || tinha) mudouFerramentas();
+      } else if (m.t === "resposta" && pendentes.has(m.id)) {
+        const p = pendentes.get(m.id);
+        pendentes.delete(m.id);
+        p.ok(m.resposta);
+      }
+    });
+    const fim = () => {
+      if (principal !== sock) return;
+      principal = null; papel = "buscando";
+      aviso("a conversa principal saiu; assumindo ou entrando pela próxima");
+      if (ramoApp) trocaComeco();
+      ramoApp = false;
+      soltarPendentes("A conversa que tinha a conexão fechou antes da resposta. A conexão volta em instantes. Se o pedido era de escrita, confira com a pessoa se a proposta já está em 'Para conferir' antes de repetir.");
+      setTimeout(abrirPorta, 30 + Math.random() * 250);
+    };
+    sock.on("close", fim);
+    sock.on("error", fim);
+    apresentar();
+  });
+  req.on("response", (res) => { res.resume(); quemEstaNaPorta(); });
+  req.on("error", () => { if (papel === "buscando") setTimeout(abrirPorta, 200 + Math.random() * 400); });
+  req.end();
+}
+/* a dona da porta não aceita conversas: é uma versão antiga deste programa, ou outro programa */
+function quemEstaNaPorta() {
+  const falhou = (v) => {
+    const novo = v ? "Outra conversa está usando a versão antiga deste programa (" + v + "), que só atende uma por vez. Peça à pessoa para fechar as conversas antigas do agente; esta assume a conexão sozinha em alguns segundos."
+      : "A porta " + PORTA + " está ocupada por outro programa do computador. Feche-o ou use EAC_PORTA.";
+    if (portaErro !== novo) aviso("não entrei:", novo);
+    portaErro = novo;
+    setTimeout(abrirPorta, RETENTA_MS);
+  };
+  const q = http.get({ host: "127.0.0.1", port: PORTA, timeout: 3000 }, (res) => {
+    let t = "";
+    res.setEncoding("utf8");
+    res.on("data", (d) => { if (t.length < 200) t += d; });
+    res.on("end", () => { const m = /^eac-mcp (\d[\d.]*)/.exec(t); falhou(m ? m[1] : ""); });
+  });
+  q.on("timeout", () => q.destroy(new Error("sem resposta")));
+  q.on("error", () => falhou(""));
+}
+
+/* a troca de principal: por alguns segundos as ferramentas ficam, e quem chamar espera o app voltar */
+function trocaComeco() {
+  trocaAte = Date.now() + TROCA_MS;
+  clearTimeout(trocaTimer);
+  trocaTimer = setTimeout(() => { trocaAte = 0; if (!temApp()) { appComandos = []; appVersao = ""; mudouFerramentas(); } }, TROCA_MS);
+}
+function trocaFim() { trocaAte = 0; clearTimeout(trocaTimer); }
+
 function doApp(txt) {
   let m;
   try { m = JSON.parse(txt); } catch (e) { aviso("mensagem do app que não é JSON"); return; }
@@ -220,7 +393,12 @@ function doApp(txt) {
     appComandos = Array.isArray(m.comandos) ? m.comandos.filter((c) => c && typeof c.nome === "string") : [];
     if (m.versao) appVersao = String(m.versao);
     aviso("app conectado:", appVersao, appComandos.length + " comandos");
-    enviar({ jsonrpc: "2.0", method: "notifications/tools/list_changed" });
+    /* uma página aberta antes da 19.322.0 só entende um nome */
+    appSoUmNome = !m.conversas;
+    if (appSoUmNome) avisarConversas();
+    trocaFim();
+    mudouFerramentas();
+    contarAosRamos();
     return;
   }
   if (m.t === "resposta" && pendentes.has(m.id)) {
@@ -234,8 +412,9 @@ const servidor = http.createServer((req, res) => {
   res.writeHead(200, { "Content-Type": "text/plain; charset=utf-8" });
   res.end("eac-mcp " + VERSAO + (app ? " · app conectado" : " · esperando o app") + "\n");
 });
-servidor.on("upgrade", (req, sock) => {
+servidor.on("upgrade", (req, sock, inicio) => {
   const origem = req.headers.origin;
+  if (!origem && String(req.headers.upgrade || "").toLowerCase() === "eac-conversa") { entrouRamo(sock, inicio); return; }
   const chave = req.headers["sec-websocket-key"];
   if (!origemBoa(origem) || !chave || String(req.headers.upgrade || "").toLowerCase() !== "websocket") {
     aviso("conexão recusada de", origem || "(sem origem)");
@@ -258,22 +437,30 @@ servidor.on("upgrade", (req, sock) => {
     app = null; appComandos = []; appVersao = "";
     aviso("o app desconectou");
     soltarPendentes("O app fechou ou desligou a conexão antes de responder.");
-    enviar({ jsonrpc: "2.0", method: "notifications/tools/list_changed" });
+    mudouFerramentas();
+    contarAosRamos();
   };
   sock.on("close", fim);
   sock.on("error", fim);
-  wsEnviar(sock, { t: "ola", agente: cliente, versao: VERSAO });
+  wsEnviar(sock, { t: "ola", agente: cliente, versao: VERSAO, conversas: listaConversas() });
 });
 servidor.on("error", (e) => {
-  portaErro = e && e.code === "EADDRINUSE" ? "a porta já está em uso" : ((e && e.message) || String(e));
-  aviso("não abri a porta", PORTA + ":", portaErro);
+  if (e && e.code === "EADDRINUSE") { entrarPelaPrincipal(); return; }
+  portaErro = "Este programa não conseguiu abrir a porta " + PORTA + ": " + ((e && e.message) || String(e));
+  aviso(portaErro);
 });
-servidor.listen(PORTA, "127.0.0.1", () => aviso("esperando o app em ws://127.0.0.1:" + PORTA));
-
+servidor.on("listening", () => {
+  papel = "principal"; portaErro = "";
+  apresentar();
+  aviso("esperando o app em ws://127.0.0.1:" + PORTA);
+});
+function abrirPorta() { if (papel === "buscando" && !saindo) servidor.listen(PORTA, "127.0.0.1"); }
 function sair() {
+  saindo = true;
   try { if (app) { wsControle(app, 0x8); app.end(); } } catch (e) {}
   try { servidor.close(); } catch (e) {}
   setTimeout(() => process.exit(0), 50);
 }
 process.on("SIGINT", sair);
 process.on("SIGTERM", sair);
+abrirPorta();

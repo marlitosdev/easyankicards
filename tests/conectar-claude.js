@@ -9,6 +9,7 @@
  *  C4. A permissão: tenta os dois nomes; navegador que não conhece nenhum não vira aviso; o bloqueio vai para o registro
  *      uma vez, como aviso; liberar nas configurações tenta de novo na hora.
  *  C5. Instalar copia e baixa num toque, e diz o que falhou sem esconder o comando.
+ *  C9. Várias conversas: a lista no passo 3; o programa velho pede troca no passo 2, com o comando certo.
  *  C6. No celular não há passos: só a explicação. C7. Os pedidos prontos citam ferramentas que existem.
  *  C8. Tudo ligado no index.html e no sw.js; a tela Agentes leva à janela.
  * ===================================================================== */
@@ -67,7 +68,7 @@ async function testes() {
     ws[0].onopen();
     ok(janela.localStorage.getItem("eac_mcp_visto") === "1" && passo(el, 2) === "ok" && passo(el, 3) === "vez" && /Esperando o Claude/.test(el("cncT3").textContent) && azuis(el).length === 0, "C3c o programa achado: " + passo(el, 2) + el("cncT3").textContent);
     conecta(ws[0]);
-    ok(passo(el, 3) === "ok" && el("cncPedidos").hidden === false && /Claude Code conectado/.test(el("cncT3").textContent) && /\bclaude\b/.test(el("btnHdrIa").className) && !/\btem\b/.test(el("btnHdrIa").className) && el("iamClaEst").textContent === "conectado", "C3d conectado: " + el("cncT3").textContent);
+    ok(passo(el, 3) === "ok" && el("cncPedidos").hidden === false && el("cncTit3").textContent === "Claude conectado" && el("cncLista").children.length === 1 && /\bclaude\b/.test(el("btnHdrIa").className) && !/\btem\b/.test(el("btnHdrIa").className) && el("iamClaEst").textContent === "conectado", "C3d conectado: " + el("cncT3").textContent);
     ws[0].onclose();
     ok(passo(el, 2) === "ok" && passo(el, 3) === "vez" && !/\bclaude\b/.test(el("btnHdrIa").className) && el("iamClaEst").textContent === "esperando" && el("cncPedidos").hidden === true, "C3e a queda: " + el("btnHdrIa").className);
     el("btnCncDesligar").onclick();
@@ -106,17 +107,11 @@ async function testes() {
   /* ---- C5, C7 ---- */
   {
     const { api, janela, el } = cria({ eac_mcp_ligado: "1" });
-    const bx = [];
-    janela.baixarArquivo = (tx, nome) => bx.push(nome);
-    janela.fetch = async (u) => ({ ok: true, status: 200, text: async () => src(u) });
     api.cncIniciar(); api.cncAbrir();
     ok(el("cncCmdCx").hidden === true, "C5a o comando antes da hora");
-    ok((await el("btnCncInstalar").onclick()) === true && bx.join() === "eac-mcp.js" && janela.__area === api.pmTextoCode() && el("cncCmdCx").hidden === false && el("cncCmd").textContent === api.pmTextoCode() && /baixado e comando copiado/.test(el("cncInstRes").textContent), "C5b instalar: " + el("cncInstRes").textContent);
+    ok((await el("btnCncInstalar").onclick()) === true && janela.__area === api.pmTextoCode() && el("cncCmdCx").hidden === false && el("cncCmd").textContent === api.pmTextoCode() && /Comando copiado/.test(el("cncInstRes").textContent), "C5b instalar: " + el("cncInstRes").textContent);
     await el("btnCncDesktop").onclick();
     ok(janela.__area === api.pmTextoDesktop() && /reinicie o Claude Desktop/.test(el("cncCmdAj").textContent), "C5c o do Claude Desktop");
-    janela.fetch = async () => ({ ok: false, status: 404, text: async () => "" });
-    ok((await api.cncInstalar("code")) === false && /Não consegui baixar/.test(el("cncInstRes").textContent), "C5d a falha de baixar: " + el("cncInstRes").textContent);
-    janela.fetch = async (u) => ({ ok: true, status: 200, text: async () => src(u) });
     janela.navigator.clipboard.writeText = async () => { throw new Error("negado"); };
     ok((await api.cncInstalar("code")) === false && /selecione o comando/.test(el("cncInstRes").textContent) && el("cncCmd").textContent === api.pmTextoCode(), "C5e a falha de copiar: " + el("cncInstRes").textContent);
     const cop = []; janela.navigator.clipboard.writeText = async (x) => { cop.push(x); };
@@ -124,6 +119,27 @@ async function testes() {
     const nomes = janela.eac.comandos().map((c) => c.nome.replace(/\./g, "_")).concat("app_estado");
     const cit = cop.join(" ").match(/\b[a-z]+[_][a-z]+\b/g) || [], cp = cop.join(" ").match(/\bregistros\.\w+|\bmelhorias\.\w+/g) || [];
     ok(cop.length === 3 && cit.length >= 4 && cit.every((x) => nomes.indexOf(x) >= 0) && cp.every((x) => nomes.indexOf(x.replace(".", "_")) >= 0) && cop.every((x) => /Não mude nada/.test(x)), "C7 os pedidos: " + cit.concat(cp).filter((x) => nomes.indexOf(x.replace(".", "_")) < 0));
+  }
+
+  /* ---- C9: várias conversas e o programa velho ---- */
+  {
+    const { api, janela, el, nav, ws } = cria({ eac_mcp_ligado: "1" });
+    nav.permissions = undefined;
+    api.pmIniciar(); api.cncIniciar(); api.cncAbrir();
+    const PG = /const VERSAO = "([^"]+)"/.exec(src("mcp/eac-mcp.js"))[1];
+    const lista = (l) => ws[0].onmessage({ data: JSON.stringify({ t: "conversas", lista: l }) });
+    ws[0].onopen();
+    lista([{ id: "a", nome: "Claude Code", pasta: "estudos", versao: PG }, { id: "b", nome: "Claude Code", pasta: "leis", versao: PG }]);
+    const L = Array.from(el("cncLista").children).map((li) => Array.from(li.children).map((x) => x.textContent).join("|"));
+    ok(el("cncTit3").textContent === "2 conversas conectadas" && L.length === 2 && L[1] === "|Claude Code · leis|0 leitura(s) · 0 proposta(s)" && el("iamClaEst").textContent === "2 conversas", "C9a a lista: " + JSON.stringify(L) + el("iamClaEst").textContent);
+    ok(passo(el, 2) === "ok" && azuis(el).length === 0 && el("btnCncDesktop").hidden === false, "C9b em dia, e o passo 2 reclama");
+    lista([{ id: "a", nome: "Claude Code", pasta: "estudos", versao: "19.321.0" }]);
+    ok(passo(el, 2) === "alerta" && el("cncTit2").textContent === "Há um programa mais novo" && el("cncT2").textContent.indexOf("19.321.0") > 0 && el("cncT2").textContent.indexOf(PG) > 0 && azuis(el).join() === "btnCncInstalar" && el("btnCncDesktop").hidden === true, "C9c o programa velho calado: " + el("cncT2").textContent);
+    ok((await el("btnCncInstalar").onclick()) === true && janela.__area === api.pmTextoAtualizar() && !/mcp add/.test(janela.__area) && /feche as conversas antigas/.test(el("cncCmdAj").textContent), "C9d o comando de atualizar: " + janela.__area);
+    lista([{ id: "z", nome: "Claude Code", pasta: "estudos", versao: PG }]);
+    ok(passo(el, 2) === "ok" && el("cncCmdCx").hidden === true && el("cncTit2").textContent === "Instalar no Claude (uma vez só)", "C9e trocado o programa, o aviso ficou");
+    ws[0].onclose();
+    ok(el("cncLista").hidden === true && el("cncLista").children.length === 0, "C9f a lista depois da queda");
   }
 
   /* ---- C6 ---- */

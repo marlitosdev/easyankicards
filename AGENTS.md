@@ -47,7 +47,12 @@ há também `app_estado` (chame primeiro) e `app_simular` (`{ comando, argumento
 `initialize`, e as permissões da tela Agentes valem do mesmo jeito. A resposta é o mesmo objeto de `eac.executar`, em
 texto JSON; `isError` quando `ok` é falso.
 
+Várias conversas ao mesmo tempo dividem a conexão (v19.322.0): a primeira cópia do programa fica com a porta e as outras
+entram por ela. Cada proposta sai com o nome de quem pediu. Se a conversa que tinha a porta fechar, outra assume em
+segundos; um pedido de escrita interrompido nessa hora pode ter chegado: confira antes de repetir.
+
 ```powershell
+iwr -UseBasicParsing "https://marlitosdev.github.io/easyankicards/mcp/eac-mcp.js" -OutFile "$env:USERPROFILE\Downloads\eac-mcp.js"   # baixar ou atualizar
 claude mcp add --scope user easyankicards -- node "$env:USERPROFILE\Downloads\eac-mcp.js"
 node "$env:USERPROFILE\Downloads\eac-mcp.js" --config    # o trecho para o claude_desktop_config.json
 ```

@@ -6210,6 +6210,10 @@ dialog.cnc-dlg{max-width:min(600px,94vw)}
 .cnc-t{margin:var(--esp-1) 0 0;font-size:var(--fs-2);color:var(--sutil)}
 .cnc-c .pm-bts:not([hidden]){margin-top:var(--esp-2)}
 .cnc-res{margin:var(--esp-2) 0 0;font-size:var(--fs-2);font-weight:var(--peso-m)}
+.cnc-lista{list-style:none;margin:var(--esp-2) 0 0;padding:0}
+.cnc-conv{display:flex;align-items:center;flex-wrap:wrap;gap:var(--esp-1) var(--esp-2);padding:var(--esp-2) 0;border-top:1px solid var(--borda);font-size:var(--fs-2)}
+.cnc-conv-nome{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+.cnc-conv-uso{flex:none;color:var(--sutil);font-size:var(--fs-1)}
 .cnc-cmd{display:block;margin-top:var(--esp-2);padding:var(--esp-2);border:1px solid var(--borda);border-radius:var(--r-p);background:var(--campo);font-size:var(--fs-1);overflow-wrap:anywhere;user-select:all}
 @media (max-width:640px){.cnc-dlg .btn-min,.cnc-dlg .btn{min-height:var(--h-m)}}
 .vz-bloco{border:1px solid var(--borda);border-radius:var(--r-m);padding:var(--esp-3) var(--esp-4);margin:var(--esp-3) 0}
@@ -10269,7 +10273,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.321.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.322.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>
@@ -14502,13 +14506,13 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
         <button type="button" class="btn btn-azul" id="btnCncDeNovo" data-i18n="cnc_denovo" hidden></button>
         <button type="button" class="btn-min" id="btnCncDesligar" data-i18n="cnc_desligar" hidden></button></div></div></li>
     <li class="cnc-passo" id="cncP2"><span class="cnc-n" id="cncN2" aria-hidden="true">2</span><div class="cnc-c">
-      <b data-i18n="cnc_p2_tit"></b><p class="cnc-t" id="cncT2"></p>
+      <b id="cncTit2"></b><p class="cnc-t" id="cncT2"></p>
       <div class="pm-bts"><button type="button" class="btn btn-azul" id="btnCncInstalar"></button>
         <button type="button" class="btn-min" id="btnCncDesktop" data-i18n="cnc_inst_desktop"></button></div>
       <p class="cnc-res" id="cncInstRes" role="status" hidden></p>
       <div id="cncCmdCx" hidden><code class="cnc-cmd" id="cncCmd"></code><p class="cnc-t" id="cncCmdAj"></p></div></div></li>
     <li class="cnc-passo" id="cncP3"><span class="cnc-n" id="cncN3" aria-hidden="true">3</span><div class="cnc-c">
-      <b data-i18n="cnc_p3_tit"></b><p class="cnc-t" id="cncT3" role="status"></p>
+      <b id="cncTit3"></b><ul class="cnc-lista" id="cncLista" hidden></ul><p class="cnc-t" id="cncT3" role="status"></p>
       <div class="pm-bts" id="cncPedidos" hidden><button type="button" class="btn-min" id="btnCncPedHoje" data-i18n="cnc_ped_hoje"></button>
         <button type="button" class="btn-min" id="btnCncPedFraco" data-i18n="cnc_ped_fraco"></button>
         <button type="button" class="btn-min" id="btnCncPedReg" data-i18n="cnc_ped_reg"></button></div></div></li>

@@ -11,7 +11,8 @@
  *  M6. Mensagem estranha não derruba nada e fica no registro; comando desconhecido volta como erro.
  *  M7. A conexão caiu: "procurando" e tenta de novo com espera; desligar fecha, não tenta mais, esconde o selo.
  *  M8. Chave ligada sobrevive ao recarregar (pmIniciar conecta); a chave não vai no backup.
- *  M9. Como instalar: baixar busca o programa e salva "eac-mcp.js" com aviso; os comandos copiados apontam para ele.
+ *  M9. Os comandos baixam o programa por cima do arquivo certo e o instalam.
+ *  M11. Várias conversas (19.322.0): a lista, os nomes, o autor de cada proposta, a contagem e o programa velho.
  *  M10. O programa está em docs/mcp, a tela e o selo estão no index.html, e "Agentes" está sempre no menu.
  * ===================================================================== */
 const fs = require("fs");
@@ -146,16 +147,44 @@ async function testes() {
   r8.api.pmFechar();
 
   /* ---- M9 ---- */
-  const baixados = [];
-  janela.baixarArquivo = (txt, nome) => baixados.push([nome, txt.length]);
-  janela.fetch = async (u) => ({ ok: true, status: 200, text: async () => fs.readFileSync(path.join(__dirname, "..", "docs", u), "utf8") });
-  const okB = await api.pmBaixarPrograma();
-  ok(okB && baixados.length === 1 && baixados[0][0] === "eac-mcp.js" && /programa baixado/.test(log()), "M9a baixar o programa: " + JSON.stringify(baixados) + " " + log());
-  janela.fetch = async () => ({ ok: false, status: 404, text: async () => "" });
-  ok(!(await api.pmBaixarPrograma()) && /não baixei o programa/.test(log()), "M9b a falha de baixar sem registro");
-  ok(/claude mcp add --scope user easyankicards -- node ".*eac-mcp\.js"/.test(api.pmTextoCode()) && /eac-mcp\.js" --config$/.test(api.pmTextoDesktop()), "M9c os comandos");
+  const url = 'iwr -UseBasicParsing "https://exemplo.test/mcp/eac-mcp.js" -OutFile "$env:USERPROFILE\\Downloads\\eac-mcp.js"';
+  ok(api.pmTextoAtualizar() === url, "M9a o comando que troca o arquivo: " + api.pmTextoAtualizar());
+  ok(api.pmTextoCode() === url + '; claude mcp add --scope user easyankicards -- node "$env:USERPROFILE\\Downloads\\eac-mcp.js"' && api.pmTextoDesktop() === url + '; node "$env:USERPROFILE\\Downloads\\eac-mcp.js" --config', "M9b os comandos de instalar: " + api.pmTextoCode());
   janela.__area = "";
   ok(await api.pmCopiar(api.pmTextoCode(), "Claude Code") && janela.__area === api.pmTextoCode() && /comando copiado/.test(log()), "M9d copiar o comando: " + janela.__area);
+
+  /* ---- M11: várias conversas ---- */
+  {
+    api.pmLigar(true);
+    const w = criados[criados.length - 1];
+    w.abrir();
+    ok(w.enviados[0].conversas === true, "M11a o app não disse que entende a lista");
+    const PG = /const VERSAO = "([^"]+)"/.exec(fs.readFileSync(path.join(__dirname, "..", "docs", "mcp", "eac-mcp.js"), "utf8"))[1];
+    w.receber({ t: "ola", agente: "", versao: PG, conversas: [] });
+    ok(api.pmEstadoAtual() === "programa", "M11b sem conversa com nome, 'conectado': " + api.pmEstadoAtual());
+    w.receber({ t: "conversas", lista: [{ id: "a1", nome: "Claude Code", pasta: "estudos", versao: PG }] });
+    ok(api.pmEstadoAtual() === "conectado" && el("pmSelo").textContent === "🔌 Claude Code conectado", "M11c uma conversa: " + el("pmSelo").textContent);
+    w.receber({ t: "conversas", lista: [{ id: "a1", nome: "Claude Code", pasta: "estudos", versao: PG }, { id: "b2", nome: "Codex<b>", pasta: "", versao: PG }, { id: "c3", nome: "Claude Code", pasta: "estudos", versao: PG }, null, { id: "d4", nome: "" }] });
+    ok(el("pmSelo").textContent === "🔌 3 conversas conectadas" && /3 conversas/.test(el("pmEstado").textContent), "M11d três conversas: " + el("pmSelo").textContent);
+    ok(api.pmRotulos().join("|") === "Claude Code · estudos (conversa 1)|Codexb|Claude Code · estudos (conversa 2)", "M11e os nomes: " + api.pmRotulos().join("|"));
+    ok(/Codexb · programa/.test(log()), "M11f quem entrou não ficou no registro");
+    w.receber({ t: "executar", id: "m1", nome: "material.anexarCartoes", conversa: "b2", agente: "Codex", args: { disciplina: "Português", topico: "Crase", texto: "Crase antes de nome de cidade? :: Depende do artigo.", motivo: "teste" } });
+    await espera(60);
+    const rm = resp(w, "m1"), pp = rm && rm.resposta.ids && api.estListaVer().find((x) => x.id === rm.resposta.ids[0]);
+    ok(pp && pp.autor.nome === "Codexb", "M11g a proposta saiu com o nome de outra conversa: " + JSON.stringify(pp && pp.autor) + JSON.stringify(rm));
+    w.receber({ t: "executar", id: "m2", nome: "editais.listar", conversa: "a1", agente: "Claude Code", args: {} });
+    await espera(20);
+    const cv = api.pmConversasVer();
+    ok(cv[1].propostas === 1 && cv[0].leituras === 1 && cv[2].leituras === 0 && /Claude Code · estudos \(conversa 1\)/.test(log()), "M11h a contagem de cada uma: " + JSON.stringify(cv));
+    ok(api.pmVelho() === "", "M11i o programa atual visto como velho (PM_PROG diferente do eac-mcp.js " + PG + "): " + api.pmVelho());
+    w.receber({ t: "conversas", lista: [{ id: "a1", nome: "Claude Code", pasta: "estudos", versao: "19.321.0" }, { id: "c3", nome: "Claude Code", pasta: "outra", versao: "19.9.0" }] });
+    ok(api.pmVelho() === "19.9.0" && api.pmConversasVer()[0].leituras === 1 && /MCP: conversa saiu/.test(log()), "M11j o mais velho, ou a contagem perdida: " + api.pmVelho());
+    w.receber({ t: "conversas", lista: [{ id: "a1", nome: "Claude Code", versao: "99.1.0" }] });
+    ok(api.pmVelho() === "", "M11k programa mais novo que o app visto como velho");
+    w.cair();
+    ok(api.pmConversasVer().length === 0 && el("pmSelo").hidden === true, "M11l a queda deixou conversas na lista");
+    api.pmLigar(false);
+  }
 
   /* ---- M10 ---- */
   const prog = path.join(__dirname, "..", "docs", "mcp", "eac-mcp.js");
