@@ -248,9 +248,13 @@ async function testes() {
     ok(el("btnEsteira").textContent === "📥 2 para conferir", "E7: o botão do topo não conta: " + el("btnEsteira").textContent);
     await api.estAbrir();
     const lista = el("estLista"), tx = () => lista.textContent;
-    ok(el("dlgEsteira").open && /Como era/.test(tx()) && /Como fica/.test(tx()) && /Não existia/.test(tx()) && /à medida que/.test(tx()), "E7: a tela não mostra como era e como fica: " + tx().slice(0, 300));
-    ok(el("btnEstTudo").textContent === "✓ Aceitar 1 sem alerta" && !el("btnEstTudo").hidden, "E4: o aceitar tudo contou o que tem alerta: " + el("btnEstTudo").textContent);
+    ok(el("dlgEsteira").open && !/Como era/.test(tx()) && /à medida que/.test(tx()) && el("btnEstAc_" + p.id), "E7: a lista fechada sem a prévia ou sem o aceitar: " + tx().slice(0, 300));
+    el("btnEstAbre_" + p.id).onclick();
+    ok(/Como era/.test(tx()) && /Como fica/.test(tx()) && /Não existia/.test(tx()) && /à medida que/.test(tx()), "E7: a tela não mostra como era e como fica: " + tx().slice(0, 300));
+    ok(el("btnEstTudo").textContent === "✓ Aceitar a 1 sem alerta" && !el("btnEstTudo").hidden, "E4: o aceitar tudo contou o que tem alerta: " + el("btnEstTudo").textContent);
+    ok(el("btnEstConf_" + q.id) && !el("btnEstAc_" + q.id), "E7: a de um item com alerta deixou aceitar sem abrir");
     el("btnEstAbre_" + q.id).onclick();
+    ok(el("btnEstAc_" + q.id), "E7: aberta, a de um item com alerta não tem o aceitar");
     ok(/Você já tem um parecido em Português › Crase/.test(tx()), "E7: não mostra o parecido: " + tx());
     /* E5 ajustar */
     ok(await api.estAjustar(p.id, p.itens[0].k, "sem formato de cartão") === false && est(api, p.id).itens[0].depois === p.itens[0].depois, "E5: ajuste que não forma cartão passou");
@@ -379,34 +383,45 @@ async function testes() {
     ok(p && p.itens.length === 12 && p.itens.filter((x) => (x.avisos || []).length).length === 2, "E9 preparo: " + JSON.stringify(p && p.itens.map((x) => x.avisos)));
     await api.estAbrir();
     const tx = () => el("estLista").textContent, res = () => el("estResumo").textContent;
-    ok(/Cartões repetidos/.test(tx()) && /fica um só, o mais completo/.test(tx()) && /lixeira \(dá para desfazer\)/.test(tx()), "E9a o grupo não explica a decisão: " + tx().slice(0, 300));
-    ok(/2 com alerta: as respostas são diferentes/.test(tx()) && !/⚠ 2 com alerta$/.test(tx()), "E9b o alerta não diz o quê: " + tx().slice(0, 400));
-    ok(/^2 decisões esperando você, com 24 itens/.test(res()) && !/\(s\)/.test(res()), "E9c plural: " + res());
-    /* a primeira abre sozinha, já na amostra; a segunda, fechada, pede a amostra antes do aceite */
-    ok(el("btnEstAc_" + p.id) && !el("btnEstAmostra_" + p.id), "E9d a aberta não tem o aceite");
-    ok(el("btnEstAmostra_" + p2.id) && /Conferir 5/.test(el("btnEstAmostra_" + p2.id).textContent) && !el("btnEstAc_" + p2.id), "E9d a proposta grande deixou aceitar sem abrir");
-    ok(el("btnEstTudo").hidden, "E9d o rodapé aceita a grande sem ninguém olhar");
-    el("btnEstAmostra_" + p2.id).onclick();
-    ok(el("btnEstAc_" + p2.id) && !el("btnEstAmostra_" + p.id) && el("btnEstAc_" + p.id), "E9d depois da amostra da segunda, as duas aceitam");
-    ok(!el("btnEstTudo").hidden && el("btnEstTudo").textContent === "✓ Aceitar 1 sem alerta", "E9d vista a amostra, o rodapé conta a grande: " + el("btnEstTudo").textContent);
+    ok(/Cartões repetidos/.test(tx()) && /Fica um só, o mais completo/.test(tx()) && /lixeira \(dá para desfazer\)/.test(tx()), "E9a o grupo não explica a decisão: " + tx().slice(0, 300));
+    ok(/10 sem alerta/.test(tx()) && /⚠ 2 com alerta/.test(tx()) && /12 sem alerta/.test(tx()), "E9b as contagens: " + tx().slice(0, 500));
+    ok(res() === "2 decisões de cartões repetidos. Nada mudou ainda no app.", "E9c a frase do alto: " + res());
+    /* com várias, abre na lista: nada aberto, só "Conferir" e "Recusar"; aceitar, só depois de abrir */
+    ok(el("btnEstConf_" + p.id) && el("btnEstConf_" + p2.id) && !el("btnEstAc_" + p.id) && !el("btnEstAc_" + p2.id) && el("btnEstRec_" + p.id), "E9d deu para aceitar sem abrir");
+    ok(el("btnEstTudo").hidden && el("estBarra").hidden && el("estRodape").hidden, "E9d o rodapé aceita a grande sem ninguém olhar");
+    el("btnEstConf_" + p2.id).onclick();
+    ok(el("btnEstAc_" + p2.id) && el("btnEstAc_" + p2.id).textContent === "Juntar 12" && el("btnEstTudo").hidden && !el("estRodape").hidden, "E9d a barra da aberta: " + el("estBarra").textContent);
+    el("btnEstAbre_" + p2.id).onclick();
+    ok(el("estBarra").hidden && !el("btnEstTudo").hidden && el("btnEstTudo").textContent === "✓ Aceitar a 1 sem alerta", "E9d conferida e fechada, o rodapé conta a grande: " + el("btnEstTudo").textContent);
+    el("btnEstConf_" + p.id).onclick();
+    /* os dois com alerta são os últimos da lista (P11, P12): têm aba própria, e a outra mostra os que vão entrar */
+    ok(/Com alerta \(2\)/.test(tx()) && /Sem alerta \(10\)/.test(tx()) && /\(P11\)/.test(tx()) && /\(P12\)/.test(tx()) && !/\(P1\)/.test(tx()), "E9e a aba dos com alerta: " + tx().slice(0, 500));
+    ok(/⚠ As respostas são diferentes/.test(tx()) && /1 de 2/.test(tx()) && /O app achou perguntas iguais/.test(tx()), "E9e o alerta não é o título do item, ou falta o porquê: " + tx().slice(0, 600));
+    ok(/Fica/.test(tx()) && /Vai para a lixeira/.test(tx()) && !/Como era/.test(tx()) && /Onde/.test(tx()) && /Resposta/.test(tx()) && /igual/.test(tx()) && /\+ vem do outro:/.test(tx()), "E9f a comparação: " + tx().slice(0, 700));
+    const bar = () => el("estBarra").textContent;
+    ok(/^10 grupos serão juntados\. 2 com alerta ficam em Depois\.Ficam 10 cartões, e 10 vão para a lixeira\. Dá para desfazer\./.test(bar()) && el("btnEstAc_" + p.id).textContent === "Juntar 10 e guardar 2", "E9g a barra: " + bar());
+    el("btnEstItAba_sem_" + p.id).onclick();
+    ok(/\(P1\)/.test(tx()) && !/\(P11\)/.test(tx()) && el("btnEstItAba_sem_" + p.id).getAttribute("aria-selected") === "true", "E9e a aba dos sem alerta não mostra o que vai entrar");
+    el("btnEstItAba_com_" + p.id).onclick();
+    /* a barra acompanha cada escolha, na hora */
+    const k11 = p.itens.find((x) => /P11/.test(x.depois)).k, k12 = p.itens.find((x) => /P12/.test(x.depois)).k;
+    el("btnEstIt_nao_" + p.id + "_" + k11).onclick();
+    ok(/^10 grupos serão juntados\. 1 fica separado\. 1 com alerta fica em Depois\./.test(bar()) && el("btnEstIt_nao_" + p.id + "_" + k11).getAttribute("aria-checked") === "true" && el("btnEstIt_depois_" + p.id + "_" + k11).getAttribute("aria-checked") === "false", "E9g a barra não acompanhou: " + bar());
+    el("btnEstIt_nao_" + p.id + "_" + k11).onkeydown({ key: "ArrowLeft", preventDefault() {} });
+    ok(/^11 grupos serão juntados\. 1 com alerta/.test(bar()) && /Ficam 11 cartões, e 11 vão/.test(bar()), "E9g as setas do teclado: " + bar());
+    ok(api.estEscolha(p, p.itens.find((x) => x.k === k12)) === "depois", "E9g o com alerta não começa em depois");
     el("btnEstAbre_" + p.id).onclick();
-    ok(/Amostra: 5 de 12, os com alerta primeiro\. Os outros 7/.test(tx()), "E9e a amostra não se apresenta: " + tx().slice(0, 500));
-    /* os dois com alerta são os últimos da lista (P11, P12): na amostra, vêm antes de todos */
-    const p11 = tx().indexOf("(P11)"), p12 = tx().indexOf("(P12)"), p1 = tx().indexOf("(P1)");
-    ok(p11 >= 0 && p12 >= 0 && p1 > p12 && tx().indexOf("(P4)") < 0, "E9e os com alerta não vieram primeiro: " + [p11, p12, p1]);
-    ok(/Fica/.test(tx()) && /Vai para a lixeira \(1\)/.test(tx()) && !/Como era/.test(tx()), "E9f o repetido ainda fala em como era: " + tx().slice(0, 600));
-    ok(el("btnEstAc_" + p.id) && /Aceitar 10, deixar 2 de fora/.test(el("btnEstAc_" + p.id).textContent), "E9g depois da amostra, o aceite não apareceu");
-    /* fechar não volta a pedir amostra */
-    el("btnEstAbre_" + p.id).onclick();
-    ok(!el("btnEstAmostra_" + p.id) && el("btnEstAc_" + p.id), "E9g fechar voltou a pedir a amostra");
+    ok(el("btnEstConf_" + p.id) && el("estBarra").hidden, "E9g fechar não voltou para a lista");
     /* as duas grandes decididas: o resto do teste trata de uma só */
     await el("btnEstRec_" + p2.id).onclick();
     /* rodapé: um botão azul; o resto no "⋯ Mais" */
     await propor("material.anexarCartoes", Object.assign({ texto: "A vírgula separa o aposto explicativo? :: Sim, sempre entre vírgulas." }, PT));
-    api.estPintar();
-    ok(/btn-azul/.test(el("btnEstTudo").className) && !el("btnEstTudo").hidden && el("btnEstTudo").textContent === "✓ Aceitar 1 sem alerta", "E9h o principal: " + el("btnEstTudo").className + " " + el("btnEstTudo").textContent);
-    ok(el("estChips").children.length === 2 && !el("estChips").hidden && !/Cartões novos/.test(el("estFiltros").textContent), "E9i os tipos não foram para a segunda linha");
-    ok(/^2 decisões esperando você, com 13 itens/.test(res()), "E9c plural com itens: " + res());
+    /* a única que sobrou abriu sozinha; fechada, o rodapé volta ao aceitar de uma vez */
+    ok(!el("estBarra").hidden && el("btnEstTudo").hidden, "E9h a que sobrou não abriu, ou há dois botões principais");
+    el("btnEstAbre_" + p.id).onclick();
+    ok(/btn-azul/.test(el("btnEstTudo").className) && !el("btnEstTudo").hidden && el("btnEstTudo").textContent === "✓ Aceitar a 1 sem alerta", "E9h o principal: " + el("btnEstTudo").className + " " + el("btnEstTudo").textContent);
+    ok(el("estChips").children.length === 0 && el("estChips").hidden, "E9i com poucas decisões os grupos bastam: o filtro por tipo sobra");
+    ok(res() === "2 decisões: 1 de cartões novos, 1 de cartões repetidos. Nada mudou ainda no app.", "E9c a frase com dois tipos: " + res());
     ok(el("estMaisMenu").hidden && !el("btnEsrMais").hidden, "E9j o menu começa fechado");
     el("btnEsrMais").onclick();
     ok(!el("estMaisMenu").hidden && el("btnEsrMais").getAttribute("aria-expanded") === "true" && !el("btnEstBaixar").hidden, "E9j o Mais não abriu");
@@ -486,8 +501,10 @@ async function testes() {
     const icP = props.map((p) => (achar(p, (x) => cls(x, "esr-ic-prop"))[0] || {}).textContent || "");
     ok(props.length >= 2 && icP.every((x) => x === "🃏" || x === "📄"), "E11b a proposta sem o ícone: " + JSON.stringify(icP));
     ok(achar(lista, (x) => cls(x, "esr-ic")).every((x) => x.getAttribute("aria-hidden") === "true"), "E11c o ícone não está escondido do leitor de tela");
+    el("btnEstUm").onclick();
     const f1 = el("btnEstF_cartao_novo"), f2 = el("btnEstF_edital");
     ok(f1 && /^🃏 Cartões novos \d/.test(f1.textContent) && f2 && /^📄 Dados do edital 1/.test(f2.textContent), "E11d o filtro sem ícone: " + (f1 && f1.textContent) + " | " + (f2 && f2.textContent));
+    el("btnEstUm").onclick();
     const onde = achar(lista, (x) => cls(x, "esr-onde")).filter((o) => /›/.test(o.textContent));
     ok(onde.length >= 2 && onde.every((o) => { const b = achar(o, (x) => cls(x, "esr-disc"))[0]; return b && b.textContent === CR.disciplina && /^Português › /.test(o.textContent); }), "E11e a disciplina da proposta sem destaque: " + JSON.stringify(onde.map((x) => x.textContent)));
     const css = api.cssDoApp ? api.cssDoApp() : require("fs").readFileSync(require("path").join(__dirname, "..", "docs", "index.html"), "utf8");
@@ -497,6 +514,118 @@ async function testes() {
     ok(b && b.textContent === "Direito Financeiro" && d.textContent === "Direito Financeiro › Créditos Adicionais", "E11g o caminho sem a disciplina em destaque: " + d.textContent);
     const s = api.estOndeEl("esr-rot-par", "Só a disciplina");
     ok(achar(s, (x) => cls(x, "esr-disc"))[0].textContent === "Só a disciplina", "E11h o caminho sem tópico");
+  }
+
+  /* E12 (19.318.0) aceitar uma parte guarda o resto: nada some, e cada parte tem o seu desfazer */
+  {
+    const { api, propor, T, el, fila } = preparar();
+    await api.estIniciar();
+    const era = T(K);
+    const [p] = await propor("material.anexarCartoes", Object.assign({ texto: "Usa-se crase em 'às pressas'? :: Sim, é locução adverbial.\nO nome Maria admite crase? :: É facultativa antes de nome próprio feminino.\nHá crase em 'a bordo'? :: Não, bordo é masculino.\nDiante de 'Vossa Excelência' ocorre crase? :: Não ocorre com pronome de tratamento." }, CR), 1);
+    const [a, b, c, d] = p.itens.map((x) => x.k);
+    await api.estAbrir();
+    ok(el("btnEstAc_" + p.id) && el("btnEstAc_" + p.id).textContent === "Aceitar 4", "E12a a única decisão não abriu sozinha: " + el("estBarra").textContent);
+    el("btnEstIt_nao_" + p.id + "_" + c).onclick(); el("btnEstIt_depois_" + p.id + "_" + d).onclick();
+    ok(/^2 entram\. 1 recusado\. 1 fica em Depois\./.test(el("estBarra").textContent) && el("btnEstAc_" + p.id).textContent === "Aceitar 2 e guardar 1", "E12b a barra: " + el("estBarra").textContent);
+    await el("btnEstAc_" + p.id).onclick();
+    const L = api.estListaVer(), resto = L.find((x) => x.estado === "pendente"), nao = L.find((x) => x.estado === "recusada");
+    ok(/às pressas/.test(T(K)) && /Maria/.test(T(K)) && !/bordo/.test(T(K)) && !/Excelência/.test(T(K)), "E12c entrou o que não devia: " + T(K));
+    ok(L.length === 3 && est(api, p.id).estado === "aplicada" && est(api, p.id).itens.map((x) => x.k).join() === [a, b].join() && est(api, p.id).titulo === "2 cartões novos", "E12d a parte aceita: " + JSON.stringify(L.map((x) => [x.estado, x.titulo, x.itens.length])));
+    ok(resto && resto.adiada && resto.itens[0].k === d && resto.titulo === "1 cartão novo" && resto.de === p.id && !resto.recibo && !resto.aceitos, "E12e o resto não ficou em Depois: " + JSON.stringify(resto));
+    ok(nao && nao.itens.length === 1 && nao.itens[0].k === c && nao.de === p.id, "E12f o recusado se perdeu");
+    ok(fila.lista.length === 3, "E12g as partes não foram gravadas");
+    const tx = () => el("estLista").textContent;
+    ok(/2 cartões entraram\. 1 recusado\. Mais 1 está em Depois\./.test(tx()) && el("btnEstFxVer") && el("btnEstFxRec") && el("btnEstFxDes"), "E12h a faixa: " + tx().slice(0, 200));
+    ok((api.registroAtual() || []).some((e) => e.tipo === "ESTEIRA" && /2 de 4 item\(ns\) · 1 recusado\(s\) · 1 em Depois/.test(e.extra || "")), "E12i não ficou no registro");
+    el("btnEstFxVer").onclick();
+    ok(/Excelência/.test(tx()) && !/Mais 1 está/.test(tx()) && !el("estChips").hidden === (el("estChips").children.length > 0), "E12j conferir o que ficou: " + tx().slice(0, 200));
+    /* desfazer devolve só o que entrou */
+    const x = await api.estDesfazer(p.id);
+    ok(x.ok && T(K) === era && est(api, p.id).estado === "pendente" && est(api, p.id).itens.length === 2 && est(api, resto.id).estado === "pendente", "E12k desfazer");
+    /* o item que não pode mais entrar também fica guardado, com o motivo */
+    api.cqGravar(K, era + "\nO nome Maria admite crase? :: Já tenho este.", CR);
+    const r = await api.estAceitar([p.id]);
+    const q = api.estListaVer().find((y) => y.id === (r.restos[0] || {}).id);
+    /* e ao abrir, a barra já não promete o que não pode entrar */
+    const [m] = await propor("material.anexarCartoes", Object.assign({ texto: "Em 'à moda de' ocorre crase? :: Sim, mesmo com moda oculta.\nHá crase em 'à noite'? :: Sim, locução adverbial de tempo." }, CR), 1);
+    api.cqGravar(K, T(K) + "\nHá crase em 'à noite'? :: Já tenho.", CR);
+    await api.estAbrir();
+    ok(/^1 entra\. 1 com alerta fica em Depois\./.test(el("estBarra").textContent) && /Com alerta \(1\)/.test(tx()) && /⛔/.test(tx()), "E12n a barra prometeu o que não pode entrar: " + el("estBarra").textContent);
+    await api.estRecusar([m.id]);
+    ok(r.itens === 1 && r.pulados === 1 && q && q.adiada && q.itens[0].k === b && q.itens[0].impedido, "E12l o impedido sumiu: " + JSON.stringify(r));
+    /* a mesma proposta de novo, já guardada em Depois, não duplica */
+    const n = api.estPendentes().length;
+    await api.estAceitar([resto.id]);
+    ok(api.estPendentes().length === n - 1 && /Excelência/.test(T(K)), "E12m o guardado não pôde ser aceito depois");
+  }
+
+  /* E13 (19.318.0) "Manter separados" vale para sempre: o app não sugere de novo; voltar atrás devolve; o recusar tudo também conta */
+  {
+    const { api, propor, el, T } = preparar();
+    await api.estIniciar();
+    const d2 = (q, r1, r2) => q + " :: " + r1 + "\n" + q + " :: " + r2 + "\n+ Exemplo — outro";
+    api.cqGravar(K, [d2("Ocorre crase antes de nomes de cidade sem determinante?", "Não ocorre.", "Não ocorre."), d2("Diante de palavra masculina, há crase?", "Nunca há.", "Nunca há.")].join("\n"), CR);
+    const antes = T(K);
+    const [p] = await propor("cartoes.juntarRepetidos", {}, 1);
+    ok(p.itens.length === 2, "E13 preparo: " + p.itens.length);
+    await api.estAbrir();
+    el("btnEstIt_nao_" + p.id + "_" + p.itens[0].k).onclick(); el("btnEstIt_nao_" + p.id + "_" + p.itens[1].k).onclick();
+    ok(el("btnEstAc_" + p.id).textContent === "Manter 2 separados" && /^2 ficam separados\.$/.test(el("estBarra").textContent.split("Manter")[0]), "E13a a barra: " + el("estBarra").textContent);
+    await el("btnEstAc_" + p.id).onclick();
+    ok(T(K) === antes && est(api, p.id).estado === "recusada" && api.cqIgnorados().size === 2, "E13b manter separados: " + est(api, p.id).estado + " " + api.cqIgnorados().size);
+    ok(/não sugere mais/.test(el("toast").textContent), "E13c sem aviso: " + el("toast").textContent);
+    await api.estAcaoSugerir();
+    ok(!api.estPendentes().some((x) => x.tipo === "repetido"), "E13d o app sugeriu de novo o que você separou");
+    await api.estVoltar(p.id);
+    ok(api.cqIgnorados().size === 0 && est(api, p.id).estado === "pendente", "E13e voltar atrás não tirou da lista");
+    await api.estRecusar([p.id]);
+    ok(api.cqIgnorados().size === 2, "E13f recusar tudo não ficou guardado");
+    ok(JSON.stringify(api.montarBackup().dados).indexOf("eac_cq_ignorados") >= 0, "E13g os separados não vão no backup");
+  }
+
+  /* E15 (19.318.0) o que já espera (também em Depois) não volta em outra proposta */
+  {
+    const { api, propor, el, janela } = preparar();
+    await api.estIniciar();
+    const d2 = (q, r) => q + " :: " + r + "\n" + q + " :: " + r + "\n+ Exemplo — outro";
+    api.cqGravar(K, [d2("Ocorre crase antes de nomes de cidade sem determinante?", "Não ocorre."), d2("Diante de palavra masculina, há crase?", "Nunca há.")].join("\n"), CR);
+    const [p] = await propor("cartoes.juntarRepetidos", {}, 1);
+    const r = await api.estAceitar([p.id], { [p.id]: [p.itens[0].k] });
+    ok(r.itens === 1 && r.restos.length === 1, "E15 preparo: " + JSON.stringify(r));
+    api.cqGravar(K, api.cqTexto(K) + "\n" + d2("Locução prepositiva à custa de leva crase?", "Leva acento grave."), CR);
+    const [n] = await propor("cartoes.juntarRepetidos", {}, 1);
+    ok(n && n.itens.length === 1 && /à custa de/.test(n.itens[0].depois) && n.titulo === "Juntar 1 grupo de repetidos", "E15a trouxe de novo o que está em Depois: " + JSON.stringify(n && [n.titulo, n.itens.map((x) => x.depois.slice(0, 30))]));
+    const x = await janela.eac.executar("cartoes.juntarRepetidos", {});
+    ok(!x.ok && api.estPendentes().length === 2, "E15b duplicou tudo o que já espera: " + JSON.stringify(x));
+    /* a lei: o tópico ganhou outra lei no meio do caminho, e a ligação pendente continua sendo a mesma */
+    api.leiGuardar({ id: "ctn", nome: "Lei 5.172/1966 (CTN)", texto: "Art. 1º Esta Lei regula.", topicos: [] });
+    api.leiGuardar({ id: "x1", nome: "Lei 1/1990", texto: "Art. 1º Outra.", topicos: [] });
+    const [l] = await propor("leis.ligar", Object.assign({ lei: "ctn" }, PT), 1);
+    api.leiLigar("x1", KP);
+    const y = await janela.eac.executar("leis.ligar", Object.assign({ lei: "ctn" }, PT));
+    ok(l && !y.ok && api.estPendentes().filter((q) => q.tipo === "lei").length === 1, "E15c a mesma ligação de lei entrou duas vezes: " + JSON.stringify(y));
+    /* a frase do alto não diz "nada mudou" depois de um aceite; a faixa substitui o aviso solto */
+    await api.estAbrir();
+    await api.estAcaoAceitar([l.id]);
+    ok(/Nada mais muda sem o seu aceite/.test(el("estResumo").textContent) && /^✓ 1 item entrou\. Dá para desfazer em Decididas/.test(el("toast").textContent), "E15d a frase depois do aceite: " + el("estResumo").textContent + " | " + el("toast").textContent);
+  }
+
+  /* E14 (19.318.0) a comparação e a ordem: o menos parecido primeiro, a lacuna com nome, mais de quatro cópias em pilha */
+  {
+    const { api } = preparar();
+    const it = (k, blocos, av) => ({ k, forma: "repetido", onde: "D › T", depois: blocos[0], lista: blocos.map((b, i) => ({ onde: "D › T" + i, bloco: b })), avisos: av ? [{ c: av }] : [], marcado: !av });
+    const p = { id: "px", comando: "cartoes.juntarRepetidos", tipo: "repetido", titulo: "x", estado: "pendente", itens: [
+      it("igual", ["O prazo decadencial do lançamento é de cinco anos? :: Sim, cinco anos.", "O prazo decadencial do lançamento é de cinco anos? :: Sim, cinco anos."]),
+      it("longe", ["O prazo decadencial do lançamento é de cinco anos? :: Sim, cinco anos.", "Qual prazo decadencial atinge lançamento tributário municipal? :: Quinquênio legal previsto."]),
+      it("lac", ["Prazo de {{c1::5 anos}} para lançar o tributo.", "Prazo de {{c1::5 anos}} para lançar o tributo devido."], "outro_topico")] };
+    ok(api.estItensDaAba(p).aba === "com" && api.estItensOrdem(p).map((x) => x.k).join() === "lac,longe,igual", "E14a a ordem: " + api.estItensOrdem(p).map((x) => x.k));
+    const tx = api.estComparaEl(p.itens[2]).textContent;
+    ok(/5 anos\s*\(lacuna\)/.test(tx) && !/\{\{c1/.test(tx), "E14b a lacuna sem nome: " + tx);
+    const muitos = it("m", ["A? :: 1", "A? :: 2", "A? :: 3", "A? :: 4", "A? :: 5"]);
+    ok(/esr-cmp-pilha/.test(api.estComparaEl(muitos).className) && /Vai para a lixeira \(4\)/.test(api.estComparaEl(muitos).textContent) && /esr-cmp-2/.test(api.estComparaEl(p.itens[0]).className), "E14c muitas cópias");
+    ok((api.estComparaEl(it("m2", ["A? :: 1", "A? :: 1", "A? :: 1", "A? :: 1", "B? :: 1"])).textContent.match(/igual/g) || []).length === 2, "E14e as iguais da pilha não viraram uma linha: " + api.estComparaEl(it("m2", ["A? :: 1", "A? :: 1", "A? :: 1", "A? :: 1", "B? :: 1"])).textContent);
+    ok(api.estDeQuem({ trabalho: "busca do próprio app" }) === api.estDeQuem({ autor: { tipo: "app" } }) && api.estDeQuem({}) === "sem", "E14f o achado do app sem autor");
+    ok(api.estFraseResumo([p]) === "1 decisão de cartões repetidos. Nada mudou ainda no app.", "E14d no singular: " + api.estFraseResumo([p]));
   }
 
   /* o histórico tem teto; as que esperam nunca saem */

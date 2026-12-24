@@ -1266,7 +1266,8 @@ dialog.esr-dlg #estLista{flex:1 1 auto;min-height:0;overflow:auto;color-scheme:l
 .esr-ajuste{width:100%;box-sizing:border-box;font:inherit;background:var(--bg);color:var(--texto);border:1px solid var(--borda);border-radius:var(--r-p);padding:var(--esp-2)}
 .esr-bt-ajuste{margin-top:var(--esp-2)}
 .esr-nada{text-align:center;color:var(--sutil);padding:var(--esp-5) var(--esp-3)}
-.esr-rodape{justify-content:space-between}
+.esr-rodape{justify-content:center}
+.esr-rodape[hidden]{display:none}
 /* (19.310.0) a explicação de cada grupo, a nota da amostra, o lado do que vai para a lixeira, os tipos na segunda linha e o menu "⋯ Mais" */
 .esr-gr-exp{margin:0 0 var(--esp-2);padding:var(--esp-1) var(--esp-2);font-size:var(--fs-2);color:var(--sutil);background:color-mix(in srgb,var(--info) 8%,transparent);border-radius:var(--r-p)}
 .esr-amostra{margin:var(--esp-1) 0;font-size:var(--fs-2);color:var(--sutil)}
@@ -1310,7 +1311,7 @@ dialog.ag-dlg{max-width:640px}
 .ag-barrados{display:flex;flex-wrap:wrap;align-items:center;gap:var(--esp-2);margin-top:var(--esp-2);padding:var(--esp-2) var(--esp-3);border-radius:var(--r-m);color:var(--atencao);background:color-mix(in srgb,var(--atencao) 12%,transparent);font-size:var(--fs-2)}
 .esr-modo{margin-left:auto}
 .esr-mais-cx{position:relative}
-.esr-mais-menu{position:absolute;bottom:100%;left:0;margin-bottom:var(--esp-1);display:flex;flex-direction:column;align-items:stretch;gap:var(--esp-1);min-width:240px;padding:var(--esp-2);background:var(--panel);border:1px solid var(--borda);border-radius:var(--r-m);box-shadow:var(--sombra-2);z-index:3}
+.esr-mais-menu{position:absolute;top:100%;right:0;margin-top:var(--esp-1);display:flex;flex-direction:column;align-items:stretch;gap:var(--esp-1);min-width:240px;padding:var(--esp-2);background:var(--panel);border:1px solid var(--borda);border-radius:var(--r-m);box-shadow:var(--sombra-2);z-index:3}
 .esr-mais-menu[hidden]{display:none}
 .esr-mais-menu>button{text-align:left}
 @media (max-width:640px){.esr-lados,.esr-lados.esr-so-novo{grid-template-columns:1fr}.esr-prop-l1>.esr-acoes{width:100%}
@@ -1375,7 +1376,64 @@ dialog.rel-dlg .rel-corpo{flex:1 1 auto;min-height:0;overflow:auto;padding-right
 .rel-selo{padding:0 var(--esp-2);border:1px solid var(--atencao);border-radius:var(--r-pilula);font-size:var(--fs-1)}
 .rel-selo-ok{border-color:var(--ok)}
 /* (19.316.0) cada grupo é uma faixa com o ícone do tipo; a disciplina sai do cinza */
-.esr-gr-cab{background:color-mix(in srgb,var(--texto) 6%,var(--panel));border-bottom:1px solid var(--borda);border-radius:var(--r-p);padding:var(--esp-1) var(--esp-2);margin-top:var(--esp-3)}
+/* (19.318.0) o grupo é um cartão: ícone, nome, contagem e explicação no alto; as propostas embaixo, separadas por uma linha */
+.esr-gr{border:1px solid var(--borda);border-radius:var(--r-m);margin-bottom:var(--esp-3);overflow:clip}
+.esr-gr-cab{background:color-mix(in srgb,var(--texto) 6%,var(--panel));padding:var(--esp-1) var(--esp-3);margin:0}
+.esr-gr>.esr-gr-exp{background:color-mix(in srgb,var(--texto) 6%,var(--panel));padding:0 var(--esp-3) var(--esp-2);margin:0;border-radius:0}
+.esr-gr>.esr-prop{border:0;border-top:1px solid var(--borda);border-radius:0;padding:var(--esp-2) var(--esp-3);margin:0}
+.esr-gr>.esr-mais{margin:var(--esp-2) var(--esp-3)}
+.esr-prop-tit,.esr-selos{display:flex;flex-wrap:wrap;align-items:center;gap:var(--esp-1) var(--esp-2)}
+.esr-selos{margin-top:var(--esp-1)}
+.esr-selo-ok{color:var(--ok);border-color:color-mix(in srgb,var(--ok) 55%,var(--borda))}
+.esr-previa{font-size:var(--fs-2);color:var(--sutil);overflow-wrap:anywhere}
+.esr-previa b{color:var(--texto);font-weight:var(--peso-m)}
+.esr-previa-seta{margin:0 var(--esp-1)}
+.esr-abas{display:flex;flex-wrap:wrap;align-items:center;gap:var(--esp-1) var(--esp-2);margin:var(--esp-2) 0}
+.esr-aviso-tit{font-size:var(--fs-3);font-weight:var(--peso-m)}
+.esr-item-pos{margin-left:auto}
+/* os repetidos, linha a linha: o mesmo campo dos dois cartões na mesma altura */
+.esr-cmp{display:grid;grid-template-columns:auto 1fr 1fr;font-size:var(--fs-3);border:1px solid var(--borda);border-radius:var(--r-p);overflow:hidden}
+.esr-cmp-3{grid-template-columns:auto 1fr 1fr 1fr}
+.esr-cmp-4{grid-template-columns:auto 1fr 1fr 1fr 1fr}
+.esr-cmp>*{min-width:0;padding:var(--esp-1) var(--esp-2);overflow-wrap:anywhere;border-top:1px solid var(--borda)}
+.esr-cmp-rot{font-size:var(--fs-2);color:var(--sutil)}
+.esr-cmp-cab{font-weight:var(--peso-m)}
+.esr-cmp-rot:first-child,.esr-cmp>.esr-cmp-cab{border-top:0}
+.esr-cmp-cel{white-space:pre-wrap;background:var(--campo)}
+.esr-cmp .esr-cmp-lixo{border-left:1px solid var(--borda);color:color-mix(in srgb,var(--texto) 80%,var(--sutil))}
+.esr-cmp-fica.esr-cmp-cab{color:var(--ok)}
+.esr-cmp ins{color:var(--ok);text-decoration:none;font-weight:var(--peso-m)}
+.esr-cmp-vem{color:var(--ok);font-size:var(--fs-2);margin-top:var(--esp-1)}
+.esr-cmp-ver,.esr-cmp-qt{display:none}
+.esr-cmp-pilha{grid-template-columns:1fr}
+.esr-cmp-pilha .esr-cmp-cab,.esr-cmp-pilha .esr-cmp-rot:first-child{display:none}
+.esr-cmp-pilha .esr-cmp-cel::before{content:attr(data-rot) ": ";font-size:var(--fs-2);color:var(--sutil)}
+.esr-esc{display:flex;flex-wrap:wrap;gap:var(--esp-1) var(--esp-2);margin-top:var(--esp-2)}
+.esr-esc-sim{border-color:var(--acao);background:color-mix(in srgb,var(--acao) 16%,transparent);font-weight:var(--peso-m)}
+.esr-esc-sim::before{content:"✓ "}
+.esr-barra{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--esp-2) var(--esp-3);width:100%}
+.esr-barra[hidden]{display:none}
+.esr-barra-tx{display:flex;flex-direction:column;flex:1 1 260px;min-width:0;font-size:var(--fs-3)}
+.esr-barra-tx b{font-weight:var(--peso-m)}
+.esr-barra-bts{display:flex;flex-wrap:wrap;align-items:center;gap:var(--esp-2)}
+.esr-faixa{display:flex;flex-wrap:wrap;align-items:center;gap:var(--esp-2);margin-bottom:var(--esp-3);padding:var(--esp-2) var(--esp-3);border-radius:var(--r-m);font-size:var(--fs-3);background:color-mix(in srgb,var(--ok) 12%,transparent)}
+.esr-faixa-tx{flex:1 1 200px}
+.esr-faixa>.dlg-x{order:1}
+/* alvos de toque: 28 px no computador, 36 no celular */
+dialog.esr-dlg .btn-min{min-height:var(--h-p)}
+.esr-cab-bts .dlg-x{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-width:var(--h-p);min-height:var(--h-p)}
+@media (max-width:640px){dialog.esr-dlg .btn-min{min-height:var(--h-m)}.esr-cab-bts .dlg-x{min-width:var(--h-m);min-height:var(--h-m)}
+  .esr-cmp-2{grid-template-columns:1fr 1fr}.esr-cmp-2>.esr-cmp-rot{grid-column:1/-1;padding-bottom:0}.esr-cmp-2>.esr-cmp-rot~.esr-cmp-cel{border-top:0}.esr-cmp-2>.esr-cmp-rot:first-child{display:none}
+  .esr-cmp-3,.esr-cmp-4{grid-template-columns:1fr}.esr-cmp-3>.esr-cmp-cab,.esr-cmp-4>.esr-cmp-cab,.esr-cmp-3>.esr-cmp-rot:first-child,.esr-cmp-4>.esr-cmp-rot:first-child{display:none}
+  .esr-cmp-3>.esr-cmp-cel::before,.esr-cmp-4>.esr-cmp-cel::before{content:attr(data-rot) ": ";font-size:var(--fs-2);color:var(--sutil)}
+  .esr-gr>.esr-prop{padding:var(--esp-2)}.esr-barra-tx{flex-basis:100%}
+  .esr-cmp-rot{display:flex;flex-wrap:wrap;align-items:center;gap:var(--esp-1) var(--esp-2)}.esr-cmp-ver{display:inline-block}.esr-cmp-qt{display:inline;margin:0}
+  .esr-cmp:not(.esr-cmp-aberto)>.esr-cmp-extra{display:none}
+  .esr-filtros{gap:var(--esp-1)}.esr-filtros>.btn-min{padding-left:var(--esp-2);padding-right:var(--esp-2)}
+  .esr-prop-cab{flex-basis:200px}.esr-prop-l1>.esr-acoes.esr-acoes-so{width:auto}
+  .esr-faixa>.dlg-x{order:0}
+  .esr-barra-bts{flex:1 1 100%}.esr-barra-bts>.btn-azul{flex:1 1 100%}.esr-barra-bts>.btn-min{flex:1 1 0}
+  .esr-decidindo>.esr-resumo,.esr-decidindo>.esr-chips,.esr-decidindo .esr-lista>.esr-gr-exp{display:none}}
 .esr-gr-bt b{font-size:var(--fs-4)}
 .esr-ic{display:inline-flex;align-items:center;justify-content:center;flex:none;line-height:1}
 .esr-ic-gr{width:var(--h-p);height:var(--h-p);border-radius:var(--r-p);background:color-mix(in srgb,var(--texto) 10%,var(--panel));font-size:var(--fs-4)}
@@ -10176,7 +10234,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.317.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.318.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>
@@ -14309,17 +14367,6 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
   <div class="vka-cab">
     <h3 data-i18n="est_titulo"></h3>
     <span class="esr-cab-bts">
-      <button type="button" class="dlg-x esr-cheia-bt" id="btnEstCheia" aria-pressed="false" data-i18n-title="est_cheia" aria-label="Tela cheia">⛶</button>
-      <button type="button" class="dlg-x" id="btnEsteiraX" data-i18n-title="help_close" aria-label="Fechar">✖</button>
-    </span>
-  </div>
-  <p class="nota esr-resumo" id="estResumo"></p>
-  <div class="esr-filtros" id="estFiltros"></div>
-  <div class="esr-chips" id="estChips" hidden></div>
-  <div class="esr-chips esr-de" id="estAutores" hidden></div>
-  <div id="estLista" class="esr-lista"></div>
-  <!-- (19.310.0) um botão principal só (aceitar o que não tem alerta); o resto mora em "⋯ Mais" -->
-  <div class="dlg-rodape esr-rodape">
     <div class="esr-mais-cx">
       <button type="button" class="btn-min" id="btnEsrMais" aria-haspopup="true" aria-expanded="false" aria-controls="estMaisMenu" data-i18n="est_mais_bt" data-i18n-title="est_mais_aj"></button>
       <div class="esr-mais-menu" id="estMaisMenu" role="menu" hidden>
@@ -14331,6 +14378,18 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
         <button type="button" class="btn-min" role="menuitem" id="btnEstRelatar" data-i18n="rel_menu" data-i18n-title="rel_menu_aj"></button>
       </div>
     </div>
+      <button type="button" class="dlg-x esr-cheia-bt" id="btnEstCheia" aria-pressed="false" data-i18n-title="est_cheia" aria-label="Tela cheia">⛶</button>
+      <button type="button" class="dlg-x" id="btnEsteiraX" data-i18n-title="help_close" aria-label="Fechar">✖</button>
+    </span>
+  </div>
+  <p class="nota esr-resumo" id="estResumo"></p>
+  <div class="esr-filtros" id="estFiltros"></div>
+  <div class="esr-chips" id="estChips" hidden></div>
+  <div class="esr-chips esr-de" id="estAutores" hidden></div>
+  <div id="estLista" class="esr-lista"></div>
+  <!-- (19.318.0) o rodapé tem uma coisa só: a barra da proposta aberta (esteira-decidir.js) ou o "aceitar as sem alerta" -->
+  <div class="dlg-rodape esr-rodape" id="estRodape" hidden>
+    <div class="esr-barra" id="estBarra" hidden></div>
     <button type="button" class="btn btn-azul" id="btnEstTudo" hidden></button>
   </div>
 </dialog>
@@ -16334,6 +16393,7 @@ window.__sqlPromise = initSqlJs({
 <script src="lei-pre-ia.js"></script>
 <script src="modos.js"></script>
 <script src="esteira.js"></script>
+<script src="esteira-decidir.js"></script>
 <script src="agentes.js"></script>
 <script src="ponte-mcp.js"></script>
 <script src="relatar-tela.js"></script>

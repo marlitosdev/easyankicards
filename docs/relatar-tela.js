@@ -315,15 +315,13 @@ const REL_FICHAS = {
     estVisiveis().filter((p) => p.estado === "pendente").forEach((p, i) => {
       const av = p.itens.filter((x) => (x.avisos || []).length), sim = estEscolhidos(p).length, cod = {};
       av.forEach((x) => x.avisos.forEach((a) => { const x1 = relSoDoApp(estAvisoTxt(a)); cod[x1] = (cod[x1] || 0) + 1; }));
-      n.push("decisão " + (i + 1) + " na lista (" + nome(estGrupo(p)) + ", feita " + (p.autor ? "por " + (p.autor.tipo || "?") : "sem autor registrado") + "): " + p.itens.length + (p.itens.length === 1 ? " item, " : " itens, ") + sim + (sim === 1 ? " marcado" : " marcados") + " para entrar, " + av.length + " com alerta"
-        + (av.length ? " (" + Object.keys(cod).map((k) => k + ": " + cod[k]).join(", ") + ")" : "") + (estPedeAmostra(p) ? "; ainda não aberta, o botão é “Conferir”" : ""));
-      /* a amostra põe os com alerta na frente: com muitos alertas, ela não mostra nenhum dos que vão entrar */
-      const lim = estMostra[p.id] || EST_AMOSTRA;
-      if (p.itens.length > EST_GRANDE && av.length >= lim && p.itens.some((x) => !(x.avisos || []).length && estMarcado(p, x)))
-        ck.push("na decisão " + (i + 1) + ", a amostra de " + lim + " mostra só itens com alerta: nenhum dos " + sim + " que vão entrar aparece antes do aceite");
+      n.push("decisão " + (i + 1) + " na lista (" + nome(estGrupo(p)) + ", feita " + (p.autor ? "por " + (p.autor.tipo || "?") : estDoApp(p) ? "por app" : "sem autor registrado") + "): " + p.itens.length + (p.itens.length === 1 ? " item, " : " itens, ") + sim + (sim === 1 ? " marcado" : " marcados") + " para entrar, " + av.length + " com alerta"
+        + (av.length ? " (" + Object.keys(cod).map((k) => k + ": " + cod[k]).join(", ") + ")" : "") + (!estEstaAberta(p) && (estVarios(p) || av.length) ? "; ainda não aberta, o botão é “Conferir”" : ""));
+      if (estVarios(p) && estEstaAberta(p) && !estUm) { const q = estItensDaAba(p), k = estConta(p);
+        n.push("decisão " + (i + 1) + " aberta na aba “" + (q.aba === "com" ? "Com alerta" : "Sem alerta") + "”: " + Math.min(q.L.length, estMostra[p.id] || EST_ITENS) + " de " + q.L.length + " itens à mostra; a barra de baixo diz " + k.sim + " para entrar, " + k.nao + " recusados, " + k.depois + " para depois"); }
     });
-    const livres = estAba === "espera" && !estUm ? estSemAlerta() : [];
-    if (livres.length) n.push("o botão do rodapé aceita " + livres.length + " decisões sem alerta, com " + livres.reduce((s, p) => s + estEscolhidos(p).length, 0) + " itens");
+    const livres = estAba === "espera" && !estUm && !estDaBarra() ? estSemAlerta() : [];
+    if (livres.length) n.push("o botão do rodapé aceita " + livres.length + (livres.length === 1 ? " decisão" : " decisões") + " sem alerta, com " + livres.reduce((s, p) => s + estEscolhidos(p).length, 0) + " itens");
     return { n, ck, filtro: ["aba: " + (estAba === "espera" ? "esperando" : "decididas"), estFiltro ? "tipo: " + nome(estFiltro) : "", estAutor ? "filtro “De quem” ligado" : "", estUm ? "uma por vez" : ""].filter(Boolean) };
   },
 };

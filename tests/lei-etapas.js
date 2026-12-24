@@ -52,7 +52,7 @@ async function testes() {
     const el = (x) => r.doc.getElementById(x);
     const exec = (n, a) => janela.eac.executar(n, a);
     const est = (id) => api.estListaVer().find((p) => p.id === id);
-    const secoes = () => (el("estLista").children || []).filter((x) => /esr-prop\b/.test(x.className));
+    const secoes = () => { const L = []; const anda = (r) => Array.from(r.children || []).forEach((x) => { if (/esr-prop(?: |$)/.test(x.className)) L.push(x); else anda(x); }); anda(el("estLista")); return L; };
     const arq = (nome, texto) => ({ name: nome, text: async () => texto, arrayBuffer: async () => new TextEncoder().encode(texto).buffer });
     return Object.assign(r, { el, exec, est, secoes, arq, fila });
   };
@@ -69,7 +69,7 @@ async function testes() {
     ok(g[0] === "precisa" && g.lastIndexOf("precisa") === 0, "P1 'precisa de você' não veio primeiro: " + g);
     ok(secoes().length === 1, "P1 com 13 decisões, só o primeiro grupo devia abrir: " + secoes().length);
     ok(/🙋 1/.test(el("btnEsteira").textContent) && /13 para conferir/.test(el("btnEsteira").textContent), "P1 o botão do topo: " + el("btnEsteira").textContent);
-    ok(/Uma por vez/.test(el("estResumo").textContent), "P1 com muitas, não sugeriu o 'uma por vez'");
+    ok(/Ver uma por vez/.test(el("estResumo").textContent), "P1 com muitas, não sugeriu o 'uma por vez'");
     el("btnEstGr_cartao_novo").onclick();
     ok(secoes().length === 1 + 6, "P1 o grupo devia mostrar 6 e o 'ver mais': " + secoes().length);
     el("btnEstMais_cartao_novo").onclick();
@@ -97,8 +97,9 @@ async function testes() {
     const ordem = api.estVisiveisVer().map((p) => p.id), alvo = x.ids[0];
     for (let i = 0; i < ordem.indexOf(alvo); i++) el("btnEstUmProx").onclick();
     ok(secoes()[0].id === "estP_" + alvo, "P2 não chegou à proposta de 3 itens");
-    el("btnEstItSim").onclick(); el("btnEstItNao").onclick(); el("btnEstItSim").onclick();
-    ok(/2 entra.*1 fica/.test(el("estLista").textContent), "P2 o resumo dos itens: " + el("estLista").textContent.slice(0, 300));
+    const P3 = est(alvo), na = P3.itens.find((y) => /verbo/.test(y.depois)).k;
+    api.estItensOrdem(P3).map((y) => y.k).forEach((k) => el("btnEstIt_" + (k === na ? "nao" : "sim") + "_" + alvo + "_" + k).onclick());
+    ok(/Você viu todos/.test(el("estLista").textContent) && /^2 entram\. 1 recusado\./.test(el("estBarra").textContent), "P2 o resumo dos itens: " + el("estBarra").textContent);
     await el("btnEstAc_" + alvo).onclick(); await new Promise((r) => setTimeout(r, 5));
     ok(est(alvo).estado === "aplicada" && est(alvo).aceitos.length === 2, "P2 o aceite não seguiu as escolhas: " + JSON.stringify(est(alvo).aceitos));
     ok(!/verbo/.test(api.cqTexto(K)) && /masculino/.test(api.cqTexto(K)) && /moda/.test(api.cqTexto(K)), "P2 entrou o que ficou de fora");
@@ -137,6 +138,7 @@ async function testes() {
     ok(ta.propostas === 0 && ta.pulados === 1 && !ta.falhas.length && est(a.ids[0]).estado === "pendente", "A1 pergunta foi 'aceita'");
     ok((await exec("ajuda.ler", {})).resultado.total === 0, "A1 resposta antes de responder");
     api.estIniciar(); await api.estAbrir();
+    el("btnEstVer_" + a.ids[0]).onclick();
     ok(el("btnEstResp_" + a.ids[0]).disabled === true, "A1 responder sem resposta");
     el("estOp_" + a.ids[0] + "_1").onchange();
     ok(el("btnEstResp_" + a.ids[0]).disabled === false, "A1 escolheu e o responder não acendeu");
@@ -170,6 +172,7 @@ async function testes() {
     ok(api.estPrecisa(p) && p.dados.topicos.length === 2, "L1 devia precisar da pessoa, com 2 tópicos: " + JSON.stringify(p.dados.topicos));
     ok((await api.estAceitar([p.id])).propostas === 0 && !api.leisLista().length, "L1 aceitou sem arquivo");
     api.estIniciar(); await api.estAbrir();
+    el("btnEstAbre_" + p.id).onclick();
     ok(el("lnkLea_" + p.id).href === p.dados.endereco && /noopener/.test(el("lnkLea_" + p.id).rel), "L1 o link");
     const a = await api.leaAcaoArquivo(p.id, arq("l9784.txt", L9784));
     ok(api.estGrupo(est(p.id)) === "lei_nova" && el("btnEstAc_" + p.id) && el("btnEstAc_" + p.id).disabled === false && el("leaNome_" + p.id).value, "L2 a conferência não apareceu depois do arquivo");

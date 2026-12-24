@@ -46,8 +46,7 @@ const EST_MUITAS = 12;         /* a partir daqui a tela sugere o "uma por vez" *
 const EST_PAGINA = 6;          /* propostas por grupo, antes do "ver mais" */
 const EST_ITENS = 4;           /* itens por proposta, idem */
 const EST_BRUTOS = 8;          /* das leis aceitas, quantas guardam o texto original (para o desfazer) */
-const EST_GRANDE = 8;          /* (19.310.0) proposta com mais itens que isto pede uma amostra antes do aceite */
-const EST_AMOSTRA = 5;         /* quantos itens a amostra mostra, os com alerta primeiro */
+const EST_GRANDE = 8;          /* (19.310.0) proposta com mais itens que isto só entra no "aceitar as sem alerta" depois de aberta */
 let estLista = [];
 let estLojaUsada = null;
 let estLida = false;           /* a fila já foi lida? Antes disso, o backup não pode dizer "nenhuma proposta" */
@@ -172,11 +171,25 @@ function estAssinatura(comando, itens) {
 /* em que aparelho isto foi feito: o painel pode chegar a outro pelo backup (e, um dia, por um servidor) */
 function estAparelho() { try { return bkaAparelho(); } catch (e) { return ""; } }
 /* guarda a proposta; devolve { id } ou { repetida: id } ou { cheia: true } */
-function estPropor(comando, tipo, plano, extras) {
+/* (19.318.0) o que já espera a sua decisão (também em "Depois") não volta em outra proposta: a mesma ligação de lei, o mesmo
+ * grupo de repetidos. A assinatura não basta: ela muda quando o tópico ganha outra lei ou quando a proposta se divide. */
+const EST_SEM_REPETIR = { lei: (dados, it) => ((dados || {}).lei || "") + "|" + it.k, repetido: (dados, it) => (it.lista || []).map((y) => y.id || y.bloco).sort().join("|") };
+function estSoNovos(tipo, plano, pend) {
+  const ch = EST_SEM_REPETIR[tipo];
+  if (!ch) return plano;
+  const ja = new Map();
+  pend.filter((p) => p.tipo === tipo).forEach((p) => p.itens.forEach((it) => ja.set(ch(p.dados, it), p.id)));
+  const itens = plano.itens.filter((it) => !ja.has(ch(plano.dados, it)));
+  if (itens.length === plano.itens.length) return plano;
+  if (!itens.length) return { repetida: ja.get(ch(plano.dados, plano.itens[0])) };
+  return Object.assign({}, plano, { itens, titulo: estTituloPara({ tipo, titulo: plano.titulo, dados: plano.dados, itens: plano.itens }, itens), onde: tipo === "lei" ? (itens.length === 1 ? itens[0].onde || "" : "") : plano.onde });
+}
+function estPropor(comando, tipo, plano0, extras) {
   const x = extras || {};
-  const ass = cqHash(estAssinatura(comando + "|" + (plano.onde || ""), plano.itens));
   return estMudar((lista) => {
-    const pend = lista.filter((p) => p.estado === "pendente");
+    const pend = lista.filter((p) => p.estado === "pendente"), plano = estSoNovos(tipo, plano0, pend);
+    if (plano.repetida) return { repetida: plano.repetida };
+    const ass = cqHash(estAssinatura(comando + "|" + (plano.onde || ""), plano.itens));
     const igual = pend.find((p) => p.ass === ass);
     if (igual) return { repetida: igual.id };
     if (pend.length >= EST_PEND_MAX) return { cheia: true };
@@ -205,9 +218,42 @@ function estImpedimento(p, it) {
   if (!d) return "comando";
   try { return (d.conferir && d.conferir(p, it)) || ""; } catch (e) { return "erro"; }
 }
-/* aceita propostas: escolhas = { idDaProposta: [k, …] } (sem a lista: os itens marcados). Devolve o que entrou e o que não. */
-async function estAceitar(ids, escolhas) {
-  const r = { propostas: 0, itens: 0, pulados: 0, falhas: [], ids: [] };
+/* o título com a conta certa quando a proposta se divide; o título que não é do app fica como veio */
+function estTituloPara(p, itens) {
+  const n = itens.length;
+  const par = { repetido: ["est_tit_junta1", "est_tit_junta"], cartao_novo: ["est_tit_novo1", "est_tit_novos"], cartao_alterado: ["est_tit_edita1", "est_tit_edita"],
+    lugar: ["est_tit_move1", "est_tit_move"], questao: ["est_tit_q1", "est_tit_q"], lei: ["est_tit_lei1", "est_tit_lei"], edital: ["ec_tit1", "ec_tit"] }[p.tipo];
+  if (!par) return p.titulo;
+  const nomeLei = p.tipo === "lei" && p.dados && typeof leiDe === "function" ? (leiDe(p.dados.lei) || {}).nome || p.dados.lei : "";
+  const faz = (L) => t(par[L.length === 1 ? 0 : 1], { n: L.length, l: nomeLei, r: (L[0] || {}).onde || "" });
+  return n && p.titulo === faz(p.itens) ? faz(itens) : p.titulo;
+}
+/* (19.318.0) uma parte da proposta vira outra: mesma origem, outros itens, e "de" diz de qual ela saiu */
+function estParte(p, itens, campos) {
+  const q = JSON.parse(JSON.stringify(Object.assign({}, p, { itens })));
+  ["recibo", "aceitos", "decidida", "decididaEm", "adiada"].forEach((c) => delete q[c]);
+  q.id = "e" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  q.de = p.de || p.id;
+  estAcerta(q, p);
+  return Object.assign(q, campos);
+}
+/* título, lugar e assinatura de acordo com os itens que ficaram; era = a proposta antes de dividir */
+function estAcerta(q, era) {
+  q.titulo = estTituloPara(era, q.itens);
+  if (q.tipo === "lei") q.onde = q.itens.length === 1 ? q.itens[0].onde || "" : "";
+  q.ass = cqHash(estAssinatura(q.comando + "|" + (q.onde || ""), q.itens));
+}
+/* avisa o comando que a pessoa recusou (ou voltou atrás): os repetidos deixam de ser sugeridos */
+function estAvisarRecusa(p, itens, volta) {
+  const d = estDef(p), f = d && (volta ? d.aoVoltar : d.aoRecusar);
+  if (!f) return;
+  try { f(p, itens); } catch (e) { try { reg("ERRO", "esteira: a recusa não ficou guardada", (e && e.message) || String(e)); } catch (x) {} }
+}
+/* aceita propostas: escolhas = { idDaProposta: [k, …] } (sem a lista: os itens marcados); recusas = { idDaProposta: [k, …] }.
+ * (19.318.0) NADA SOME: o item que não foi aceito nem recusado vira uma proposta em "Depois", e o recusado, uma recusada.
+ * Cada parte tem o seu desfazer. Devolve o que entrou, o que não entrou e as partes (restos). */
+async function estAceitar(ids, escolhas, recusas) {
+  const r = { propostas: 0, itens: 0, pulados: 0, recusados: 0, falhas: [], ids: [], restos: [] };
   if (!estCopiaFeita) {
     try { await bkGuardarAntes(t("est_motivo_copia")); estCopiaFeita = true; }
     catch (e) { r.falhas.push(t("eac_sem_copia", { e: (e && e.message) || String(e) })); r.semCopia = true; return r; }
@@ -224,13 +270,30 @@ async function estAceitar(ids, escolhas) {
         const imp = estImpedimento(p, it);
         if (imp) { r.pulados++; it.impedido = imp; } else itens.push(it);
       });
-      if (!itens.length) continue;
+      const fora = new Set((recusas && recusas[id]) || []);
+      const nao = p.itens.filter((x) => fora.has(x.k) && itens.indexOf(x) < 0);
+      const resto = p.itens.filter((x) => itens.indexOf(x) < 0 && nao.indexOf(x) < 0);
+      if (!itens.length && !nao.length) continue;
       try {
-        p.recibo = await d.aplicar(p, itens);
-        p.aceitos = itens.map((x) => x.k);
-        p.estado = "aplicada"; p.decidida = new Date().toISOString(); delete p.adiada;
-        r.propostas++; r.itens += itens.length; r.ids.push(p.id);
-        reg("ESTEIRA", "aceita: " + p.comando, p.titulo + " · " + itens.length + " de " + p.itens.length + " item(ns)");
+        const era = Object.assign({}, p, { itens: p.itens }), agora = new Date().toISOString();
+        if (itens.length) {
+          p.recibo = await d.aplicar(p, itens);
+          p.aceitos = itens.map((x) => x.k);
+          r.propostas++; r.itens += itens.length; r.ids.push(p.id);
+        }
+        const partes = [];
+        if (nao.length) {
+          estAvisarRecusa(era, nao);
+          r.recusados += nao.length;
+          if (itens.length) partes.push(estParte(era, nao, { estado: "recusada", decidida: agora }));
+        }
+        if (resto.length) {
+          const q = estParte(era, resto, { estado: "pendente", adiada: agora });
+          partes.push(q); r.restos.push({ id: q.id, de: p.id, n: resto.length });
+        }
+        p.estado = itens.length ? "aplicada" : "recusada"; p.decidida = agora; delete p.adiada;
+        if (partes.length) { p.itens = itens.length ? itens : nao; estAcerta(p, era); partes.forEach((q) => lista.push(q)); }
+        reg("ESTEIRA", (itens.length ? "aceita: " : "recusada: ") + p.comando, p.titulo + " · " + itens.length + " de " + era.itens.length + " item(ns)" + (nao.length ? " · " + nao.length + " recusado(s)" : "") + (resto.length ? " · " + resto.length + " em Depois" : ""));
       } catch (e) {
         r.falhas.push(p.titulo + ": " + ((e && e.message) || e));
         try { reg("ERRO", "esteira: falhou ao aplicar " + p.comando, (e && e.message) || String(e)); } catch (x) {}
@@ -242,7 +305,7 @@ async function estAceitar(ids, escolhas) {
 function estRecusar(ids) {
   return estMudar((lista) => {
     let n = 0;
-    lista.forEach((p) => { if (ids.indexOf(p.id) >= 0 && p.estado === "pendente") { p.estado = "recusada"; p.decidida = new Date().toISOString(); n++; } });
+    lista.forEach((p) => { if (ids.indexOf(p.id) >= 0 && p.estado === "pendente") { p.estado = "recusada"; p.decidida = new Date().toISOString(); delete p.adiada; estAvisarRecusa(p, p.itens); n++; } });
     try { reg("ESTEIRA", "recusadas", n + " proposta(s)"); } catch (e) {}
     return n;
   });
@@ -275,6 +338,7 @@ function estVoltar(id) {
     const p = lista.find((x) => x.id === id);
     if (!p || p.estado !== "recusada") return false;
     p.estado = "pendente"; delete p.decidida;
+    estAvisarRecusa(p, p.itens, true);
     return true;
   });
 }
@@ -518,9 +582,7 @@ function estAvisarChegada(quantas) {
     if ($("dlgEsteira") && $("dlgEsteira").open) estPintar(); else { try { toastMsg(t("est_chegou", { n }), 5000); } catch (e) {} }
   }, 900);
 }
-function estMarcado(p, it) { const m = estMarc[p.id]; return m && it.k in m ? m[it.k] : !!it.marcado; }
-function estMarcar(p, it, sim) { (estMarc[p.id] = estMarc[p.id] || {})[it.k] = !!sim; }
-function estEscolhidos(p) { return p.itens.length === 1 ? [p.itens[0].k] : p.itens.filter((x) => estMarcado(p, x)).map((x) => x.k); }
+/* a escolha de cada item (estEscolha, estMarcado, estEscolhidos…) mora em esteira-decidir.js */
 function estTemAviso(p) { return p.itens.some((x) => (x.avisos || []).length || x.impedido); }
 function estAvisoTxt(a) { return a.c === "leitor" ? a.x : t("est_av_" + a.c, a); }
 /* (19.310.0) O ALERTA DIZ O QUÊ: o motivo mais comum entre os itens, e não só "N com alerta" */
@@ -532,7 +594,7 @@ function estAvisosResumo(p) {
   L.forEach((x) => x.avisos.forEach((a) => { c[a.c] = (c[a.c] || 0) + 1; if (!top || c[a.c] > c[top.c]) top = a; }));
   return t(Object.keys(c).length > 1 ? "est_n_avisos_x2" : "est_n_avisos_x", { n: L.length, x: estAvisoTxt(top) });
 }
-/* a proposta grande que ninguém abriu: o botão é "Conferir 5", e não o aceite às cegas */
+/* a proposta grande que ninguém abriu: o "aceitar sem alerta" não passa por cima dela */
 function estPedeAmostra(p) {
   return p.estado === "pendente" && !estDesenhos[p.tipo] && p.itens.length > EST_GRANDE && !estVistas.has(p.id) && !estEstaAberta(p);
 }
@@ -570,14 +632,21 @@ function estOndeEl(cls, onde, tag) {
 }
 function estAbrirProp(id) { estAbertas = new Set([id]); estPintarLista(); estRolarPara(id); }
 
+/* a próxima só abre sozinha quando é a única: com várias, a pessoa volta para a lista e escolhe (e o botão azul da barra
+   nunca troca de proposta debaixo do dedo) */
+function estAbrirSeSo() { const L = estFilaUm(); if (L.length === 1 && !estAbertas.size) { estAbertas.add(L[0].id); estGrAbertos.add(estGrupo(L[0])); } }
+
 async function estAbrir() {
   if (!$("dlgEsteira")) return false;
   estFiltro = ""; estAutor = ""; estAba = "espera"; estMarc = {}; estAjustando = ""; estCopiaFeita = false;
   estMostra = {}; estUm = false; estUmPos = 0; estUmItem = {}; estResp = {};
   await estCarregar();
   estCheiaPintar();
-  const L = estVisiveis(), p0 = L[0];     /* a primeira da tela, não a mais antiga */
-  estAbertas = new Set(p0 ? [p0.id] : []);
+  estItAba = {}; estFaixa = null; estMenu(false);
+  const L = estVisiveis();
+  /* (19.318.0) abre na LISTA, com todas à vista; se só há uma decisão, ela já vem aberta */
+  estAbertas = new Set();
+  estAbrirSeSo();
   const gs = L.map(estGrupo).filter((g, i, a) => a.indexOf(g) === i);
   estGrAbertos = new Set(estAgora().length <= EST_POUCAS ? gs.filter((g) => g !== "depois") : gs.slice(0, 1));
   estPintar();
@@ -646,15 +715,6 @@ function estLados(p, it) {
     if (it.parecida) { a = estEl("div"); a.append(estEl("div", "esr-rot-par", t("est_q_parecida", { p: Math.round(it.parecida.score * 100) })), estQuestaoEl(it.parecida)); }
     return [a, estQuestaoEl(it.dado), !it.parecida];
   }
-  /* (19.310.0) o repetido não tem "como era / como fica": de um lado o que FICA (com o que entra a mais em destaque),
-   * do outro o que VAI PARA A LIXEIRA */
-  if (it.forma === "repetido") {
-    const a = estEl("div");
-    a.append(estOndeEl("esr-rot-par", it.onde), estCartaoEl(it.depois, it.lista[0].bloco, "depois"));
-    const d = estEl("div");
-    it.lista.slice(1).forEach((x) => d.append(estOndeEl("esr-rot-par", x.onde), estCartaoEl(x.bloco)));
-    return [a, d, false];
-  }
   if (it.forma === "lugar") {
     const a = estEl("div"), d = estEl("div");
     a.append(estEl("div", "esr-lugar", it.antes), estCartaoEl(it.bloco));
@@ -686,29 +746,30 @@ function estDiffLinhas(el, antes, depois, lado) {
   (lado === "antes" ? A : B).forEach((l) => el.append(estEl(!l.trim() || outro.has(l) ? "div" : lado === "antes" ? "del" : "ins", "esr-linha", l || " ")));
 }
 
-function estItemEl(p, it) {
+/* pos = { i, n, avanca }: "1 de 6" e, no "uma por vez", o que fazer depois da escolha */
+function estItemEl(p, it, pos) {
   const imp = p.estado === "pendente" ? estImpedimento(p, it) : "";
   const el = estEl("div", "esr-item" + (imp ? " esr-parado" : ""));
   const cab = estEl("div", "esr-item-cab");
-  if (p.estado === "pendente" && p.itens.length > 1 && !imp) {
-    const lb = estEl("label", "esr-marca"), ck = document.createElement("input");
-    ck.type = "checkbox"; ck.checked = estMarcado(p, it);
-    ck.onchange = () => { estMarcar(p, it, ck.checked); estPintarAcoes(p); estPintarPe(); };
-    lb.append(ck, estEl("span", "", t("est_entra")));
-    cab.append(lb);
-  }
   if (p.estado === "aplicada" && p.itens.length > 1) cab.append(estEl("span", "esr-selo", t((p.aceitos || []).indexOf(it.k) >= 0 ? "est_item_entrou" : "est_item_fora")));
   if (it.forma === "campo" || (it.forma === "lei" && p.itens.length > 1)) cab.append(estEl("b", "", it.onde));
-  (it.avisos || []).forEach((a) => cab.append(estEl("span", "esr-aviso", "⚠ " + estAvisoTxt(a))));
+  /* (19.318.0) o alerta é o título do item: é por causa dele que a pessoa está olhando */
+  (it.avisos || []).forEach((a) => cab.append(estEl("b", "esr-aviso esr-aviso-tit", "⚠ " + estMaiuscula(estAvisoTxt(a)))));
   if (imp) cab.append(estEl("span", "esr-aviso", "⛔ " + t("est_imp_" + imp)));
   if (it.ajustado) cab.append(estEl("span", "esr-selo", t("est_ajustado")));
+  if (pos && pos.n > 1) cab.append(estEl("span", "esr-sutil esr-item-pos", t("est_um_pos", { n: pos.i + 1, t: pos.n })));
   if (cab.children.length) el.append(cab);
+  const decide = p.estado === "pendente" && p.itens.length > 1 && !imp;
+  if (it.forma === "repetido") {
+    el.append(estComparaEl(it));
+    if (decide) el.append(estEscolhaEl(p, it, pos && pos.avanca));
+    return el;
+  }
   const [a, d, soNovo] = estLados(p, it);
   const g = estEl("div", "esr-lados" + (soNovo ? " esr-so-novo" : ""));
-  const rep = it.forma === "repetido";
-  const la = estEl("div", "esr-lado " + (rep ? "esr-fica" : "esr-era")), ld = estEl("div", "esr-lado " + (rep ? "esr-lixo" : "esr-fica"));
-  la.append(estEl("div", "esr-rot", t(rep ? "est_rep_fica" : "est_era")), a);
-  ld.append(estEl("div", "esr-rot", rep ? t("est_rep_lixo", { n: it.lista.length - 1 }) : t("est_fica")));
+  const la = estEl("div", "esr-lado esr-era"), ld = estEl("div", "esr-lado esr-fica");
+  la.append(estEl("div", "esr-rot", t("est_era")), a);
+  ld.append(estEl("div", "esr-rot", t("est_fica")));
   const chaveAj = p.id + "|" + it.k;
   if (estAjustando === chaveAj) {
     const ta = document.createElement("textarea");
@@ -725,8 +786,10 @@ function estItemEl(p, it) {
     if (p.estado === "pendente" && it.forma === "cartao" && !imp) ld.append(estBt(t("est_ajustar"), "btn-min esr-bt-ajuste", () => { estAjustando = chaveAj; estPintarLista(); }));
   }
   g.append(la, ld); el.append(g);
+  if (decide) el.append(estEscolhaEl(p, it, pos && pos.avanca));
   return el;
 }
+function estMaiuscula(x) { const v = String(x || ""); return v.charAt(0).toUpperCase() + v.slice(1); }
 
 function estPintarAcoes(p) {
   const cx = $("estAc_" + p.id);
@@ -735,16 +798,18 @@ function estPintarAcoes(p) {
   if (p.estado === "pendente") {
     const ds = estDesenhos[p.tipo];
     if (ds && ds.acoes) { ds.acoes(p, cx); estAcoesComuns(p, cx); return; }
-    if (estPedeAmostra(p)) {
-      const am = estBt(t("est_amostra_bt", { n: EST_AMOSTRA }), "btn-min btn-min-ok", () => estAbrirProp(p.id), "btnEstAmostra_" + p.id);
-      am.title = t("est_amostra_aj", { n: EST_AMOSTRA, t: p.itens.length });
+    /* (19.318.0) vários itens: fechada, só dá para conferir; aberta, quem decide é a barra fixa (estBarraPintar) */
+    if (estVarios(p) && estEstaAberta(p)) { cx.classList.add("esr-acoes-so"); cx.append(estCopiaBt(p)); return; }
+    /* a de um item só, com alerta, também se confere antes: o "Aceitar" aparece com ela aberta */
+    if (!estEstaAberta(p) && (estVarios(p) || estTemAviso(p))) {
+      const am = estBt(t("est_conferir"), "btn-min btn-min-ok", () => { estGrAbertos.add(estGrupo(p)); estAbrirProp(p.id); }, "btnEstConf_" + p.id);
+      am.title = estN("est_conferir_aj", p.itens.length);
       cx.append(am);
       estAcoesComuns(p, cx);
       return;
     }
-    const n = estEscolhidos(p).length, fora = p.itens.length - n;
-    const ac = estBt(p.itens.length === 1 ? t("est_aceitar") : fora ? t("est_aceitar_parte", { n, f: fora }) : t("est_aceitar_n", { n }), "btn-min btn-min-ok", () => estAcaoAceitar([p.id]), "btnEstAc_" + p.id);
-    ac.disabled = !n || estOcupado;
+    const ac = estBt(t("est_aceitar"), "btn-min btn-min-ok", () => estAcaoAceitar([p.id]), "btnEstAc_" + p.id);
+    ac.disabled = estOcupado;
     cx.append(ac);
     estAcoesComuns(p, cx);
   } else if (p.estado === "aplicada") cx.append(estBt(t("est_desfazer"), "btn-min", () => estAcaoDesfazer(p.id), "btnEstDes_" + p.id));
@@ -756,9 +821,12 @@ function estAcoesComuns(p, cx) {
   cx.append(estBt(t("est_recusar"), "btn-min", () => estAcaoRecusar([p.id]), "btnEstRec_" + p.id));
   if (!estEstaAberta(p) && !p.adiada) return;
   cx.append(estBt(t(p.adiada ? "est_trazer" : "est_depois"), "btn-min", () => estAcaoAdiar([p.id], !p.adiada), "btnEstDepois_" + p.id));
+  cx.append(estCopiaBt(p));
+}
+function estCopiaBt(p) {
   const b = estBt("📋", "btn-min", () => estCopiarDecisoes([p], true), "btnEstCopia_" + p.id);
   b.title = t("est_copiar_uma"); b.setAttribute("aria-label", t("est_copiar_uma"));
-  cx.append(b);
+  return b;
 }
 function estPropostaEl(p) {
   const el = estEl("section", "esr-prop");
@@ -767,57 +835,60 @@ function estPropostaEl(p) {
   const cab = estBt("", "esr-prop-cab", () => { if (estUm) return; estAbertas = new Set(estAbertas.has(p.id) ? [] : [p.id]); estPintarLista(); estRolarPara(p.id); }, "btnEstAbre_" + p.id);
   cab.setAttribute("aria-expanded", aberta ? "true" : "false");
   const tx = estEl("span", "esr-prop-tx");
-  tx.append(estEl("b", "", p.titulo), estOndeEl("esr-onde", p.onde, "span"));
-  if (p.autor) tx.append(estEl("span", "esr-autor" + (p.autor.tipo === "agente" ? " esr-autor-ag" : ""), estAutorRot(p)));
-  const nAv = p.itens.filter((x) => (x.avisos || []).length).length;
+  const tit = estEl("span", "esr-prop-tit"), de = estOrigem(p);
+  tit.append(estEl("b", "", p.titulo));
+  if (de) tit.append(estEl("span", "esr-autor" + (p.autor && p.autor.tipo === "agente" ? " esr-autor-ag" : ""), de));
+  tx.append(tit);
+  if (p.onde) tx.append(estOndeEl("esr-onde", p.onde, "span"));
   if (p.etapa) tx.append(estEl("span", "esr-sutil", t("est_etapa", { e: p.etapa })));
   const ic = estIcone(p.tipo) ? estIconeEl(p.tipo, "esr-ic esr-ic-prop") : null;
   if (estUm) cab.append(...[ic, tx].filter(Boolean)); else cab.append(...[estEl("span", "esr-seta", aberta ? "▾" : "▸"), ic, tx].filter(Boolean));
-  if (p.estado === "pendente" && nAv) cab.append(estEl("span", "esr-aviso", estAvisosResumo(p)));
+  if (p.estado === "pendente" && !estDesenhos[p.tipo]) {
+    if (p.itens.length === 1 && !aberta) tx.append(estPreviaEl(p));
+    /* aberta, as abas e o título de cada item já dizem os alertas */
+    if (!aberta || p.itens.length === 1) { const sl = estEl("span", "esr-selos"); sl.append(...estSelosEl(p)); if (sl.children.length) tx.append(sl); }
+  } else if (p.estado === "pendente" && p.itens.some((x) => (x.avisos || []).length)) cab.append(estEl("span", "esr-aviso", estAvisosResumo(p)));
   if (p.estado !== "pendente") cab.append(estEl("span", "esr-selo esr-" + p.estado, t("est_st_" + (p.tipo === "ajuda" && p.estado === "aplicada" ? "respondida" : p.estado))));
   const ac = estEl("div", "esr-acoes"); ac.id = "estAc_" + p.id;
   el.id = "estP_" + p.id;
   const l1 = estEl("div", "esr-prop-l1"); l1.append(cab, ac);
   el.append(l1);
   if (aberta) {
-    const meta = [lixQuando(p.q), p.trabalho ? t("est_trab", { t: p.trabalho }) : "", p.fonte ? t("est_fonte", { f: p.fonte }) : ""].filter(Boolean).join(" · ");
+    const meta = [lixQuando(p.q), p.trabalho && !estDoApp(p) ? t("est_trab", { t: p.trabalho }) : "", p.fonte ? t("est_fonte", { f: p.fonte }) : ""].filter(Boolean).join(" · ");
     el.append(estEl("div", "esr-sutil esr-meta", meta));
-    if (p.motivo) el.append(estEl("div", "esr-motivo", t("est_motivo", { m: p.motivo })));
+    const pq = estPorQueApareceu(p);
+    if (pq) el.append(estEl("div", "esr-motivo", pq));
     const ds = estDesenhos[p.tipo];
     if (ds) { p.itens.forEach((it) => el.append(ds.corpo(p, it))); return el; }
     if (estUm && p.estado === "pendente" && p.itens.length > 1) { estUmItemEl(p, el); return el; }
-    /* (19.310.0) A PROPOSTA GRANDE ABRE NUMA AMOSTRA: os com alerta primeiro, e a nota diz o que acontece com o resto */
-    const grande = p.estado === "pendente" && p.itens.length > EST_GRANDE;
-    if (grande) estVistas.add(p.id);
-    const itens = grande ? p.itens.filter((x) => (x.avisos || []).length).concat(p.itens.filter((x) => !(x.avisos || []).length)) : p.itens;
-    const lim = estMostra[p.id] || (grande ? EST_AMOSTRA : EST_ITENS), resta = itens.length - lim;
-    if (grande && resta > 0) el.append(estEl("p", "esr-amostra", t("est_amostra_nota", { n: lim, t: itens.length, f: resta })));
-    itens.slice(0, lim).forEach((it) => el.append(estItemEl(p, it)));
+    /* (19.318.0) os com alerta e os sem alerta em abas, com as contagens: dá para ver o que vai entrar, e não só o que preocupa */
+    const varios = p.estado === "pendente" && estVarios(p);
+    if (varios) estConferirItens(p);
+    const q = varios ? estItensDaAba(p) : null, itens = q ? q.L : p.itens;
+    if (varios) { estVistas.add(p.id); el.append(estAbasEl(p, q)); }
+    const lim = estMostra[p.id] || EST_ITENS, resta = itens.length - lim;
+    itens.slice(0, lim).forEach((it, i) => el.append(estItemEl(p, it, varios ? { i, n: itens.length } : null)));
     if (resta > 0) el.append(estBt(t("est_ver_itens", { n: Math.min(resta, 10), r: resta }), "btn-min esr-mais", () => { estMostra[p.id] = lim + 10; estPintarLista(); }, "btnEstMaisIt_" + p.id));
   }
   return el;
 }
-/* UMA POR VEZ, numa proposta de vários itens: um item na tela, "entra" ou "fica de fora", e o próximo aparece sozinho */
+/* UMA POR VEZ, numa proposta de vários itens: um item na tela, a escolha, e o próximo aparece sozinho (os com alerta primeiro) */
 function estUmItemEl(p, el) {
-  const i = Math.min(estUmItem[p.id] || 0, p.itens.length), nav = estEl("div", "esr-um-item");
-  const vai = (d) => { estUmItem[p.id] = Math.max(0, Math.min(p.itens.length, i + d)); estPintarLista(); };
-  if (i >= p.itens.length) {
-    const n = estEscolhidos(p).length;
-    nav.append(estEl("span", "", t("est_um_fim", { n, f: p.itens.length - n })), estBt(t("est_um_rever"), "btn-min", () => { estUmItem[p.id] = 0; estPintarLista(); }, "btnEstUmRever"));
+  estVistas.add(p.id); estConferirItens(p);
+  const L = estItensOrdem(p), i = Math.min(estUmItem[p.id] || 0, L.length), nav = estEl("div", "esr-um-item");
+  const vai = (d) => { estUmItem[p.id] = Math.max(0, Math.min(L.length, i + d)); estPintarLista(); };
+  if (i >= L.length) {
+    nav.append(estEl("span", "", t("est_um_fim")), estBt(t("est_um_rever"), "btn-min", () => { estUmItem[p.id] = 0; estPintarLista(); }, "btnEstUmRever"));
     el.append(nav);
     return;
   }
-  const it = p.itens[i];
-  const marca = (sim) => { estMarcar(p, it, sim); vai(1); };
-  const volta = estBt("◀", "btn-min", () => vai(-1), "btnEstItAnt"); volta.disabled = !i; volta.setAttribute("aria-label", t("est_um_ant"));
-  nav.append(volta, estEl("span", "", t("est_um_item", { n: i + 1, t: p.itens.length })));
-  if (estImpedimento(p, it)) nav.append(estBt(t("est_um_prox"), "btn-min", () => vai(1), "btnEstItProx"));
-  else nav.append(estBt(t("est_um_entra"), "btn-min btn-min-ok", () => marca(true), "btnEstItSim"), estBt(t("est_um_fora"), "btn-min", () => marca(false), "btnEstItNao"));
-  el.append(nav, estItemEl(p, it));
+  const volta = estBt("◀", "btn-min", () => vai(-1), "btnEstItAnt"), segue = estBt("▶", "btn-min", () => vai(1), "btnEstItProx");
+  volta.disabled = !i; volta.setAttribute("aria-label", t("est_um_it_ant")); segue.setAttribute("aria-label", t("est_um_it_prox"));
+  nav.append(volta, estEl("span", "", t("est_um_item", { n: i + 1, t: L.length })), segue);
+  el.append(nav, estItemEl(p, L[i], { i, n: 1, avanca: () => vai(1) }));
 }
 /* a que cabe na tela só aparece; a maior mostra o começo (o título, e não o fim) */
 function estRolarPara(id) { try { const e = $("estP_" + id); if (e) e.scrollIntoView({ block: e.offsetHeight > $("estLista").clientHeight * 0.7 ? "start" : "nearest" }); } catch (e) {} }
-function estDeQuem(p) { try { return agFiltroChave(p); } catch (e) { return "sem"; } }
 /* no "uma por vez", a próxima começa do alto */
 function estAoTopo() { if (estUm) try { $("estLista").scrollTop = 0; } catch (e) {} }
 function estVisiveis() {
@@ -835,7 +906,8 @@ function estPintarLista() {
   if (!cx) return;
   const topo = cx.scrollTop;
   cx.innerHTML = "";
-  const L = estVisiveis();
+  const L = estVisiveis(), fx = estFaixaEl();
+  if (fx) cx.append(fx);
   if (!L.length) {
     const v = estEl("div", "esr-nada");
     if (estAba === "espera") v.append(piaPassosEl(0), estEl("p", "", t("est_nada")), estBt(t("pia_titulo"), "btn btn-azul", () => piaAbrir(), "btnEstPedirVazio"));
@@ -890,14 +962,15 @@ function estGrupoEl(cx, g, G, sozinho) {
     const bt = estBt(t("lea_varios"), "btn-min", () => arq.click(), "btnLeaVarios"); bt.title = t("lea_varios_aj");
     cab.append(arq, bt);
   }
-  cx.append(cab);
+  const caixa = estEl("div", "esr-gr");
+  caixa.append(cab); cx.append(caixa);
   if (!aberto) return;
   /* (19.310.0) o que é esta decisão, o que o aceite faz e o que a recusa faz: uma linha, antes das propostas */
-  cx.append(estEl("p", "esr-gr-exp", t("est_exp_" + g)));
+  caixa.append(estEl("p", "esr-gr-exp", t("est_exp_" + g)));
   const lim = estMostra[g] || EST_PAGINA;
   /* a que está aberta aparece mesmo que tenha ficado além da página */
-  G.filter((p, i) => i < lim || estAbertas.has(p.id)).forEach((p) => { cx.append(estPropostaEl(p)); estPintarAcoes(p); });
-  if (G.length > lim) cx.append(estMaisBt(g, lim, G.length - lim));
+  G.filter((p, i) => i < lim || estAbertas.has(p.id)).forEach((p) => { caixa.append(estPropostaEl(p)); estPintarAcoes(p); });
+  if (G.length > lim) caixa.append(estMaisBt(g, lim, G.length - lim));
 }
 function estUmIr(d) { estUmPos += d; estPintarLista(); try { $("estLista").scrollTop = 0; } catch (e) {} }
 function estTrocarModo(um) {
@@ -917,10 +990,12 @@ function estSemAlerta() { return estVisiveis().filter(estLivre); }
 function estPintarPe() {
   const b = $("btnEstTudo");
   if (!b) return;
-  const L = estAba === "espera" && !estUm ? estSemAlerta() : [];
+  /* (19.318.0) uma decisão por vez no rodapé: com uma proposta aberta, a barra dela; sem, o aceitar de uma vez */
+  const barra = estBarraPintar(), L = estAba === "espera" && !estUm && !barra ? estSemAlerta() : [];
   b.hidden = !L.length;
+  if ($("estRodape")) $("estRodape").hidden = !barra && !L.length;
   b.disabled = estOcupado;
-  b.textContent = t("est_tudo", { n: L.length });
+  b.textContent = estN("est_tudo", L.length);
   const semTexto = estAba !== "espera" || !estVisiveis().length;
   ["btnEstCopiar", "btnEstBaixar"].forEach((id) => { const c = $(id); if (c) c.hidden = semTexto; });
   /* "⋯ Mais" só aparece com algo dentro */
@@ -936,10 +1011,11 @@ function estMenu(abrir) {
 }
 function estPintar() {
   if (!$("estLista")) return;
+  _estConferidas = new Set();
   const pend = estPendentes(), agora = estAgora(), q = agora.filter(estPrecisa).length;
   /* (19.310.0) singular e plural de verdade: "1 decisão", "3 decisões", nunca "proposta(s)" */
-  const nIt = agora.reduce((s, p) => s + p.itens.length, 0), nDep = pend.length - agora.length;
-  $("estResumo").textContent = !pend.length ? t("est_resumo_zero") : [agora.length ? t(agora.length === 1 ? "est_resumo1" : nIt > agora.length ? "est_resumo_i" : "est_resumo", { n: agora.length, i: nIt }) : t("est_resumo_so_depois"),
+  const nDep = pend.length - agora.length;
+  $("estResumo").textContent = !pend.length ? t("est_resumo_zero") : [agora.length ? estFraseResumo(agora) : t("est_resumo_so_depois"),
     q ? t(q === 1 ? "est_resumo_q1" : "est_resumo_q", { n: q }) : "", agora.length >= EST_MUITAS && !estUm ? t("est_resumo_um") : "", agora.length && nDep ? t(nDep === 1 ? "est_resumo_depois1" : "est_resumo_depois", { n: nDep }) : ""].filter(Boolean).join(" ");
   const fx = $("estFiltros"), ch = $("estChips") || fx;
   fx.innerHTML = "";
@@ -958,7 +1034,8 @@ function estPintar() {
     const tipos = EST_GRUPOS.filter((k) => c[k]);
     if (estFiltro && !c[estFiltro]) estFiltro = "";
     /* os tipos na linha de baixo: no celular eles quebram a linha em vez de sumir para o lado */
-    if (tipos.length > 1) tipos.forEach((k) => ch.append(estBt((estIcone(k) ? estIcone(k) + " " : "") + t("est_t_" + k) + " " + c[k], "btn-min esr-chip" + (estFiltro === k ? " mat-ligado" : ""), () => { estFiltro = estFiltro === k ? "" : k; estUmPos = 0; estPintar(); }, "btnEstF_" + k)));
+    /* (19.318.0) os grupos da lista já são os tipos: o filtro só aparece com muitas decisões, no "uma por vez" ou quando está ligado */
+    if (tipos.length > 1 && (pend.length > EST_POUCAS || estUm || estFiltro)) tipos.forEach((k) => ch.append(estBt((estIcone(k) ? estIcone(k) + " " : "") + t("est_t_" + k) + " " + c[k], "btn-min esr-chip" + (estFiltro === k ? " mat-ligado" : ""), () => { estFiltro = estFiltro === k ? "" : k; estUmPos = 0; estPintar(); }, "btnEstF_" + k)));
   }
   if (ch !== fx) ch.hidden = !ch.children.length;
   estPintarAutores(estAba === "espera" ? pend : estLista.filter((p) => p.estado !== "pendente"));
@@ -975,7 +1052,7 @@ function estPintarAutores(lista) {
   if (!cx) return;
   cx.innerHTML = "";
   const c = {}, rot = {}, ordem = [];
-  lista.forEach((p) => { const k = estDeQuem(p); if (!c[k]) { c[k] = 0; rot[k] = p.autor ? estAutorRot(p) : t("ag_sem_registro"); ordem.push(k); } c[k]++; });
+  lista.forEach((p) => { const k = estDeQuem(p); if (!c[k]) { c[k] = 0; rot[k] = estOrigem(p) || t("ag_sem_registro"); ordem.push(k); } c[k]++; });
   if (estAutor && !c[estAutor]) estAutor = "";
   if (ordem.length > 1) {
     cx.append(estEl("span", "esr-sutil", t("est_de")));
@@ -1073,30 +1150,35 @@ async function estAcaoAceitar(ids) {
   estOcupado = true;
   estPintarPe();
   try { toastMsg(t("est_aplicando"), 8000); } catch (e) {}
-  const esc = {};
-  ids.forEach((id) => { const p = estDe(id); if (p) esc[id] = estEscolhidos(p); });
+  const esc = {}, nao = {}, um = ids.length === 1 ? estDe(ids[0]) : null, tipo = um ? um.tipo : "";
+  ids.forEach((id) => { const p = estDe(id); if (p) { esc[id] = estEscolhidos(p); nao[id] = estEscolhidos(p, "nao"); } });
   let r;
-  try { r = await estAceitar(ids, esc); }
-  catch (e) { r = { propostas: 0, itens: 0, pulados: 0, falhas: [(e && e.message) || String(e)], ids: [] }; }
+  try { r = await estAceitar(ids, esc, nao); }
+  catch (e) { r = { propostas: 0, itens: 0, pulados: 0, falhas: [(e && e.message) || String(e)], ids: [], restos: [], recusados: 0 }; }
   estOcupado = false;
   ids.forEach((id) => estAbertas.delete(id));
-  const prox = estVisiveis()[0];
-  if (prox && !estAbertas.size) estAbertas.add(prox.id);
+  if (um) estFaixaGuardar(um, r); else estFaixa = null;
+  estAbrirSeSo();
   estRepintarApp();
   estPintar(); estAoTopo();
+  /* a faixa do que entrou fica no alto: a lista sobe até ela (e o aviso solto não repete a mesma coisa) */
+  if (estFaixa) try { $("estLista").scrollTop = 0; } catch (e) {}
   if (r.falhas.length) uiAlert(t("est_falhou", { l: r.falhas.join("\n") }));
-  else try { toastMsg(t(r.pulados ? "est_ok_pulados" : "est_ok", { n: r.itens, p: r.pulados }), 5000); } catch (e) {}
+  else if (!estFaixa || r.pulados) try { toastMsg(r.pulados ? t("est_ok_pulados", { n: r.itens, p: r.pulados }) : r.itens ? (tipo ? "✓ " + estEntrou(tipo, r.itens) + " " + t("est_ef_dec") : estN("est_ok", r.itens)) : t(tipo === "repetido" ? "est_separados" : "est_recusada"), 5000); } catch (e) {}
   return r;
 }
 async function estAcaoRecusar(ids) {
+  const rep = ids.length && ids.every((id) => (estDe(id) || {}).tipo === "repetido");
   await estRecusar(ids);
+  ids.forEach((id) => estAbertas.delete(id));
+  estAbrirSeSo();
   estPintar(); estAoTopo();
-  try { toastMsg(t("est_recusada"), 4000); } catch (e) {}
+  try { toastMsg(t(rep ? "est_separados" : "est_recusada"), 5000); } catch (e) {}
 }
 async function estAcaoAdiar(ids, sim) {
   await estAdiar(ids, sim);
   ids.forEach((id) => estAbertas.delete(id));
-  if (sim && !estUm) { const px = estFilaUm()[0]; if (px && !estAbertas.size) estAbertas.add(px.id); }
+  if (sim && !estUm) estAbrirSeSo();
   estPintar(); estAoTopo();
   try { toastMsg(t(sim ? "est_adiada" : "est_trazida"), 4000); } catch (e) {}
 }

@@ -6,7 +6,7 @@
  *  R2. Chave de IA, e-mail, CPF e telefone saem mascarados sempre, até com os textos incluídos e no comentário.
  *  R3. À vista, cortado pela borda e fora da vista são coisas diferentes; menu fechado e parte dobrada aparecem à parte.
  *  R4. Checagens: botão principal fora da vista, dois principais, texto cortado, alvo pequeno e pouco contraste.
- *  R5. "Para conferir": as contas batem com a fila, e a amostra só de alertas é apontada.
+ *  R5. "Para conferir": as contas batem com a fila, e a proposta aberta diz a aba e o que a barra vai fazer.
  *  R6. A janela abre com as marcas e o comentário limpos, a prévia acompanha, e copiar leva exatamente a prévia.
  *  R7. Alt+R abre; com Ctrl, Shift ou com a janela já aberta, não.
  *  R8. Melhorias: guarda, compara com o anterior da mesma tela, resolve, reabre, apaga; cheia só de abertas, avisa.
@@ -82,20 +82,26 @@ async function testes() {
   ok(t4.length <= api.REL_TXT_MAX + 60 && /PEDIDO À IA/.test(t4), "R3d o relatório sem limite ou sem o pedido: " + t4.length);
 
   /* ---- R5 ---- */
-  const item = (k, av) => ({ k, avisos: av ? [{ c: "resposta" }] : [], marcado: !av, antes: "antes", depois: "depois" });
+  const item = (k, av) => ({ k, avisos: av ? [{ c: "resposta" }] : [], marcado: !av, antes: "antes", depois: "depois", forma: "texto" });
+  const rep = (k, av) => Object.assign(item(k, av), { forma: "repetido", lista: [{ onde: "A › B", bloco: "Frente " + k + "? :: Verso" }, { onde: "A › C", bloco: "Frente " + k + "? :: Outro" }] });
   fila.lista = [
-    { id: "p1", tipo: "repetido", comando: "cartoes.juntar", estado: "pendente", titulo: "Meu título secreto", onde: "Português", q: "2026-12-01T10:00:00Z", itens: Array.from({ length: 12 }, (_, i) => item("k" + i, i > 5)) },
+    { id: "p1", tipo: "repetido", comando: "teste.juntar", estado: "pendente", titulo: "Meu título secreto", onde: "Português", q: "2026-12-01T10:00:00Z", itens: Array.from({ length: 12 }, (_, i) => rep("k" + i, i > 5)) },
     { id: "p2", tipo: "lei", comando: "leis.ligar", estado: "pendente", titulo: "Ligar", onde: "x", q: "2026-12-01T10:00:00Z", itens: [item("a"), item("b")] },
     { id: "p3", tipo: "lei", comando: "leis.ligar", estado: "pendente", adiada: true, titulo: "Depois", onde: "x", q: "2026-12-01T10:00:00Z", itens: [item("a")] },
   ];
+  api.eacComando("teste.juntar", { altera: true, tipo: "repetido", simular: () => ({}), conferir: () => "", aplicar: () => ({}), desfazer: () => ({ ok: true }) });
   api.estLojaDefinir(fila);
   await api.estCarregar();
   await api.estAbrir();
+  const f5 = secao(api.relMontar(api.relRetrato(el("dlgEsteira")), {}), "3. OS NÚMEROS", "O QUE ESTÁ");
+  ok(/ainda não aberta, o botão é “Conferir”/.test(f5) && /o botão do rodapé aceita 1 decisão sem alerta, com 2 itens/.test(f5), "R5d a lista fechada: " + f5);
+  el("btnEstConf_p1").onclick();
   const r5 = api.relRetrato(el("dlgEsteira")), t5 = api.relMontar(r5, {}), n5 = secao(t5, "3. OS NÚMEROS", "O QUE ESTÁ");
   ok(/2 decisões = 1 de “cartões repetidos” \+ 1 de “leis ligadas aos tópicos”/.test(n5), "R5a as decisões: " + n5);
   ok(/14 itens = 12 \+ 2/.test(n5) && /1 deixadas para depois/.test(n5), "R5b os itens: " + n5);
   ok(/12 itens, 6 marcados para entrar, 6 com alerta \(as respostas são diferentes[^)]*: 6\)/.test(n5), "R5c a proposta grande: " + n5);
-  ok(/a amostra de 5 mostra só itens com alerta: nenhum dos 6/.test(n5), "R5d a amostra sem os que entram: " + n5);
+  ok(/decisão 1 aberta na aba “Com alerta”: 4 de 6 itens à mostra; a barra de baixo diz 6 para entrar, 0 recusados, 6 para depois/.test(n5), "R5d a proposta aberta: " + n5);
+  ok(!/o botão do rodapé aceita/.test(n5), "R5d com a barra aberta não há aceitar de uma vez: " + n5);
   ok(!/Meu título secreto/.test(t5) && /Tela: Para conferir \(dlgEsteira\)/.test(t5), "R5e o nome da tela ou texto vazado: " + t5.slice(0, 200));
 
   /* ---- R6 e R7 ---- */

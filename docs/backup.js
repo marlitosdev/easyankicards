@@ -120,6 +120,8 @@ const BK_CHAVES = {
     "eac_cartao_estudo", "eac_cartao_estudo_dia", "eac_est_modo", "eac_est_novos_dia",
     /* (19.317.0) a lista Melhorias: os relatórios de tela guardados (relatar-tela.js) */
     "eac_melhorias",
+    /* (19.318.0) os grupos que você disse que não são repetidos: sem isto, o app sugeriria todos de novo */
+    "eac_cq_ignorados",
     /* (19.313.0) o que cada agente pode propor (agentes.js): uma decisão sua, como as outras preferências */
     "eac_agentes"],
 };

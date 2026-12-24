@@ -270,6 +270,12 @@ function cqIgnorar(sig) {
     localStorage.setItem(CQ_CHAVE_IGNORADOS, JSON.stringify([...s].slice(-2000)));
   } catch (e) {}
 }
+function cqDeixarDeIgnorar(sig) {
+  try {
+    const s = cqIgnorados(); if (!s.delete(sig)) return;
+    localStorage.setItem(CQ_CHAVE_IGNORADOS, JSON.stringify([...s]));
+  } catch (e) {}
+}
 function cqReexibirIgnorados() {
   try { localStorage.removeItem(CQ_CHAVE_IGNORADOS); } catch (e) {}
 }

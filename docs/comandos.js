@@ -481,7 +481,7 @@ eacComando("esteira.listar", {
     await estCarregar();
     const L = estLista.filter((p) => (!estado || p.estado === estado) && (!trabalho || p.trabalho === trabalho));
     return { total: L.length, propostas: L.map((p) => ({ id: p.id, comando: p.comando, estado: p.estado, titulo: p.titulo, onde: p.onde, trabalho: p.trabalho, etapa: p.etapa || "", precisaDaPessoa: estPrecisa(p), paraDepois: !!p.adiada,
-      quando: p.q, decidida: p.decidida || null, criadaEm: p.criadaEm || "", decididaEm: p.decididaEm || "", itens: p.itens.length, aceitos: p.aceitos ? p.aceitos.length : 0 })) };
+      quando: p.q, decidida: p.decidida || null, criadaEm: p.criadaEm || "", decididaEm: p.decididaEm || "", itens: p.itens.length, aceitos: p.aceitos ? p.aceitos.length : 0, parteDe: p.de || "" })) };
   },
 });
 
@@ -641,6 +641,7 @@ eacComando("cartoes.mover", {
   desfazer: (p) => estTextosVoltar(p.recibo.textos),
 });
 
+function eacAssinaturaRepetido(it) { return cqAssinatura(it.lista.map((x) => ({ card: parseText(String(x.bloco || ""), []).cards[0] || {} })), it.lista.map((x, i) => i)); }
 eacComando("cartoes.juntarRepetidos", {
   descricao: "Procura cartões repetidos no material e na bancada e propõe ficar com o mais completo, levando para ele o que só os outros têm. Os que saem vão para a lixeira.",
   altera: true, tipo: "repetido",
@@ -684,6 +685,10 @@ eacComando("cartoes.juntarRepetidos", {
     if (v.ok) lixRemoverIds(p.recibo.lixIds);
     return v;
   },
+  /* (19.318.0) "manter separados": o grupo entra na mesma lista do "não é repetido" da tela dos repetidos, e não volta a ser
+     sugerido; voltar atrás na recusa tira de lá */
+  aoRecusar: (p, itens) => itens.forEach((it) => cqIgnorar(eacAssinaturaRepetido(it))),
+  aoVoltar: (p, itens) => itens.forEach((it) => cqDeixarDeIgnorar(eacAssinaturaRepetido(it))),
 });
 
 /* ---- resumo ---- */
