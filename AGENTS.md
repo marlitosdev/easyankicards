@@ -82,7 +82,7 @@ já existe, proposta que já está na esteira, dados ainda carregando), `esteira
 
 | comando | argumentos | devolve |
 |---|---|---|
-| `estado.resumo` | — | versão e os números do app (cartões, editais, questões, leis…) |
+| `estado.resumo` | — | versão, os números do app (cartões, editais, questões, leis…) e `cartoesParaRevisar: { total, motivos }` |
 | `editais.listar` | — | id, nome, se está aberto, data da prova, quantas disciplinas e tópicos |
 | `edital.ler` | `edital?` (id) | ficha (com a regra `zerar`: tirar zero em uma disciplina elimina?), data da prova, quanto cada disciplina vale, blocos com nota mínima, formato da discursiva e o que `falta` |
 | `topicos.listar` | `edital?` (id) | disciplinas (peso e quanto `vale` na prova) e tópicos com peso e **chave** |
@@ -91,7 +91,7 @@ já existe, proposta que já está na esteira, dados ainda carregando), `esteira
 | `diario.listar` | `de?`, `ate?` (AAAA-MM-DD), `limite?` | sessões de estudo, da mais nova para a mais antiga |
 | `cartoes.ler` | — | o texto da bancada e quantos cartões e avisos ele tem |
 | `cobertura.edital` | `edital?`, `disciplina?`, `falta?` (`tudo`/`resumo`/`cartoes`/`questoes`/`leis`) | o que cada tópico já tem e o que falta (depois do `plano.diagnostico`) |
-| `cartoes.listar` | `disciplina?`, `topico?`, `busca?`, `nivel?` (`fraco`/`medio`/`bom`), `pular?`, `limite?` | os cartões com **id**, texto e o que falta em cada um |
+| `cartoes.listar` | `disciplina?`, `topico?`, `busca?`, `nivel?` (`fraco`/`medio`/`bom`), `pular?`, `limite?` | os cartões com **id**, texto, o que falta em cada um e a `marca` que a pessoa pôs no estudo |
 | `plano.agenda` | `edital?`, `periodo?` (`hoje`/`semana`) | a agenda que a pessoa vê, na ordem da tela: a meta da semana e os tópicos de **hoje** e de **depois**, cada um com o tipo (`novo`/`revisao`/`vencida`/`fraco`/`andamento`), o dia sugerido (`diaSugerido`, o mesmo da visão Semana; `null` = não cabe nesta semana), os minutos, quanto vale na prova, o porquê e o ramo por onde começar |
 | `plano.diagnostico` | `edital?` | o diagnóstico do plano: prova, tempo planejado × ritmo real, esforço × peso, cada disciplina (vale, estudado, falta, peso alto parado, acerto, domínio, tempo recente) e os **riscos**, do grave para o leve, com a frase e os dados: **comece por aqui** |
 | `leis.listar` | — | as leis guardadas e os tópicos a que estão ligadas |
@@ -102,9 +102,9 @@ já existe, proposta que já está na esteira, dados ainda carregando), `esteira
 | `esteira.resultado` | `ids?`, `trabalho?`, `limite?` | item por item: `entrou`, `entrou_ajustado` (com `textoFinal`), `recusado` (com `motivo`), `depois` ou `esperando` |
 | `menu.ver` | — | o menu em texto (`texto`, para mostrar como veio) e as `opcoes` numeradas, cada uma com a `ferramenta` e os `dados` |
 | `pedidos.listar` | — | a fila de pedidos da pessoa, em que pé está cada um, e as `sugestoes` (com `codigo`) |
-| `pedidos.criar` | `texto` ou `sugestao`; `topicos?`, `entregar?` (`cartoes`/`resumo`/`questoes`), `edital?`, `depois?` | registra o pedido feito na conversa e devolve o que fazer e o contexto; não muda o material |
-| `pedidos.proximo` | — | pega o próximo da fila: `pedido`, `comoFazer`, `topicos` (com o que já existe e o que foi recusado) ou `fim: true` |
-| `pedidos.concluir` | `pedido`, `resposta` | entrega a resposta que a pessoa lê no app; devolve `continuar` |
+| `pedidos.criar` | `texto` ou `sugestao` (`agenda`/`revisar`/`pares`/`leis`/`hoje`); `topicos?`, `entregar?` (`cartoes`/`resumo`/`questoes`), `edital?`, `depois?` | registra o pedido feito na conversa e devolve o que fazer e o contexto; não muda o material. Em `topicos`, `topico` só é dispensado para revisar cartões |
+| `pedidos.proximo` | — | pega o próximo da fila: `pedido`, `comoFazer`, `topicos` (com o que já existe e o que foi recusado), `cartoes` (no pedido de revisar) ou `fim: true` |
+| `pedidos.concluir` | `pedido`, `resposta` | entrega a resposta que a pessoa lê no app; devolve `continuar` e, na revisão de cartões, `aindaParaRever` (ofereça o próximo lote) |
 | `registros.resumo` | `dias?` | os erros e avisos agrupados, com versões e o `id` da última vez; **comece por aqui** para investigar um problema |
 | `registros.listar` | `gravidade?` (`tudo`/`problemas`/`erros`), `assunto?`, `busca?`, `dias?`, `desde?`, `ate?`, `versao?`, `sessao?`, `perto?` (id) + `minutos?`, `telas?`, `antesDe?`, `limite?` (até 200) | os eventos do registro do app |
 | `assuntos.pares` | `limite?` (até 200) | os pares de tópicos que se repetem entre os editais em andamento e esperam resposta: `codigo`, os dois lados, por que o app desconfiou e o `criterio`; os sem avaliação vêm primeiro (`faltaAvaliar`) |
@@ -150,6 +150,15 @@ das disciplinas em risco → `material.ler` → `material.anexarCartoes` com
 mudança, ele fica de fora e volta em `jaRecusados: [{ item, motivo }]`, na simulação e na proposta; se só havia itens assim, a
 resposta é `recusado`. Corrija o que o motivo aponta: a versão nova entra normalmente. O texto final dos itens que a pessoa ajustou
 (`textoFinal`) mostra como ela prefere.
+
+**Revisar cartões** (v19.329.0, `docs/revisar-cartoes.js`). O app acha sozinho os cartões que precisam de atenção, nesta ordem: marcados
+como errados, diferentes da lei guardada, com outra marca da pessoa, errados muitas vezes, fracos. Para trabalhar neles, use
+`pedidos.criar` com `sugestao: "revisar"` (ou com as palavras da pessoa: "melhore os cartões de X"). X é procurado em tudo o que
+está guardado, não só no edital aberto; em `topicos`, sem `topico` vale a disciplina toda. Não achou, ou não há o que rever ali:
+`criado: false`, com `temParaRever` (onde há) — nunca os cartões de outro assunto. A resposta traz até 15 em
+`cartoes: [{ id, disciplina, topico, texto, porque, lei: { nome, artigo, texto, talvez } }]`; proponha todos numa chamada de
+`cartoes.editar`. Quando a pessoa aceita, a marca do cartão sai. O cartão que volta sem proposta, ou é recusado, duas vezes
+deixa de ser oferecido.
 
 **Os pedidos** (v19.325.0, `docs/pedidos.js`). A pessoa junta pedidos na janela "Pedir à IA"; o agente faz: `pedidos.proximo` → o que
 está em `comoFazer`, com o contexto que já vem junto → as propostas → `pedidos.concluir`, até `continuar: false` ou `fim: true`. Aí

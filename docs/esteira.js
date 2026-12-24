@@ -784,6 +784,9 @@ function estItemEl(p, it, pos) {
   if (mu.length > 1) el.append(...mu);
   /* (19.328.0) o defeito explicado, a lei ao lado do cartão e o que dá para fazer (conferir-tela.js) */
   const cf = !decidido && cnfTem(p) ? cnfExtras(p, it) : null;
+  /* (19.329.0) por que este cartão, que já era da pessoa, foi mexido */
+  const rv = rvcRazaoTxt(it);
+  if (rv) el.append(estEl("p", "esr-sutil rvc-porque", rv));
   if (cf && cf.porque) el.append(cf.porque);
   const decide = p.estado === "pendente" && p.itens.length > 1 && !imp;
   if (it.forma === "repetido") {

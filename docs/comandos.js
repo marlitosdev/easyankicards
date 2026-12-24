@@ -269,8 +269,12 @@ function eacEditalObrigatorio(id) {
  * COMANDOS DE LEITURA (não alteram nada)
  * ------------------------------------------------------------------- */
 eacComando("estado.resumo", {
-  descricao: "Quanto há no app: cartões, editais, resumos, questões, leis, diário — os mesmos números do resumo do backup.",
-  simular: () => ({ versao: VERSAO, resumo: resumoAtual() }),
+  descricao: "Quanto há no app: cartões, editais, resumos, questões, leis, diário. E quantos cartões precisam de revisão, com o motivo: se houver, ofereça à pessoa (pedidos.criar com sugestao 'revisar').",
+  simular: async () => {
+    await bkEsperarDados(); await estCarregar(); await rvcPreparar();
+    const L = rvcLista();
+    return { versao: VERSAO, resumo: resumoAtual(), cartoesParaRevisar: { total: L.length, motivos: rvcConta(L) } };
+  },
 });
 
 eacComando("editais.listar", {
@@ -398,7 +402,7 @@ eacComando("cobertura.edital", {
 });
 
 eacComando("cartoes.listar", {
-  descricao: "Os cartões guardados (material e bancada), com o id que cartoes.editar e cartoes.mover usam e o nível de qualidade (fraco, medio, bom). O id muda quando o cartão muda.",
+  descricao: "Os cartões guardados (material e bancada), com o id que cartoes.editar e cartoes.mover usam e o nível de qualidade (fraco, medio, bom). Com 'marca', o que a pessoa apontou de errado no estudo. O id muda quando o cartão muda.",
   esquema: { type: "object", properties: {
     disciplina: { type: "string" }, topico: { type: "string", description: "exige disciplina" },
     busca: { type: "string" }, nivel: { type: "string", enum: ["fraco", "medio", "bom"] },
@@ -411,10 +415,11 @@ eacComando("cartoes.listar", {
     const todos = estNotas().filter((n) => (!ch || n.chave === ch) && (!d || matChaveNormal(n.disciplina) === d)
       && (!b || cmNormal([n.card.front, n.card.back, n.card.more].join(" ")).indexOf(b) >= 0))
       .filter((n) => { if (!a.nivel) return true; n.av = ceAvaliar(n.card); return n.av.nivel === a.nivel; });
-    const de = a.pular || 0;
+    const de = a.pular || 0, marcas = cavLer();
     return { total: todos.length, cartoes: todos.slice(de, de + (a.limite || 100)).map((n) => {
-      const av = n.av || ceAvaliar(n.card);
-      return { id: n.id, disciplina: n.disciplina, topico: n.topico, chave: n.chave, texto: estBlocoDoCard(n.card), nivel: av.nivel, faltas: av.falhas };
+      const av = n.av || ceAvaliar(n.card), m = marcas[cavChave(n)];
+      return Object.assign({ id: n.id, disciplina: n.disciplina, topico: n.topico, chave: n.chave, texto: estBlocoDoCard(n.card), nivel: av.nivel, faltas: av.falhas },
+        m ? { marca: { motivos: (m.m || []).slice(), observacao: m.obs || "" } } : {});
     }) };
   },
 });
@@ -609,21 +614,28 @@ eacComando("cartoes.editar", {
     edicoes: { type: "array", maxItems: EAC_ITENS_MAX, items: { type: "object", required: ["id", "texto"], properties: {
       id: { type: "string" }, texto: { type: "string", maxLength: 20000, description: "o cartão inteiro: frente, verso e as linhas '+'" } } } } } },
   simular: ({ edicoes }) => {
-    const mapa = estNotasPorId(), porTopico = new Map();
+    const mapa = estNotasPorId(), porTopico = new Map(), sabe = rvcSabe(), cx = cnfContexto("");
     let iguais = 0, alertas = 0;
     edicoes.forEach((e, i) => {
       const n = eacNotaPorId(mapa, e.id);
-      const antes = estBlocoGuardado(n), novos = estBlocos(e.texto);
+      const antes = estBlocoGuardado(n);
+      let novos = estBlocos(e.texto);
       if (!novos.length) throw new Error("edicoes[" + i + "]: " + t("eac_sem_cartoes"));
-      const depois = novos.map((b) => estBlocoComTags(b.card, (b.card.tags || []).length ? [] : (n.card.tags || []).map(String))).join("\n");
+      const tagsDe = (c) => (c.tags || []).map(String), dobro = (c) => new Set(tagsDe(c)).size < tagsDe(c).length;
+      const escreve = (limpa) => novos.map((b) => estBlocoComTags(b.card, !tagsDe(b.card).length ? tagsDe(n.card) : limpa && dobro(b.card) ? tagsDe(b.card) : [])).join("\n");
+      let depois = escreve(false);
       if (antes === null || depois === antes || depois === estBlocoDoCard(n.card)) { iguais++; return; }
+      /* (19.329.0) versões antigas gravaram as etiquetas em dobro, e o leitor toma o campo comprido por texto: reescrito, fica uma de cada */
+      if (novos.some((b) => dobro(b.card))) { depois = escreve(true); novos = estBlocos(depois); }
       const avisos = [].concat(...novos.map((b) => (b.card.issues || []).map((x) => ({ c: "leitor", x: String(x) }))));
       const p = coberturaConteudo(antes, depois).pct;
       if (p < 60) avisos.push({ c: "perde", p: 100 - p });
       if (avisos.length) alertas++;
       const L = porTopico.get(n.chave) || porTopico.set(n.chave, { onde: estOnde(n), itens: [] }).get(n.chave);
       if (L.itens.some((x) => x.k === n.id)) throw new Error("edicoes[" + i + "]: o mesmo cartão duas vezes");
-      L.itens.push(Object.assign(eacDadosDaNota(n), { k: n.id, forma: "cartao", antes, depois, avisos }));
+      const it = Object.assign(eacDadosDaNota(n), { k: n.id, forma: "cartao", antes, depois, avisos }), rv = rvcRazao(n, novos.map((b) => b.card), sabe, cx);
+      if (rv) it.rv = rv;     /* (19.329.0) o que havia de errado no cartão: a pessoa vê por que ele foi mexido */
+      L.itens.push(it);
     });
     const resumo = { cartoes: edicoes.length - iguais, semMudanca: iguais, comAlerta: alertas, topicos: porTopico.size };
     if (!porTopico.size) return { recusa: t("eac_nada_muda"), resumo };
@@ -633,13 +645,22 @@ eacComando("cartoes.editar", {
   aplicar: (p, itens) => {
     const antes = estTextosAntes(itens.map((x) => x.chave));
     cqVersaoBancada("antes de aceitar a esteira", itens.map((x) => x.chave));
-    itens.forEach((it) => {
+    const foram = itens.filter((it) => {
       const novo = ceSubstituir(cqTexto(it.chave), { raw: it.raw, line: it.line }, it.depois);
       if (novo !== null) cqGravar(it.chave, novo, { disciplina: it.disciplina, topico: it.topico });
+      return novo !== null;
     });
-    return { textos: estTextosRecibo(antes) };
+    /* (19.329.0) a marca "errado" segura o cartão fora da agenda: corrigido, ela sai */
+    return { textos: estTextosRecibo(antes), marcas: rvcAceitos(foram) };
   },
-  desfazer: (p) => estTextosVoltar(p.recibo.textos),
+  desfazer: (p) => {
+    const v = estTextosVoltar(p.recibo.textos);
+    if (v.ok) rvcDesfez(p.recibo.marcas);
+    return v;
+  },
+  /* recusou a correção: conta uma vez; depois de duas, o app para de oferecer este cartão */
+  aoRecusar: (p, itens) => rvcTentou(rvcNotas(itens)),
+  aoVoltar: (p, itens) => rvcTentou(rvcNotas(itens), true),
 });
 
 eacComando("cartoes.mover", {

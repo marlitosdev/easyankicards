@@ -1501,6 +1501,8 @@ dialog.rel-dlg .rel-corpo{flex:1 1 auto;min-height:0;overflow:auto;padding-right
 .cnf{margin:var(--esp-2) 0;padding:var(--esp-2) var(--esp-3);border:1px solid var(--borda);border-radius:var(--r-m);background:var(--campo);font-size:var(--fs-3);display:flex;flex-wrap:wrap;align-items:center;gap:var(--esp-1) var(--esp-4)}
 .cnf>small{flex:1 1 100%;font-size:var(--fs-2);color:var(--sutil)}
 .cnf>small>.btn-link{font-size:var(--fs-2)}
+.rvc-porque{margin:0 0 var(--esp-1);overflow-wrap:anywhere}
+.cnf-lin>.rvc-porque{grid-column:1/-1;margin:0}
 .cnf-ok{color:var(--ok)}
 .cnf-at{color:var(--atencao)}
 .cnf-pq{font-size:var(--fs-3);margin-bottom:var(--esp-2);overflow-wrap:anywhere}
@@ -10398,7 +10400,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.328.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.329.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>
@@ -16705,6 +16707,7 @@ window.__sqlPromise = initSqlJs({
 <script src="plano-comandos.js"></script>
 <script src="registros-comandos.js"></script>
 <script src="assuntos-comandos.js"></script>
+<script src="revisar-cartoes.js"></script>
 <script src="pedidos.js"></script>
 <script src="menu-agente.js"></script>
 <script src="ajuda-skill.js"></script>

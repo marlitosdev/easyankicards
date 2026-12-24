@@ -85,6 +85,8 @@ function cnfLinhaEl(p, it) {
   if (v !== "sim") s.append(estEl("span", "esr-aviso", t(v === "nao" ? "cnf_l_nao" : "cnf_l_dep")));
   s.append(...cnfSelosEl(it, true));
   el.append(s);
+  const rv = rvcRazaoTxt(it);
+  if (rv) el.append(estEl("p", "esr-sutil rvc-porque", rv));
   return el;
 }
 

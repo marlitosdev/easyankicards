@@ -19,6 +19,7 @@
  * │ pdEstado, pdProps, pdConta em que pé está cada pedido            │
  * │ pdEntender                 o texto livre → o que o app entendeu  │
  * │ pdSugestoes, pdAdicionar   pedir                                 │
+ * │ "revisar" (19.329.0)       os cartões vêm de revisar-cartoes.js  │
  * │ pedidos.listar, .criar, .proximo, .concluir   os do agente       │
  * │ pdAtivoDe, pdSinal         liga cada proposta ao seu pedido      │
  * │ pdAbrir, pdPintar          a janela (dlgPedidos)                 │
@@ -91,9 +92,24 @@ function pdAchar(texto, topicos) {
   return topicos.map((x) => { const W = pdPalavras(x.topico), n = W.filter((w) => T.has(w)).length; return { x, n, f: W.length ? n / W.length : 0 }; })
     .filter((r) => r.f === 1 || (r.n >= 2 && r.f >= 0.5)).sort((a, b) => b.f * b.n - a.f * a.n || b.f - a.f).slice(0, 6).map((r) => r.x);
 }
-/* { tipo, partes, achados } — tipo: "topicos" (há tópico e o que fazer), "pares", "leis" ou "livre" */
-function pdEntender(texto, topicos) {
+/* (19.329.0) "melhore os cartões de X", "corrija os cartões errados": rever os que existem, não criar outros.
+ * "cartões para revisar X" é criar; "quantos cartões reviso hoje?" é pergunta */
+const PD_CRIA = /\b(faca|fazer|faz|crie|criar|cria|gere|gerar|monte|montar|create|make|write|generate)\b/;
+function pdEhRevisar(s) {
+  if (/\b(hoje|today|quantos|quantas|quando|devo|how many|when)\b/.test(s)) return false;
+  const m = s.match(/\b(?:revis(?:ar?|e|em|ao)|rev(?:er|eja|ejam)|melhor(?:ar?|e|em|ia)|corrij(?:a|am)|corrigir|consert(?:ar?|e|em)|arrum(?:ar?|e|em)|review|improve|fix)\b([^.?!]{0,30}?)\b(?:cartao|cartoes|flashcards?|cards?)\b/);
+  if (m) return !PD_CRIA.test(m[1]) && !PD_RE.resumo.test(m[1]) && !PD_RE.questoes.test(m[1]);
+  return !PD_CRIA.test(s) && /\b(?:cartao|cartoes|flashcards?|cards?)\b[^.?!]{0,30}\b(?:errad[oa]s?|frac[oa]s?|ruim|ruins|desatualizad[oa]s?|wrong|weak|outdated)\b/.test(s);
+}
+/* { tipo, partes, achados } — tipo: "topicos" (há tópico e o que fazer), "revisar", "pares", "leis" ou "livre".
+ * onde = () => os lugares com cartão guardado (rvcTopicos), se já se sabe; semAchar = quis rever um assunto que não foi achado */
+function pdEntender(texto, topicos, onde) {
   const s = cmNormal(texto), partes = { cartoes: PD_RE.cartoes.test(s), resumo: PD_RE.resumo.test(s), questoes: PD_RE.questoes.test(s) };
+  if (pdEhRevisar(s)) {
+    /* o tópico do edital que ainda não tem cartão também é achado: a resposta é "nada a rever ali" */
+    const o = rvcOnde(texto, onde ? onde() : rvcTopicos()), achados = o.achados.length || !o.pediu ? o.achados : pdAchar(texto, topicos);
+    return { tipo: "revisar", partes: { cartoes: false, resumo: false, questoes: false }, achados, doResumo: false, semAchar: o.pediu && !achados.length };
+  }
   /* "do meu resumo", "usando o resumo": é a fonte, não o que se pede */
   const doResumo = /\b(d[oe]|n[oe]|com|pel[oa]|usando|use|using|from)( [oa]s?| the)?( meus?| my)? (resumos?|summary)\b/.test(s);
   if (doResumo) partes.resumo = false;
@@ -107,14 +123,17 @@ function pdEntender(texto, topicos) {
 function pdAlvo(x) { return { disciplina: x.disciplina, topico: x.topico, chave: x.chave }; }
 /* dois pedidos iguais à espera são um só */
 function pdMesmo(a, b) { const k = (p) => [p.tipo, p.editalId || "", p.tipo === "livre" ? cmNormal(p.texto) : "", (p.alvos || []).map((x) => matChaveNormal(x.chave)).sort().join("|"), PIA_PARTES.filter((y) => (p.partes || {})[y]).join()].join("#"); return k(a) === k(b); }
-/* novo: { texto, tipo, partes?, alvos?, editalId?, fonte?, deFora? } → { p } | { ja } | { cheia } */
+/* novo: { texto, tipo, partes?, alvos?, editalId?, fonte?, deFora? } → { p } | { ja } | { cheia } | { nada }: nenhum cartão a rever */
 function pdAdicionar(novo) {
   const L = pdLer(), abertos = L.filter((p) => p.estado !== "pronto");
   const ja = abertos.find((p) => pdMesmo(p, novo));
   if (ja) return { ja };
   if (abertos.length >= PD_MAX) return { cheia: true };
+  const rever = novo.tipo === "revisar" ? rvcEscolher(novo) : null;
+  if (rever && !rever.length) return { nada: true };
   const p = { id: "p" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), q: Date.now(), estado: "fila", texto: String(novo.texto || "").trim().slice(0, 2000), tipo: novo.tipo,
     partes: novo.partes || null, alvos: (novo.alvos || []).slice(0, PD_TOPICOS).map(pdAlvo), editalId: novo.editalId || "", fonte: novo.fonte || "", deFora: novo.deFora || "" };
+  if (rever) p.conta = rvcConta(rever);
   /* os prontos já conferidos dão lugar aos novos */
   while (L.length >= PD_MAX) L.splice(L.findIndex((x) => x.estado === "pronto"), 1);
   L.push(p);
@@ -152,11 +171,11 @@ function pdDaAgenda(n) {
 function pdSugestoes() {
   const L = [], e = eacEditalPorId("");
   const tenta = (fn) => { try { fn(); } catch (x) { try { reg("ERRO", "pedidos: uma sugestão falhou", (x && x.message) || String(x)); } catch (y) {} } };
-  if (!e) return L;
-  tenta(() => { const a = pdDaAgenda(3); if (a) { const rot = estN("pd_s_agenda", a.alvos.length); L.push({ cod: "agenda", rot, novo: { tipo: "topicos", texto: rot, partes: { cartoes: true }, alvos: a.alvos, editalId: a.editalId } }); } });
-  tenta(() => { const foi = new Set([].concat(...asPendentes().map((p) => p.itens.map((x) => x.k)))), n = asPares().filter((x) => !foi.has(x.k)).length; if (n) { const rot = estN("pd_s_pares", n); L.push({ cod: "pares", rot, novo: { tipo: "pares", texto: rot } }); } });
-  tenta(() => { const n = leaLacunas(e.id).length; if (n) { const rot = estN("pd_s_leis", n); L.push({ cod: "leis", rot, novo: { tipo: "leis", texto: rot, editalId: e.id } }); } });
-  L.push({ cod: "hoje", rot: t("pd_s_hoje"), novo: { tipo: "livre", texto: t("pd_s_hoje_txt"), editalId: e.id } });
+  if (e) tenta(() => { const a = pdDaAgenda(3); if (a) { const rot = estN("pd_s_agenda", a.alvos.length); L.push({ cod: "agenda", rot, novo: { tipo: "topicos", texto: rot, partes: { cartoes: true }, alvos: a.alvos, editalId: a.editalId } }); } });
+  tenta(() => { const n = rvcEscolher({}).length; if (n) { const rot = estN("pd_s_revisar", n); L.push({ cod: "revisar", rot, novo: { tipo: "revisar", texto: rot } }); } });
+  if (e) tenta(() => { const foi = new Set([].concat(...asPendentes().map((p) => p.itens.map((x) => x.k)))), n = asPares().filter((x) => !foi.has(x.k)).length; if (n) { const rot = estN("pd_s_pares", n); L.push({ cod: "pares", rot, novo: { tipo: "pares", texto: rot } }); } });
+  if (e) tenta(() => { const n = leaLacunas(e.id).length; if (n) { const rot = estN("pd_s_leis", n); L.push({ cod: "leis", rot, novo: { tipo: "leis", texto: rot, editalId: e.id } }); } });
+  if (e) L.push({ cod: "hoje", rot: t("pd_s_hoje"), novo: { tipo: "livre", texto: t("pd_s_hoje_txt"), editalId: e.id } });
   const abertos = pdLer().filter((p) => p.estado !== "pronto");
   return L.filter((s) => !abertos.some((p) => pdMesmo(p, s.novo) || (s.novo.tipo !== "topicos" && s.novo.tipo !== "livre" && p.tipo === s.novo.tipo)));
 }
@@ -171,18 +190,19 @@ function pdContexto(a, p) {
     resumoGuardado: p.fonte === "saber" ? "" : resumo.slice(0, PD_RESUMO_MAX), resumoCortado: resumo.length > PD_RESUMO_MAX };
 }
 function pdPacote(p, continua) {
-  const e = p.editalId ? eacEditalPorId(p.editalId) : null, ja = pdProps(p), P = p.partes || {};
+  const e = p.editalId ? eacEditalPorId(p.editalId) : null, ja = pdProps(p), P = p.partes || {}, cartoes = p.tipo === "revisar" ? rvcPacote(p) : null;
   const como = p.tipo === "topicos" ? [t("pd_c_topicos", { l: PIA_PARTES.filter((x) => P[x]).map((x) => t("pd_c_" + x)).join("; ") }), t("pd_c_fonte")]
+    : p.tipo === "revisar" ? [t(cartoes.length ? "pd_c_revisar" : "pd_c_revisar_nada")]
     : p.tipo === "pares" ? [t("pd_c_pares")] : p.tipo === "leis" ? [t("pd_c_leis")] : [t("pd_c_livre"), t("pd_c_fonte")];
   return { pedido: { id: p.id, texto: p.texto }, comoFazer: como.concat(t("pd_c_fim")).join(" "), edital: e ? { id: e.id, nome: e.nome || "" } : null,
-    topicos: (p.alvos || []).map((a) => pdContexto(a, p)), jaEntregue: ja.map((x) => x.titulo), continuacao: !!continua };
+    ...(cartoes ? { cartoes } : {}), topicos: cartoes ? [] : (p.alvos || []).map((a) => pdContexto(a, p)), jaEntregue: ja.map((x) => x.titulo), continuacao: !!continua };
 }
 function pdRestam(menos) { return pdLer().filter((p) => p.id !== menos && ["fila", "parou"].indexOf(pdEstado(p)) >= 0).length; }
 
 /* a conversa passa a fazer este pedido */
 function pdPegar(p, conv, quem, direto) {
-  const era = pdEstado(p);
-  const q = pdMudar(p.id, (x) => { x.estado = "fazendo"; x.conv = conv; x.por = (quem && quem.autor && quem.autor.nome) || ""; x.vivo = Date.now(); x.comecou = x.comecou || Date.now(); x.direto = !!direto; });
+  const era = pdEstado(p), rever = p.tipo === "revisar" && !p.rv ? rvcEscolher(p) : null;
+  const q = pdMudar(p.id, (x) => { x.estado = "fazendo"; x.conv = conv; x.por = (quem && quem.autor && quem.autor.nome) || ""; x.vivo = Date.now(); x.comecou = x.comecou || Date.now(); x.direto = !!direto; if (rever) { x.rv = rever.map((y) => y.n.id); x.conta = rvcConta(rever); } });
   try { reg("PEDIDOS", "o agente pegou um pedido", p.tipo + " · estava: " + era + " · restam " + pdRestam(p.id)); } catch (e) {}
   pdChegou();
   return q;
@@ -191,27 +211,32 @@ function pdPegar(p, conv, quem, direto) {
 eacComando("pedidos.listar", {
   descricao: "A fila de pedidos do app e em que pé está cada um, e as sugestões do que mais ajuda a pessoa agora (cada uma com um código para pedidos.criar). Para fazer a fila, use pedidos.proximo.",
   simular: async () => {
-    await bkEsperarDados(); await estCarregar();
+    await bkEsperarDados(); await estCarregar(); await rvcPreparar();
     return { pedidos: pdLer().map((p) => ({ id: p.id, texto: p.texto, estado: pdEstado(p), feitoNaConversa: !!p.deFora, itensPorConferir: pdItens(pdEsperando(p)) })),
       naFila: pdRestam(""), sugestoes: pdSugestoes().map((s) => ({ codigo: s.cod, texto: s.rot })) };
   },
 });
 
 eacComando("pedidos.criar", {
-  descricao: "Quando a pessoa pedir, NESTA CONVERSA, algo sobre os estudos dela (cartões, resumo, questões, leis, assuntos repetidos, o que estudar), comece por aqui: registra o pedido com as palavras dela e já devolve o que fazer e o contexto reunido, como em pedidos.proximo. Ele aparece na tela dela. Depois deixe as propostas e chame pedidos.concluir. Não use para o que ela já deixou na fila.",
+  descricao: "Quando a pessoa pedir, NESTA CONVERSA, algo sobre os estudos dela (criar ou revisar cartões, resumo, questões, leis, assuntos repetidos, o que estudar), comece por aqui: registra o pedido com as palavras dela e já devolve o que fazer e o contexto reunido, como em pedidos.proximo. Ele aparece na tela dela. Depois deixe as propostas e chame pedidos.concluir. Não use para o que ela já deixou na fila.",
   esquema: { type: "object", properties: {
     texto: { type: "string", maxLength: 2000, description: "o pedido, com as palavras da pessoa (ou use sugestao)" },
-    topicos: { type: "array", maxItems: PD_TOPICOS, description: "os tópicos do pedido, com os nomes de topicos.listar; sem isto, o app procura no texto", items: { type: "object", required: ["disciplina", "topico"], properties: { disciplina: { type: "string", maxLength: 200 }, topico: { type: "string", maxLength: 300 } } } },
+    topicos: { type: "array", maxItems: PD_TOPICOS, description: "os tópicos do pedido, com os nomes de topicos.listar; sem isto, o app procura no texto. Só para revisar cartões, sem topico vale a disciplina toda", items: { type: "object", required: ["disciplina"], properties: { disciplina: { type: "string", maxLength: 200 }, topico: { type: "string", maxLength: 300 } } } },
     entregar: { type: "array", maxItems: 3, description: "cartoes, resumo e/ou questoes; sem isto, o app procura no texto", items: { type: "string" } },
     edital: { type: "string", maxLength: 60, description: "id (de editais.listar); sem ele, o que está aberto" },
-    sugestao: { type: "string", enum: ["agenda", "pares", "leis", "hoje"], description: "o código de uma sugestão de pedidos.listar" },
+    sugestao: { type: "string", enum: ["agenda", "revisar", "pares", "leis", "hoje"], description: "o código de uma sugestão de pedidos.listar" },
     depois: { type: "boolean", description: "true: só põe na fila, para fazer mais tarde" } } },
   simular: async (a, quem) => {
-    await bkEsperarDados(); await estCarregar();
+    await bkEsperarDados(); await estCarregar(); await rvcPreparar();
     const conv = pdConversa(quem), novo = pdDeFora(a), so = quem && quem.simular;
-    if (so) return { criado: false, entendi: { tipo: novo.tipo, topicos: novo.alvos.map((x) => x.topico), entregar: PIA_PARTES.filter((x) => novo.partes[x]) } };
+    if (so) return { criado: false, entendi: { tipo: novo.tipo, topicos: novo.alvos.map(rvcNome), entregar: PIA_PARTES.filter((x) => novo.partes[x]) } };
     novo.deFora = (quem && quem.autor && quem.autor.nome) || "?";
+    /* nada foi criado: o agente leva onde há o que rever, para oferecer à pessoa sem outra consulta */
+    const nada = (ch) => ({ criado: false, procurei: novo.alvos.map(rvcNome), mensagem: t(ch),
+      temParaRever: rvcTopicos().filter((x) => x.rever).sort((x, y) => y.rever - x.rever).map((x) => ({ disciplina: x.disciplina, topico: x.topico, cartoes: x.rever })) });
+    if (novo.semAchar) return nada("pd_a_rv_sem");
     const r = pdAdicionar(novo), p = r.p || r.ja;
+    if (r.nada) return nada("pd_a_rv_nada");
     if (!p) throw new Error(t(r.cheia ? "pd_cheia" : "pd_nao_gravou"));
     if (a.depois) return { criado: !!r.p, pedido: { id: p.id }, naFila: pdRestam(""), mensagem: t("pd_a_depois") };
     /* um por vez: o que esta conversa já faz termina antes */
@@ -239,7 +264,11 @@ function pdDeFora(a) {
     if (ruim.length) throw new Error(t("pd_a_entregar", { l: ruim.join(", ") }));
     PIA_PARTES.forEach((y) => { partes[y] = a.entregar.indexOf(y) >= 0; });
   }
-  const alvos = a.topicos ? a.topicos.map((y) => eacTopico(y.disciplina, y.topico)) : x.achados.slice(0, 1);
+  /* "melhore os cartões de X" com entregar: ["cartoes"] continua sendo rever os que existem, não criar outros */
+  const rever = x.tipo === "revisar" && !(a.entregar || []).some((y) => y !== "cartoes"), sem = rever ? -1 : (a.topicos || []).findIndex((y) => !String(y.topico || "").trim());
+  if (sem >= 0) throw new Error("topicos[" + sem + "]: falta o argumento: topico");
+  const alvos = a.topicos ? a.topicos.map((y) => eacTopico(y.disciplina, y.topico || "")) : x.achados.slice(0, 1);
+  if (rever) return { texto, tipo: "revisar", partes, alvos, editalId: "", semAchar: x.semAchar && !a.topicos };
   const tem = PIA_PARTES.some((y) => partes[y]);
   return { texto, tipo: tem && alvos.length ? "topicos" : tem || alvos.length ? "livre" : x.tipo === "topicos" ? "livre" : x.tipo, partes, alvos, editalId: e ? e.id : "" };
 }
@@ -249,13 +278,12 @@ eacComando("pedidos.proximo", {
   simular: async (a, quem) => {
     await bkEsperarDados(); await estCarregar();
     const conv = pdConversa(quem), L = pdLer();
+    if (L.some((x) => x.tipo === "revisar" && x.estado !== "pronto")) await rvcPreparar();
     /* o que esta conversa já tinha pego e não concluiu vem de novo, com o que já entregou */
     const meu = L.find((p) => p.estado === "fazendo" && p.conv === conv), p = meu || L.find((x) => ["fila", "parou"].indexOf(pdEstado(x)) >= 0);
     if (!p) { pdRodada.delete(conv); return { fim: true, mensagem: t("pd_a_fim") }; }
-    if (!(quem && quem.simular)) {
-      pdPegar(p, conv, quem, !!meu && p.direto);
-    }
-    return Object.assign(pdPacote(p, !!meu || pdProps(p).length > 0), { restamDepois: pdRestam(p.id) });
+    const q = quem && quem.simular ? null : pdPegar(p, conv, quem, !!meu && p.direto);
+    return Object.assign(pdPacote(q || p, !!meu || pdProps(p).length > 0), { restamDepois: pdRestam(p.id) });
   },
 });
 
@@ -273,6 +301,7 @@ eacComando("pedidos.concluir", {
     const restam = pdRestam(p.id);
     if (quem && quem.simular) return { concluido: false, restam, continuar: restam > 0 };
     const props = pdProps(p);
+    if (p.tipo === "revisar") rvcConcluiu(p, props);
     pdMudar(p.id, (x) => { x.estado = "pronto"; x.fim = Date.now(); x.resposta = String(resposta).trim(); x.n = pdItens(props); x.visto = false; });
     /* pedido feito na conversa: a pessoa pediu só isso; a fila, só se ela quiser */
     const direto = !!p.direto && restam > 0;
@@ -281,9 +310,11 @@ eacComando("pedidos.concluir", {
     try { reg("PEDIDOS", "pedido pronto", p.tipo + " · " + props.length + " proposta(s), " + pdItens(props) + " item(ns) · " + Math.round((Date.now() - (p.comecou || Date.now())) / 1000) + " s · resposta de " + String(resposta).length + " letras · restam " + restam); } catch (e) {}
     try { toastMsg(t("pd_ficou_pronto", { p: estCorta(p.texto, 60) }), 5000); } catch (e) {}
     pdChegou();
+    /* a revisão vai de lote em lote: acabou este, o agente sabe quantos faltam e oferece o próximo */
+    const rever = p.tipo === "revisar" ? { aindaParaRever: rvcLista().length } : {}, mais = rever.aindaParaRever && !restam ? " " + estN("pd_a_rv_mais", rever.aindaParaRever) : "";
     /* disse que fez, mas nada chegou: a tela mostra, e o agente fica sabendo */
     const aviso = p.tipo !== "livre" && !props.length ? { aviso: t("pd_a_nada_veio") } : {};
-    return { concluido: true, ...aviso, restam, continuar: restam > 0 && !cheia && !direto, mensagem: direto ? t("pd_a_direto", { n: restam }) : cheia ? t("pd_a_pausa", { n: restam }) : restam ? t("pd_a_mais") : t("pd_a_fim") };
+    return { concluido: true, ...aviso, restam, ...rever, continuar: restam > 0 && !cheia && !direto, mensagem: (direto ? t("pd_a_direto", { n: restam }) : cheia ? t("pd_a_pausa", { n: restam }) : restam ? t("pd_a_mais") : t("pd_a_fim")) + mais };
   },
 });
 
@@ -306,12 +337,14 @@ async function pdAbrir() {
   if (!$("dlgPedidos") || cncCelular()) return piaAbrir();
   try { await bkEsperarDados(); await estCarregar(); } catch (e) { uiAlert((e && e.message) || String(e)); return false; }
   const e = eacEditalPorId("");
-  pd = { editalId: e ? e.id : "", topicos: e ? piaTopicos(e.id) : [], entendi: null, alvo: "", abertas: new Set() };
+  pd = { editalId: e ? e.id : "", topicos: e ? piaTopicos(e.id) : [], entendi: null, alvo: "", abertas: new Set(), onde: null };
   $("pdTexto").setAttribute("aria-label", t("pia_titulo"));
   pdDizer("");
   pdEntendi();
   pdPintar();
   abrirModal("dlgPedidos");
+  /* a comparação dos cartões com a lei demora: a janela abre já, e a sugestão se ajusta quando ela termina */
+  rvcPreparar().then((n) => { if (n && pd && $("dlgPedidos").open) { pd.onde = null; pdPintarSug(); if (pd.entendi && pd.entendi.tipo === "revisar") pdEntendi(); } });
   clearInterval(pdAbrir.relogio);
   /* "parou no meio" depende do tempo: a janela aberta confere sozinha */
   pdAbrir.relogio = setInterval(() => { if ($("dlgPedidos").open) pdPintarLista(); else clearInterval(pdAbrir.relogio); }, 30000);
@@ -330,7 +363,7 @@ function pdChegou() {
   try { iamPintar(); } catch (e) {}
   if (pd && $("dlgPedidos") && $("dlgPedidos").open) pdPintar();
 }
-function pdPintar() { pdPintarSug(); pdPintarLista(); }
+function pdPintar() { pd.onde = null; pdPintarSug(); pdPintarLista(); }
 
 /* 1. o que mais ajuda agora */
 function pdPintarSug() {
@@ -350,20 +383,20 @@ function pdEntendi() {
   pdPintarMandar();
   pd.entendi = null; cx.hidden = !txt;
   if (!txt) { pd.alvo = ""; return; }
-  const x = pd.entendi = pdEntender(txt, pd.topicos), P = PIA_PARTES.filter((p) => x.partes[p]);
+  const x = pd.entendi = pdEntender(txt, pd.topicos, () => pd.onde || (pd.onde = rvcTopicos())), P = PIA_PARTES.filter((p) => x.partes[p]), rever = x.tipo === "revisar";
   const oque = P.map((p) => t("pia_c_" + p)).join(", ");
-  if (x.tipo === "pares" || x.tipo === "leis") { cx.append(estEl("span", "", t("pd_e_" + x.tipo))); return; }
+  if (x.tipo === "pares" || x.tipo === "leis" || (rever && !x.achados.length)) { cx.append(estEl("span", "", t(x.semAchar ? "pd_e_revisar_sem" : "pd_e_" + x.tipo))); return; }
   if (!x.achados.length) { cx.append(estEl("span", "", t(P.length ? "pd_e_sem_topico" : "pd_e_livre", { l: oque }))); return; }
   /* o tópico achado; a pessoa troca, ou diz que não é nenhum */
   if (pd.alvo !== "-" && !x.achados.some((T) => T.chave === pd.alvo)) pd.alvo = x.achados[0].chave;
   const sel = document.createElement("select");
   sel.id = "pdTopico"; sel.className = "pia-edital"; sel.setAttribute("aria-label", t("pd_topico"));
   const opc = (v, tx) => { const o = document.createElement("option"); o.value = v; o.textContent = tx; if (v === pd.alvo) o.selected = true; sel.append(o); };
-  x.achados.forEach((T) => opc(T.chave, T.topico + " · " + T.disciplina));
-  opc("-", t("pd_topico_nenhum"));
+  x.achados.forEach((T) => opc(T.chave, (T.topico ? T.topico + " · " + T.disciplina : T.disciplina + " · " + t("pd_rv_toda")) + (rever ? " · " + (T.rever ? estN("pd_rv_n", T.rever) : t("pd_rv_n0")) : "")));
+  opc("-", t(rever ? "pd_rv_todos" : "pd_topico_nenhum"));
   sel.value = pd.alvo;
   sel.onchange = () => { pd.alvo = sel.value; };
-  cx.append(estEl("span", "", t(P.length ? "pd_e_topico" : "pd_e_sobre", { l: oque })), sel);
+  cx.append(estEl("span", "", t(rever ? "pd_e_revisar_de" : P.length ? "pd_e_topico" : "pd_e_sobre", { l: oque })), sel);
 }
 async function pdAdd() {
   const txt = String($("pdTexto").value || "").trim();
@@ -371,7 +404,9 @@ async function pdAdd() {
   pdEntendi();
   const x = pd.entendi, T = x.achados.find((y) => y.chave === pd.alvo);
   const tipo = x.tipo === "topicos" && !T ? "livre" : x.tipo;
-  const foi = pdPor({ texto: txt, tipo, partes: x.partes, alvos: T ? [T] : [], editalId: pd.editalId });
+  /* "não há o que rever" só com a comparação terminada */
+  if (tipo === "revisar") { pdDizer(t("pd_rv_procurando")); await rvcPreparar(); }
+  const foi = pdPor({ texto: txt, tipo, partes: x.partes, alvos: T ? [T] : [], editalId: tipo === "revisar" ? "" : pd.editalId });
   if (foi) { $("pdTexto").value = ""; pdEntendi(); $("pdTexto").focus(); }
   return foi;
 }
@@ -379,7 +414,8 @@ async function pdAdd() {
 function pdPor(novo) {
   const r = pdAdicionar(novo);
   if (r.p) { pdDizer(t("pd_na_fila", { p: estCorta(r.p.texto, 80) }), "ok"); pdPintar(); return true; }
-  pdDizer(t(r.ja ? "pd_ja_tem" : r.cheia ? "pd_cheia" : "pd_nao_gravou"), "atencao");
+  const onde = (novo.alvos || []).map(rvcNome).join(", ");
+  pdDizer(t(r.ja ? "pd_ja_tem" : r.nada ? (onde ? "pd_rv_nada_de" : "pd_rv_nada") : r.cheia ? "pd_cheia" : "pd_nao_gravou", { t: onde }), "atencao");
   return false;
 }
 /* 3. os pedidos */
@@ -397,10 +433,10 @@ function pdLinhaEl(p, e) {
   const li = estEl("li", "pd-ped"), tx = estEl("span", "pd-tx"), props = pdProps(p), esp = pdEsperando(p);
   li.id = "pdP_" + p.id;
   tx.append(estEl("b", "", estCorta(p.texto, 160)));
-  const nomes = (p.alvos || []).map((a) => a.topico);
+  const nomes = (p.alvos || []).map(rvcNome);
   const feitos = new Set(props.map((x) => x.onde)).size;
   const sub = e === "fazendo" ? (nomes.length > 1 ? t("pd_topico_n", { a: Math.min(feitos + 1, nomes.length), n: nomes.length }) : props.length ? estN("pd_ja", pdItens(props)) : "")
-    : e === "parou" ? t(props.length ? "pd_parou_com" : "pd_parou_sem") : e === "pronto" ? (p.n ? (esp.length ? "" : t("pd_conferido")) : p.tipo === "livre" ? "" : t("pd_nada_veio")) : nomes.join(", ");
+    : e === "parou" ? t(props.length ? "pd_parou_com" : "pd_parou_sem") : e === "pronto" ? (p.n ? (esp.length ? "" : t("pd_conferido")) : p.tipo === "livre" ? "" : t("pd_nada_veio")) : nomes.concat(p.conta ? rvcContaTxt(p.conta) : []).join(p.conta ? " · " : ", ");
   if (p.deFora) tx.append(estEl("span", "pia-sutil", t("pd_de_fora", { a: p.deFora })));
   if (sub) tx.append(estEl("span", "pia-sutil" + (e === "pronto" && !p.n ? " pd-parou" : ""), sub));
   li.append(tx, estEl("span", "pd-est pd-" + e, t("pd_est_" + e, { a: p.por || "Claude" })));

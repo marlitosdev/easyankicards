@@ -47,7 +47,7 @@ function mnuTexto() {
 eacComando("menu.ver", {
   descricao: "O menu do app em texto: como a pessoa está e o que ela pode pedir agora, numerado. Use quando ela digitar /easyankicards, pedir o menu ou as opções. Mostre o campo 'texto' como veio e espere a resposta: um número é a opção de 'opcoes' (chame a ferramenta dela com os dados dela); palavras são um pedido, para pedidos.criar.",
   simular: async () => {
-    await bkEsperarDados(); await estCarregar();
+    await bkEsperarDados(); await estCarregar(); await rvcPreparar();
     const r = { texto: mnuTexto(), opcoes: mnuOpcoes(), comoFazer: t("mnu_como") };
     try { reg("PEDIDOS", "menu em texto mostrado ao agente", r.opcoes.length + " opção(ões)"); } catch (e) {}
     return r;
