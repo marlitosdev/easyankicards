@@ -99,6 +99,7 @@ já existe, proposta que já está na esteira, dados ainda carregando), `esteira
 | `leis.analisar` | `proposta` ou `lei` (id) | o que o app leu da lei: artigos, anexos, dúvidas e alertas; nunca o texto |
 | `esteira.listar` | `estado?`, `trabalho?` | as propostas e o que a pessoa decidiu |
 | `esteira.resultado` | `ids?`, `trabalho?`, `limite?` | item por item: `entrou`, `entrou_ajustado` (com `textoFinal`), `recusado` (com `motivo`), `depois` ou `esperando` |
+| `menu.ver` | — | o menu em texto (`texto`, para mostrar como veio) e as `opcoes` numeradas, cada uma com a `ferramenta` e os `dados` |
 | `pedidos.listar` | — | a fila de pedidos da pessoa, em que pé está cada um, e as `sugestoes` (com `codigo`) |
 | `pedidos.criar` | `texto` ou `sugestao`; `topicos?`, `entregar?` (`cartoes`/`resumo`/`questoes`), `edital?`, `depois?` | registra o pedido feito na conversa e devolve o que fazer e o contexto; não muda o material |
 | `pedidos.proximo` | — | pega o próximo da fila: `pedido`, `comoFazer`, `topicos` (com o que já existe e o que foi recusado) ou `fim: true` |
@@ -147,6 +148,10 @@ está em `comoFazer`, com o contexto que já vem junto → as propostas → `ped
 **pare**: não fique esperando pedidos novos. Pedido feito na conversa do agente segue o mesmo caminho: `pedidos.criar` com as palavras
 da pessoa registra, mostra na tela dela e devolve o mesmo contexto. As propostas nascem ligadas ao pedido sozinhas. No Claude Code, o
 programa oferece o comando `/mcp__easyankicards__pedidos` (no menu `/`, "easyankicards:pedidos").
+
+**O /easyankicards** (v19.326.0, `docs/menu-agente.js`). Uma skill do Claude Code, gravada por `eac-mcp.js --skill` (apagada por
+`--tirar-skill`): chama `menu.ver`, mostra o texto que o app monta na hora e leva a escolha para `pedidos.criar`. O arquivo não lista
+opções, para não envelhecer; ao mudar o texto da skill, mude no programa e suba a `VERSAO` dele com o `PM_PROG`.
 
 **Avaliar os assuntos repetidos** (v19.324.0, `docs/assuntos-comandos.js`): `assuntos.pares` → `material.ler` só nos tópicos em que o nome não
 basta → `assuntos.avaliar` com todos os pares de uma vez. `mesmo` tira uma linha da agenda da pessoa: na dúvida, `parte`.

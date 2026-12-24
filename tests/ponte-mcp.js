@@ -148,8 +148,9 @@ async function testes() {
 
   /* ---- M9 ---- */
   const url = 'iwr -UseBasicParsing "https://exemplo.test/mcp/eac-mcp.js" -OutFile "$env:USERPROFILE\\Downloads\\eac-mcp.js"';
-  ok(api.pmTextoAtualizar() === url, "M9a o comando que troca o arquivo: " + api.pmTextoAtualizar());
-  ok(api.pmTextoCode() === url + '; claude mcp add --scope user easyankicards -- node "$env:USERPROFILE\\Downloads\\eac-mcp.js"' && api.pmTextoDesktop() === url + '; node "$env:USERPROFILE\\Downloads\\eac-mcp.js" --config', "M9b os comandos de instalar: " + api.pmTextoCode());
+  const ARQ = '"$env:USERPROFILE\\Downloads\\eac-mcp.js"';
+  ok(api.pmTextoAtualizar() === url + "; if ($?) { node " + ARQ + " --skill }" && api.pmTextoSkill() === "node " + ARQ + " --skill", "M9a o comando que troca o arquivo: " + api.pmTextoAtualizar());
+  ok(api.pmTextoCode() === url + "; if ($?) { claude mcp add --scope user easyankicards -- node " + ARQ + "; node " + ARQ + " --skill }" && api.pmTextoDesktop() === url + '; node "$env:USERPROFILE\\Downloads\\eac-mcp.js" --config', "M9b os comandos de instalar: " + api.pmTextoCode());
   janela.__area = "";
   ok(await api.pmCopiar(api.pmTextoCode(), "Claude Code") && janela.__area === api.pmTextoCode() && /comando copiado/.test(log()), "M9d copiar o comando: " + janela.__area);
 

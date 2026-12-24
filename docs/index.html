@@ -10358,7 +10358,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.325.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.326.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>
@@ -14594,7 +14594,8 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
     <li class="cnc-passo" id="cncP2"><span class="cnc-n" id="cncN2" aria-hidden="true">2</span><div class="cnc-c">
       <b id="cncTit2"></b><p class="cnc-t" id="cncT2"></p>
       <div class="pm-bts"><button type="button" class="btn btn-azul" id="btnCncInstalar"></button>
-        <button type="button" class="btn-min" id="btnCncDesktop" data-i18n="cnc_inst_desktop"></button></div>
+        <button type="button" class="btn-min" id="btnCncDesktop" data-i18n="cnc_inst_desktop"></button>
+        <button type="button" class="btn-min" id="btnCncSkill" data-i18n="cnc_skill" hidden></button></div>
       <p class="cnc-res" id="cncInstRes" role="status" hidden></p>
       <div id="cncCmdCx" hidden><code class="cnc-cmd" id="cncCmd"></code><p class="cnc-t" id="cncCmdAj"></p></div>
       <!-- (19.323.0) quem nunca abriu o PowerShell: três passos desenhados (aqui mesmo, sem imagem de fora) -->
@@ -16634,6 +16635,7 @@ window.__sqlPromise = initSqlJs({
 <script src="registros-comandos.js"></script>
 <script src="assuntos-comandos.js"></script>
 <script src="pedidos.js"></script>
+<script src="menu-agente.js"></script>
 <script src="copiar-pedido.js"></script>
 <script>
 /* Separados de propósito: se a tela do edital falhar, a barra de modos ainda

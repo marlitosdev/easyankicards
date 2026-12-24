@@ -18,8 +18,10 @@
  *  S9. A saída padrão só tem JSON-RPC, uma mensagem por linha.
  *  S10. --config mostra o trecho do Claude Desktop com o caminho do próprio arquivo.
  *  S12. O comando pronto (19.325.0): prompts/list mostra "pedidos"; prompts/get traz o texto, que manda parar; nome errado dá -32602.
+ *  S13. --skill grava o /easyankicards, regrava o próprio, não mexe no de outra pessoa; --tirar-skill apaga.
  *  S11. Prazo: o app não respondeu, o agente recebe isError e o pedido não fica pendurado.
  * ===================================================================== */
+const fs = require("fs");
 const { spawn, execFileSync } = require("child_process");
 const path = require("path");
 
@@ -183,6 +185,23 @@ async function testes() {
   const cfg = execFileSync(process.execPath, [PROG, "--config"], { encoding: "utf8" });
   const j = JSON.parse(cfg.slice(0, cfg.indexOf("\n}\n") + 2));
   ok(j.mcpServers.easyankicards.command === "node" && j.mcpServers.easyankicards.args[0] === PROG && /claude_desktop_config\.json/.test(cfg), "S10 --config: " + cfg.slice(0, 200));
+
+  /* ---- S13: --skill, numa pasta de faz de conta ---- */
+  {
+    const casa = fs.mkdtempSync(path.join(require("os").tmpdir(), "eac-skill-")), arq = path.join(casa, "skills", "easyankicards", "SKILL.md");
+    const roda = (op) => { try { return { c: 0, s: execFileSync(process.execPath, [PROG, op], { encoding: "utf8", env: Object.assign({}, process.env, { CLAUDE_CONFIG_DIR: casa }), timeout: 10000 }) }; } catch (e) { return { c: e.status, s: String(e.stdout) }; } };
+    try {
+      ok(/não estava instalado/.test(roda("--tirar-skill").s) && !fs.existsSync(arq), "S13a tirar sem ter");
+      const a = roda("--skill"), txt = fs.existsSync(arq) ? fs.readFileSync(arq, "utf8") : "";
+      ok(a.c === 0 && /^Pronto/.test(a.s) && /^---\nname: easyankicards\ndescription: [^\n]{40,1000}\nargument-hint: "[^"]+"\n---\n/.test(txt) && !/^description:.*: /m.test(txt.replace(/^description: /m, "description:")), "S13b o arquivo: " + a.s + txt.slice(0, 200));
+      ok(/\$ARGUMENTS/.test(txt) && /digitou só \/easyankicards, chame menu_ver/.test(txt) && /pedidos_criar/.test(txt) && /pedidos_concluir/.test(txt) && /Não fique esperando/.test(txt) && !/próximos tópicos/.test(txt), "S13c o que a skill manda");
+      fs.appendFileSync(arq, "velho"); ok(roda("--skill").c === 0 && fs.readFileSync(arq, "utf8") === txt, "S13d não atualizou a própria");
+      fs.writeFileSync(arq, "escrito pela pessoa");
+      const b = roda("--skill"), d = roda("--tirar-skill");
+      ok(b.c === 1 && d.c === 1 && /Não mexi/.test(b.s) && fs.readFileSync(arq, "utf8") === "escrito pela pessoa", "S13e mexeu no arquivo da pessoa: " + b.s);
+      fs.writeFileSync(arq, txt); ok(roda("--tirar-skill").c === 0 && !fs.existsSync(arq) && !fs.existsSync(path.dirname(arq)), "S13f não apagou");
+    } finally { fs.rmSync(casa, { recursive: true, force: true }); }
+  }
 
   /* ---- S11 ---- */
   const porta2 = porta + 1;

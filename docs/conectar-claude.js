@@ -129,12 +129,16 @@ function cncPintar() {
   cncVer("btnCncInstalar", true, vez2 || !!velho);
   if ($("btnCncInstalar")) $("btnCncInstalar").textContent = t(velho ? "cnc_atualizar" : inst ? "cnc_inst_denovo" : "cnc_inst");
   cncVer("btnCncDesktop", !velho);
+  /* (19.326.0) o /easyankicards é do Claude Code: só se oferece a quem o usa e ainda não tem */
+  const code = con && pmConversas.some((c) => /claude[\s-]*code/i.test(c.nome)), skill = code && !velho ? pmSkill : null;
+  if (skill === "nossa" && cncJeito === "skill") cncJeito = "";
+  cncVer("btnCncSkill", skill === "");
   if ($("cncCmdCx")) $("cncCmdCx").hidden = !cncJeito;
   if (cncJeito) { $("cncCmd").textContent = cncTexto(cncJeito); $("cncCmdAj").textContent = t("cnc_cmd_" + cncJeito); }
   if ($("cncInstRes")) { $("cncInstRes").textContent = cncResultado; $("cncInstRes").hidden = !cncResultado; }
   cncPsPintar(!!velho, inst);
   const varias = pmConversas.length > 1;
-  cncPor(3, con ? "ok" : inst && s1 === "ligado" ? "vez" : "depois", con ? t(varias ? "cnc_p3_con_n" : "cnc_p3_con") : t(e === "programa" ? "cnc_p3_prog" : "cnc_p3"));
+  cncPor(3, con ? "ok" : inst && s1 === "ligado" ? "vez" : "depois", con ? (skill === "nossa" ? t("cnc_p3_skill") + " " : "") + t(varias ? "cnc_p3_con_n" : "cnc_p3_con") : t(e === "programa" ? "cnc_p3_prog" : "cnc_p3"));
   if ($("cncTit3")) $("cncTit3").textContent = con ? (varias ? t("cnc_p3_tit_n", { n: pmConversas.length }) : t("cnc_p3_tit_1")) : t("cnc_p3_tit");
   cncListar(con);
   if ($("cncPedidos")) $("cncPedidos").hidden = !con;
@@ -164,13 +168,13 @@ function cncListar(con) {
     li.append(luz, nome, uso); ul.append(li);
   });
 }
-function cncTexto(jeito) { return jeito === "atualizar" ? pmTextoAtualizar() : jeito === "desktop" ? pmTextoDesktop() : pmTextoCode(); }
+function cncTexto(jeito) { return jeito === "skill" ? pmTextoSkill() : jeito === "atualizar" ? pmTextoAtualizar() : jeito === "desktop" ? pmTextoDesktop() : pmTextoCode(); }
 
 /* um toque copia o comando, que baixa o programa e o instala (ou só troca o arquivo, em "atualizar") */
 async function cncInstalar(jeito) {
-  cncJeito = jeito === "desktop" || jeito === "atualizar" ? jeito : "code"; cncResultado = "";
+  cncJeito = ["desktop", "atualizar", "skill"].indexOf(jeito) >= 0 ? jeito : "code"; cncResultado = "";
   cncPintar();
-  const cop = await pmCopiar(cncTexto(cncJeito), cncJeito === "desktop" ? "Claude Desktop" : cncJeito === "atualizar" ? "atualizar o programa" : "Claude Code");
+  const cop = await pmCopiar(cncTexto(cncJeito), cncJeito === "desktop" ? "Claude Desktop" : cncJeito === "atualizar" ? "atualizar o programa" : cncJeito === "skill" ? "criar o /easyankicards" : "Claude Code");
   cncResultado = t(cop ? "cnc_r_ok" : "cnc_r_semcopia");
   try { toastMsg(cncResultado, cop ? 5000 : 8000); } catch (e) {}
   cncPintar();
@@ -215,6 +219,7 @@ function cncIniciar() {
   liga("btnCncDeNovo", () => cncVerPermissao().then((s) => { cncDeNovo(); cncPintar(); try { toastMsg(t(s === "denied" ? "cnc_ainda_bloq" : "cnc_tentando"), 5000); } catch (e) {} }));
   liga("btnCncInstalar", () => cncInstalar(pmEstadoAgora() === "conectado" && pmVelho() ? "atualizar" : "code"));
   liga("btnCncDesktop", () => cncInstalar("desktop"));
+  liga("btnCncSkill", () => cncInstalar("skill"));
   if ($("cncPs")) $("cncPs").ontoggle = () => { if ($("cncPs").open && $("dlgClaude").open) { try { reg("AGENTES", "ajuda do PowerShell aberta", ""); } catch (e) {} } };
   liga("btnCncPerm", () => { $("dlgClaude").close(); agAbrir(); });
   liga("btnPmGuiar", () => { $("dlgAgentes").close(); cncAbrir(); });

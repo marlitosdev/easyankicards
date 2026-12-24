@@ -11,6 +11,7 @@
  *  C5. Instalar copia e baixa num toque, e diz o que falhou sem esconder o comando.
  *  C9. Várias conversas: a lista no passo 3; o programa velho pede troca no passo 2, com o comando certo.
  *  C10. A ajuda do PowerShell: aberta para quem nunca instalou, e o fim diz o que cada comando mostra.
+ *  C11. O /easyankicards: oferecido só ao Claude Code em dia que ainda não o tem; quem tem é avisado de como usar.
  *  C6. No celular não há passos: só a explicação. C7. Os pedidos prontos citam ferramentas que existem.
  *  C8. Tudo ligado no index.html e no sw.js; a tela Agentes leva à janela.
  * ===================================================================== */
@@ -154,9 +155,27 @@ async function testes() {
     a2.pmIniciar(); a2.cncIniciar(); a2.cncAbrir();
     ok(e2("cncPs").hidden === true && e2("cncPs").open === false, "C10c já instalado, a ajuda sobra na tela");
     ws[0].onopen(); ws[0].onmessage({ data: JSON.stringify({ t: "conversas", lista: [{ id: "a", nome: "Claude Code", pasta: "x", versao: "19.321.0" }] }) });
-    ok(e2("cncPs").hidden === false && /nenhuma mensagem|mensagem nenhuma/.test(e2("cncPsFimT").textContent), "C10d o programa velho pede troca sem ensinar: " + e2("cncPsFimT").textContent);
+    ok(e2("cncPs").hidden === false && /“Pronto”/.test(e2("cncPsFimT").textContent), "C10d o programa velho pede troca sem ensinar: " + e2("cncPsFimT").textContent);
     const hh = src("index.html"), dl = hh.slice(hh.indexOf('id="cncPs"'), hh.indexOf('id="cncP3"'));
     ok((dl.match(/<li>/g) || []).length === 3 && !/<img|https?:\/\/[a-z]/.test(dl), "C10e os três desenhos, sem imagem de fora");
+  }
+
+  /* ---- C11 (19.326.0): o comando /easyankicards ---- */
+  {
+    const { api, janela, el, nav, ws } = cria({ eac_mcp_ligado: "1" });
+    nav.permissions = undefined;
+    api.pmIniciar(); api.cncIniciar(); api.cncAbrir();
+    const PG = /const VERSAO = "([^"]+)"/.exec(src("mcp/eac-mcp.js"))[1];
+    const diz = (skill, nome, versao) => ws[0].onmessage({ data: JSON.stringify({ t: "conversas", lista: [{ id: "a", nome: nome || "Claude Code", pasta: "", versao: versao || PG }], skill }) });
+    ws[0].onopen();
+    ok(el("btnCncSkill").hidden === true, "C11a oferecido antes de conectar");
+    diz(""); ok(el("btnCncSkill").hidden === false && !/easyankicards/.test(el("cncT3").textContent), "C11b quem não tem não recebe a oferta");
+    ok((await el("btnCncSkill").onclick()) === true && janela.__area === api.pmTextoSkill() && /digite \/easyankicards/.test(el("cncCmdAj").textContent) && /^Pronto/.test(el("cncPsFim").textContent) && el("cncPs").hidden === false, "C11c o comando: " + janela.__area);
+    diz("nossa"); ok(el("btnCncSkill").hidden === true && el("cncCmdCx").hidden === true && /Digite \/easyankicards/.test(el("cncT3").textContent), "C11d criado, e a tela não soube: " + el("cncT3").textContent);
+    diz("outra"); ok(el("btnCncSkill").hidden === true && !/Digite/.test(el("cncT3").textContent), "C11e por cima do arquivo de outra pessoa");
+    diz("", "claude-ai"); ok(el("btnCncSkill").hidden === true, "C11f oferecido no Claude Desktop, que não lê a pasta");
+    diz(undefined); ok(el("btnCncSkill").hidden === true, "C11h o programa não disse, e a tela ofereceu");
+    diz(undefined, "Claude Code", "19.325.0"); ok(el("btnCncSkill").hidden === true && el("cncTit2").textContent === "Há um programa mais novo", "C11g programa velho: primeiro atualizar");
   }
 
   /* ---- C6 ---- */

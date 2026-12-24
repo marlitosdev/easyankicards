@@ -26,7 +26,7 @@
  * │ pmContar                   o uso de hoje                         │
  * │ pmConversasNovas, pmRotulos, pmVelho   as conversas              │
  * │ pmPintar                   a seção e o selo do topo              │
- * │ pmTextoCode, pmTextoDesktop, pmTextoAtualizar   os comandos      │
+ * │ pmTextoCode, …Desktop, …Atualizar, …Skill       os comandos      │
  * └──────────────────────────────────────────────────────────────────┘
  * A chave NÃO vai no backup: ligar a ponte é decisão deste computador, não do material.
  * ===================================================================== */
@@ -35,7 +35,8 @@ const PM_USO = "eac_mcp_uso";
 const PM_PORTA = 47321;
 const PM_ESPERAS = [2000, 5000, 10000, 20000, 30000];    /* procurando o programa: espera crescente, até 30 s */
 let pmWs = null, pmEstado = "desligado", pmAgente = "", pmTentativa = 0, pmTimer = null, pmVersaoProg = "";
-const PM_PROG = "19.325.0";                              /* a versão do docs/mcp/eac-mcp.js que acompanha este app */
+const PM_PROG = "19.326.0";                              /* a versão do docs/mcp/eac-mcp.js que acompanha este app */
+let pmSkill = null;                                       /* o /easyankicards deste computador: null (o programa não diz) · "" (não há) · "nossa" · "outra" */
 let pmConversas = [];                                    /* { id, nome, pasta, versao, leituras, propostas } */
 
 function pmLigado() { try { return localStorage.getItem(PM_LOCAL) === "1"; } catch (e) { return false; } }
@@ -116,6 +117,7 @@ function pmMensagem(txt) {
   if (m.t === "ola" || m.t === "agente" || m.t === "conversas") {
     if (m.versao) pmVersaoProg = String(m.versao).slice(0, 20);
     const lista = m.t === "conversas" ? m.lista : m.conversas;
+    if (m.t !== "agente") pmSkill = ["", "nossa", "outra"].indexOf(m.skill) >= 0 ? m.skill : null;
     if (Array.isArray(lista)) { pmConversasNovas(lista); return; }
     /* o programa de antes da 19.322.0: uma conversa só, sem lista */
     const nome = m.nome != null ? m.nome : m.agente;
@@ -228,9 +230,13 @@ function pmPintar() {
  * "eac-mcp (1).js" e o Claude seguia abrindo o velho. */
 const PM_ARQ = '"$env:USERPROFILE\\Downloads\\eac-mcp.js"';
 function pmUrlProg() { return String(location.href).replace(/[?#].*$/, "").replace(/[^/]*$/, "") + "mcp/eac-mcp.js"; }      /* o mesmo endereço de onde o app abriu */
-function pmTextoAtualizar() { return 'iwr -UseBasicParsing "' + pmUrlProg() + '" -OutFile ' + PM_ARQ; }
-function pmTextoCode() { return pmTextoAtualizar() + "; claude mcp add --scope user easyankicards -- node " + PM_ARQ; }
-function pmTextoDesktop() { return pmTextoAtualizar() + "; node " + PM_ARQ + " --config"; }
+function pmTextoBaixar() { return 'iwr -UseBasicParsing "' + pmUrlProg() + '" -OutFile ' + PM_ARQ; }
+/* (19.326.0) o programa novo também cria o /easyankicards. O "if ($?)" não deixa um programa antigo rodar se o arquivo não baixou:
+ * ele não conhece o --skill e ficaria parado no PowerShell */
+function pmTextoCode() { return pmTextoBaixar() + "; if ($?) { claude mcp add --scope user easyankicards -- node " + PM_ARQ + "; node " + PM_ARQ + " --skill }"; }
+function pmTextoAtualizar() { return pmTextoBaixar() + "; if ($?) { node " + PM_ARQ + " --skill }"; }
+function pmTextoSkill() { return "node " + PM_ARQ + " --skill"; }
+function pmTextoDesktop() { return pmTextoBaixar() + "; node " + PM_ARQ + " --config"; }
 /* copia o comando; sem permissão de copiar, o aviso traz o próprio comando para a pessoa selecionar */
 async function pmCopiar(txt, qual) {
   try {
