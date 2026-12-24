@@ -7,6 +7,9 @@
  *
  * O PEDIDO E O LEITOR SÃO OS DO "PREPARAR O TÓPICO" (prepPedido, prepLerResposta): a mesma resposta serve nas duas telas.
  *
+ * (19.330.0) O mesmo pedido pode ir direto ao Gemini, sem copiar (pedir-gemini.js usa piaPedido, piaLer e piaMandar), ou para a
+ * fila do Claude (pedidos.js). Qual dos três aparece em destaque depende do jeito que a pessoa escolheu (jeito-ia.js).
+ *
  * ┌── MAPA DO ARQUIVO ───────────────────────────────────────────────┐
  * │ piaTopicos            os tópicos do edital, o que mais precisa 1º │
  * │ piaPedido             o texto que a pessoa cola na IA             │
@@ -64,7 +67,7 @@ function piaContexto(T, editalId) {
 }
 function piaResumoDe(chave) { return String((matObter(chave) || {}).texto || "").trim(); }
 /* a fonte que faz sentido sozinha: o resumo do tópico, quando há um e não é ele que se está pedindo */
-function piaFonteNatural(chave, partes) { return !partes.resumo && piaResumoDe(chave).length >= PIA_RESUMO_MIN ? "resumo" : "anexo"; }
+function piaFonteNatural(chave, partes) { return !partes.resumo && piaResumoDe(chave).length >= PIA_RESUMO_MIN ? "resumo" : jeiGemini() ? "saber" : "anexo"; }
 /* o que o tópico já tem, para a IA não repetir */
 function piaJaTem(ctx, partes) {
   const L = [], corta = (s, n) => { const x = String(s || "").replace(/\s+/g, " ").trim(); return x.length > n ? x.slice(0, n - 1) + "…" : x; };
@@ -80,14 +83,15 @@ function piaJaTem(ctx, partes) {
   return L.join("\n\n");
 }
 function piaEndereco(ctx) { return "TOPICO: " + ctx.disciplina + " › " + ctx.topico; }
-function piaPedido(ctx, partes, fonte) {
+/* dela: o pedido com as palavras da pessoa, quando ela escreveu um (a quantidade e o recorte que ela quer) */
+function piaPedido(ctx, partes, fonte, dela) {
   const semRamos = prepRamosParaPedido(ctx);
   return prepPedido({
     partesEdital: semRamos.partes, outros: semRamos.outros, disciplina: ctx.disciplina, topico: ctx.topico, concurso: ctx.concurso, ramos: ctx.ramos,
     partes, fonte, texto: fonte === "resumo" ? piaResumoDe(ctx.chave) : "",
     tags: matEtiquetasTopico(ctx.disciplina, ctx.topico, ctx.concurso, "resumo"),
     /* (19.309.0) o que o plano diz da disciplina e do tópico (plano-comandos.js): a IA de fora calibra com o mesmo dado do agente */
-    sufixo: [piaJaTem(ctx, partes), recParaPedido(ctx.chave, partes), typeof pnContextoIA === "function" ? pnContextoIA(ctx) : "", t("pia_p_fim", { l: piaEndereco(ctx) })].filter(Boolean).join("\n\n"),
+    sufixo: [piaJaTem(ctx, partes), recParaPedido(ctx.chave, partes), typeof pnContextoIA === "function" ? pnContextoIA(ctx) : "", dela ? t("pia_p_dela", { x: dela }) : "", t("pia_p_fim", { l: piaEndereco(ctx) })].filter(Boolean).join("\n\n"),
   });
 }
 function piaPedidoContinua(ctx, falta) {
@@ -140,14 +144,14 @@ function piaLer(txt, ctx0) {
   return { estado: tem ? "ok" : "nada", ctx, trocou, cartoes, repetidos: l.cartoes.repetidos, questoes: l.questoes.achados.length ? blocoQ : "", nQuestoes: l.questoes.achados.length, resumo,
     naoLidas: l.cartoes.avisos.length + l.questoes.ignoradas.length, falta, cortada, cortadaEm: /CART/.test(ult) ? "cartoes" : /QUEST/.test(ult) ? "questoes" : /RESUMO/.test(ult) ? "resumo" : "" };
 }
-/* as propostas: uma por tipo, pelo mesmo caminho de um agente */
-async function piaMandar(r, fonte) {
+/* as propostas: uma por tipo, pelo mesmo caminho de um agente. de: { autor, pedido }, quando não é a resposta colada nesta tela */
+async function piaMandar(r, fonte, de) {
   const ctx = r.ctx, out = { ids: [], cartoes: 0, questoes: 0, resumo: 0, recusas: [] };
   const base = { disciplina: ctx.disciplina, topico: ctx.topico };
   const extras = { trabalho: t("pia_trab", { tp: ctx.topico }).slice(0, 120), fonte: t("pia_f_curta_" + fonte) };
   const todos = fonte === "saber" ? ["sem_fonte"] : [];
   const manda = async (parte, nome, args) => {
-    const x = await eacExecutar(nome, Object.assign({}, base, args, extras), { autor: { tipo: "colada" }, avisos: { todos, ultimo: r.cortadaEm === parte ? ["cortado"] : [] } });
+    const x = await eacExecutar(nome, Object.assign({}, base, args, extras), Object.assign({ autor: { tipo: "colada" } }, de, { avisos: { todos, ultimo: r.cortadaEm === parte ? ["cortado"] : [] } }));
     const fora = (x.jaRecusados || []).length;
     if (x.ok) {
       out.ids = out.ids.concat(x.ids); out[parte] = parte === "cartoes" ? x.resumo.cartoes - fora : parte === "questoes" ? x.resumo.novas - fora : 1;
@@ -160,6 +164,11 @@ async function piaMandar(r, fonte) {
   else if (r.repetidos) out.recusas.push(t("pia_parte_cartoes") + ": " + t("eac_cartoes_repetidos", { n: r.repetidos }));
   if (r.questoes) await manda("questoes", "questoes.adicionar", { texto: r.questoes, concurso: ctx.concurso || undefined });
   return out;
+}
+
+/* o que a pessoa precisa saber da resposta, além do que virou proposta */
+function piaHouve(r, m) {
+  return [r.trocou ? t("pia_outro_topico", { tp: r.ctx.topico }) : "", r.naoLidas ? t("pia_nao_lidas", { n: r.naoLidas }) : "", r.repetidos && r.cartoes.length ? t("pia_repetidos", { n: r.repetidos }) : ""].concat(m.recusas).filter(Boolean);
 }
 
 /* ---------------- o último pedido ---------------- */
@@ -279,13 +288,20 @@ function piaPintar() {
   const cx = $("piaCorpo");
   if (!cx) return;
   cx.innerHTML = "";
-  const tem = !!pia.topicos.length;
+  const tem = !!pia.topicos.length, jeito = jeiAtual();
+  jeiUsoPintar("piaUso");
   if ($("piaPassos")) { $("piaPassos").innerHTML = ""; $("piaPassos").append(piaPassosEl(1)); }
   ["btnPiaCopiar", "btnPiaColar"].forEach((id) => { if ($(id)) $(id).disabled = !tem || !piaPodePedir(); });
+  /* (19.325.0) o mesmo pedido pode ir para a fila do Claude (pedidos.js) ou, (19.330.0) sem copiar nada, para o Gemini daqui de dentro,
+   * que só não lê arquivo: com o material anexado, o caminho é copiar e colar */
+  const g = jeito === "gemini" && jeiGemPronto(), fila = tem && piaPodePedir() && (jeito === "claude" || (g && (pia.leis || pia.fonte !== "anexo")));
+  if ($("btnPiaFila")) {
+    const b = $("btnPiaFila");
+    b.hidden = !fila; b.textContent = t(g ? "pg_bt" : "pd_bt_fila"); b.title = t(g ? "pg_bt_aj" : "pd_bt_fila_aj");
+    b.className = "btn " + (fila && g && !pia.copiado ? "btn-azul" : "btn-cinza");
+  }
   /* um botão em destaque por vez: o do próximo passo */
-  if ($("btnPiaCopiar")) $("btnPiaCopiar").className = "btn " + (pia.copiado || (pia.leis && !piaPodePedir()) ? "btn-cinza" : "btn-azul");
-  /* (19.325.0) no computador, o mesmo pedido pode ir para a fila do Claude (pedidos.js) */
-  if ($("btnPiaFila")) { $("btnPiaFila").hidden = cncCelular() || !tem || !piaPodePedir(); $("btnPiaFila").className = "btn btn-cinza"; }
+  if ($("btnPiaCopiar")) $("btnPiaCopiar").className = "btn " + (pia.copiado || (fila && g) || (pia.leis && !piaPodePedir()) ? "btn-cinza" : "btn-azul");
   if ($("btnPiaColar")) $("btnPiaColar").className = "btn " + (pia.copiado ? "btn-azul" : "btn-cinza");
   if (!tem) { cx.append(estEl("p", "pia-nada", t("pia_sem_edital"))); piaPintarMsg(); return; }
   /* 1. o quê */
@@ -408,10 +424,7 @@ async function piaReceber(txt) {
     r.mandou = m;
     const partes = [m.cartoes ? t("pia_n_cartoes", { n: m.cartoes }) : "", m.resumo ? t("pia_n_resumo") : "", m.questoes ? t("pia_n_questoes", { n: m.questoes }) : ""].filter(Boolean).join(", ");
     const linhas = [partes ? t("pia_foi", { l: partes, tp: r.ctx.topico }) : t("pia_foi_nada")];
-    if (r.trocou) linhas.push(t("pia_outro_topico", { tp: r.ctx.topico }));
-    if (r.naoLidas) linhas.push(t("pia_nao_lidas", { n: r.naoLidas }));
-    if (r.repetidos && r.cartoes.length) linhas.push(t("pia_repetidos", { n: r.repetidos }));
-    m.recusas.forEach((x) => linhas.push(x));
+    linhas.push(...piaHouve(r, m));
     if (r.cortada || r.falta.length) { linhas.push(t(r.cortada ? "pia_cortada" : "pia_faltou")); pia.continua = piaPedidoContinua(r.ctx, r.falta); }
     pia.mandou = m.ids.length > 0;
     pia.colando = false;

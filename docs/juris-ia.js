@@ -13,7 +13,10 @@
  *    (o endereço que a busca devolve é um redirecionamento temporário do Google, não a página do tribunal).
  * ===================================================================== */
 const JUR_IA_CH = "eac_jur_ia_direta";
-const JUR_IA_MODELOS = ["gemini-flash-latest", "gemini-2.5-flash"];
+/* (19.330.0) conferido em 24/12/2026: o 2.5 foi desligado pelo Google; o 3.8 e o 3.6 têm plano gratuito. O apelido "latest"
+ * fica por último, para o dia em que os dois saírem. O próximo só é tentado quando a conta não tem o modelo, ou ele está sem
+ * limite ou ocupado: cada modelo tem o limite dele. */
+const JUR_IA_MODELOS = ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-flash-latest"];
 const JUR_IA_TEMPO = 120000;
 let jurIaEmCurso = null;   /* { ctrl, inicio, cancelado } — uma consulta por vez */
 
@@ -23,6 +26,13 @@ function jurIaPronta() { return jurIaLigada() && typeof vzChaveApi === "function
 
 /* o erro com nome: chave_recusada · permissao · cota · servidor · rede · tempo · cancelado · sem_resposta · modelo */
 function jurIaErro(cod, det) { const e = new Error(cod); e.codigo = cod; e.detalhe = det || ""; return e; }
+/* (19.330.0) o que o Google disse ao negar por limite: { limite: "dia" | "minuto" | "" (não disse), espera: segundos ou 0 } */
+function jurIaCota(er, msg) {
+  const D = Array.isArray(er.details) ? er.details.filter(Boolean) : [];
+  const tudo = [er.code, er.status, msg].concat(...D.map((x) => [x.reason].concat((x.violations || []).map((v) => [v.quotaId, v.quotaMetric].join(" "))))).join(" ");
+  const em = D.map((x) => String(x.retryDelay || "")).find(Boolean) || (/retry in ([\d.]+)\s*s/i.exec(msg) || [])[1];
+  return { limite: /per_?day|quota_exceeded/i.test(tudo) ? "dia" : /per_?minute|rate_limit_exceeded|too_many_requests/i.test(tudo) ? "minuto" : "", espera: Math.ceil(parseFloat(em) || 0) };
+}
 
 /* PERGUNTA AO GEMINI. opc.busca liga a busca do Google (para conferir em fontes oficiais). Devolve { texto, fontes, modelo }.
  * A chave vai no cabeçalho (não na URL, que fica em registros de rede). */
@@ -45,9 +55,11 @@ async function jurIaPerguntar(pedido, opc) {
     /* (19.131.0) opc.anexos = [{ mime, base64 }]: o arquivo vai ANTES do texto do pedido (é como o modelo lê melhor) */
     const partes = (o.anexos || []).filter((a) => a && a.base64).map((a) => ({ inline_data: { mime_type: a.mime || "application/pdf", data: a.base64 } }));
     partes.push({ text: String(pedido || "") });
-    const corpo = { contents: [{ role: "user", parts: partes }], generationConfig: { temperature: 0.1 } };
+    /* (19.330.0) opc.antes = [{ pedi, veio }]: o que já foi dito, para pedir a continuação. Sem "temperature": do 3.5 em diante o
+     * Google manda tirar */
+    const corpo = { contents: [].concat(...(o.antes || []).map((x) => [{ role: "user", parts: [{ text: x.pedi }] }, { role: "model", parts: [{ text: x.veio }] }]), { role: "user", parts: partes }) };
     if (o.busca) corpo.tools = [{ google_search: {} }];
-    let r = null, modelo = "";
+    let r = null, modelo = "", cheio = null;
     for (const m of (o.modelos || JUR_IA_MODELOS)) {
       modelo = m;
       try {
@@ -57,21 +69,28 @@ async function jurIaPerguntar(pedido, opc) {
         });
       } catch (e) {
         if (em.cancelado) throw jurIaErro("cancelado");
+        /* o primeiro já tinha dito que não dava: é isso que a pessoa precisa saber, e não a queda do segundo */
+        if (cheio && !tempoEsgotado) break;
         anota({ modelo: m, ok: false, status: 0, erro: tempoEsgotado ? "tempo" : "rede" });
         if (tempoEsgotado) throw jurIaErro("tempo");
         throw jurIaErro("rede", String(e && e.message || e));
       }
-      if (r && r.status === 404) continue;   /* modelo que a conta não tem: tenta o próximo */
+      /* modelo que a conta não tem, sem limite agora ou ocupado: tenta o próximo */
+      if (r && [404, 429, 503].indexOf(r.status) >= 0) { if (r.status !== 404 && !cheio) cheio = { r, m }; continue; }
+      cheio = null;
       break;
     }
     if (!r) throw jurIaErro("rede");
+    /* nenhum atendeu: vale o que disse o primeiro que existe */
+    if (cheio) { r = cheio.r; modelo = cheio.m; }
     if (!r.ok) {
-      let msg = "";
-      try { const d = await r.json(); msg = (d && d.error && d.error.message) || ""; } catch (e) {}
-      const st = r.status || 0;
+      let er = {};
+      try { const d = await r.json(); er = (d && d.error) || {}; } catch (e) {}
+      const st = r.status || 0, msg = String(er.message || "");
       anota({ modelo, ok: false, status: st, erro: st === 429 ? "cota" : st >= 500 ? "servidor" : "rede" });
-      throw jurIaErro(st === 404 ? "modelo" : st === 400 && /api key/i.test(msg) ? "chave_recusada" : st === 401 || st === 403 ? (/api key/i.test(msg) ? "chave_recusada" : "permissao")
-        : st === 429 ? "cota" : st >= 500 ? "servidor" : "rede", st + (msg ? " · " + msg : ""));
+      /* o 401 é sempre a chave: as novas, começadas em "AQ.", são recusadas assim, e não com 400 */
+      const cod = st === 404 ? "modelo" : st === 401 || ([400, 403].indexOf(st) >= 0 && /api key/i.test(msg)) ? "chave_recusada" : st === 403 ? "permissao" : st === 429 ? "cota" : st >= 500 ? "servidor" : "rede";
+      throw Object.assign(jurIaErro(cod, st + (msg ? " · " + msg : "")), st === 429 ? jurIaCota(er, msg) : {});
     }
     const d = await r.json();
     const cand = (d && d.candidates && d.candidates[0]) || null;

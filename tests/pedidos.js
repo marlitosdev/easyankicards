@@ -9,7 +9,7 @@
  *  P4. Pedido feito NA CONVERSA do agente: o mesmo caminho, a mesma lista; ao terminar, não emenda na fila sem a pessoa querer.
  *  P5. A conversa fechou ou ficou muda: "parou no meio", outra conversa retoma e sabe o que já foi entregue.
  *  P6. A cada 5 pedidos o agente para, mesmo com fila.
- *  P7. A janela: o que colar (comando ou frase), conectar, conferir, tirar; no celular abre a tela de copiar e colar.
+ *  P7. A janela: o que colar (comando ou frase), conectar, conferir, tirar; no celular, a escolha de como pedir (jeito-ia.js).
  *  P8. Tudo ligado, nos dois idiomas; o texto do pedido e a resposta não vão para o registro.
  * ===================================================================== */
 const fs = require("fs");
@@ -29,7 +29,8 @@ async function testes() {
     api.bkAntesLojaDefinir({ ler: async () => copias, gravar: async (l) => { copias = l; } });
     const fila = { lista: [], ler: async () => JSON.parse(JSON.stringify(fila.lista)), gravar: async (l) => { fila.lista = JSON.parse(JSON.stringify(l)); } };
     api.estLojaDefinir(fila);
-    api.matIniciar(); api.edIniciar(); api.hubIniciar(); api.masIniciar(); api.pmIniciar(); api.cncIniciar(); api.estIniciar(); api.piaIniciar(); api.pdIniciar();
+    api.matIniciar(); api.edIniciar(); api.hubIniciar(); api.masIniciar(); api.pmIniciar(); api.cncIniciar(); api.estIniciar(); api.piaIniciar(); api.pdIniciar(); api.jeiIniciar();
+    r.janela.localStorage.setItem("eac_mcp_visto", "1");      /* (19.330.0) quem já conectou o Claude abre direto nele */
     api.edCriar("ISS", ["# ISS | prova: " + daqui(60) + " | horas: 20", "@ Direito Financeiro :: 5", "+ Receita pública orçamentária :: 5", "+ Crédito público :: 3", "+ Despesa pública :: 3", "+ Restos a pagar :: 2"].join("\n"));
     let w = null, seq = 0;
     const conecta = (lista) => { if (!w) { api.pmLigar(true); w = ws[ws.length - 1]; w.onopen(); } w.onmessage({ data: JSON.stringify({ t: "ola", versao: "19.325.0", conversas: lista || [{ id: "c1", nome: "Claude Code", pasta: "", versao: "19.325.0" }] }) }); return w; };
@@ -130,7 +131,7 @@ async function testes() {
     const f = (await pede("pedidos.concluir", { pedido: p.id, resposta: "feito" })).resultado;
     ok(f.concluido && f.continuar === false && f.restam === 2 && /não comece sem o sim/.test(f.mensagem), "P4e emendou na fila sozinho: " + JSON.stringify(f));
     await api.pdAbrir();
-    ok(/Pedido na conversa \(Claude Code\)/.test(el("pdLista").textContent) && /Conferir 1 item/.test(el("pdLista").textContent), "P4f não apareceu na tela: " + el("pdLista").textContent);
+    ok(/Pedido na conversa \(Claude Code\)/.test(el("pdLista").textContent) && /Pronto: 1 cartão.*Conferir/.test(el("pdLista").textContent), "P4f não apareceu na tela: " + el("pdLista").textContent);
     /* o agente diz que fez, mas o app não recebeu nada */
     {
       const z = cria(); z.conecta();
@@ -217,7 +218,7 @@ async function testes() {
     const p = (await pede("pedidos.proximo")).resultado; await cartao("Crédito público", "Conceito");
     ok(/está fazendo seus pedidos/.test(el("pdMandar").textContent) && /Claude Code fazendo/.test(el("pdLista").textContent) && /1 item já entregue/.test(el("pdLista").textContent), "P7k fazendo: " + el("pdLista").textContent);
     await pede("pedidos.concluir", { pedido: p.pedido.id, resposta: "Fiz um. " + "bla ".repeat(100) });
-    ok(/Conferir 1 item/.test(el("btnPdVer_" + p.pedido.id).textContent) && /ver tudo/.test(el("btnPdMais_" + p.pedido.id).textContent), "P7l pronto: " + el("pdLista").textContent);
+    ok(el("btnPdVer_" + p.pedido.id).textContent === "Conferir" && /1 item/.test(el("btnPdVer_" + p.pedido.id).getAttribute("aria-label")) && /Pronto: 1 cartão/.test(el("pdEst_" + p.pedido.id).textContent) && /ver tudo/.test(el("btnPdMais_" + p.pedido.id).textContent), "P7l pronto: " + el("pdLista").textContent);
     el("btnPdMais_" + p.pedido.id).onclick(); ok(/ver menos/.test(el("btnPdMais_" + p.pedido.id).textContent), "P7m ver tudo não abriu");
     await api.pdConferir(p.pedido.id);
     ok(!el("dlgPedidos").open && el("dlgEsteira").open && !!el("estP_" + api.estPendentes()[0].id), "P7n conferir não levou à proposta");
@@ -236,7 +237,10 @@ async function testes() {
   }
   {
     const { api, el, r } = cria({ navigator: undefined });
-    if (r.janela.navigator) { Object.defineProperty(r.janela.navigator, "userAgent", { value: "Mozilla/5.0 (Linux; Android 14) Mobile", configurable: true }); await api.pdAbrir(); ok(el("dlgPedirIA").open && !el("dlgPedidos").open && el("btnPiaFila").hidden, "P7t no celular"); }
+    if (r.janela.navigator) { Object.defineProperty(r.janela.navigator, "userAgent", { value: "Mozilla/5.0 (Linux; Android 14) Mobile", configurable: true }); await api.pdAbrir();
+      ok(el("dlgJeitoIA").open && !el("dlgPedidos").open && !el("btnJei_claude"), "P7t no celular: a escolha, sem o Claude");
+      await el("btnJei_colar").onclick();
+      ok(el("dlgPedirIA").open && !el("dlgPedidos").open && el("btnPiaFila").hidden, "P7u no celular, copiar e colar"); }
   }
 
   /* ---- P8 ---- */

@@ -166,6 +166,11 @@ está em `comoFazer`, com o contexto que já vem junto → as propostas → `ped
 da pessoa registra, mostra na tela dela e devolve o mesmo contexto. As propostas nascem ligadas ao pedido sozinhas. No Claude Code, o
 programa oferece o comando `/mcp__easyankicards__pedidos` (no menu `/`, "easyankicards:pedidos").
 
+**O jeito de pedir** (v19.330.0, `docs/jeito-ia.js`, `docs/pedir-gemini.js`). A pessoa escolhe entre copiar e colar, o Gemini dentro do
+app (com a chave dela) e o agente conectado. A lista é a mesma: os pedidos com `via: "gemini"` são feitos pelo próprio app, e
+`pedidos.proximo` não os entrega enquanto ele trabalha; o que o Gemini não conseguiu fazer (estado `falhou`) o agente pode pegar, e
+continua do que faltava (`jaEntregue`). Tudo o que ele entrega vira proposta, com o autor `gemini`.
+
 **O /easyankicards** (v19.326.0, `docs/menu-agente.js`). Uma skill do Claude Code, gravada por `eac-mcp.js --skill` (apagada por
 `--tirar-skill`): chama `menu.ver`, mostra o texto que o app monta na hora e leva a escolha para `pedidos.criar`. O arquivo não lista
 opções, para não envelhecer; ao mudar o texto da skill, mude no programa e suba a `VERSAO` dele com o `PM_PROG`. A pessoa aprende a
@@ -265,7 +270,8 @@ doc }`. Ele **não** roda a inicialização do `index.html`: chame o que precisa
    `tests/fumaca.js`.
 3. **Todo texto visível** vem de `docs/i18n.js`, com a mesma chave em `pt` e em `en` (há teste de paridade).
 4. **Backup**: chave nova de dados entra em `BK_CHAVES` (`backup.js`). A chave da IA (`eac_chave_gemini`) fica **fora**
-   do backup, de propósito; não a coloque lá.
+   do backup, de propósito; não a coloque lá. Também valem só para o aparelho o jeito de pedir (`eac_pia_jeito`), o aceite do
+   aviso do Google (`eac_pia_gemini_ok`) e a lista de pedidos (`eac_pedidos`). Nenhuma chave vai para o registro.
 5. **Nada se perde em silêncio**: correção que apagaria cartão, "Saiba mais" ou etiqueta é cancelada (invariantes
    I1–I6). Antes de uma mudança grande nos dados, o app guarda uma cópia (`bkGuardarAntes`).
 

@@ -7803,6 +7803,8 @@ function vzAbrirChave(aba) {
   /* (19.139.0) e nas "Leis do edital": conferir a lista de leis, também desligada por padrão */
   if ($("chkVzLedIa")) $("chkVzLedIa").checked = typeof ledIaLigada === "function" && ledIaLigada();
   if ($("chkVzAeIa")) $("chkVzAeIa").checked = typeof aeIaLigada === "function" && aeIaLigada();
+  /* (19.330.0) e no "Pedir à IA": ligada quando a pessoa aceitou o aviso do Google */
+  if ($("chkVzPedir")) $("chkVzPedir").checked = typeof jeiAceitou === "function" && jeiAceitou();
   /* (v18.99.0) as abas: chave · consumo · faturas (o selo do cabeçalho e a jurisprudência abrem no consumo) */
   if (typeof iacAba === "function") iacAba(aba === "consumo" || aba === "faturas" ? aba : "chave");
   abrirModal("dlgVzChave");
@@ -9103,11 +9105,13 @@ function vkIniciarTela() {
     $("btnVzChaveFechar").onclick = () => $("dlgVzChave").close();
   }
   if ($("btnVzChaveOk")) $("btnVzChaveOk").onclick = () => {
-    const v = vzGuardarChave(($("vzChaveCampo") || {}).value || "");
+    /* (19.330.0) campo vazio não apaga: a tela promete que a chave atual continua, e quem só mexeu nas opções perdia a chave.
+     * Para apagar há o botão "Apagar a chave" */
+    const nova = String(($("vzChaveCampo") || {}).value || "").trim(), v = nova ? vzGuardarChave(nova) : vzChaveApi();
     /* o REGISTRO nunca vê a chave. Ele é copiado e colado em relatos de
      * problema, e uma chave de API dentro dele vira cobrança de outra
      * pessoa. */
-    reg("VINCULO", "chave da IA guardada", v ? "sim" : "campo vazio");
+    reg("VINCULO", nova ? "chave da IA guardada" : "opções da chave da IA guardadas", nova ? "sim" : v ? "a chave atual continua" : "sem chave");
     if ($("chkVzJurIa") && typeof jurIaLigar === "function") {
       const antes = jurIaLigada();
       const depois = jurIaLigar(!!$("chkVzJurIa").checked);
@@ -9135,10 +9139,13 @@ function vkIniciarTela() {
     vzPintarChave();
     vkChavePintar();
     try { if (typeof iacPintarSelo === "function") iacPintarSelo(); } catch (e) {}
+    /* (19.330.0) por último: ligar o "Pedir à IA" abre o aviso do Google (jeito-ia.js) */
+    if ($("chkVzPedir") && typeof jeiOptin === "function") jeiOptin(!!$("chkVzPedir").checked);
   };
   if ($("btnVzChaveApagar")) $("btnVzChaveApagar").onclick = async () => {
     if (!(await uiConfirm(t("vz_chave_apagar_conf")))) return;
     vzGuardarChave("");
+    try { pgParar(); } catch (e) {}
     reg("VINCULO", "chave da IA apagada");
     $("dlgVzChave").close();
     vzPintarChave();

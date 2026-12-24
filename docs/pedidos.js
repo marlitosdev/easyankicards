@@ -10,6 +10,9 @@
  *                       ▲                          │
  *                       └──── a conversa fechou ───┘   (o que já foi entregue continua em Para conferir)
  *
+ * PELO GEMINI (19.330.0). A mesma lista, sem copiar nada: os pedidos com via: "gemini" são feitos aqui dentro (pedir-gemini.js),
+ * no computador e no celular. Quem escolhe entre Gemini, Claude e copiar e colar é a pessoa (jeito-ia.js).
+ *
  * PEDIDO FEITO NA CONVERSA DO AGENTE. É o mesmo caminho: pedidos.criar põe na fila com as palavras da pessoa, já entrega o
  * contexto e o agente segue dali. O pedido, o andamento e a resposta aparecem na mesma lista. pedidos.listar mostra a fila e
  * as sugestões da tela, e cada sugestão pode ser pedida de lá pelo código.
@@ -21,6 +24,7 @@
  * │ pdSugestoes, pdAdicionar   pedir                                 │
  * │ "revisar" (19.329.0)       os cartões vêm de revisar-cartoes.js  │
  * │ pedidos.listar, .criar, .proximo, .concluir   os do agente       │
+ * │ pdPronto                   terminou: o que veio e a resposta     │
  * │ pdAtivoDe, pdSinal         liga cada proposta ao seu pedido      │
  * │ pdAbrir, pdPintar          a janela (dlgPedidos)                 │
  * └──────────────────────────────────────────────────────────────────┘
@@ -44,7 +48,7 @@ const PD_RESUMO_MAX = 20000;
 const PD_COMANDO = "/mcp__easyankicards__pedidos";      /* colado na conversa, roda; o nome curto do menu ("easyankicards:pedidos") colado não roda (visto em 24/12/2026) */
 const PD_PROG = "19.325.0";                 /* a versão do programa que oferece o comando */
 const pdRodada = new Map();                 /* conversa → pedidos feitos nesta rodada */
-let pd = null;                              /* a janela: { entendi, alvo (escolha da pessoa), abertas, relogio } */
+let pd = null;                              /* a janela: { jeito: "gemini" | "claude" | "" (só a lista), entendi, alvo (escolha da pessoa), abertas } */
 
 /* ---------------- a fila guardada ---------------- */
 function pdLer() {
@@ -68,18 +72,25 @@ function pdMudar(id, fn) {
 /* quem está pedindo: a conversa da ponte; pela porta do navegador, o nome do agente */
 function pdConversa(quem) { const q = quem || {}; return q.conversa ? "c:" + q.conversa : "n:" + ((q.autor && q.autor.nome) || ""); }
 function pdAberta(conv) { return String(conv).indexOf("n:") === 0 || (typeof pmConversas !== "undefined" && pmConversas.some((c) => "c:" + c.id === conv)); }
-/* "fila" · "fazendo" · "parou" · "pronto" */
+/* "fila" · "fazendo" · "parou" · "falhou" (o Gemini não fez, e p.erro diz por quê) · "pronto" */
 function pdEstado(p) {
-  if (p.estado !== "fazendo") return p.estado === "pronto" ? "pronto" : "fila";
+  if (p.estado !== "fazendo") return p.estado === "pronto" ? "pronto" : p.erro ? "falhou" : "fila";
+  if (pgDele(p)) return pgViva(p) ? "fazendo" : "parou";
   return Date.now() - (p.vivo || 0) < (pdAberta(p.conv) ? PD_MUDO : PD_VOLTA) ? "fazendo" : "parou";
 }
 function pdProps(p) { return (typeof estLista !== "undefined" ? estLista : []).filter((x) => x.pedido === p.id); }
 function pdEsperando(p) { return pdProps(p).filter((x) => x.estado === "pendente"); }
 function pdItens(props) { return props.reduce((s, x) => s + (x.itens || []).length, 0); }
-/* { fila: sem fazer (com os que pararam), fazendo, prontos: com algo para ver } */
+/* o que veio, em palavras: "6 cartões, 1 resumo" */
+function pdOQue(props) {
+  const n = new Map();
+  props.forEach((x) => { const k = x.tipo === "cartao_alterado" || x.tipo === "repetido" || x.tipo === "lugar" ? "cartao_novo" : x.tipo; n.set(k, (n.get(k) || 0) + (x.itens || []).length); });
+  return Array.from(n).filter(([, q]) => q).map(([k, q]) => estN("pd_q_" + (["cartao_novo", "resumo", "questao", "assunto", "lei_nova"].indexOf(k) >= 0 ? k : "item"), q)).join(", ");
+}
+/* { fila: sem fazer (com os que pararam ou falharam), fazendo, prontos: com algo para ver } */
 function pdConta() {
   const L = pdLer(), n = (e) => L.filter((p) => pdEstado(p) === e).length;
-  return { fila: n("fila") + n("parou"), fazendo: n("fazendo"), prontos: L.filter((p) => pdEstado(p) === "pronto" && (pdEsperando(p).length || !p.visto)).length };
+  return { fila: n("fila") + n("parou") + n("falhou"), fazendo: n("fazendo"), prontos: L.filter((p) => pdEstado(p) === "pronto" && (pdEsperando(p).length || !p.visto)).length };
 }
 
 /* ---------------- o que a pessoa escreveu ---------------- */
@@ -123,7 +134,7 @@ function pdEntender(texto, topicos, onde) {
 function pdAlvo(x) { return { disciplina: x.disciplina, topico: x.topico, chave: x.chave }; }
 /* dois pedidos iguais à espera são um só */
 function pdMesmo(a, b) { const k = (p) => [p.tipo, p.editalId || "", p.tipo === "livre" ? cmNormal(p.texto) : "", (p.alvos || []).map((x) => matChaveNormal(x.chave)).sort().join("|"), PIA_PARTES.filter((y) => (p.partes || {})[y]).join()].join("#"); return k(a) === k(b); }
-/* novo: { texto, tipo, partes?, alvos?, editalId?, fonte?, deFora? } → { p } | { ja } | { cheia } | { nada }: nenhum cartão a rever */
+/* novo: { texto, tipo, partes?, alvos?, editalId?, fonte?, deFora?, via?: "gemini", dela?: escrito por ela } → { p } | { ja } | { cheia } | { nada }: nenhum cartão a rever */
 function pdAdicionar(novo) {
   const L = pdLer(), abertos = L.filter((p) => p.estado !== "pronto");
   const ja = abertos.find((p) => pdMesmo(p, novo));
@@ -133,12 +144,14 @@ function pdAdicionar(novo) {
   if (rever && !rever.length) return { nada: true };
   const p = { id: "p" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), q: Date.now(), estado: "fila", texto: String(novo.texto || "").trim().slice(0, 2000), tipo: novo.tipo,
     partes: novo.partes || null, alvos: (novo.alvos || []).slice(0, PD_TOPICOS).map(pdAlvo), editalId: novo.editalId || "", fonte: novo.fonte || "", deFora: novo.deFora || "" };
+  if (novo.via) p.via = novo.via;
+  if (novo.dela) p.dela = true;
   if (rever) p.conta = rvcConta(rever);
   /* os prontos já conferidos dão lugar aos novos */
   while (L.length >= PD_MAX) L.splice(L.findIndex((x) => x.estado === "pronto"), 1);
   L.push(p);
   if (!pdGravar(L)) return { falhou: true };
-  try { reg("PEDIDOS", "pedido na fila", (p.deFora ? "feito na conversa · " : "") + p.tipo + " · " + p.alvos.length + " tópico(s) · " + (p.partes ? PIA_PARTES.filter((x) => p.partes[x]).join(", ") : "") + " · " + p.texto.length + " letras · " + (abertos.length + 1) + " na fila"); } catch (e) {}
+  try { reg("PEDIDOS", "pedido na fila", (p.deFora ? "feito na conversa · " : p.via ? p.via + " · " : "") + p.tipo + " · " + p.alvos.length + " tópico(s) · " + (p.partes ? PIA_PARTES.filter((x) => p.partes[x]).join(", ") : "") + " · " + p.texto.length + " letras · " + (abertos.length + 1) + " na fila"); } catch (e) {}
   pdChegou();
   return { p };
 }
@@ -174,7 +187,7 @@ function pdSugestoes() {
   if (e) tenta(() => { const a = pdDaAgenda(3); if (a) { const rot = estN("pd_s_agenda", a.alvos.length); L.push({ cod: "agenda", rot, novo: { tipo: "topicos", texto: rot, partes: { cartoes: true }, alvos: a.alvos, editalId: a.editalId } }); } });
   tenta(() => { const n = rvcEscolher({}).length; if (n) { const rot = estN("pd_s_revisar", n); L.push({ cod: "revisar", rot, novo: { tipo: "revisar", texto: rot } }); } });
   if (e) tenta(() => { const foi = new Set([].concat(...asPendentes().map((p) => p.itens.map((x) => x.k)))), n = asPares().filter((x) => !foi.has(x.k)).length; if (n) { const rot = estN("pd_s_pares", n); L.push({ cod: "pares", rot, novo: { tipo: "pares", texto: rot } }); } });
-  if (e) tenta(() => { const n = leaLacunas(e.id).length; if (n) { const rot = estN("pd_s_leis", n); L.push({ cod: "leis", rot, novo: { tipo: "leis", texto: rot, editalId: e.id } }); } });
+  if (e) tenta(() => { const n = pgLeis(e.id).length; if (n) { const rot = estN("pd_s_leis", n); L.push({ cod: "leis", rot, novo: { tipo: "leis", texto: rot, editalId: e.id } }); } });
   if (e) L.push({ cod: "hoje", rot: t("pd_s_hoje"), novo: { tipo: "livre", texto: t("pd_s_hoje_txt"), editalId: e.id } });
   const abertos = pdLer().filter((p) => p.estado !== "pronto");
   return L.filter((s) => !abertos.some((p) => pdMesmo(p, s.novo) || (s.novo.tipo !== "topicos" && s.novo.tipo !== "livre" && p.tipo === s.novo.tipo)));
@@ -197,15 +210,27 @@ function pdPacote(p, continua) {
   return { pedido: { id: p.id, texto: p.texto }, comoFazer: como.concat(t("pd_c_fim")).join(" "), edital: e ? { id: e.id, nome: e.nome || "" } : null,
     ...(cartoes ? { cartoes } : {}), topicos: cartoes ? [] : (p.alvos || []).map((a) => pdContexto(a, p)), jaEntregue: ja.map((x) => x.titulo), continuacao: !!continua };
 }
-function pdRestam(menos) { return pdLer().filter((p) => p.id !== menos && ["fila", "parou"].indexOf(pdEstado(p)) >= 0).length; }
+/* o agente pode pegar: ninguém está fazendo, e não é da vez do Gemini, que segue a própria lista */
+function pdLivre(p) { const e = pdEstado(p); return e === "parou" || e === "falhou" || (e === "fila" && !(p.via === "gemini" && pgFoi)); }
+function pdRestam(menos) { return pdLer().filter((p) => p.id !== menos && pdLivre(p)).length; }
 
 /* a conversa passa a fazer este pedido */
 function pdPegar(p, conv, quem, direto) {
   const era = pdEstado(p), rever = p.tipo === "revisar" && !p.rv ? rvcEscolher(p) : null;
-  const q = pdMudar(p.id, (x) => { x.estado = "fazendo"; x.conv = conv; x.por = (quem && quem.autor && quem.autor.nome) || ""; x.vivo = Date.now(); x.comecou = x.comecou || Date.now(); x.direto = !!direto; if (rever) { x.rv = rever.map((y) => y.n.id); x.conta = rvcConta(rever); } });
-  try { reg("PEDIDOS", "o agente pegou um pedido", p.tipo + " · estava: " + era + " · restam " + pdRestam(p.id)); } catch (e) {}
+  const q = pdMudar(p.id, (x) => { delete x.erro; x.estado = "fazendo"; x.conv = conv; x.por = (quem && quem.autor && quem.autor.nome) || ""; x.vivo = Date.now(); x.comecou = x.comecou || Date.now(); x.direto = !!direto; if (rever) { x.rv = rever.map((y) => y.n.id); x.conta = rvcConta(rever); } });
+  try { reg("PEDIDOS", pgDele({ conv }) ? "o Gemini começou um pedido" : "o agente pegou um pedido", p.tipo + " · estava: " + era + " · restam " + pdRestam(p.id)); } catch (e) {}
   pdChegou();
   return q;
+}
+/* terminou, pelo agente (pedidos.concluir) ou aqui dentro (pedir-gemini.js). Devolve as propostas que vieram dele */
+function pdPronto(p, resposta) {
+  const props = pdProps(p), txt = String(resposta || "").trim();
+  if (p.tipo === "revisar") rvcConcluiu(p, props);
+  pdMudar(p.id, (x) => { x.estado = "pronto"; x.fim = Date.now(); x.resposta = txt; x.n = pdItens(props); x.oque = pdOQue(props); x.visto = false; delete x.erro; });
+  try { reg("PEDIDOS", "pedido pronto", (p.via ? p.via + " · " : "") + p.tipo + " · " + props.length + " proposta(s), " + pdItens(props) + " item(ns) · " + Math.round((Date.now() - (p.comecou || Date.now())) / 1000) + " s · resposta de " + txt.length + " letras · restam " + pdRestam(p.id)); } catch (e) {}
+  try { toastMsg(t("pd_ficou_pronto", { p: estCorta(p.texto, 60) }), 5000); } catch (e) {}
+  pdChegou();
+  return props;
 }
 
 eacComando("pedidos.listar", {
@@ -280,7 +305,7 @@ eacComando("pedidos.proximo", {
     const conv = pdConversa(quem), L = pdLer();
     if (L.some((x) => x.tipo === "revisar" && x.estado !== "pronto")) await rvcPreparar();
     /* o que esta conversa já tinha pego e não concluiu vem de novo, com o que já entregou */
-    const meu = L.find((p) => p.estado === "fazendo" && p.conv === conv), p = meu || L.find((x) => ["fila", "parou"].indexOf(pdEstado(x)) >= 0);
+    const meu = L.find((p) => p.estado === "fazendo" && p.conv === conv), p = meu || L.find(pdLivre);
     if (!p) { pdRodada.delete(conv); return { fim: true, mensagem: t("pd_a_fim") }; }
     const q = quem && quem.simular ? null : pdPegar(p, conv, quem, !!meu && p.direto);
     return Object.assign(pdPacote(q || p, !!meu || pdProps(p).length > 0), { restamDepois: pdRestam(p.id) });
@@ -300,16 +325,11 @@ eacComando("pedidos.concluir", {
     if (p.conv !== conv) throw new Error(t("pd_a_outra"));
     const restam = pdRestam(p.id);
     if (quem && quem.simular) return { concluido: false, restam, continuar: restam > 0 };
-    const props = pdProps(p);
-    if (p.tipo === "revisar") rvcConcluiu(p, props);
-    pdMudar(p.id, (x) => { x.estado = "pronto"; x.fim = Date.now(); x.resposta = String(resposta).trim(); x.n = pdItens(props); x.visto = false; });
+    const props = pdPronto(p, resposta);
     /* pedido feito na conversa: a pessoa pediu só isso; a fila, só se ela quiser */
     const direto = !!p.direto && restam > 0;
     const n = (pdRodada.get(conv) || 0) + 1, cheia = n >= PD_RODADA && restam > 0;
     if (cheia || !restam) pdRodada.delete(conv); else pdRodada.set(conv, n);
-    try { reg("PEDIDOS", "pedido pronto", p.tipo + " · " + props.length + " proposta(s), " + pdItens(props) + " item(ns) · " + Math.round((Date.now() - (p.comecou || Date.now())) / 1000) + " s · resposta de " + String(resposta).length + " letras · restam " + restam); } catch (e) {}
-    try { toastMsg(t("pd_ficou_pronto", { p: estCorta(p.texto, 60) }), 5000); } catch (e) {}
-    pdChegou();
     /* a revisão vai de lote em lote: acabou este, o agente sabe quantos faltam e oferece o próximo */
     const rever = p.tipo === "revisar" ? { aindaParaRever: rvcLista().length } : {}, mais = rever.aindaParaRever && !restam ? " " + estN("pd_a_rv_mais", rever.aindaParaRever) : "";
     /* disse que fez, mas nada chegou: a tela mostra, e o agente fica sabendo */
@@ -332,13 +352,21 @@ function pdSinal(quem) {
 function pdTemComando() { const C = typeof pmConversas !== "undefined" ? pmConversas : []; return C.length > 0 && C.every((c) => /claude[\s-]*code/i.test(c.nome) && /^\d/.test(c.versao) && !pmMaisVelha(c.versao, PD_PROG)); }
 function pdParaColar() { return pdTemComando() ? PD_COMANDO : t("pd_frase"); }
 
-async function pdAbrir() {
-  /* o Claude só trabalha no computador: no celular, o caminho é escolher e colar em qualquer IA */
-  if (!$("dlgPedidos") || cncCelular()) return piaAbrir();
+/* (19.330.0) abre no jeito que a pessoa escolheu (jeito-ia.js); na primeira vez, a escolha. opc.lista: só os pedidos já feitos */
+async function pdAbrir(opc) {
+  const j = opc && opc.lista ? "" : jeiAtual(), lista = !!(opc && opc.lista);
+  if (!$("dlgPedidos") || j === "colar") return piaAbrir();
+  if (!lista && (!j || (j === "gemini" && !jeiGemPronto()))) return jeiAbrir(j);
   try { await bkEsperarDados(); await estCarregar(); } catch (e) { uiAlert((e && e.message) || String(e)); return false; }
   const e = eacEditalPorId("");
-  pd = { editalId: e ? e.id : "", topicos: e ? piaTopicos(e.id) : [], entendi: null, alvo: "", abertas: new Set(), onde: null };
+  pd = { jeito: j, editalId: e ? e.id : "", topicos: e ? piaTopicos(e.id) : [], entendi: null, alvo: "", abertas: new Set(), onde: null };
+  const g = j === "gemini";
+  pgVirou();
   $("pdTexto").setAttribute("aria-label", t("pia_titulo"));
+  $("btnPdAdd").textContent = t(g ? "pg_pedir" : "pd_add");
+  $("btnPdOutra").textContent = t(g ? "pg_outra" : "pd_outra"); $("btnPdOutra").hidden = lista;
+  $("btnPdAjuda").hidden = j !== "claude"; $("pdNovo").hidden = lista;
+  if (lista) $("pdTexto").value = "";
   pdDizer("");
   pdEntendi();
   pdPintar();
@@ -347,9 +375,10 @@ async function pdAbrir() {
   rvcPreparar().then((n) => { if (n && pd && $("dlgPedidos").open) { pd.onde = null; pdPintarSug(); if (pd.entendi && pd.entendi.tipo === "revisar") pdEntendi(); } });
   clearInterval(pdAbrir.relogio);
   /* "parou no meio" depende do tempo: a janela aberta confere sozinha */
-  pdAbrir.relogio = setInterval(() => { if ($("dlgPedidos").open) pdPintarLista(); else clearInterval(pdAbrir.relogio); }, 30000);
+  pdAbrir.relogio = setInterval(() => { if (!$("dlgPedidos").open) clearInterval(pdAbrir.relogio); else if (!pgCola) { if (pgVirou() && g) pgRodar(); pdPintarLista(); } }, 30000);
   const c = pdConta();
-  try { reg("PEDIDOS", "janela aberta", c.fila + " na fila · " + c.fazendo + " fazendo · " + c.prontos + " pronto(s)"); } catch (x) {}
+  try { reg("PEDIDOS", "janela aberta", (j || "só a lista") + " · " + c.fila + " na fila · " + c.fazendo + " fazendo · " + c.prontos + " pronto(s)"); } catch (x) {}
+  if (g) pgRodar();      /* o que ficou na lista continua */
   return true;
 }
 function pdDizer(txt, tipo) {
@@ -363,14 +392,14 @@ function pdChegou() {
   try { iamPintar(); } catch (e) {}
   if (pd && $("dlgPedidos") && $("dlgPedidos").open) pdPintar();
 }
-function pdPintar() { pd.onde = null; pdPintarSug(); pdPintarLista(); }
+function pdPintar() { if (!pd) return; pd.onde = null; jeiUsoPintar("pdUso"); pdPintarSug(); pdPintarLista(); }
 
 /* 1. o que mais ajuda agora */
 function pdPintarSug() {
   const cx = $("pdSug");
   if (!cx || !pd) return;
   cx.innerHTML = "";
-  const L = pdSugestoes();
+  const L = pd.jeito ? pdSugestoes() : [];
   $("pdSugTit").hidden = !L.length;
   L.forEach((s, i) => cx.append(estBt(s.rot, "btn-min pia-chip", () => pdPor(s.novo), "btnPdSug_" + i)));
 }
@@ -386,14 +415,15 @@ function pdEntendi() {
   const x = pd.entendi = pdEntender(txt, pd.topicos, () => pd.onde || (pd.onde = rvcTopicos())), P = PIA_PARTES.filter((p) => x.partes[p]), rever = x.tipo === "revisar";
   const oque = P.map((p) => t("pia_c_" + p)).join(", ");
   if (x.tipo === "pares" || x.tipo === "leis" || (rever && !x.achados.length)) { cx.append(estEl("span", "", t(x.semAchar ? "pd_e_revisar_sem" : "pd_e_" + x.tipo))); return; }
-  if (!x.achados.length) { cx.append(estEl("span", "", t(P.length ? "pd_e_sem_topico" : "pd_e_livre", { l: oque }))); return; }
-  /* o tópico achado; a pessoa troca, ou diz que não é nenhum */
-  if (pd.alvo !== "-" && !x.achados.some((T) => T.chave === pd.alvo)) pd.alvo = x.achados[0].chave;
+  if (!x.achados.length) { cx.append(estEl("span", "", t(!P.length ? "pd_e_livre" : pd.jeito !== "gemini" ? "pd_e_sem_topico" : pd.topicos.length ? "pg_e_sem_topico" : "pia_sem_edital", { l: oque }))); return; }
+  /* o tópico achado; a pessoa troca, ou diz que não é nenhum. Para criar material, o Gemini precisa de um */
+  const nenhum = rever || !P.length || pd.jeito !== "gemini";
+  if (!(nenhum && pd.alvo === "-") && !x.achados.some((T) => T.chave === pd.alvo)) pd.alvo = x.achados[0].chave;
   const sel = document.createElement("select");
   sel.id = "pdTopico"; sel.className = "pia-edital"; sel.setAttribute("aria-label", t("pd_topico"));
   const opc = (v, tx) => { const o = document.createElement("option"); o.value = v; o.textContent = tx; if (v === pd.alvo) o.selected = true; sel.append(o); };
   x.achados.forEach((T) => opc(T.chave, (T.topico ? T.topico + " · " + T.disciplina : T.disciplina + " · " + t("pd_rv_toda")) + (rever ? " · " + (T.rever ? estN("pd_rv_n", T.rever) : t("pd_rv_n0")) : "")));
-  opc("-", t(rever ? "pd_rv_todos" : "pd_topico_nenhum"));
+  if (nenhum) opc("-", t(rever ? "pd_rv_todos" : "pd_topico_nenhum"));
   sel.value = pd.alvo;
   sel.onchange = () => { pd.alvo = sel.value; };
   cx.append(estEl("span", "", t(rever ? "pd_e_revisar_de" : P.length ? "pd_e_topico" : "pd_e_sobre", { l: oque })), sel);
@@ -402,18 +432,27 @@ async function pdAdd() {
   const txt = String($("pdTexto").value || "").trim();
   if (!txt) { pdDizer(t("pd_escreva"), "atencao"); $("pdTexto").focus(); return false; }
   pdEntendi();
-  const x = pd.entendi, T = x.achados.find((y) => y.chave === pd.alvo);
+  const x = pd.entendi, T = x.achados.find((y) => y.chave === pd.alvo), P = PIA_PARTES.filter((y) => x.partes[y]);
   const tipo = x.tipo === "topicos" && !T ? "livre" : x.tipo;
+  /* (19.330.0) o Claude procura o tópico; o Gemini, não: sem ele, o material não teria onde ficar */
+  if (pd.jeito === "gemini" && tipo === "livre" && P.length) { pdDizer(t(pd.topicos.length ? "pg_e_sem_topico" : "pia_sem_edital", { l: P.map((y) => t("pia_c_" + y)).join(", ") }), "atencao"); $("pdTexto").focus(); return false; }
   /* "não há o que rever" só com a comparação terminada */
   if (tipo === "revisar") { pdDizer(t("pd_rv_procurando")); await rvcPreparar(); }
-  const foi = pdPor({ texto: txt, tipo, partes: x.partes, alvos: T ? [T] : [], editalId: tipo === "revisar" ? "" : pd.editalId });
+  const foi = pdPor({ texto: txt, tipo, partes: x.partes, alvos: T ? [T] : [], editalId: tipo === "revisar" ? "" : pd.editalId, fonte: x.doResumo ? "resumo" : "", dela: true });
   if (foi) { $("pdTexto").value = ""; pdEntendi(); $("pdTexto").focus(); }
   return foi;
 }
 /* põe na fila e diz o que houve */
 function pdPor(novo) {
-  const r = pdAdicionar(novo);
-  if (r.p) { pdDizer(t("pd_na_fila", { p: estCorta(r.p.texto, 80) }), "ok"); pdPintar(); return true; }
+  const g = pd.jeito === "gemini", r = pdAdicionar(g ? Object.assign({ via: "gemini" }, novo) : novo);
+  if (r.p) {
+    const vez = g && !pgFoi;
+    pdDizer(t(!g ? "pd_na_fila" : vez ? "pg_foi" : "pg_foi_lista", { p: estCorta(r.p.texto, 80) }), "ok"); pdPintar();
+    if (vez) pgRodar(r.p.id);
+    return true;
+  }
+  /* já estava na lista, parado ou esperando por outro: é este que ela quer agora */
+  if (r.ja && g && pdEstado(r.ja) !== "fazendo" && !(r.ja.via === "gemini" && pdEstado(r.ja) === "fila" && pgFoi)) { pgDeNovo(r.ja.id); pdDizer(t("pg_foi", { p: estCorta(r.ja.texto, 80) }), "ok"); return true; }
   const onde = (novo.alvos || []).map(rvcNome).join(", ");
   pdDizer(t(r.ja ? "pd_ja_tem" : r.nada ? (onde ? "pd_rv_nada_de" : "pd_rv_nada") : r.cheia ? "pd_cheia" : "pd_nao_gravou", { t: onde }), "atencao");
   return false;
@@ -422,12 +461,16 @@ function pdPor(novo) {
 function pdPintarLista() {
   const cx = $("pdLista");
   if (!cx || !pd) return;
+  /* a lista é refeita a cada mudança: quem está num botão dela pelo teclado continua nele */
+  let foco = "";
+  try { const a = document.activeElement; if (a && a.id && cx.contains(a)) foco = a.id; } catch (e) {}
   cx.innerHTML = "";
   /* pronto em cima, depois o que está sendo feito, depois a fila na ordem em que será feita */
-  const ordem = { pronto: 0, fazendo: 1, parou: 2, fila: 2 }, L = pdLer().map((p, i) => ({ p, i, e: pdEstado(p) })).sort((a, b) => ordem[a.e] - ordem[b.e] || (a.e === "pronto" ? b.i - a.i : a.i - b.i));
+  const ordem = { pronto: 0, fazendo: 1, falhou: 2, parou: 2, fila: 2 }, L = pdLer().map((p, i) => ({ p, i, e: pdEstado(p) })).sort((a, b) => ordem[a.e] - ordem[b.e] || (a.e === "pronto" ? b.i - a.i : a.i - b.i));
   if (!L.length) cx.append(estEl("li", "pd-vazia", t("pd_vazia")));
   L.forEach((x) => cx.append(pdLinhaEl(x.p, x.e)));
   pdPintarMandar();
+  if (foco) { try { $(foco).focus(); } catch (e) {} }
 }
 function pdLinhaEl(p, e) {
   const li = estEl("li", "pd-ped"), tx = estEl("span", "pd-tx"), props = pdProps(p), esp = pdEsperando(p);
@@ -435,22 +478,30 @@ function pdLinhaEl(p, e) {
   tx.append(estEl("b", "", estCorta(p.texto, 160)));
   const nomes = (p.alvos || []).map(rvcNome);
   const feitos = new Set(props.map((x) => x.onde)).size;
-  const sub = e === "fazendo" ? (nomes.length > 1 ? t("pd_topico_n", { a: Math.min(feitos + 1, nomes.length), n: nomes.length }) : props.length ? estN("pd_ja", pdItens(props)) : "")
+  const sub = e === "falhou" ? pgErroAj(p) : e === "fazendo" ? (pgEsperaTxt(p) || (nomes.length > 1 ? t("pd_topico_n", { a: Math.min(feitos + 1, nomes.length), n: nomes.length }) : props.length ? estN("pd_ja", pdItens(props)) : ""))
     : e === "parou" ? t(props.length ? "pd_parou_com" : "pd_parou_sem") : e === "pronto" ? (p.n ? (esp.length ? "" : t("pd_conferido")) : p.tipo === "livre" ? "" : t("pd_nada_veio")) : nomes.concat(p.conta ? rvcContaTxt(p.conta) : []).join(p.conta ? " · " : ", ");
   if (p.deFora) tx.append(estEl("span", "pia-sutil", t("pd_de_fora", { a: p.deFora })));
   if (sub) tx.append(estEl("span", "pia-sutil" + (e === "pronto" && !p.n ? " pd-parou" : ""), sub));
-  li.append(tx, estEl("span", "pd-est pd-" + e, t("pd_est_" + e, { a: p.por || "Claude" })));
-  const bts = estEl("span", "pd-bts");
-  if (e === "pronto" && esp.length) bts.append(estBt(estN("pd_conferir", pdItens(esp)), "btn-min btn-min-ok", () => pdConferir(p.id), "btnPdVer_" + p.id));
-  const x = estBt("✖", "dlg-x", () => pdTirarPedindo(p.id), "btnPdTirar_" + p.id);
-  x.title = t(e === "pronto" ? "pd_limpar" : "pd_tirar"); x.setAttribute("aria-label", x.title + ": " + estCorta(p.texto, 60));
-  bts.append(x); li.append(bts);
+  const st = estEl("span", "pd-est pd-" + (e === "falhou" ? "parou" : e), e === "falhou" ? pgErroTxt(p) : e === "fazendo" && pgDele(p) ? pgEstTxt(p) : e === "pronto" && p.oque ? t("pg_pronto", { l: p.oque }) : t("pd_est_" + e, { a: p.por || "Claude" }));
+  st.id = "pdEst_" + p.id;
+  li.append(tx, st);
+  const bts = estEl("span", "pd-bts"), n = pdItens(esp);
+  if (e === "pronto" && n) { const b = estBt(n === p.n && p.oque ? t("pg_conferir") : estN("pd_conferir", n), "btn-min btn-min-ok", () => pdConferir(p.id), "btnPdVer_" + p.id); b.setAttribute("aria-label", estN("pd_conferir", n) + ": " + estCorta(p.texto, 60)); bts.append(b); }
+  pgBotoes(p, e).forEach((b) => bts.append(b));
+  /* o que o Gemini está fazendo se cancela pelo botão, que diz o que faz */
+  if (!(e === "fazendo" && pgDele(p))) {
+    const x = estBt("✖", "dlg-x", () => pdTirarPedindo(p.id), "btnPdTirar_" + p.id);
+    x.title = t(e === "pronto" ? "pd_limpar" : "pd_tirar"); x.setAttribute("aria-label", x.title + ": " + estCorta(p.texto, 60));
+    bts.append(x);
+  }
+  li.append(bts);
+  if (pgCola && pgCola.id === p.id) li.append(pgPainelEl());
   if (e === "pronto" && p.resposta) {
     const longa = p.resposta.length > 220, ab = pd.abertas.has(p.id), r = estEl("div", "pd-resp", longa && !ab ? estCorta(p.resposta, 200) : p.resposta);
     li.append(r);
     if (longa) { const b = estBt(t(ab ? "pd_menos" : "pd_mais"), "btn-link", () => { if (ab) pd.abertas.delete(p.id); else pd.abertas.add(p.id); pdPintarLista(); }, "btnPdMais_" + p.id); b.setAttribute("aria-expanded", ab ? "true" : "false"); li.append(b); }
-    if (!p.visto) pdMudar(p.id, (y) => { y.visto = true; });
   }
+  if (e === "pronto" && !p.visto) pdMudar(p.id, (y) => { y.visto = true; });
   return li;
 }
 /* o que está sendo feito pede confirmação; o resto sai na hora */
@@ -459,6 +510,7 @@ async function pdTirarPedindo(id) {
   if (!p) { pdPintar(); return false; }
   if (pdEstado(p) === "fazendo" && !(await uiConfirm(t("pd_tirar_fazendo")))) return false;
   const pronto = p.estado === "pronto";
+  if (pgCola && pgCola.id === id) pgCola = null;
   pdTirar(id);
   pdDizer(t(pronto ? "pd_limpou" : "pd_tirou"), "ok");
   pdPintar();
@@ -469,8 +521,10 @@ function pdPintarMandar() {
   const cx = $("pdMandar");
   if (!cx || !pd) return;
   cx.innerHTML = "";
+  /* só no jeito Claude; o que o Gemini está fazendo não conta como dele */
   const c = pdConta(), con = pmEstadoAgora() === "conectado";
-  cx.hidden = !c.fila && !c.fazendo;
+  c.fazendo -= pdLer().filter((p) => pgDele(p) && pdEstado(p) === "fazendo").length;
+  cx.hidden = pd.jeito !== "claude" || (!c.fila && !c.fazendo);
   if (cx.hidden) return;
   if (c.fazendo && con) { cx.append(estEl("b", "", t("pd_m_fazendo")), estEl("p", "pia-sutil", t("pd_m_fazendo_aj"))); return; }
   /* um destaque por vez: com texto escrito, o azul é o de adicionar */
@@ -502,12 +556,13 @@ async function pdConferir(id) {
 /* (pedir-ia.js) da tela de escolher os detalhes para a fila */
 function pdDaTela() {
   if (!piaPodePedir()) return false;
-  const P = pia.partes, lista = PIA_PARTES.filter((x) => P[x]).map((x) => t("pia_c_" + x)).join(", ");
-  const r = pia.leis ? pdAdicionar({ tipo: "leis", texto: t("pd_t_leis"), editalId: pia.editalId })
-    : pdAdicionar({ tipo: "topicos", texto: t("pd_t_topico", { l: lista, tp: pia.T.topico }), partes: Object.assign({}, P), alvos: [pia.T], editalId: pia.editalId, fonte: pia.fonte });
+  const P = pia.partes, lista = PIA_PARTES.filter((x) => P[x]).map((x) => t("pia_c_" + x)).join(", "), via = jeiGemini() ? "gemini" : "";
+  const r = pia.leis ? pdAdicionar({ tipo: "leis", texto: t("pd_t_leis"), editalId: pia.editalId, via })
+    : pdAdicionar({ tipo: "topicos", texto: t("pd_t_topico", { l: lista, tp: pia.T.topico }), partes: Object.assign({}, P), alvos: [pia.T], editalId: pia.editalId, fonte: pia.fonte, via });
   if (!r.p && !r.ja) { piaDizer(t(r.cheia ? "pd_cheia" : "pd_nao_gravou"), "atencao"); return false; }
   $("dlgPedirIA").close();
-  return pdAbrir().then(() => { pdDizer(t(r.p ? "pd_na_fila" : "pd_ja_tem", { p: r.p ? estCorta(r.p.texto, 80) : "" }), r.p ? "ok" : "atencao"); return !!r.p; });
+  if (via && r.ja) pgDeNovo(r.ja.id);
+  return pdAbrir().then(() => { pdDizer(t(via ? "pg_foi" : r.p ? "pd_na_fila" : "pd_ja_tem", { p: estCorta((r.p || r.ja).texto, 80) }), r.p || via ? "ok" : "atencao"); return !!r.p; });
 }
 function pdIniciar() {
   const liga = (id, fn) => { const b = $(id); if (b) b.onclick = fn; };

@@ -50,7 +50,8 @@ function iamPintar() {
   /* (19.325.0) os pedidos: o que há para ver vem antes do que falta fazer */
   if (typeof pdConta === "function") {
     const c = pdConta();
-    if (cncCelular()) por("iamPedAj", null, t("pd_menu_cel"));
+    /* (19.330.0) o que "Pedir à IA" faz depende do jeito escolhido (jeito-ia.js) */
+    por("iamPedAj", null, t({ colar: "pd_menu_cel", gemini: "jei_menu_gemini", claude: "pd_menu_aj" }[jeiAtual()] || "jei_menu"));
     por("iamPedEst", "iam-est" + (c.prontos ? " iam-ok" : ""), c.prontos ? estN("pd_n_prontos", c.prontos) : c.fazendo ? t("pd_fazendo") : c.fila ? estN("pd_n_fila", c.fila) : "");
   }
   por("iamGemLuz", "hdr-ia-luz" + (tem ? " acesa" : ""));
@@ -102,8 +103,9 @@ function cncPasso1() {
   if (e === "programa" || e === "conectado") return "ligado";
   return cncPerm === "denied" ? "bloqueado" : "ligado";
 }
-function cncPor(n, estado, txt) {
-  const li = $("cncP" + n), num = $("cncN" + n), p = $("cncT" + n);
+/* pre: "jei", para os passos do Gemini (jeito-ia.js) */
+function cncPor(n, estado, txt, pre) {
+  const q = pre || "cnc", li = $(q + "P" + n), num = $(q + "N" + n), p = $(q + "T" + n);
   if (li) li.className = "cnc-passo cnc-" + estado;
   if (num) num.textContent = estado === "ok" ? "✓" : estado === "alerta" ? "!" : String(n);
   if (p) p.textContent = txt;
@@ -196,7 +198,8 @@ function cncIniciar() {
   const liga = (id, fn) => { const b = $(id); if (b) b.onclick = fn; };
   liga("btnHdrIa", () => iamMenu());
   liga("iamPedir", () => { iamMenu(false); return pdAbrir(); });
-  liga("iamGemini", () => { iamMenu(false); if (typeof vzAbrirChave === "function") vzAbrirChave(); });
+  /* (19.330.0) sem chave, o caminho guiado; com chave, a tela dela */
+  liga("iamGemini", () => { iamMenu(false); return iamTemChave() ? vzAbrirChave() : jeiAbrir("gemini"); });
   liga("iamClaude", () => { iamMenu(false); cncAbrir(); });
   liga("iamAgentes", () => { iamMenu(false); agAbrir(); });
   document.addEventListener("click", (ev) => {

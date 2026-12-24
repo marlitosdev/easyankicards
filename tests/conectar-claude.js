@@ -2,8 +2,8 @@
  * O BOTÃO IA E A JANELA "CONECTAR O CLAUDE" (19.321.0)
  *
  * O QUE PRECISA SER VERDADE:
- *  C1. O botão IA abre o menu; Gemini leva à chave, Claude à janela, e a terceira linha às permissões. Escape e o toque
- *      fora fecham.
+ *  C1. O botão IA abre o menu; Gemini leva ao preparo (sem chave) ou à chave, Claude à janela, e a terceira linha às
+ *      permissões. Escape e o toque fora fecham.
  *  C2. As duas luzes são independentes: a do Gemini é a chave guardada, a do Claude é estar conectado agora.
  *  C3. Cada passo diz o estado de verdade, e só um botão azul aparece por vez. Quem conectou não está "bloqueado".
  *  C4. A permissão: tenta os dois nomes; navegador que não conhece nenhum não vira aviso; o bloqueio vai para o registro
@@ -47,7 +47,7 @@ async function testes() {
     el("iaMenu").onkeydown({ key: "Escape", preventDefault() {} });
     ok(el("iaMenu").hidden === true && el("btnHdrIa").getAttribute("aria-expanded") === "false", "C1c Escape não fechou");
     el("btnHdrIa").onclick(); el("iamGemini").onclick();
-    ok(el("dlgVzChave").open && el("iaMenu").hidden === true, "C1d Gemini não abriu a chave");
+    ok(el("dlgJeitoIA").open && !el("jeiGemini").hidden && !el("dlgVzChave").open && el("iaMenu").hidden === true, "C1d Gemini sem chave não abriu o preparo");
     el("btnHdrIa").onclick(); el("iamClaude").onclick();
     ok(el("dlgClaude").open && el("iaMenu").hidden === true, "C1e Claude não abriu a janela");
     el("btnHdrIa").onclick(); el("iamAgentes").onclick();
@@ -57,6 +57,13 @@ async function testes() {
     ok(el("iaMenu").hidden === true, "C1g o toque fora não fechou");
     api.vzGuardarChave("AIzaTESTE123456"); api.iacPintarSelo();
     ok(/\btem\b/.test(el("btnHdrIa").className) && !/\bclaude\b/.test(el("btnHdrIa").className) && /acesa/.test(el("iamGemLuz").className) && !/acesa/.test(el("iamClaLuz").className), "C2a a chave acendeu a luz errada: " + el("btnHdrIa").className);
+  }
+
+  {
+    const { api, el } = cria({ eac_chave_gemini: "AIzaTESTE-0000000000000000" });
+    api.cncIniciar(); api.iacPintarSelo();
+    el("btnHdrIa").onclick(); el("iamGemini").onclick();
+    ok(el("dlgVzChave").open && !el("dlgJeitoIA").open, "C1h Gemini com chave não abriu a chave");
   }
 
   /* ---- C3 ---- */

@@ -1361,7 +1361,7 @@ dialog.pd-dlg[open]{display:flex;flex-direction:column;width:min(96vw,760px);max
 .pd-est{font-size:var(--fs-2);color:var(--sutil);white-space:nowrap}
 .pd-pronto{color:var(--ok)}.pd-fazendo{color:var(--info)}.pd-parou{color:var(--atencao)}
 .pd-bts{display:flex;align-items:center;gap:var(--esp-2);margin-left:auto}
-@media (max-width:560px){.pd-tx{flex-basis:150px}.pd-ped{column-gap:var(--esp-2)}}
+@media (max-width:560px){.pd-tx{flex-basis:150px}.pd-ped{column-gap:var(--esp-2)}.pd-novo .btn{flex:1 1 100%;min-height:var(--h-g)}.pd-bts .btn-min,.pd-bts .dlg-x{min-height:var(--h-g)}.pd-bts .dlg-x{min-width:var(--h-g);box-sizing:border-box;text-align:center}}
 .pd-resp{flex:1 1 100%;font-size:var(--fs-3);white-space:pre-wrap;overflow-wrap:anywhere;color:var(--texto)}
 .pd-mandar{margin:var(--esp-3) 0;padding:var(--esp-3);border:1px solid var(--info);border-radius:var(--r-m);font-size:var(--fs-3)}
 .pd-mandar p{margin:var(--esp-1) 0 var(--esp-2)}
@@ -1369,6 +1369,30 @@ dialog.pd-dlg[open]{display:flex;flex-direction:column;width:min(96vw,760px);max
 .pd-cmd code{flex:1 1 240px;min-width:0;box-sizing:border-box;padding:var(--esp-2);border:1px solid var(--borda);border-radius:var(--r-p);background:var(--campo);font-size:var(--fs-2);overflow-wrap:anywhere;user-select:all}
 .pd-rodape{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--esp-1) var(--esp-3);padding-top:var(--esp-2);border-top:1px solid var(--borda)}
 .pd-rodape .btn-link{font-size:var(--fs-2);min-height:var(--h-p)}
+/* (19.330.0) como pedir à IA (jeito-ia.js): as três opções, o preparo do Gemini e a linha "Usando … · Trocar" */
+.cja-perg{margin:0 0 var(--esp-3);font-size:var(--fs-3);color:var(--sutil)}
+.cja{list-style:none;margin:0 0 var(--esp-3);padding:0;display:flex;flex-direction:column;gap:var(--esp-3)}
+.cja>li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:var(--esp-1) var(--esp-3);padding:var(--esp-3);border:1px solid var(--borda);border-radius:var(--r-m)}
+.cja>li.vez{border-color:var(--acao)}
+.cja-ico{font-size:var(--fs-6);width:var(--h-g);text-align:center}
+.cja b{font-size:var(--fs-4);font-weight:var(--peso-f);display:block}
+.cja p{margin:var(--esp-1) 0 0;font-size:var(--fs-3);color:var(--sutil)}
+.cja-sel{display:flex;flex-wrap:wrap;gap:var(--esp-1) var(--esp-3);margin-top:var(--esp-2);font-size:var(--fs-2);color:var(--texto)}
+.cja-sel .nao{color:var(--sutil)}
+.cja-av{margin:var(--esp-2) 0 var(--esp-3);padding:var(--esp-3);border:1px solid var(--atencao);border-radius:var(--r-m);font-size:var(--fs-3)}
+.cja-av p{margin:var(--esp-1) 0}
+.cja-av .vz-det{margin-left:0}
+.cja-av label{display:flex;gap:var(--esp-2);align-items:center;min-height:var(--h-m);font-weight:var(--peso-m);cursor:pointer}
+.cja-pag{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+.cja-chave{display:flex;gap:var(--esp-2);margin-top:var(--esp-2)}
+.cja-chave[hidden]{display:none}
+.cja-chave input{flex:1 1 auto;min-width:0;height:var(--h-m);box-sizing:border-box;padding:0 var(--esp-3);border:1px solid var(--borda);border-radius:var(--r-p);background:var(--campo);color:var(--texto);font:inherit;font-size:var(--fs-3)}
+.cja-uso{display:flex;flex-wrap:wrap;align-items:center;gap:var(--esp-1) var(--esp-2);margin:0 0 var(--esp-2);font-size:var(--fs-2);color:var(--sutil)}
+.cja-uso[hidden]{display:none}
+.cja-uso b{color:var(--texto);font-weight:var(--peso-m)}
+.cja-uso .btn-link{font-size:var(--fs-2)}
+@media (max-width:560px){.cja>li{grid-template-columns:auto minmax(0,1fr)}.cja>li>.btn,.cja>li>.cja-so{grid-column:1/-1;width:100%}.cja>li>.btn{min-height:var(--h-g);margin-top:var(--esp-2)}
+  .cja>li>.cja-so{padding-left:calc(var(--h-g) + var(--esp-3));box-sizing:border-box}.cja-chave input,.cja-chave .btn,.cja-c .btn,.cja-c .btn-min{min-height:var(--h-g)}}
 .esr-pedir{font-weight:var(--peso-f)}
 /* (19.297.0) MUITA DECISÃO, POUCA ROLAGEM: grupos que dobram (o cabeçalho fica à vista), "ver mais" e "uma por vez". */
 .esr-gr-cab{display:flex;flex-wrap:wrap;align-items:center;gap:var(--esp-1) var(--esp-2);margin:0 0 var(--esp-2);padding:var(--esp-1) 0;position:sticky;top:0;z-index:1;background:var(--panel)}
@@ -1380,8 +1404,8 @@ dialog.mas-dlg[open]>*{flex:0 0 auto}
 dialog.mas-dlg .mas-meio{flex:1 1 auto;min-height:0;overflow:auto;color-scheme:light dark;padding-right:var(--esp-2)}
 /* a barra de rolagem acompanha o tema escolhido no app, e não o do sistema */
 dialog.cnc-dlg{color-scheme:light dark}
-:root[data-theme="light"] :is(.mas-meio,dialog.cnc-dlg){color-scheme:light}
-:root:is([data-theme="dark"],[data-theme="black"]) :is(.mas-meio,dialog.cnc-dlg){color-scheme:dark}
+:root[data-theme="light"] :is(.mas-meio,dialog.cnc-dlg,.pd-corpo,#piaCorpo,#estLista,.rel-corpo){color-scheme:light}
+:root:is([data-theme="dark"],[data-theme="black"]) :is(.mas-meio,dialog.cnc-dlg,.pd-corpo,#piaCorpo,#estLista,.rel-corpo){color-scheme:dark}
 .mas-conta{display:flex;flex-wrap:wrap;align-items:center;gap:var(--esp-1) var(--esp-2);margin-bottom:var(--esp-2);font-size:var(--fs-3);color:var(--sutil)}
 .mas-conta .mas-sem{color:var(--atencao);border-color:var(--atencao)}
 .mas-ia{border:1px solid var(--info);border-radius:var(--r-m);padding:var(--esp-3);font-size:var(--fs-3)}
@@ -10400,7 +10424,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.329.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.330.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>
@@ -12093,7 +12117,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
     <p class="vz-chave-agora" id="vzChaveAgora"></p>
     <div class="vz-chave-linha">
       <input type="password" id="vzChaveCampo" class="mat-busca"
-        autocomplete="off" spellcheck="false" placeholder="AIza..." data-i18n-title="vz_chave_campo_aj">
+        autocomplete="off" spellcheck="false" data-i18n-ph="jei_p2_ph" data-i18n-title="vz_chave_campo_aj">
       <button class="btn btn-verde" id="btnVzChaveOk" data-i18n="vz_chave_salvar"></button>
     </div>
     <div class="vz-chave-linha">
@@ -12105,6 +12129,9 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
   </section>
   <section class="vz-bloco" aria-labelledby="vzBlocoUso">
     <h4 class="vz-bloco-tit" id="vzBlocoUso" data-i18n="vz_bloco_uso"></h4>
+    <!-- (19.330.0) a chave no "Pedir à IA": ligar passa pelo aviso do Google, que mora em jeito-ia.js -->
+    <label class="diag-op jur-ia-optin"><input type="checkbox" id="chkVzPedir"> <span data-i18n="jei_optin"></span></label>
+    <details class="vz-det"><summary data-i18n="vz_o_que_vai"></summary><p class="nota" data-i18n="jei_g_vai"></p></details>
     <!-- (v18.97.0) a chave na jurisprudência: só se a pessoa ligar, dito o que vai ao Google -->
     <label class="diag-op jur-ia-optin"><input type="checkbox" id="chkVzJurIa"> <span data-i18n="jur_ia_optin"></span></label>
     <details class="vz-det"><summary data-i18n="vz_o_que_vai"></summary><p class="nota" data-i18n="jur_ia_optin_aj"></p></details>
@@ -14725,27 +14752,71 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
     <button type="button" class="dlg-x" id="btnPiaX" data-i18n-title="help_close" aria-label="Fechar">✖</button>
   </div>
   <div id="piaPassos"></div>
+  <div id="piaUso" class="cja-uso" hidden></div>
   <div id="piaCorpo" class="pia-corpo"></div>
   <div id="piaMsg" class="pia-msg" role="status" aria-live="polite" hidden></div>
   <div class="dlg-rodape pia-rodape">
     <button type="button" class="btn btn-azul" id="btnPiaCopiar" data-cp=""></button>
     <button type="button" class="btn btn-cinza" id="btnPiaColar" data-i18n="pia_colar"></button>
-    <button type="button" class="btn btn-cinza" id="btnPiaFila" data-i18n="pd_bt_fila" data-i18n-title="pd_bt_fila_aj" hidden></button>
+    <button type="button" class="btn btn-cinza" id="btnPiaFila" hidden></button>
   </div>
 </dialog>
 
-<!-- (19.325.0) A FILA DE PEDIDOS (pedidos.js): a pessoa pede, o Claude conectado faz todos com um comando e para -->
+<!-- (19.330.0) COMO PEDIR À IA (jeito-ia.js): copiar e colar, o Gemini dentro do app ou o Claude; e o preparo da chave do Gemini -->
+<dialog id="dlgJeitoIA" class="ui-modal diag-modal pd-dlg">
+  <div class="vka-cab">
+    <h3 id="jeiTit"></h3>
+    <button type="button" class="dlg-x" id="btnJeiX" data-i18n-title="help_close" aria-label="Fechar">✖</button>
+  </div>
+  <div class="pd-corpo" id="jeiEscolha">
+    <p class="cja-perg" data-i18n="jei_perg"></p>
+    <ul class="cja" id="jeiLista"></ul>
+  </div>
+  <div class="pd-corpo cja-c" id="jeiGemini" hidden>
+    <section class="cja-av">
+      <b data-i18n="jei_g_antes"></b>
+      <p data-i18n="jei_g_av"></p>
+      <details class="vz-det"><summary data-i18n="vz_o_que_vai"></summary>
+        <p class="nota" data-i18n="jei_g_vai"></p>
+        <p class="nota" data-i18n="jei_g_termos"></p>
+        <a class="nota" href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noopener noreferrer" data-i18n="jei_g_ler"></a></details>
+      <label><input type="checkbox" id="chkJeiAceito"> <span data-i18n="jei_g_aceito"></span></label>
+    </section>
+    <ol class="cnc-passos">
+      <li class="cnc-passo" id="jeiP1"><span class="cnc-n" id="jeiN1" aria-hidden="true">1</span>
+        <div class="cnc-c"><b data-i18n="jei_p1_tit"></b><p class="cnc-t" id="jeiT1"></p>
+          <div class="pm-bts"><a class="btn btn-azul cja-pag" id="btnJeiPagina" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer"></a></div></div></li>
+      <li class="cnc-passo" id="jeiP2"><span class="cnc-n" id="jeiN2" aria-hidden="true">2</span>
+        <div class="cnc-c"><b data-i18n="jei_p2_tit"></b><p class="cnc-t" id="jeiT2"></p>
+          <div class="cja-chave" id="jeiChaveCx">
+            <input type="password" id="jeiChave" autocomplete="off" spellcheck="false" data-i18n-ph="jei_p2_ph">
+            <button type="button" class="btn btn-cinza" id="btnJeiColar" data-i18n="jei_p2_bt"></button>
+          </div>
+          <div id="jeiMsg" class="pia-msg" role="status" aria-live="polite" hidden></div></div></li>
+      <li class="cnc-passo" id="jeiP3"><span class="cnc-n" id="jeiN3" aria-hidden="true">3</span>
+        <div class="cnc-c"><b data-i18n="jei_p3_tit"></b><p class="cnc-t" id="jeiT3"></p>
+          <div class="pm-bts"><button type="button" class="btn btn-azul" id="btnJeiPedir" data-i18n="jei_p3_bt" hidden></button></div></div></li>
+    </ol>
+  </div>
+  <div class="pd-rodape">
+    <span class="pia-sutil" id="jeiPe"></span>
+    <button type="button" class="btn-link" id="btnJeiLink"></button>
+  </div>
+</dialog>
+
+<!-- (19.325.0) A FILA DE PEDIDOS (pedidos.js): a pessoa pede, o Claude conectado faz todos com um comando e para; ou o Gemini, aqui mesmo (pedir-gemini.js) -->
 <dialog id="dlgPedidos" class="ui-modal diag-modal pd-dlg">
   <div class="vka-cab">
     <h3 data-i18n="pia_titulo"></h3>
     <button type="button" class="dlg-x" id="btnPdX" data-i18n-title="help_close" aria-label="Fechar">✖</button>
   </div>
   <div class="pd-corpo">
+    <div id="pdUso" class="cja-uso" hidden></div>
     <h4 id="pdSugTit" data-i18n="pd_sug"></h4>
     <div id="pdSug" class="pia-chips"></div>
-    <div class="pd-novo">
+    <div class="pd-novo" id="pdNovo">
       <textarea id="pdTexto" class="pia-caixa" rows="2" maxlength="2000" data-i18n-ph="pd_ph"></textarea>
-      <button type="button" class="btn btn-cinza" id="btnPdAdd" data-i18n="pd_add"></button>
+      <button type="button" class="btn btn-cinza" id="btnPdAdd"></button>
     </div>
     <div id="pdEntendi" class="pd-entendi" aria-live="polite" hidden></div>
     <div id="pdMsg" class="pia-msg" role="status" aria-live="polite" hidden></div>
@@ -14756,7 +14827,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
   <div class="pd-rodape">
     <span class="pia-sutil" data-i18n="pd_rodape"></span>
     <button type="button" class="btn-link" id="btnPdAjuda" data-i18n="ask_abrir"></button>
-    <button type="button" class="btn-link" id="btnPdOutra" data-i18n="pd_outra"></button>
+    <button type="button" class="btn-link" id="btnPdOutra"></button>
   </div>
 </dialog>
 
@@ -16709,6 +16780,8 @@ window.__sqlPromise = initSqlJs({
 <script src="assuntos-comandos.js"></script>
 <script src="revisar-cartoes.js"></script>
 <script src="pedidos.js"></script>
+<script src="jeito-ia.js"></script>
+<script src="pedir-gemini.js"></script>
 <script src="menu-agente.js"></script>
 <script src="ajuda-skill.js"></script>
 <script src="copiar-pedido.js"></script>
@@ -16767,6 +16840,8 @@ try { relIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao 
 try { agIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao iniciar a tela de agentes: " + (e && e.message), ""); } catch (x) {} }
 try { piaIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao iniciar o pedir à IA: " + (e && e.message), ""); } catch (x) {} }
 try { pdIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao iniciar a fila de pedidos: " + (e && e.message), ""); } catch (x) {} }
+try { jeiIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao iniciar a escolha de como pedir à IA: " + (e && e.message), ""); } catch (x) {} }
+try { pgIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao iniciar os pedidos pelo Gemini: " + (e && e.message), ""); } catch (x) {} }
 try { askIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao iniciar a ajuda do /easyankicards: " + (e && e.message), ""); } catch (x) {} }
 try { intIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao iniciar a conferência de integridade: " + (e && e.message)); } catch (x) {} }
 try { montarBarraModos(); } catch (e) { console.error(e);

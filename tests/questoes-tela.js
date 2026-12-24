@@ -708,10 +708,12 @@ async function testes() {
     ok(cit.has(1) && cit.has(2) && cit.has(3) && !cit.has(0), "D5a depois de gravar, a cobertura continua contando pelas citações das questões");
 
     /* ---- os erros têm nome, e nada é gravado ---- */
-    fila = [{ status: 429, json: { error: { message: "Quota exceeded" } } }];
-    const antesTxt = api.$("prepResposta").value;
+    /* (19.330.0) cada modelo tem o limite dele: o app tenta os três antes de dizer que acabou */
+    const semCota = () => ({ status: 429, json: { error: { message: "Quota exceeded" } } });
+    fila = [semCota(), semCota(), semCota()];
+    const antesTxt = api.$("prepResposta").value, antesN = chamadas.length;
     const r3 = await api.prepIaGerar(false);
-    ok(r3 === null && /Cota esgotada/.test(api.$("prepIaSt").textContent) && /Nada foi gravado/.test(api.$("prepIaSt").textContent) && api.$("prepResposta").value === antesTxt && api.$("btnPrepIa").disabled === false,
+    ok(r3 === null && chamadas.length === antesN + 3 && /Cota esgotada/.test(api.$("prepIaSt").textContent) && /Nada foi gravado/.test(api.$("prepIaSt").textContent) && api.$("prepResposta").value === antesTxt && api.$("btnPrepIa").disabled === false,
       "D6 cota esgotada: a tela diz o motivo, não mexe na caixa e solta o botão: " + api.$("prepIaSt").textContent);
     /* o temporizador do teste dispara na hora: seguro durante a chamada, para o erro de rede não parecer "demorou" */
     api.segurarAdiados();
@@ -736,7 +738,7 @@ async function testes() {
     api.$("prepFonte_anexo").checked = true; api.$("prepFonte_resumo").checked = false;
     ok(api.prepIaInfo().ok === false && /escolha o PDF dela/.test(api.prepIaInfo().msg), "D7 sem o PDF lido nesta sessão, gerar a partir da aula explica o que falta (o caderno não é alcançável)");
     fila = [];
-    ok((await api.prepIaGerar(false)) === null && chamadas.length === 6 && /escolha o PDF dela/.test(api.$("prepIaSt").textContent), "D7a e nada é enviado: " + chamadas.length);
+    ok((await api.prepIaGerar(false)) === null && chamadas.length === 8 && /escolha o PDF dela/.test(api.$("prepIaSt").textContent), "D7a e nada é enviado: " + chamadas.length);
     const trechosAula = [{ titulo: "DO VETO", pagina: 12, texto: "O Prefeito veta o projeto em quinze dias úteis e a Câmara aprecia o veto em trinta dias, com rejeição por maioria absoluta." },
       { titulo: "", pagina: 12, texto: "Nota." },
       { titulo: "DAS EMENDAS", pagina: 14, texto: "A Lei Orgânica é emendada em dois turnos, com interstício de dez dias, por dois terços dos Vereadores, mediante proposta de um terço." }];

@@ -79,7 +79,30 @@ async function testes() {
     ok(await erro({ status: 503, json: {} }) === "servidor", "G2g 503: servidor");
     ok(await erro([new Error("Failed to fetch")]) === "rede", "G2h sem conexão: rede");
     ok(await erro({ status: 200, json: { candidates: [{ finishReason: "SAFETY", content: { parts: [] } }] } }) === "sem_resposta", "G2i sem texto: sem_resposta");
-    ok(await erro([{ status: 404, json: {} }, { status: 404, json: {} }]) === "modelo", "G2j nenhum modelo: modelo");
+    ok(await erro([{ status: 404, json: {} }, { status: 404, json: {} }, { status: 404, json: {} }]) === "modelo", "G2j nenhum modelo: modelo");
+    /* (19.330.0) sem limite num modelo, o próximo atende: cada um tem o limite dele */
+    const cota = (extra) => ({ status: 429, json: { error: Object.assign({ message: "Resource has been exhausted", status: "RESOURCE_EXHAUSTED" }, extra) } });
+    ch = gemini(J, [cota(), resposta("t3")]);
+    ok((await a.jurIaPerguntar("p")).texto === "t3" && ch.length === 2 && ch[0].url !== ch[1].url, "G2n o primeiro sem limite e o segundo não foi tentado");
+    ch = gemini(J, [{ status: 503, json: {} }, resposta("t4")]);
+    ok((await a.jurIaPerguntar("p")).texto === "t4", "G2n1 o primeiro ocupado (503) e o segundo não foi tentado");
+    const inteiro = async (resp) => { const c = gemini(J, resp); try { await a.jurIaPerguntar("p"); return { codigo: "sem erro" }; } catch (e) { return Object.assign(e, { n: c.length }); } };
+    let e1 = await inteiro([cota({ details: [{ violations: [{ quotaId: "GenerateRequestsPerDayPerProjectPerModel-FreeTier" }] }, { retryDelay: "41s" }] }), cota(), cota()]);
+    ok(e1.codigo === "cota" && e1.limite === "dia" && e1.espera === 41 && e1.n === 3, "G2o o limite do dia não foi reconhecido: " + JSON.stringify([e1.codigo, e1.limite, e1.espera, e1.n]));
+    e1 = await inteiro([cota({ details: [{ violations: [{ quotaId: "GenerateRequestsPerMinutePerProjectPerModel-FreeTier" }] }] }), { status: 404, json: {} }, new Error("Failed to fetch")]);
+    ok(e1.codigo === "cota" && e1.limite === "minuto" && e1.espera === 0, "G2o1 o limite do minuto, e a queda do último não esconde o motivo: " + JSON.stringify([e1.codigo, e1.limite]));
+    e1 = await inteiro([cota({ message: "Quota exceeded. Please retry in 12.3s." }), cota(), cota()]);
+    ok(e1.limite === "" && e1.espera === 13, "G2o2 sem dizer qual limite, não se inventa um: " + JSON.stringify([e1.limite, e1.espera]));
+    e1 = await inteiro([cota({ code: "quota_exceeded" }), cota(), cota()]);
+    ok(e1.limite === "dia", "G2o3 o código novo do limite do dia: " + e1.limite);
+    /* as chaves novas ("AQ.") são recusadas com 401, e sem falar em "API key" */
+    ok(await erro({ status: 401, json: { error: { message: "Request had invalid authentication credentials." } } }) === "chave_recusada", "G2p 401 é a chave");
+    ok(await erro({ status: 403, json: { error: { message: "Permission denied" } } }) === "permissao", "G2p1 403 é a permissão");
+    ok(!/2\.5/.test(ch.map((x) => x.url).join()) && !("generationConfig" in ch[0].corpo), "G2q modelo desligado pelo Google, ou o parâmetro que ele mandou tirar");
+    /* a continuação leva o que já foi dito */
+    ch = gemini(J, [resposta("t5")]);
+    await a.jurIaPerguntar("continue", { antes: [{ pedi: "um", veio: "dois" }] });
+    ok(ch[0].corpo.contents.map((x) => x.role + ":" + x.parts[0].text).join("|") === "user:um|model:dois|user:continue", "G2r a conversa: " + JSON.stringify(ch[0].corpo.contents));
     a.soltarAdiados();
     /* o tempo-limite: o temporizador dispara antes da resposta */
     gemini(J, () => { throw new Error("aborted"); });

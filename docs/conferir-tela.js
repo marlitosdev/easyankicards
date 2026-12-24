@@ -21,7 +21,8 @@ let cnfAbertos = new Set();         /* os prontos que a pessoa abriu: "proposta|
 
 function cnfTem(p) { return !!p && p.estado === "pendente" && !!CNF_TIPOS[p.tipo] && p.itens.some((it) => it.conf); }
 function cnfVendo(p, it) { return cnfAbertos.has(p.id + "|" + it.k); }
-function cnfGemini() { try { return prepIaPronta(); } catch (e) { return false; } }
+/* (19.330.0) ligado no "Preparar o tópico" ou no "Pedir à IA" (jeito-ia.js) */
+function cnfGemini() { try { return prepIaPronta() || jeiGemPronto(); } catch (e) { return false; } }
 function cnfReqTxt(f) { return t("cnf_f_" + f); }
 
 /* ---------------- a faixa ---------------- */

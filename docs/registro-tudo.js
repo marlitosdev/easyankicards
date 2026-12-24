@@ -77,6 +77,7 @@ function rtNivel(tag, msg, extra) {
  * ------------------------------------------------------------------ */
 const RT_SEGREDOS = [
   /\bAIza[0-9A-Za-z_\-]{10,}/g,          /* Google / Gemini */
+  /\bAQ\.[0-9A-Za-z_\-.]{10,}/g,          /* Google / Gemini, as chaves novas (19.330.0) */
   /\bsk-[0-9A-Za-z_\-]{12,}/g,           /* OpenAI */
   /\bsk-ant-[0-9A-Za-z_\-]{12,}/g,       /* Anthropic */
   /\bghp_[0-9A-Za-z]{20,}/g,             /* GitHub */
