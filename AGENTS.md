@@ -53,6 +53,9 @@ segundos; um pedido de escrita interrompido nessa hora pode ter chegado: confira
 
 **Dois jeitos de instalar.** O principal é a **extensão do Claude** (v19.331.0), `docs/mcp/easyankicards.mcpb`: a pessoa baixa,
 arrasta para a página Extensões do programa Claude e clica em Instalar. Não pede Node nem comando, e serve a conta gratuita.
+A janela "Preparar o Claude" abre essa página com `claude://claude.ai/settings/desktop/extensions` (lido no Claude 20.3155; a
+ajuda oficial não cita o endereço) e mostra o caminho inteiro em quadros, com telas em `docs/img`. Trocou uma tela? Cubra nome,
+e-mail e caminhos de pasta com cor cheia, nunca com desfoque, e salve o PNG sem dados extras: `tests/conectar-claude.js` confere.
 Dentro dela vai o mesmo `eac-mcp.js`, mais `comandos.json`: a lista de ferramentas aparece no Claude mesmo com o app fechado, e
 chamar uma delas explica como abrir o app. Com o app aberto vale a lista dele. O outro jeito é por comando, para quem usa o
 Claude Code no terminal (na janela, em "Avançado"):

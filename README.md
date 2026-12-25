@@ -577,8 +577,9 @@ no seu material sem o seu aceite: tudo espera em **Para conferir**.
 No app, botão **IA** (no alto) › **Claude**:
 
 1. **Baixe a extensão** (`easyankicards.mcpb`).
-2. **Instale no Claude**: Configurações › Aplicativo de desktop › Gerenciar, ao lado
-   de "Extensões"; arraste o arquivo para a página e clique em Instalar.
+2. **Instale no Claude**: toque em **Abrir as Extensões no Claude** e siga os quadros
+   com imagens. À mão: clique no seu nome (embaixo, à esquerda) › Configurações, escreva
+   *extensões* em Procurar e aperte Enter; solte o arquivo na página e clique em Instalar.
 3. **Peça**: em **IA › Pedir à IA**, escreva o que quer e toque em **Abrir no
    Claude**. O pedido já vai escrito; é só enviar.
 

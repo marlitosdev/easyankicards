@@ -1461,13 +1461,12 @@ dialog.cnc-dlg{color-scheme:light dark}
 .cps-win{display:grid;grid-template-columns:auto auto;gap:1px;padding:var(--esp-1);border:2px solid var(--acao);border-radius:var(--r-p)}
 .cps-win>i{width:7px;height:7px;background:var(--info)}
 .cps-topo{display:flex;align-items:center;gap:var(--esp-1);margin:0 0 var(--esp-1);color:var(--sutil)}
-/* (19.331.0) a extensão do Claude: a linha das Configurações, a área de soltar o arquivo e, marcado, onde clicar */
-.cnc-quad{margin-top:var(--esp-3)}
+/* (19.332.0) o guia em quatro quadros: título, imagem, o que fazer. As imagens são telas do Claude (docs/img) */
+.cnc-guia{list-style:none;margin:var(--esp-3) 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:var(--esp-4) var(--esp-3)}
+.cnc-guia>li{display:flex;flex-direction:column;gap:var(--esp-2);min-width:0}
+.cnc-guia p{margin:0;font-size:var(--fs-2);color:var(--sutil)}
+.cnc-foto{display:block;width:100%;height:auto;box-sizing:border-box;border:1px solid var(--borda);border-radius:var(--r-p)}
 #cncAv{margin-bottom:var(--esp-3)}
-.cnc-lin{display:flex;align-items:center;justify-content:space-between;gap:var(--esp-2);padding:var(--esp-2) 0}
-.cnc-lin small{display:block;font-size:var(--fs-1);color:var(--sutil)}
-.cnc-alvo{display:inline-block;padding:var(--esp-1) var(--esp-2);border:1px solid var(--acao);border-radius:var(--r-p);background:color-mix(in srgb,var(--acao) 24%,var(--panel));color:var(--texto)}
-.cnc-solta{padding:var(--esp-3) var(--esp-2);border:2px dashed var(--borda);border-radius:var(--r-p);text-align:center}
 .cnc-aj{margin:var(--esp-1) 0 0;padding-left:var(--esp-4);display:flex;flex-direction:column;gap:var(--esp-2)}
 .cnc-aj span{color:var(--sutil)}
 .cnc-av-info{border-color:var(--info)}
@@ -10438,7 +10437,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.331.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.332.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>
@@ -14682,19 +14681,20 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
           <a class="btn-link cja-pag" id="cncSemClaude" href="https://claude.com/download" target="_blank" rel="noopener noreferrer" data-i18n="cnc_sem_claude"></a></div></div></li>
       <li class="cnc-passo" id="cncP2"><span class="cnc-n" id="cncN2" aria-hidden="true">2</span><div class="cnc-c">
         <b data-i18n="cnc_p2_tit"></b><p class="cnc-t" id="cncT2" role="status"></p>
+        <div class="pm-bts"><button type="button" class="btn-min" id="btnCncVer" aria-controls="cncQuadros" aria-expanded="false"></button></div>
         <div id="cncQuadros" hidden>
-          <div class="pm-bts"><a class="btn btn-azul cja-pag" id="btnCncAbrir" data-i18n="cnc_abrir"></a></div>
-          <!-- o que clicar fica marcado, como nos desenhos do PowerShell -->
-          <ol class="cps-l cnc-quad">
-            <li><div class="cps-img" role="img" id="cncQ1"><div class="cps-jan"><div class="cps-topo" data-i18n="cnc_d_cam"></div>
-                <div class="cnc-lin"><span data-i18n="cnc_d_ext"></span><span class="cnc-alvo" data-i18n="cnc_d_ger"></span></div></div></div>
-              <div><b data-i18n="cnc_q1"></b><p data-i18n="cnc_q1t"></p></div></li>
-            <li><div class="cps-img" role="img" id="cncQ2"><div class="cps-jan"><div class="cps-topo" data-i18n="cnc_d_ext"></div>
-                <div class="cnc-solta"><span class="cnc-alvo">🧩 easyankicards.mcpb</span></div></div></div>
-              <div><b data-i18n="cnc_q2"></b><p data-i18n="cnc_q2t"></p></div></li>
-            <li><div class="cps-img" role="img" id="cncQ3"><div class="cps-jan">
-                <div class="cnc-lin"><span><b>EasyAnkiCards</b><small>MarlitosDev</small></span><span class="cnc-alvo" data-i18n="cnc_d_inst"></span></div></div></div>
-              <div><b data-i18n="cnc_q3"></b><p data-i18n="cnc_q3t"></p></div></li>
+          <div class="pm-bts"><a class="btn btn-azul cja-pag" id="btnCncAbrir" data-i18n="cnc_abrir_ext"></a></div>
+          <p class="cnc-t" data-i18n="cnc_atalho"></p>
+          <!-- (19.332.0) o que clicar fica marcado. As telas são do Claude em português, sem nome nem e-mail de ninguém -->
+          <ol class="cnc-guia">
+            <li><b data-i18n="cnc_q1"></b><img class="cnc-foto" id="cncQ1" src="img/claude-menu.png" width="431" height="304" loading="lazy" alt="">
+              <p data-i18n="cnc_q1t"></p></li>
+            <li><b data-i18n="cnc_q2"></b><img class="cnc-foto" id="cncQ2" src="img/claude-procurar.png" width="431" height="304" loading="lazy" alt="">
+              <p data-i18n="cnc_q2t"></p></li>
+            <li><b data-i18n="cnc_q3"></b><img class="cnc-foto" id="cncQ3" src="img/claude-extensoes.png" width="540" height="252" loading="lazy" alt="">
+              <p data-i18n="cnc_q3t"></p><p data-i18n="cnc_q3u"></p></li>
+            <li><b data-i18n="cnc_q4"></b><img class="cnc-foto" id="cncQ4" src="img/claude-instalar.png" width="540" height="252" loading="lazy" alt="">
+              <p data-i18n="cnc_q4t"></p></li>
           </ol>
           <details class="cps" id="cncAjuda"><summary data-i18n="cnc_aj_tit"></summary>
             <ul class="cnc-aj"><li><b data-i18n="cnc_aj1"></b> <span data-i18n="cnc_aj1t"></span></li><li><b data-i18n="cnc_aj2"></b> <span data-i18n="cnc_aj2t"></span></li>

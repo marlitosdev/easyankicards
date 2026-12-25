@@ -16,6 +16,8 @@
  *  C10. A ajuda do PowerShell diz no fim o que cada comando mostra.
  *  C11. O /easyankicards: oferecido só ao Claude Code em dia que ainda não o tem; quem tem é avisado de como usar.
  *  C12. Onde o Claude abre: no chat ou no Claude Code, conforme quem conecta; o pedido vai inteiro no endereço.
+ *  C13. Como instalar, com imagens: o botão abre a página Extensões direto; os quadros se veem a qualquer hora, sem um segundo
+ *      botão azul; as imagens são do próprio app e não levam dado escondido.
  *  C8. Tudo ligado no index.html e no sw.js; cada texto e cada peça da janela existe; o arquivo da extensão também.
  * ===================================================================== */
 const fs = require("fs");
@@ -89,7 +91,8 @@ async function testes() {
     ok(b !== false && api.pmLigado() && ws.length === 1 && loja("eac_mcp_baixou") === PG && /Extensão baixada/.test(el("toast").textContent) && log().some((x) => /extensão do Claude baixada/.test(x)), "C3b baixar não ligou a conexão, ou calou: " + el("toast").textContent);
     await b;
     ok(passos(el) === "ok,vez,depois" && azuis(el) === "btnCncAbrir" && el("cncQuadros").hidden === false && el("btnCncBaixar").textContent === "Baixar de novo" && el("iamClaEst").textContent === "falta instalar" && el("cncN1").textContent === "✓", "C3c baixada: " + passos(el) + " " + azuis(el) + " " + el("iamClaEst").textContent);
-    ok(el("btnCncAbrir").href === "claude://claude.ai/new" && el("btnCncAbrir").onclick() === true && /Abrindo o Claude/.test(el("toast").textContent) && log().some((x) => /Claude aberto pelo app/.test(x)), "C3d abrir o Claude: " + el("btnCncAbrir").href);
+    ok(el("btnCncAbrir").href === "claude://claude.ai/settings/desktop/extensions" && el("btnCncAbrir").onclick() === true && /na página Extensões/.test(el("toast").textContent)
+      && api.registroAtual().some((x) => /Claude aberto pelo app/.test(x.msg) && x.extra === "na página Extensões"), "C3d o botão não leva à página Extensões: " + el("btnCncAbrir").href + " · " + el("toast").textContent);
     ws[0].onopen(); lista([EXT()]);
     ok(passos(el) === "ok,ok,ok" && azuis(el) === "btnCncPedir" && el("cncQuadros").hidden === true && el("cncTit3").textContent === "Claude conectado" && /Permitir sempre/.test(el("cncT3").textContent) && loja("eac_mcp_visto") === "1" && el("cncSemClaude").hidden === true
       && el("btnCncDesligar").hidden === false, "C3e instalada, e os passos não ficaram verdes sozinhos: " + passos(el) + " " + azuis(el) + " " + el("cncT3").textContent);
@@ -282,6 +285,31 @@ async function testes() {
     ok(el("cncPassos").hidden === true && el("cncCelular").hidden === false && el("cncAv").hidden === true && el("cncAviso").hidden === true && el("iamClaEst").textContent === "só no computador", "C6 o celular mostra os passos");
   }
 
+  /* ---- C13: os quadros a qualquer hora ---- */
+  {
+    const { api, el, nav, ws, log, lista } = cria(), bt = el("btnCncVer"), aberto = () => bt.getAttribute("aria-expanded") + "," + !el("cncQuadros").hidden;
+    nav.permissions = undefined;
+    api.pmIniciar(); api.cncIniciar(); api.cncAbrir();
+    ok(bt.hidden === false && bt.textContent === "Ver como instalar, com imagens" && aberto() === "false,false", "C13a quem ainda não baixou não pode ver como é: " + bt.textContent + " " + aberto());
+    bt.onclick();
+    ok(aberto() === "true,true" && bt.textContent === "Esconder as imagens" && azuis(el) === "btnCncBaixar" && el("btnCncAbrir").hidden === false && log().filter((x) => /imagens abertas/.test(x)).length === 1, "C13b ver os quadros antes da hora: " + aberto() + " " + azuis(el));
+    bt.onclick();
+    ok(aberto() === "false,false" && log().filter((x) => /imagens abertas/.test(x)).length === 1, "C13c esconder: " + aberto());
+    bt.onclick(); await el("btnCncBaixar").onclick();
+    ok(aberto() === "true,true" && bt.hidden === true && azuis(el) === "btnCncAbrir", "C13d baixou, e os quadros não são o passo da vez: " + aberto() + " " + azuis(el));
+    ws[0].onopen(); lista([EXT()]);
+    ok(aberto() === "false,false" && bt.hidden === false && azuis(el) === "btnCncPedir", "C13e instalada, e os quadros ficaram: " + aberto() + " " + azuis(el));
+    ok([1, 2, 3, 4].every((n) => /^Tela d/.test(el("cncQ" + n).getAttribute("alt"))), "C13f imagem sem descrição para quem não a vê");
+    /* já tinha o conector antigo e recarregou a página no meio da instalação: a explicação não some */
+    const v = cria({ eac_mcp_ligado: "1", eac_mcp_visto: "1", eac_mcp_baixou: PG });
+    v.nav.permissions = undefined; v.api.pmIniciar(); v.api.cncIniciar(); v.api.cncAbrir(); conecta(v.ws[0]);
+    ok(v.el("cncQuadros").hidden === true && v.el("btnCncVer").hidden === false && azuis(v.el) === "btnCncPedir", "C13g com o conector antigo: " + azuis(v.el));
+    v.el("btnCncVer").onclick();
+    ok(v.el("cncQuadros").hidden === false && azuis(v.el) === "btnCncPedir", "C13h os quadros trouxeram um segundo botão azul: " + azuis(v.el));
+    v.el("btnCncX").onclick(); v.api.cncAbrir();
+    ok(v.el("cncQuadros").hidden === true, "C13i abriu a janela de novo já com os quadros");
+  }
+
   /* ---- C8 ---- */
   const h = src("index.html"), m = src("conectar-claude.js"), i = src("i18n.js"), ag = h.slice(h.indexOf('<dialog id="dlgAgentes"')), dag = ag.slice(0, ag.indexOf("</dialog>"));
   ok(/<script src="conectar-claude\.js">/.test(h) && /cncIniciar\(\)/.test(h) && /"conectar-claude\.js"/.test(src("sw.js")) && h.indexOf('src="ponte-mcp.js"') < h.indexOf('src="conectar-claude.js"'), "C8a falta ligar");
@@ -290,18 +318,31 @@ async function testes() {
   const d = h.slice(h.indexOf('<dialog id="dlgClaude"')), dlg = d.slice(0, d.indexOf("</dialog>"));
   const naJanela = new Set(Array.from(dlg.matchAll(/ id="([^"]+)"/g), (x) => x[1]));
   Array.from(m.matchAll(/["']((?:cnc|btnCnc)[A-Z][A-Za-z0-9]*)["']/g), (x) => x[1]).forEach((id) => ok(/^cnc(P|N|T|Q|PsI)$/.test(id) || naJanela.has(id), "C8e o código procura uma peça que a janela não tem: " + id));
-  ["cncP", "cncN", "cncT", "cncQ", "cncPsI"].forEach((p) => [1, 2, 3].forEach((n) => ok(naJanela.has(p + n), "C8f falta " + p + n)));
+  ["cncP", "cncN", "cncT", "cncQ", "cncPsI"].forEach((p) => [1, 2, 3].concat(p === "cncQ" ? 4 : []).forEach((n) => ok(naJanela.has(p + n), "C8f falta " + p + n)));
   const usadas = new Set(Array.from((m + h).matchAll(/["'](cnc_[a-z0-9_]+)["']/g), (x) => x[1]));
   ["cnc_av_off", "cnc_av_bloq", "cnc_av_perg", "cnc_av_velho"].forEach((k) => { usadas.add(k); usadas.add(k + "_tit"); });
-  [1, 2, 3].forEach((n) => usadas.add("cnc_img" + n)); ["code", "desktop", "atualizar", "skill"].forEach((j) => usadas.add("cnc_cmd_" + j));
+  [1, 2, 3, 4].forEach((n) => usadas.add("cnc_img" + n)); ["code", "desktop", "atualizar", "skill"].forEach((j) => usadas.add("cnc_cmd_" + j));
   usadas.delete("cnc_img");      /* só o começo: o número vem do código */
   usadas.forEach((k) => { if (!/_$/.test(k)) ok(i.split('"' + k + '":').length === 3, "C8g texto fora dos dois idiomas: " + k); });
   const outros = fs.readdirSync(path.join(__dirname, "..", "docs")).filter((f) => /\.js$/.test(f) && f !== "i18n.js").map(src).join("\n");
   new Set(Array.from(i.matchAll(/^ {2}"(cnc_[a-z0-9_]+)":/gm), (x) => x[1])).forEach((k) => ok(usadas.has(k) || outros.indexOf('"' + k + '"') > 0, "C8h texto que ninguém usa mais: " + k));
   ok(/<a [^>]*id="btnCncBaixar"[^>]*href="mcp\/easyankicards\.mcpb"[^>]*download/.test(dlg) && fs.existsSync(path.join(__dirname, "..", "docs", "mcp", "easyankicards.mcpb")), "C8i o botão de baixar não aponta para a extensão");
-  ok(/<a [^>]*href="https:\/\/claude\.com\/download"[^>]*rel="noopener noreferrer"/.test(dlg) && !/<img|src="http/.test(dlg), "C8j o endereço do Claude, ou imagem de fora");
-  ok((dlg.slice(dlg.indexOf('id="cncPs"')).match(/<li>/g) || []).length === 3 && (dlg.slice(dlg.indexOf('cnc-quad'), dlg.indexOf('id="cncAjuda"')).match(/<li>/g) || []).length === 3, "C8k os três desenhos de cada caminho");
-  ok(!/PowerShell|Node\b|\bMCP\b|terminal/i.test(["cnc_explica", "cnc_p1", "cnc_p2", "cnc_p3", "cnc_p3_con", "cnc_p3_abra", "cnc_q1t", "cnc_q2t", "cnc_q3t", "cnc_aj1t", "cnc_aj2t", "cnc_aj3t", "cnc_aj4t", "cnc_av_off", "cnc_av_bloq", "cnc_av_perg"].map((k) => new RegExp('"' + k + '": "([^\\n]*)"').exec(i)[1]).join(" ")), "C8l palavra técnica no caminho de quem só quer estudar");
+  ok(/<a [^>]*href="https:\/\/claude\.com\/download"[^>]*rel="noopener noreferrer"/.test(dlg) && !/src="(https?:)?\/\//.test(dlg), "C8j o endereço do Claude, ou imagem de fora");
+  ok((dlg.slice(dlg.indexOf('id="cncPs"')).match(/<li>/g) || []).length === 3 && (dlg.slice(dlg.indexOf('cnc-guia'), dlg.indexOf('id="cncAjuda"')).match(/<li>/g) || []).length === 4, "C8k os quadros de cada caminho");
+  ok(!/PowerShell|Node\b|\bMCP\b|terminal/i.test(["cnc_explica", "cnc_p1", "cnc_p2", "cnc_p3", "cnc_p3_con", "cnc_p3_abra", "cnc_atalho", "cnc_p2_depois", "cnc_q1t", "cnc_q2t", "cnc_q3t", "cnc_q3u", "cnc_q4t", "cnc_aj1t", "cnc_aj2t", "cnc_aj3t", "cnc_aj4t", "cnc_av_off", "cnc_av_bloq", "cnc_av_perg"].map((k) => new RegExp('"' + k + '": "([^\\n]*)"').exec(i)[1]).join(" ")), "C8l palavra técnica no caminho de quem só quer estudar");
+  /* as telas do Claude: do próprio app, no tamanho declarado, guardadas para uso sem internet, e só com a imagem dentro do arquivo */
+  const fotos = Array.from(dlg.matchAll(/<img [^>]*>/g), (x) => x[0]);
+  ok(fotos.length === 4 && fotos.every((f) => /class="cnc-foto"/.test(f) && /loading="lazy"/.test(f)), "C8n as telas do guia: " + fotos.length);
+  fotos.forEach((f) => {
+    const a = /src="([^"]+)"/.exec(f)[1], cam = path.join(__dirname, "..", "docs", a);
+    if (!fs.existsSync(cam)) { falhas.push("C8o falta a imagem " + a); return; }
+    const b = fs.readFileSync(cam), partes = [];
+    for (let p = 8; p < b.length; p += 12 + b.readUInt32BE(p)) partes.push(b.toString("latin1", p + 4, p + 8));
+    ok(f.includes('width="' + b.readUInt32BE(16) + '" height="' + b.readUInt32BE(20) + '"'), "C8p tamanho declarado de " + a + ": o real é " + b.readUInt32BE(16) + " x " + b.readUInt32BE(20));
+    ok(partes.every((x) => ["IHDR", "sRGB", "gAMA", "pHYs", "PLTE", "tRNS", "IDAT", "IEND"].includes(x)), "C8q dado escondido em " + a + ": " + partes.join());
+    ok(b.length < 60000 && src("sw.js").includes('"' + a + '"'), "C8r " + a + ": pesada (" + b.length + ") ou fora do sw.js");
+  });
+  ok(!/Aplicativo de desktop/.test(i), "C8s no programa Claude o nome é “Aplicativo para desktop”");
   ok(!/eac_mcp_(baixou|onde|visto)/.test(src("backup.js") + src("backup-ui.js") + src("backup-auto.js")), "C8m o que vale só para este computador foi para o backup");
   return falhas;
 }

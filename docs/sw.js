@@ -25,8 +25,8 @@
  *
  * Agora os três andam juntos, e o invariante E16 (tests/estrutura.js)
  * derruba a suíte se um deles ficar para trás. */
-const CACHE = "easyankicards-v19.331.0";
-const SW_VERSION = "19.331.0";
+const CACHE = "easyankicards-v19.332.0";
+const SW_VERSION = "19.332.0";
 const SHELL = [
   "./", "index.html", "app.js", "parser.js", "anki.js", "i18n.js", "modos.js", "conferir-material.js", "esteira.js", "esteira-decidir.js", "recusas.js", "agentes.js", "ponte-mcp.js", "conectar-claude.js", "mesmo-assunto.js", "relatar-tela.js", "relatar-fichas.js", "agenda-editais.js", "foco-do-dia.js", "comandos.js", "conferir-tela.js", "pedir-ia.js", "leis-planalto.js", "lei-etapas.js", "edital-comandos.js", "plano-comandos.js", "registros-comandos.js", "assuntos-comandos.js", "revisar-cartoes.js", "pedidos.js", "jeito-ia.js", "pedir-gemini.js", "menu-agente.js", "ajuda-skill.js", "copiar-pedido.js",
   "edital.js", "edital-vert.js", "edital-vert-ui.js", "editais.js", "vinculos.js", "vizinhos.js", "idb-juris.js", "juris.js", "juris-catalogo.js", "juris-ia.js", "ia-consumo.js", "juris-ui.js", "pastas.js", "leis-edital.js", "juris-conferir.js", "juris-mapa.js", "pre-edital.js", "prompts-cartao.js", "cartoes-material.js", "edital-hub.js", "edital-ui.js", "guia-concurso.js", "edital-pontua.js", "discursivas.js", "discursiva-agenda.js", "lei-correcoes.js", "lei-mapa-historia.js", "revisao-360.js", "fuga.js", "mapa-mental.js", "mapa-ia.js", "mapa-curadoria.js", "mapa-imprimir.js", "lei-vinculo.js", "lei-consulta.js", "lei-importantes.js", "lei-vigencia.js", "lei-pre-ia.js",
@@ -35,7 +35,7 @@ const SHELL = [
   "dificuldade.js",
   "plano-log.js", "analise-estudo.js", "questoes-hist.js", "questoes-ui.js", "fora-da-agenda.js",
   "dados/juris-catalogo.json",
-  "manifest.webmanifest", "icon-192.png", "icon-512.png",
+  "manifest.webmanifest", "icon-192.png", "icon-512.png", "img/claude-menu.png", "img/claude-procurar.png", "img/claude-extensoes.png", "img/claude-instalar.png",
   "https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js",
   "https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.8.0/sql-wasm.js",
   "https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.8.0/sql-wasm.wasm",

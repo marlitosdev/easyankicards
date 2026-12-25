@@ -15,6 +15,10 @@
  * (docs/mcp/easyankicards.mcpb, montada por scripts/extensao.js) se instala arrastando o arquivo, serve a conta gratuita e não
  * pede mais nada. O clique duplo no arquivo não serve de instrução: o Claude do Windows não registra a extensão .mcpb.
  *
+ * (19.332.0) CHEGAR À PÁGINA EXTENSÕES. Era onde se travava: nas Configurações do Claude, "Aplicativo para desktop" fica no fim
+ * de uma lista que rola, fora da vista. Agora um botão abre a página direto (CNC_EXT) e, se ela não abrir, quatro quadros
+ * mostram o caminho pela busca, com telas de verdade (docs/img). "Ver como instalar" traz os quadros a qualquer hora.
+ *
  * ABRIR O CLAUDE. O endereço claude:// abre o programa com o texto escrito, e a pessoa só envia. "eac_mcp_onde" diz se é no
  * chat ou no Claude Code. Não há como saber se abriu: copiar e colar fica sempre à mão.
  *
@@ -30,6 +34,10 @@ const CNC_PRESSA = 10 * 60000;           /* quem está instalando, ou acabou de 
 const CNC_PERMISSOES = ["loopback-network", "local-network-access"];
 let cncPerm = "", cncPermObj = null, cncJeito = "", cncResultado = "", cncTrocando = false;      /* baixou a extensão agora: ensina a instalar até ela aparecer */
 let cncAntes = [];                       /* quem já estava conectado quando ela foi baixada */
+let cncOlhar = false;                    /* pediu para ver os quadros fora da vez deles */
+/* a página Extensões, direto. Lido no programa Claude 20.3155 em 25/12/2026; a ajuda oficial não cita este endereço, e por isso
+ * os quadros mostram o caminho inteiro */
+const CNC_EXT = "claude://claude.ai/settings/desktop/extensions";
 
 /* ---------------- o menu do botão IA ---------------- */
 function iamMenu(abrir, foco) {
@@ -116,10 +124,10 @@ function cncAprenderOnde() {
  * (https://support.claude.com/en/articles/14729294-open-claude-desktop-with-a-link) */
 function cncLink(txt) { return "claude://" + (cncOnde() === "code" ? "code/new" : "claude.ai/new") + (txt ? "?q=" + encodeURIComponent(txt) : ""); }
 /* a pessoa tocou num botão que abre o Claude: o app o procura mais vezes, e diz o que fazer lá */
-function cncAbriu(comPedido) {
+function cncAbriu(comPedido, nasExt) {
   pmPressa(CNC_PRESSA);
-  try { reg("AGENTES", "Claude aberto pelo app", (comPedido ? "com o pedido escrito" : "sem pedido") + " · " + cncOnde()); } catch (e) {}
-  try { toastMsg(t(comPedido ? "cnc_abrindo_ped" : "cnc_abrindo"), 8000); } catch (e) {}
+  try { reg("AGENTES", "Claude aberto pelo app", nasExt ? "na página Extensões" : (comPedido ? "com o pedido escrito" : "sem pedido") + " · " + cncOnde()); } catch (e) {}
+  try { toastMsg(t(nasExt ? "cnc_abrindo_ext" : comPedido ? "cnc_abrindo_ped" : "cnc_abrindo"), 8000); } catch (e) {}
 }
 /* o botão que abre o Claude com o pedido (pedidos.js, assuntos-comandos.js) */
 function cncAbreEl(txt, cls, id) {
@@ -172,9 +180,12 @@ function cncPintar() {
   $("cncSemClaude").hidden = inst;
 
   cncPor(2, vez2 ? "vez" : inst ? "ok" : "depois", t(vez2 ? "cnc_p2" : inst ? "cnc_p2_ok" : "cnc_p2_depois"));
-  $("cncQuadros").hidden = !vez2;
-  cncVer("btnCncAbrir", vez2, livre);
-  [1, 2, 3].forEach((n) => $("cncQ" + n).setAttribute("aria-label", t("cnc_img" + n)));
+  const quadros = vez2 || cncOlhar;
+  $("cncQuadros").hidden = !quadros;
+  cncVer("btnCncVer", !vez2, undefined, t(cncOlhar ? "cnc_ver_menos" : "cnc_ver"));
+  $("btnCncVer").setAttribute("aria-expanded", quadros ? "true" : "false");
+  cncVer("btnCncAbrir", quadros, vez2 && livre);
+  [1, 2, 3, 4].forEach((n) => $("cncQ" + n).setAttribute("alt", t("cnc_img" + n)));
 
   const n = pmConversas.length, usou = pmConversas.some((c) => c.leituras || c.propostas), abre = inst && !vez2 && !con && e !== "programa" && cncPasso1() === "ligado";
   cncPor(3, con ? "ok" : inst && !vez2 ? "vez" : "depois", con ? (skill === "nossa" ? t("cnc_p3_skill") + " " : "") + t(usou ? "cnc_p3_usa" : "cnc_p3_con")
@@ -183,7 +194,7 @@ function cncPintar() {
   cncListar(con);
   cncVer("btnCncPedir", con, !vez1 && !vez2 && livre);
   cncVer("btnCncAbrir3", abre);
-  ["btnCncAbrir", "btnCncAbrir3"].forEach((id) => { $(id).href = cncLink(""); });
+  $("btnCncAbrir").href = CNC_EXT; $("btnCncAbrir3").href = cncLink("");
   cncVer("btnCncDesligar", pmLigado() && (inst || vez2));
   cncPwPintar(velho && !velhaExt, skill);
 }
@@ -213,7 +224,7 @@ function cncLiberou() { return cncVerPermissao().then((s) => { pmPressa(CNC_PRES
 function cncBaixar() {
   const era = cncLer(CNC_BAIXOU);
   try { localStorage.setItem(CNC_BAIXOU, PM_PROG); } catch (e) {}
-  cncTrocando = true; cncAntes = pmConversas.map((c) => c.id);
+  cncTrocando = true; cncOlhar = false; cncAntes = pmConversas.map((c) => c.id);
   try { reg("AGENTES", "extensão do Claude baixada", PM_PROG + (era ? " · já tinha baixado a " + era : "")); } catch (e) {}
   if (!pmLigado()) pmLigar(true);
   pmPressa(CNC_PRESSA);
@@ -277,7 +288,7 @@ async function cncInstalar(jeito) {
 /* parte: "avancado" já abre o caminho por comando */
 function cncAbrir(parte) {
   if (!$("dlgClaude")) return false;
-  cncResultado = ""; cncJeito = "";
+  cncResultado = ""; cncJeito = ""; cncOlhar = false;
   $("cncAv").open = parte === "avancado"; $("cncPs").open = false;
   cncPintar();
   abrirModal("dlgClaude");
@@ -312,7 +323,11 @@ function cncIniciar() {
   };
   liga("btnCncX", cncFechar);
   liga("btnCncBaixar", cncBaixar);
-  liga("btnCncAbrir", () => { cncAbriu(false); return true; });
+  liga("btnCncAbrir", () => { cncAbriu(false, true); return true; });
+  liga("btnCncVer", () => {
+    cncOlhar = !cncOlhar; cncPintar();
+    if (cncOlhar) { try { reg("AGENTES", "como instalar a extensão: imagens abertas", ""); } catch (e) {} }
+  });
   liga("btnCncAbrir3", () => { cncAbriu(false); return true; });
   /* veio preparar o Claude: é por ele que o pedido vai */
   liga("btnCncPedir", () => { cncFechar(); jeiGravar("claude"); jeiFechar(); return pdAbrir(); });

@@ -18,7 +18,17 @@ const fs = require("fs");
 const path = require("path");
 const { rodar } = require("./fumaca.js");
 
+/* (19.332.0) SEMPRE NUMA QUARTA-FEIRA. A semana de estudo padrão vai de segunda a sexta: de sexta a domingo não sobra tarefa para
+ * "Depois", que some da tela com razão, e este teste ficava vermelho sozinho. O relógio volta ao normal no fim. */
 async function testes() {
+  const Real = Date, salto = ((3 - new Real().getDay() + 7) % 7) * 86400000;
+  global.Date = class extends Real {
+    constructor(...a) { super(...(a.length ? a : [Real.now() + salto])); }
+    static now() { return Real.now() + salto; }
+  };
+  try { return await conferir(); } finally { global.Date = Real; }
+}
+async function conferir() {
   const falhas = [];
   let n = 0;
   const ok = (c, m) => { n++; if (!c) falhas.push(m); };
