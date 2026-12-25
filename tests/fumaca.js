@@ -11,7 +11,7 @@ const fs = require("fs");
 const path = require("path");
 const RAIZ = path.join(__dirname, "..");
 const ARQUIVOS = ["i18n.js", "parser.js", "anki.js", "app.js", "idb-guarda.js",
-                  "backup.js", "backup-ui.js", "backup-auto.js", "idb-resumos.js", "idb-recibo.js", "material.js",
+                  "backup.js", "backup-ui.js", "backup-auto.js", "backup-comparar.js", "idb-resumos.js", "idb-recibo.js", "material.js",
                   "cartao-melhorar.js", "idb-leis.js", "lei-seca.js", "lei-ui.js", "lei-nova.js", "lei-pdf.js", "leis-edital.js", "juris-conferir.js", "juris-mapa.js", "idb-questoes.js", "questoes.js", "questoes-pdf.js", "fatos.js", "cobertura-fonte.js", "preparar.js", "figuras.js", "integridade.js", "abas.js", "rascunho.js", "copiar-questao.js", "grifo.js", "tinta.js", "geracao-log.js", "registro-tudo.js", "idb-decisoes.js", "decisoes.js", "lixeira.js", "cartao-qualidade.js", "cartao-elevar.js", "gerenciador.js", "agendador-cartoes.js", "estudo-cartoes.js", "cobertura-cartoes.js", "dominio-assunto.js", "dominio-ui.js", "edital-vert-ui.js", "dominio-evolucao.js", "banca-alvo.js", "cartoes-lei.js", "horas-assunto.js", "painel-edital.js", "ramos.js", "resumo-ia.js", "resumo-paragrafo.js", "resumo-lidas.js", "pacote.js",
   "dificuldade.js",
   "plano-log.js", "analise-estudo.js", "questoes-hist.js", "questoes-ui.js",
@@ -698,6 +698,9 @@ function rodar(opc) {
     resumirBackup, bkLerArquivo, bkMostrarConferencia,
     matCarregar, matGravar, matTem, matChave, matResumo, matLista, matRender,
     bkaBolhaPintar, bkaBolhaEstado, bkaBolhaTocar, bkaManterDesteAparelho,
+    /* (19.333.0) comparar backups pelo conteúdo */
+    bkcItens, bkcTrabalho, bkcComparar, bkcNuncaVistos, bkcContar, bkcSoma, bkcTotais, bkcFrase, bkcBaseDe, bkcJulgar, bkcResposta, bkcArquivo, bkaAvaliarOutro, bkaAvComparar, bkaAvAtual: () => bkaAv,
+    bkwAbrir, bkwFechar, bkwComparar, bkwAtual: () => bkw, bkwEscolhidos, bkRestaurarPedido, bkAbrirPainel, bkConfAvanco, bkaOutrosLinhas, bkaRodar, regDeFora,
     /* (19.206.0) os prazos do backup NÃO vencem nos testes (aqui o setTimeout dispara na hora e venceria tudo); quem
      * testa a pasta que não responde liga um prazo de verdade com bkaPrazoDefinir */
     _bkaSemPrazo: (typeof bkaPrazoDefinir === "function" ? (bkaPrazoDefinir(() => null, () => {}), 1) : 0),

@@ -342,13 +342,16 @@ function bkMostrarConferencia(nomeArq) {
   /* (19.283.0) de onde e de quando, a situação, o que muda de verdade, as linhas iguais recolhidas */
   let mud = null;
   try { mud = bkMudancasDeConteudo(bkPendente); } catch (e) { mud = null; try { reg("BACKUP", "conferência: não deu para comparar o conteúdo", (e && e.message) || ""); } catch (x) {} }
-  const sit = bkSituacaoDoRestauro(cmp, mud);
+  /* (19.333.0) O CONTEÚDO DECIDE. Com o mesmo trabalho dos dois lados, a hora de abrir e o retrato do dia faziam a tela dizer
+   * "troca · 1 ajuste" (25/12), e não dava para saber que os arquivos eram iguais */
+  const avanco = bkConfAvanco(nomeArq);
+  const sit = avanco && avanco.igual ? "igual" : bkSituacaoDoRestauro(cmp, mud);
   const origem = bkConfOrigemTexto(nomeArq);
-  bkConfPintarDeOnde(origem, mud);
+  bkConfPintarDeOnde(origem, mud, avanco);
   const av = $("bkConfAviso");
   av.className = "bk-aviso " + ({ perde: "grave", ganha: "ok", troca: "troca", igual: "igual" })[sit];
-  av.textContent = t(({ perde: "bk_conf_perde", ganha: "bk_conf_seguro", troca: "bk_conf_troca", igual: "bk_conf_igual" })[sit]);
-  bkConfPintarMuda(mud);
+  av.textContent = t(({ perde: "bk_conf_perde", ganha: "bk_conf_seguro", troca: "bk_conf_troca", igual: mud && !mud.igual ? "bk_conf_igual_aj" : "bk_conf_igual" })[sit]);
+  bkConfPintarMuda(sit === "igual" ? null : mud, avanco);
   bkConfPintarIguais(cmp, false);
   const bt = $("btnBkConfAplicar");
   if (bt) {
@@ -360,6 +363,16 @@ function bkMostrarConferencia(nomeArq) {
   abrirModal("dlgBkConf");
 }
 
+/* (19.333.0) o arquivo contra o app, item por item (backup-comparar.js); null se não deu para comparar */
+function bkConfAvanco(nomeArq) {
+  try {
+    const cache = {}, app = bkcItens(montarBackup().dados, cache), itens = bkcItens(bkPendente.dados, cache);
+    const a = bkcArquivo(nomeArq || "", null, Date.parse(bkPendente.gerado || "") || 0), v = (bkaEstado().vistos || {})[nomeArq];
+    /* o automático já conferiu este arquivo com as cópias daqui e não achou novidade: o que ele tem a mais saiu do app depois */
+    const j = bkcJulgar(itens, app, a.meu, a.quando, !a.meu && v && !v.n ? [itens] : []);
+    return Object.assign(j, { doArquivo: bkcUltimoTrabalho(itens), doApp: bkcUltimoTrabalho(app) });
+  } catch (e) { try { reg("BACKUP", "conferência: não deu para comparar item por item", (e && e.message) || ""); } catch (x) {} return null; }
+}
 /* (19.283.0) "📱 Backup automático do aparelho «celular-1d3»" — a hora vai ao lado, na tela (bkConfPintarDeOnde) */
 function bkConfOrigemTexto(nomeArq) {
   const o = bkOrigemDoArquivo(nomeArq);
@@ -367,29 +380,40 @@ function bkConfOrigemTexto(nomeArq) {
     : o.tipo === "antes" ? t("bk_conf_or_antes") : t("bk_conf_or_manual");
   return txt;
 }
-function bkConfPintarDeOnde(origem, mud) {
+function bkConfPintarDeOnde(origem, mud, avanco) {
   if ($("bkConfOrigem")) $("bkConfOrigem").textContent = origem
     + (bkPendente && bkPendente.gerado ? " · " + t("bk_conf_gerado", { q: bkQuandoCurto(bkPendente.gerado) }) : "");
   const id = $("bkConfIdade");
   if (!id) return "";
   let b = "", a = "";
-  try { b = bkUltimaMudanca(bkPendente.dados); a = bkUltimaMudanca(montarBackup().dados); } catch (e) {}
+  /* (19.333.0) a hora do último TRABALHO, quando os dois lados a têm: só abrir um edital já mudava a hora de antes */
+  if (avanco && avanco.doArquivo && avanco.doApp) { b = avanco.doArquivo; a = avanco.doApp; }
+  else { try { b = bkUltimaMudanca(bkPendente.dados); a = bkUltimaMudanca(montarBackup().dados); } catch (e) {} }
   id.className = "bk-conf-idade";
-  if (!a || !b) { id.textContent = ""; id.hidden = true; return ""; }
+  if (!a || !b || (avanco && avanco.igual)) { id.textContent = ""; id.hidden = true; return ""; }
   id.hidden = false;
   const qb = bkQuandoCurto(b), qa = bkQuandoCurto(a);
   const mesmo = Math.abs(new Date(a).getTime() - new Date(b).getTime()) < 60000;
-  const veredito = mesmo ? t("bk_conf_mesma_hora") : b < a ? t("bk_conf_mais_velho", { b: qb }) : t("bk_conf_mais_novo");
-  if (!mesmo && b < a && !(mud && mud.igual)) id.className = "bk-conf-idade bk-velho";
+  /* (19.333.0) com trabalho novo dos dois lados, "o backup é mais novo" esconderia o que sairia daqui */
+  const dois = !!(avanco && avanco.doArquivo && avanco.doApp && avanco.n && avanco.nFalta);
+  const veredito = dois ? t("bk_conf_dois") : mesmo ? t("bk_conf_mesma_hora") : b < a ? t("bk_conf_mais_velho", { b: qb }) : t("bk_conf_mais_novo");
+  if (!dois && !mesmo && b < a && !(mud && mud.igual)) id.className = "bk-conf-idade bk-velho";
   id.textContent = t("bk_conf_idade", { b: qb, a: qa }) + " — " + veredito;
   return id.textContent;
 }
-function bkConfPintarMuda(mud) {
+function bkConfPintarMuda(mud, avanco) {
   const cx = $("bkConfMuda");
   if (!cx) return 0;
   cx.textContent = "";
   const itens = [];
   const li = (txt, cls) => { const x = document.createElement("li"); x.textContent = txt; if (cls) x.className = cls; itens.push(x); };
+  /* (19.333.0) restaurar troca tudo: o que entra e o que sai, somados por tipo, antes dos detalhes */
+  if (mud && avanco) {
+    const entra = Object.assign({}, avanco.novos);
+    Object.keys(avanco.saiu || {}).forEach((k) => { entra[k] = (entra[k] || 0) + avanco.saiu[k]; });
+    if (bkcSoma(entra)) li(t("bk_conf_traz", { l: bkcFrase(entra) }), "bk-conf-entra");
+    if (avanco.nFalta) li(t("bk_conf_tira", { l: bkcFrase(avanco.falta) }), "bk-conf-sai");
+  }
   if (mud) {
     mud.editais.forEach((e) => {
       if (e.tipo === "sai") return li(t("bk_conf_ed_sai", { e: e.nome, t: e.topicos, m: e.marcados }), "bk-conf-sai");
@@ -636,7 +660,8 @@ function bkSituacao() {
         const ie = typeof bkaErroInfo === "function" ? bkaErroInfo(est.erro) : { grave: true, texto: est.erro.msg };
         return { st: ie.grave ? "st-alerta" : "st-aviso", txt: t(ie.grave ? "bka_erro" : "bka_erro_tentando", { e: ie.texto }), acao: t("bk_sit_tentar"), fn: bkaGravarPedido };
       }
-      if (bkaMaisNovo) return { st: est.travado ? "st-alerta" : "st-aviso", txt: av.txt, acao: t("bka_ver_mais_novo"), fn: bkaVerMaisNovo };
+      /* (19.333.0) nada em risco; os botões estão logo abaixo, em "Qual está mais avançado?" */
+      if (bkaMaisNovo) return { st: "st-aviso", txt: t(est.travado ? "bk_sit_escolher" : "bk_sit_novidade", { a: bkaMaisNovo.aparelho }) };
       return { st: "st-aviso", txt: av.txt };
     }
     return { st: "st-ok", txt: t("bk_sit_auto_ok", { p: est.pasta || (bkaPasta && bkaPasta.name) || "?" }) };
@@ -698,7 +723,9 @@ function bkPintarPainel() {
   try { if (typeof bkaPintar === "function") bkaPintar(); } catch (e) {}
   bkPintarBotoes();
   bkPintarSituacao();
-  if ($("btnBkCarregar")) bkBotaoRotulo($("btnBkCarregar"), t("bk_carregar"), t("bk_carregar_sub"));
+  /* (19.333.0) com a pasta ligada, restaurar começa comparando todos os backups dela */
+  const daPasta = !!(typeof bkaPasta !== "undefined" && bkaPasta && bkaPermissao === "granted" && bkaEstado().ligado);
+  if ($("btnBkCarregar")) bkBotaoRotulo($("btnBkCarregar"), t(daPasta ? "bk_comparar" : "bk_carregar"), t(daPasta ? "bk_comparar_sub" : "bk_carregar_sub"));
 }
 
 /* ---------------------------------------------------------------------
@@ -753,6 +780,8 @@ function bkPintarHistorico() {
 function bkAbrirPainel() {
   bkPintarPainel();
   abrirModal("dlgBackup");
+  /* (19.333.0) "qual está mais avançado?": respondido ao abrir, sem a pessoa pedir */
+  return bkaAvComparar();
 }
 
 /* Os botões dizem o que VAI acontecer, e o que não pode acontecer
@@ -819,10 +848,12 @@ function bkIniciar() {
   $("btnBkBaixar").onclick = () => bkBaixar();
   if ($("btnBkBaixarJson")) $("btnBkBaixarJson").onclick = () => bkBaixar(true);
   if ($("btnBkRegravar")) $("btnBkRegravar").onclick = bkRegravar;
-  $("btnBkCarregar").onclick = bkAbrirArquivo;
+  $("btnBkCarregar").onclick = bkRestaurarPedido;
+  bkwIniciar();
   $("btnBkFechar").onclick = () => $("dlgBackup").close();
   if ($("btnBkX")) $("btnBkX").onclick = () => $("dlgBackup").close();
-  $("bkArquivo").onchange = (e) => bkLerArquivo(e.target.files && e.target.files[0]);
+  /* um arquivo vai direto para a conferência; vários entram na comparação */
+  $("bkArquivo").onchange = (e) => { const fs = Array.from((e.target && e.target.files) || []); try { e.target.value = ""; } catch (x) {} return bkwEscolhidos(fs); };
   $("btnBkConfAplicar").onclick = bkConfirmarRestauro;
   $("btnBkConfCancelar").onclick = () => { bkPendente = null; bkPendenteExato = null; $("dlgBkConf").close(); };
   dicaLigar("btnSeloAjuda", "bk_selo_ajuda");

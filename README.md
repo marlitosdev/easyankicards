@@ -179,6 +179,13 @@ Quatro regras que o arquivo existe para garantir:
   tem agora e o que o arquivo traz, com as linhas que vão encolher em vermelho;
 - **tudo-ou-nada**: se falhar no meio, nada foi escrito.
 
+**Qual está mais avançado?** O painel do backup responde ao abrir, e **Comparar e
+restaurar** abre todos os backups da pasta (ou os arquivos que você escolher), com o
+que cada um acrescenta e o que não tem; o que mais acrescenta vem primeiro. A conta é
+pelo conteúdo, e não pela data do arquivo: hora de abrir e retrato do dia não contam.
+Com dois aparelhos na mesma pasta, se o outro tem algo que nunca passou por este, o
+daqui continua sendo salvo num arquivo à parte até você escolher.
+
 "Salvar na nuvem" não usa credencial nenhuma: no celular abre a folha de
 compartilhamento do sistema (Drive, OneDrive, Dropbox); no computador deixa
 escolher uma pasta — se for a do Drive, a cópia sobe sozinha. O selo, no

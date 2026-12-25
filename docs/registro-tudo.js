@@ -51,6 +51,8 @@ const RT_DETALHE = /^(modo|diagnostico|plano-log)$|aberta?$|aberto$|em tela chei
 
 function rtNivel(tag, msg, extra) {
   const tudo = String(tag || "") + " " + String(msg || "") + " " + String(extra || "");
+  /* (19.333.0) veio de uma extensão do navegador (a pilha aponta para ela): não é erro do app */
+  if (/-extension:\/\//.test(tudo)) return "detalhe";
   if (RT_ERRO.test(tudo)) return "erro";
   const m = String(msg || "").replace(RT_ZERO, "$1"), x = String(extra || "").replace(RT_ZERO, "$1");
   if (RT_FALHOU.test(m) || RT_FALHOU.test(x)) return "aviso";

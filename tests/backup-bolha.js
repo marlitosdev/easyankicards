@@ -6,9 +6,9 @@
  *     há algo a resolver (desligado, permissão vencida, pausado, falhou, mais novo em outro aparelho); tocar abre o
  *     painel do backup. A posição arrastada fica guardada.
  *  2. No celular (sem o recurso de pasta), o balão lembra do backup MANUAL quando ele envelhece.
- *  3. Havendo um backup de OUTRO aparelho mais novo que a base daqui, o automático NÃO grava (senão o arquivo deste
- *     aparelho, desatualizado, passaria a parecer o mais novo). Volta a gravar quando a pessoa escolhe "manter os
- *     dados deste aparelho" — sem apagar o arquivo do outro.
+ *  3. Havendo NOVIDADE no backup de OUTRO aparelho, o daqui é gravado À PARTE (senão o arquivo deste aparelho,
+ *     desatualizado, passaria a parecer o mais novo). Volta ao arquivo de sempre quando a pessoa escolhe "ficar com o
+ *     daqui", sem apagar o do outro. (19.333.0) Um arquivo só mais novo, com o mesmo conteúdo, não muda nada.
  * ===================================================================== */
 const zlib = require("zlib");
 const { rodar } = require("./fumaca.js");
@@ -126,16 +126,25 @@ async function testes() {
     P.arqs.set(outro, { dados: zlib.gzipSync(Buffer.from(JSON.stringify(api.montarBackup()))), mod: agora });
     agora += 3600000;
     api.loja.setItem("eac_texto", api.loja.getItem("eac_texto") + "\nNova :: mudança local");
-    const n0 = P.escritas;
+    /* o caso de 25/12: o arquivo do outro é mais novo, e tem o mesmo que já esteve aqui */
+    const r0 = await api.bkaGravarAgora("periódico");
+    ok(r0.ok && !r0.separado && r0.nome === meu[0], "T1 um arquivo mais novo com o mesmo conteudo parou o automatico: " + JSON.stringify(r0));
+    const bk = api.montarBackup();
+    bk.dados.cartoes.eac_texto += "\nDo notebook :: novidade";
+    agora += 3600000;
+    P.arqs.set(outro, { dados: zlib.gzipSync(Buffer.from(JSON.stringify(bk))), mod: agora });
+    agora += 3600000;
+    api.loja.setItem("eac_texto", api.loja.getItem("eac_texto") + "\nMais uma :: mudança local");
+    const n0 = P.escritas, normal = P.arqs.get(meu[0]).dados;
     const r = await api.bkaGravarAgora("periódico");
-    ok(r.ok === false && r.razao === "mais_novo" && P.escritas === n0, "T1 com backup mais novo de outro aparelho, o automatico NAO grava: " + JSON.stringify(r));
+    ok(r.ok && r.separado && /-separado\.json/.test(r.nome) && P.escritas === n0 + 1 && P.arqs.get(meu[0]).dados === normal, "T1b com novidade no outro aparelho, o daqui vai a parte, e a copia de sempre nao muda: " + JSON.stringify(r));
     ok(P.arqs.has(outro), "T2 o arquivo do outro aparelho continua na pasta");
     api.bkaBolhaPintar("");
-    ok(bolha(api).hidden === false && /bb-alerta/.test(bolha(api).className) && /notebook/.test(bolha(api).title), "T3 o balao avisa (vermelho) que o outro tem dados mais novos: " + bolha(api).title);
-    api.bkPintarPainel();
-    ok(api.$("btnBkaManterDeste") && api.$("btnBkaVerMaisNovo") && /PAROU/.test(api.$("bkaCorpo").textContent), "T4 o painel explica e oferece conferir ou manter os deste aparelho");
+    ok(bolha(api).hidden === false && /bb-aviso/.test(bolha(api).className) && /notebook/.test(bolha(api).title), "T3 o balao avisa (amarelo: nada em risco) que o outro tem novidades: " + bolha(api).title);
+    await api.bkAbrirPainel();
+    ok(api.$("btnBkaManterDeste") && api.$("btnBkaVerMaisNovo") && /continua sendo salvo, num arquivo à parte/.test(api.$("bkaAvancado").textContent), "T4 o painel explica e oferece ver o outro ou ficar com o daqui: " + api.$("bkaAvancado").textContent);
     const r2 = await conduzir(api, api.bkaManterDesteAparelho());
-    ok(r2.ok && P.escritas === n0 + 1 && P.arqs.has(outro), "T5 'manter os deste aparelho' volta a gravar, sem apagar o do outro: " + JSON.stringify(r2));
+    ok(r2.ok && !r2.separado && P.escritas === n0 + 2 && P.arqs.has(outro), "T5 'manter os deste aparelho' volta a gravar, sem apagar o do outro: " + JSON.stringify(r2));
     agora += 3600000;
     api.loja.setItem("eac_texto", api.loja.getItem("eac_texto") + "\nOutra :: mudança");
     const r3 = await api.bkaGravarAgora("periódico");
@@ -149,7 +158,7 @@ async function testes() {
     ok(/st-aviso/.test(api.$("bkSituacao").className) && /desligado/.test(api.$("bkSitTxt").textContent) && api.$("btnBkSitAcao").hidden === false && /Escolher a pasta/.test(api.$("btnBkSitAcao").textContent),
       "S1 desligado: a situacao no topo diz e oferece a acao: " + api.$("bkSitTxt").textContent);
     ok(!api.$("bkAgora"), "S2 'O que esta no aplicativo agora' saiu do painel");
-    ok(/vai para a pasta de downloads/.test(api.$("btnBkBaixar").textContent) && /mostra antes o que muda/.test(api.$("btnBkCarregar").textContent), "S3 cada botao diz o que faz embaixo do nome");
+    ok(/vai para a pasta de downloads/.test(api.$("btnBkBaixar").textContent) && /o app compara antes/.test(api.$("btnBkCarregar").textContent), "S3 cada botao diz o que faz embaixo do nome");
   }
   {
     const { api, P } = preparar();
