@@ -34,7 +34,7 @@ const JEI_FORMA = /^[A-Za-z0-9_.-]{20,300}$/;    /* sem olhar o começo: o Googl
 const JEI_OPS = [
   { cod: "colar", ico: "📋", sim: ["sem_inst", "sem_cad", "cel"], nao: [] },
   { cod: "gemini", ico: "✨", sim: ["sem_inst", "cel"], nao: ["uma_vez"] },
-  { cod: "claude", ico: "💻", sim: [], nao: ["instala", "so_pc"] },
+  { cod: "claude", ico: "💻", sim: ["gratis"], nao: ["instala", "so_pc"] },
 ];
 let jei = null;      /* a janela: { tela: "escolha"|"gemini", abriu, trocar, st: ""|"testando"|"ok"|"erro", fim, msg, tipo, denovo, vez } */
 
@@ -240,7 +240,7 @@ function jeiIniciar() {
   const d = $("dlgJeitoIA"), liga = (id, fn) => { const b = $(id); if (b) b.onclick = fn; };
   if (!d) return;
   liga("btnJeiX", () => d.close());
-  liga("btnJeiLink", () => { if (jei.tela === "gemini") return jeiIr("escolha"); d.close(); return cncAbrir(); });
+  liga("btnJeiLink", () => { if (jei.tela === "gemini") return jeiIr("escolha"); d.close(); return cncAbrir("avancado"); });
   liga("btnJeiPagina", (ev) => {
     if (!jeiPode()) { if (ev && ev.preventDefault) ev.preventDefault(); return false; }
     /* o link abre a página; aqui só se anota que ela foi aberta */

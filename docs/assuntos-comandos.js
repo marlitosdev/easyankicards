@@ -33,6 +33,7 @@ function asPendentes() { return typeof estPendentes === "function" ? estPendente
 function asQuemRespondeu() { const nao = new Set(vkSugRecusados()); return (s) => vkJaTem(s.a, s.b) || nao.has(masK(s)); }
 
 eacComando("assuntos.pares", {
+  titulo: "Ver assuntos parecidos entre editais",
   descricao: "Os pares de tópicos que se repetem entre os editais em andamento e ainda não têm resposta: cada um com o código, os dois lados (edital, disciplina, tópico, subtópicos) e por que o app desconfiou. Avalie cada par e responda com assuntos.avaliar. Quando o nome não bastar, leia o tópico com material.ler.",
   esquema: { type: "object", properties: {
     limite: { type: "integer", minimum: 1, maximum: AS_MAX, description: "quantos pares, no máximo (padrão 100)" } } },
@@ -50,6 +51,7 @@ eacComando("assuntos.pares", {
 /* o item em uma linha; é por ela que uma recusa reconhece a mesma resposta */
 function asTexto(s, r) { const l = (x) => x.edNome + ": " + x.topico; return l(s.de) + " ↔ " + l(s.para) + " = " + (r ? t("mas_r_" + r) : "?"); }
 eacComando("assuntos.avaliar", {
+  titulo: "Propor quais assuntos se repetem",
   descricao: "Propõe a resposta de cada par de assuntos.pares. 'mesmo': estudar um cobre o outro inteiro, e os dois viram uma linha só na agenda; 'parte': há base comum, mas um cobra algo que o outro não cobra; 'diferente': só o nome ou a lei coincide. Na dúvida, 'parte'. O motivo é lido pela pessoa antes de decidir.",
   altera: true, tipo: "assunto", umaAUma: true,
   esquema: { type: "object", required: ["pares"], properties: {
@@ -175,15 +177,17 @@ function asNaJanela() {
 }
 async function asPedir() {
   const est = pmEstadoAgora();
-  if (est !== "conectado") {
+  /* (19.331.0) já preparado, só fechado: o botão da mensagem abre o Claude com o pedido escrito */
+  if (est !== "conectado" && (!cncJaViu() || cncPasso1() !== "ligado")) {
     try { reg("VINC", "pedir ao Claude: sem conexão", est); } catch (e) {}
     masDizer(t("as_conecte"), "atencao"); masMsg.espera = "conexao";
     cncAbrir();
     return false;
   }
-  const foi = await relCopiar(estN("as_pedido", masItens.length));
+  const txt = estN("as_pedido", masItens.length), foi = await relCopiar(txt, "", "");
   masDizer(t(foi ? "as_copiou" : "mas_copie_mao"), foi ? "ok" : "atencao");
   masMsg.espera = "resposta";     /* o aviso sai quando as respostas chegam */
+  masMsg.claude = txt; masPintarMsg();
   try { reg("VINC", "pedir ao Claude: pedido copiado", masItens.length + " par(es)" + (foi ? "" : " · cópia recusada pelo navegador")); } catch (e) {}
   return foi;
 }

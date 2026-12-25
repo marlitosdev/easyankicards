@@ -140,6 +140,26 @@ async function testes() {
   doc.getElementById("btnAgDispensar_" + iG).onclick();
   ok(!Object.keys(api.agLer().ag.gemini.barrados).length && api.agLer().ag.gemini.bloq.indexOf("cartao_novo") >= 0, "G7i dispensar liberou ou não limpou");
 
+  /* ---- G9 (19.331.0): "claude-ai" virou Claude, e o que estava bloqueado continua ---- */
+  {
+    const velha = (ag) => {
+      const x = rodar({ lojaInicial: { eac_editais: JSON.stringify([{ id: "ed1", nome: "Concurso Teste", texto: EDITAL, progresso: {} }]), eac_edital_atual: "ed1", eac_agentes: JSON.stringify({ ag }) } });
+      x.api.matIniciar(); x.api.edIniciar(); x.api.hubIniciar();
+      return x;
+    };
+    const ficha = (nome, bloq) => ({ nome, primeiro: "2026-12-01T10:00:00.000Z", visto: "2026-12-02T10:00:00.000Z", bloq, barrados: {} });
+    const so = velha({ "claude-ai": ficha("claude-ai", ["questao"]) });
+    ok((await so.janela.eac.executar("topicos.listar", { agente: "Claude" })).ok, "G9a a leitura não rodou");
+    const a1 = so.api.agLer().ag;
+    ok(!a1["claude-ai"] && a1.claude.nome === "Claude" && a1.claude.bloq.join() === "questao" && a1.claude.primeiro === "2026-12-01T10:00:00.000Z" && /ficha de claude-ai agora é a de Claude/.test(JSON.stringify(so.api.registroAtual())), "G9b a ficha não veio junto: " + JSON.stringify(a1));
+    const dois = velha({ "claude-ai": ficha("claude-ai", ["questao", "edital"]), claude: ficha("Claude", ["cartao_novo", "edital"]) });
+    await dois.janela.eac.executar("topicos.listar", { agente: "Claude" });
+    const a2 = dois.api.agLer().ag;
+    ok(!a2["claude-ai"] && a2.claude.bloq.slice().sort().join() === "cartao_novo,edital,questao", "G9c juntar as duas liberou o que estava bloqueado: " + JSON.stringify(a2));
+    await dois.janela.eac.executar("topicos.listar", { agente: "ChatGPT" });
+    ok(Object.keys(dois.api.agLer().ag).sort().join() === "chatgpt,claude", "G9d outro agente: " + Object.keys(dois.api.agLer().ag));
+  }
+
   /* ---- G8 ---- */
   ok(/"eac_agentes"\]/.test(src("backup.js")), "G8a as permissões fora do backup");
   const bk = JSON.parse(api.estParaBackup());

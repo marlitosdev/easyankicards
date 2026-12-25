@@ -73,6 +73,7 @@ function rgGrupos(L) {
 }
 
 eacComando("registros.resumo", {
+  titulo: "Ver os problemas registrados no app",
   descricao: "COMECE POR AQUI para investigar um problema do app: os erros e avisos agrupados (quantas vezes, a primeira e a última, em que versões, se ainda acontece na atual, e o id da última vez), quantos eventos há por nível e por assunto, as últimas aberturas do app e até quando cada registro vai. Depois use registros.listar com perto: <id>.",
   esquema: { type: "object", properties: { dias: { type: "integer", minimum: 1, maximum: 365, description: "só os últimos N dias (1 = hoje). Sem ele: tudo o que o app guarda." } } },
   simular: ({ dias }) => {
@@ -87,6 +88,7 @@ eacComando("registros.resumo", {
 });
 
 eacComando("registros.listar", {
+  titulo: "Ver o registro do app",
   descricao: "Os eventos do registro do app, do mais novo para o mais antigo. gravidade: tudo, problemas (erros e avisos) ou erros. perto: <id> traz, na ordem em que aconteceu, o que houve minutos antes e depois daquele evento (o jeito de achar a causa). Para continuar a lista, passe em antesDe o que veio em continuarEm.",
   esquema: { type: "object", properties: {
     gravidade: { type: "string", enum: ["tudo", "problemas", "erros"] },
@@ -123,6 +125,7 @@ function rgMelhoria(m) {
     estado: m.estado === "resolvida" ? "resolvida" : "aberta", resolvidaNa: m.rv || "", medidas: m.medidas || null };
 }
 eacComando("melhorias.listar", {
+  titulo: "Ver as anotações sobre o app",
   descricao: "O que a pessoa anotou das telas do app: a tela, a versão, o que atrapalhou (marcas), o comentário e se já foi resolvida. O relatório inteiro de cada uma está em melhorias.ler. Quem marca como resolvida é a pessoa.",
   esquema: { type: "object", properties: { estado: { type: "string", enum: ["aberta", "resolvida", "todas"], description: "padrão: aberta" }, tela: { type: "string", description: "o código da tela, como vem em 'tela'" } } },
   simular: ({ estado, tela }) => {
@@ -132,6 +135,7 @@ eacComando("melhorias.listar", {
   },
 });
 eacComando("melhorias.ler", {
+  titulo: "Ler uma anotação sobre o app",
   descricao: "Uma melhoria com o relatório da tela: o que estava à vista, os números explicados e as checagens. Os textos da pessoa vêm ocultos, a menos que ela tenha escolhido incluir.",
   esquema: { type: "object", required: ["id"], properties: { id: { type: "string", description: "de melhorias.listar" } } },
   simular: ({ id }) => {
@@ -144,5 +148,5 @@ eacComando("melhorias.ler", {
 /* no Diagnóstico: o pedido pronto para colar no agente */
 function rgIniciar() {
   const b = $("btnRgPedir");
-  if (b) b.onclick = () => relCopiar(t("rg_pedido"), "btnRgPedir");
+  if (b) b.onclick = () => relCopiar(t("rg_pedido"), "btnRgPedir", "pd_copiou");
 }

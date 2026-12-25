@@ -130,7 +130,7 @@ async function testes() {
   }
   /* A1 */
   {
-    const c = await preparar(), { api, el, exec, est } = c;
+    const c = await preparar(), { api, el, exec, est, janela } = c;
     const a = await exec("ajuda.pedir", { pergunta: "Qual?", opcoes: ["A", "B"], trabalho: "T1", etapa: "2 de 3" });
     const b = await exec("ajuda.pedir", { pergunta: "Mande a tabela", trabalho: "T1" });
     ok(a.ok && b.ok && !(await exec("ajuda.pedir", {})).ok, "A1 pedir");
@@ -149,6 +149,9 @@ async function testes() {
     ok((await api.estDesfazer(a.ids[0])).ok && est(a.ids[0]).estado === "pendente", "A1 desfazer antes de lida");
     await api.estAcaoResponder(a.ids[0], { texto: "use a B" });
     await api.estAcaoResponder(b.ids[0], { arquivo: { nome: "t.txt", texto: "linha 1" } });
+    /* (19.331.0) simular promete não mudar nada: a resposta continua por ler */
+    const ls = await janela.eac.simular("ajuda.ler", { trabalho: "T1" });
+    ok(ls.ok && (await exec("trabalhos.listar", {})).resultado.trabalhos[0].respostasNaoLidas === 2, "A1 simular marcou as respostas como lidas: " + JSON.stringify(ls).slice(0, 200));
     const l1 = (await exec("ajuda.ler", { trabalho: "T1" })).resultado, l2 = (await exec("ajuda.ler", { trabalho: "T1" })).resultado;
     ok(l1.total === 2 && l1.respostas.some((x) => x.texto === "use a B") && l1.respostas.some((x) => x.arquivo && x.arquivo.texto === "linha 1"), "A1 ler: " + JSON.stringify(l1));
     ok(l2.total === 0 && (await exec("ajuda.ler", { todas: true })).resultado.total === 2, "A1 a mesma resposta veio duas vezes");

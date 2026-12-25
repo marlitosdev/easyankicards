@@ -127,6 +127,7 @@ async function testes() {
     const cop = []; janela.navigator.clipboard = { writeText: async (x) => { cop.push(x); } };
     api.rgIniciar(); await api.$("btnRgPedir").onclick();
     ok(cop.length === 1 && /registros\.resumo/.test(cop[0]) && /melhorias\.listar/.test(cop[0]) && /Não mude nada/.test(cop[0]), "G10a o pedido copiado: " + cop);
+    ok(/cole na conversa do Claude/.test(api.$("toast").textContent), "G10b o aviso fala de outra coisa: " + api.$("toast").textContent);
   }
 
   /* ---- G8 ---- */

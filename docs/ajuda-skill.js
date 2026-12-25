@@ -5,12 +5,12 @@
  * está pronto neste computador, mostra os três passos com o menu DELA (o mesmo texto que o Claude vai mostrar) e dá
  * exemplos prontos para copiar.
  *
- * ONDE ABRE. IA › Claude (rodapé) e "Pedir à IA" (rodapé).
+ * ONDE ABRE. IA › Claude › Avançado e, para quem usa o Claude Code, "Pedir à IA" (rodapé).
  *
  * REGRAS DE OURO ao mexer aqui:
  *  1. O ESTADO É O DE VERDADE: sai da conexão (pmConversas, pmSkill, pmVelho). "Pronto" só quando o programa disse que há.
  *  2. O MENU MOSTRADO É O REAL (mnuTexto), nunca um exemplo escrito aqui: assim a ajuda não envelhece.
- *  3. A ajuda só explica e copia. Instalar continua na janela Conectar o Claude.
+ *  3. A ajuda só explica e copia. Instalar continua na janela Preparar o Claude (em "Avançado").
  * ===================================================================== */
 const ASK_CMD = "/easyankicards";
 let askIndo = false;
@@ -39,7 +39,7 @@ async function askCopiar(txt, id) {
   try { reg("AGENTES", "ajuda do /easyankicards: exemplo copiado", txt.slice(0, 80) + (foi ? "" : " · cópia recusada pelo navegador")); } catch (e) {}
   return foi;
 }
-/* leva à janela Conectar o Claude; quando só falta criar o comando, já o deixa copiado */
+/* leva à janela Preparar o Claude; quando só falta criar o comando, já o deixa copiado */
 function askResolver() {
   const e = askEstado();
   $("dlgSkill").close();

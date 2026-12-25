@@ -103,9 +103,12 @@ easy-anki-cards/
 │   ├── rascunho.js · fora-da-agenda.js · dificuldade.js
 │   ├── cartao-melhorar.js · backup.js · backup-ui.js
 │   ├── registro-tudo.js · decisoes.js · lixeira.js · plano-log.js · geracao-log.js
+│   ├── conectar-claude.js · ponte-mcp.js · pedidos.js · jeito-ia.js · comandos.js
+│   ├── mcp/eac-mcp.js · mcp/easyankicards.mcpb   # o programa e a extensão do Claude
 │   └── manifest.webmanifest · sw.js · icon-192/512.png · .nojekyll
 ├── src/easyankicards/     # desktop (janela nativa que carrega docs/) + CLI
 ├── scripts/build_exe.bat  # gera release\EasyAnkiCards.exe
+├── scripts/extensao.js    # monta docs/mcp/easyankicards.mcpb
 ├── tests/                 # casos reais + invariantes (node tests/rodar.js)
 ├── examples/exemplo.txt
 ├── iniciar_app.bat · requirements.txt · README.md · LICENSE · .gitignore
@@ -564,6 +567,28 @@ de graça a exportação em `.apkg`/`.txt`, que a tela antiga nunca ofereceu.
 Guardar no material só aceita o que já passou por essa verificação; guardando
 com sucesso, um botão **"estudar agora"** leva direto para a revisão daquele
 tópico.
+
+## Claude no computador: pedir sem copiar e colar
+
+Quem usa o programa **Claude** no computador (a conta gratuita serve) pode ligá-lo
+ao app. Ele lê o que você tem aqui e prepara cartões, resumos e questões. Nada entra
+no seu material sem o seu aceite: tudo espera em **Para conferir**.
+
+No app, botão **IA** (no alto) › **Claude**:
+
+1. **Baixe a extensão** (`easyankicards.mcpb`).
+2. **Instale no Claude**: Configurações › Aplicativo de desktop › Gerenciar, ao lado
+   de "Extensões"; arraste o arquivo para a página e clique em Instalar.
+3. **Peça**: em **IA › Pedir à IA**, escreva o que quer e toque em **Abrir no
+   Claude**. O pedido já vai escrito; é só enviar.
+
+Deixe a página do app aberta enquanto o Claude trabalha. A extensão só conversa com
+o app aberto no mesmo computador, não usa a internet e não guarda nada. Para tirar,
+remova-a na mesma página Extensões do Claude, ou desligue a conexão em **IA ›
+Claude**. No celular não funciona.
+
+Quem usa o Claude Code no terminal encontra o caminho por comando em "Avançado", na
+mesma janela.
 
 ## Diagnóstico e registro
 

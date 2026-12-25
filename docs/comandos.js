@@ -20,8 +20,9 @@
  * Toda resposta é { ok, comando, ... }. Erro nunca lança: volta { ok: false, erro: "<código>", mensagem }.
  *
  * ┌── MAPA DO ARQUIVO ───────────────────────────────────────────────┐
- * │ eacComando()     registra um comando (nome, descrição, esquema,  │
- * │                  altera, simular, conferir, aplicar, desfazer)   │
+ * │ eacComando()     registra um comando (nome, título, descrição,   │
+ * │                  esquema, altera, simular, conferir, aplicar,    │
+ * │                  desfazer)                                       │
  * │ eacValidar()     confere os argumentos contra o esquema          │
  * │ eacExecutar()    valida → simula → deixa a proposta na esteira   │
  * │ window.eac       a API pública (congelada)                       │
@@ -41,6 +42,9 @@
  *     são da tela, com a pessoa olhando. E a IA nunca digita texto de lei: ela aponta a que falta, o arquivo é oficial.
  *  5. NOME DE COMANDO É CONTRATO. Renomear quebra quem usa. Para mudar, crie o novo e mantenha o velho apontando
  *     para ele até a próxima versão maior.
+ *  6. O TÍTULO É PARA A PESSOA (19.331.0): é ele que o Claude mostra quando pede licença para usar a ferramenta. Quem propõe
+ *     diz "Propor…"; quem só lê diz "Ver…" ou "Ler…". mexe: true marca o que não propõe nada mas grava algo no app (a fila de
+ *     pedidos, "lida"): sem isso o comando iria ao Claude como "só leitura", e não seria verdade.
  * ===================================================================== */
 
 const EAC_FORMATO = "comandos/2";
@@ -65,6 +69,7 @@ function eacComando(nome, def) {
   if (!/^[a-z]+(\.[a-zA-Z]+)+$/.test(nome)) throw new Error("nome de comando inválido: " + nome);
   if (EAC_COMANDOS[nome]) throw new Error("comando repetido: " + nome);
   if (typeof def.simular !== "function") throw new Error("comando sem simular(): " + nome);
+  if (!def.titulo) throw new Error("comando sem título: " + nome);
   if (def.altera) ["conferir", "aplicar", "desfazer"].forEach((k) => {
     if (typeof def[k] !== "function") throw new Error("comando que altera sem " + k + "(): " + nome);
   });
@@ -218,7 +223,7 @@ function eacAutor(o, a) {
 function eacLista() {
   return Object.keys(EAC_COMANDOS).sort().map((nome) => {
     const c = EAC_COMANDOS[nome];
-    return { nome, descricao: c.descricao, altera: !!c.altera, esquema: JSON.parse(JSON.stringify(c.esquema)) };
+    return { nome, titulo: c.titulo, descricao: c.descricao, altera: !!c.altera, mexe: !!c.mexe, esquema: JSON.parse(JSON.stringify(c.esquema)) };
   });
 }
 
@@ -269,6 +274,7 @@ function eacEditalObrigatorio(id) {
  * COMANDOS DE LEITURA (não alteram nada)
  * ------------------------------------------------------------------- */
 eacComando("estado.resumo", {
+  titulo: "Ver quanto há no app",
   descricao: "Quanto há no app: cartões, editais, resumos, questões, leis, diário. E quantos cartões precisam de revisão, com o motivo: se houver, ofereça à pessoa (pedidos.criar com sugestao 'revisar').",
   simular: async () => {
     await bkEsperarDados(); await estCarregar(); await rvcPreparar();
@@ -278,6 +284,7 @@ eacComando("estado.resumo", {
 });
 
 eacComando("editais.listar", {
+  titulo: "Ver os editais",
   descricao: "Os editais (planos de estudo) cadastrados, com id, nome, data da prova e quantas disciplinas e tópicos têm.",
   simular: () => {
     const lista = (typeof editais !== "undefined" && Array.isArray(editais)) ? editais : [];
@@ -295,6 +302,7 @@ eacComando("editais.listar", {
 });
 
 eacComando("topicos.listar", {
+  titulo: "Ver as disciplinas e os tópicos",
   descricao: "As disciplinas e os tópicos de um edital, com peso (1 a 5), quanto a disciplina vale na prova ('24p' = pontos, '10q' = questões, vazio = o plano não diz) e a chave (disciplina›tópico) que os outros comandos usam.",
   esquema: { type: "object", properties: {
     edital: { type: "string", description: "id do edital (de editais.listar). Sem ele: o edital aberto, ou o primeiro." } } },
@@ -312,6 +320,7 @@ eacComando("topicos.listar", {
 });
 
 eacComando("material.ler", {
+  titulo: "Ler o material de um tópico",
   descricao: "O material guardado de um tópico: o resumo (texto) e os cartões do tópico.",
   esquema: { type: "object", required: ["disciplina", "topico"], properties: {
     disciplina: { type: "string" }, topico: { type: "string" } } },
@@ -327,6 +336,7 @@ eacComando("material.ler", {
 });
 
 eacComando("questoes.listar", {
+  titulo: "Ver as questões",
   descricao: "Questões do banco, com filtros. Sem filtro: as primeiras do banco inteiro (até o limite).",
   esquema: { type: "object", properties: {
     disciplina: { type: "string" }, topico: { type: "string", description: "exige disciplina" },
@@ -345,6 +355,7 @@ eacComando("questoes.listar", {
 });
 
 eacComando("diario.listar", {
+  titulo: "Ver o diário de estudos",
   descricao: "As sessões de estudo registradas no diário, da mais nova para a mais antiga.",
   esquema: { type: "object", properties: {
     de: { type: "string", description: "AAAA-MM-DD (inclusive)" }, ate: { type: "string", description: "AAAA-MM-DD (inclusive)" },
@@ -366,6 +377,7 @@ eacComando("diario.listar", {
 });
 
 eacComando("cartoes.ler", {
+  titulo: "Ler a bancada de cartões",
   descricao: "O texto da bancada de cartões (formato Frente :: Verso) e quantos cartões e avisos ele tem.",
   simular: () => {
     const texto = $("editor").value;
@@ -375,6 +387,7 @@ eacComando("cartoes.ler", {
 
 /* (v19.295.0) o que existe e o que falta: com isto o agente sabe por onde começar, sem ler o material inteiro */
 eacComando("cobertura.edital", {
+  titulo: "Ver o que falta em cada tópico",
   descricao: "Tópico por tópico de um edital: tamanho do resumo, quantos cartões, questões e leis ligadas. Com 'falta', só os que não têm aquilo.",
   esquema: { type: "object", properties: {
     edital: { type: "string", description: "id do edital. Sem ele: o aberto, ou o primeiro." },
@@ -402,6 +415,7 @@ eacComando("cobertura.edital", {
 });
 
 eacComando("cartoes.listar", {
+  titulo: "Ver os cartões guardados",
   descricao: "Os cartões guardados (material e bancada), com o id que cartoes.editar e cartoes.mover usam e o nível de qualidade (fraco, medio, bom). Com 'marca', o que a pessoa apontou de errado no estudo. O id muda quando o cartão muda.",
   esquema: { type: "object", properties: {
     disciplina: { type: "string" }, topico: { type: "string", description: "exige disciplina" },
@@ -425,11 +439,13 @@ eacComando("cartoes.listar", {
 });
 
 eacComando("leis.listar", {
+  titulo: "Ver as leis guardadas",
   descricao: "As leis guardadas: id, nome, tamanho do texto, endereço da fonte e os tópicos a que estão ligadas.",
   simular: () => leisLista().map((l) => ({ id: l.id, nome: l.nome || "", caracteres: String(l.texto || "").length, fonte: l.url || l.fonte || "", topicos: (l.topicos || []).slice() })),
 });
 
 eacComando("leis.faltantes", {
+  titulo: "Ver as leis que faltam",
   descricao: "As leis que o edital cobra e que não estão na biblioteca, com os tópicos que as citam. O texto da lei não é digitado por agente: a pessoa traz o arquivo oficial. enderecoOficial é a página do Planalto que o app já conferiu; vazio, é preciso procurar.",
   esquema: { type: "object", properties: { edital: { type: "string", description: "id do edital. Sem ele: o aberto, ou o primeiro." } } },
   simular: ({ edital }) => {
@@ -444,6 +460,7 @@ eacComando("leis.faltantes", {
 /* PEDIR AJUDA (19.297.0): o agente parou e não deve adivinhar. A pergunta espera em "Precisa de você"; a resposta volta
  * por ajuda.ler, quando a pessoa puder. Nenhum agente precisa ficar esperando com a página aberta. */
 eacComando("ajuda.pedir", {
+  titulo: "Perguntar algo a você",
   descricao: "Pergunta algo à pessoa quando não dá para seguir sem ela. Fica em 'Precisa de você'; ela responde escolhendo uma opção, escrevendo ou mandando um arquivo. Leia a resposta com ajuda.ler.",
   altera: true, tipo: "ajuda", umaAUma: true, precisa: () => true,
   esquema: { type: "object", required: ["pergunta"], properties: {
@@ -458,20 +475,22 @@ eacComando("ajuda.pedir", {
   desfazer: (p) => { if (p.lida) return { ok: false, motivo: "lida" }; delete p.resposta; delete p.lida; return { ok: true }; },
 });
 eacComando("ajuda.ler", {
+  titulo: "Ler suas respostas às perguntas", mexe: true,
   descricao: "As respostas da pessoa aos pedidos de ajuda que ainda não foram lidas (todas: true traz também as já lidas). Ler marca como lida.",
   esquema: { type: "object", properties: { trabalho: { type: "string" }, todas: { type: "boolean" } } },
-  simular: async ({ trabalho, todas }) => {
+  simular: async ({ trabalho, todas }, quem) => {
     await estCarregar();
     const serve = (p) => p.tipo === "ajuda" && (!trabalho || p.trabalho === trabalho);
     const L = estLista.filter((p) => serve(p) && p.resposta && (todas || !p.lida));
     const ids = new Set(L.filter((p) => !p.lida).map((p) => p.id));
-    if (ids.size) await estMudar((lista) => { lista.forEach((p) => { if (ids.has(p.id) && p.resposta) p.lida = true; }); });
+    if (ids.size && !(quem && quem.simular)) await estMudar((lista) => { lista.forEach((p) => { if (ids.has(p.id) && p.resposta) p.lida = true; }); });
     return { total: L.length, esperando: estLista.filter((p) => serve(p) && p.estado === "pendente").length, recusadas: estLista.filter((p) => serve(p) && p.estado === "recusada").map((p) => p.id),
       respostas: L.map((p) => ({ id: p.id, pergunta: p.titulo, trabalho: p.trabalho, opcao: p.resposta.opcao || null, texto: p.resposta.texto || "", arquivo: p.resposta.arquivo || null,
         pessoaAssumiu: !!p.resposta.assumo, quando: p.resposta.quando })) };
   },
 });
 eacComando("trabalhos.listar", {
+  titulo: "Ver o andamento dos trabalhos",
   descricao: "Em que pé está cada trabalho (pelo nome em 'trabalho'): o que espera, o que precisa da pessoa, o que ela aceitou ou recusou e a última etapa. Serve para retomar de onde parou.",
   simular: async () => {
     await estCarregar();
@@ -489,6 +508,7 @@ eacComando("trabalhos.listar", {
   },
 });
 eacComando("esteira.listar", {
+  titulo: "Ver as propostas",
   descricao: "As propostas na esteira e o que a pessoa decidiu. O resultado item por item, com o motivo das recusas, está em esteira.resultado.",
   esquema: { type: "object", properties: {
     estado: { type: "string", enum: ["pendente", "aplicada", "recusada"] }, trabalho: { type: "string" } } },
@@ -502,6 +522,7 @@ eacComando("esteira.listar", {
 
 /* (19.319.0) o que aconteceu com CADA item: é o mesmo que a pessoa vê em "Decididas" */
 eacComando("esteira.resultado", {
+  titulo: "Ver o que você decidiu",
   descricao: "O que a pessoa decidiu, item por item: entrou, entrou com ajuste dela (com o texto final), recusado (com o motivo, se ela disse), em Depois ou esperando. Use os ids que a proposta devolveu, ou o trabalho. Leia antes de propor de novo: item recusado não volta igual, versão corrigida sim.",
   esquema: { type: "object", properties: {
     ids: { type: "array", maxItems: 50, items: { type: "string" } }, trabalho: { type: "string" }, limite: { type: "integer", minimum: 1, maximum: 60 } } },
@@ -558,6 +579,7 @@ const EAC_CARTAO_NOVO = {
   },
 };
 eacComando("cartoes.anexar", {
+  titulo: "Propor cartões na bancada",
   descricao: "Propõe cartões novos (formato Frente :: Verso, o mesmo da bancada) para o fim da bancada, sem tocar no que já está lá.",
   altera: true, tipo: "cartao_novo",
   esquema: { type: "object", required: ["texto"], properties: {
@@ -574,6 +596,7 @@ eacComando("cartoes.anexar", {
 });
 
 eacComando("material.anexarCartoes", {
+  titulo: "Propor cartões num tópico",
   descricao: "Propõe cartões novos para o material de um tópico (os cartões guardados junto do resumo). As etiquetas de disciplina, tópico e concurso entram sozinhas.",
   altera: true, tipo: "cartao_novo",
   esquema: { type: "object", required: ["disciplina", "topico", "texto"], properties: {
@@ -608,6 +631,7 @@ function eacNotaPorId(mapa, id) {
 }
 
 eacComando("cartoes.editar", {
+  titulo: "Propor correções em cartões",
   descricao: "Propõe um texto novo para cartões que já existem (ids de cartoes.listar). As etiquetas do original ficam se o texto novo não trouxer outras.",
   altera: true, tipo: "cartao_alterado",
   esquema: { type: "object", required: ["edicoes"], properties: {
@@ -664,6 +688,7 @@ eacComando("cartoes.editar", {
 });
 
 eacComando("cartoes.mover", {
+  titulo: "Propor mudar cartões de tópico",
   descricao: "Propõe mudar cartões (ids de cartoes.listar) para o material de outro tópico. O cartão vai inteiro, com título e saiba mais.",
   altera: true, tipo: "lugar",
   esquema: { type: "object", required: ["ids", "disciplina", "topico"], properties: {
@@ -692,6 +717,7 @@ eacComando("cartoes.mover", {
 
 function eacAssinaturaRepetido(it) { return cqAssinatura(it.lista.map((x) => ({ card: parseText(String(x.bloco || ""), []).cards[0] || {} })), it.lista.map((x, i) => i)); }
 eacComando("cartoes.juntarRepetidos", {
+  titulo: "Propor juntar cartões repetidos",
   descricao: "Procura cartões repetidos no material e na bancada e propõe ficar com o mais completo, levando para ele o que só os outros têm. Os que saem vão para a lixeira.",
   altera: true, tipo: "repetido",
   esquema: { type: "object", properties: {
@@ -750,6 +776,7 @@ function eacResumoNovo(d, atual) {
   return riaAplicarTexto(atual, r, "acrescentar", ramos).trim();
 }
 eacComando("resumo.escrever", {
+  titulo: "Propor o resumo de um tópico",
   descricao: "Propõe o resumo de um tópico. modo 'acrescentar' (padrão) põe no fim, na parte certa quando o tópico tem ramos; 'substituir' troca o resumo inteiro.",
   altera: true, tipo: "resumo",
   esquema: { type: "object", required: ["disciplina", "topico", "texto"], properties: {
@@ -790,6 +817,7 @@ eacComando("resumo.escrever", {
 
 /* ---- questões ---- */
 eacComando("questoes.adicionar", {
+  titulo: "Propor questões",
   descricao: "Lê questões no formato do app (\"? CE :: banca :: enunciado\" / \"= C :: comentário\", ou ME com A) B) C)) e propõe para o banco, ligadas ao tópico. Repetidas não entram.",
   altera: true, tipo: "questao",
   esquema: { type: "object", required: ["disciplina", "topico", "texto"], properties: {
@@ -836,6 +864,7 @@ function eacPedeEstadual(l, onde) {
   return ledConstLocais(nome).length > 0 && !ledMencoes(nome).some((m) => leiRotuloChave(m).especie === "constituicao");
 }
 eacComando("leis.ligar", {
+  titulo: "Propor ligar leis aos tópicos",
   descricao: "Propõe ligar leis da biblioteca aos tópicos. Com lei, disciplina e topico: aquela ligação. Sem eles: todas as leis que o edital cita em tópicos a que ainda não estão ligadas.",
   altera: true, tipo: "lei",
   esquema: { type: "object", properties: {

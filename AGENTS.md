@@ -41,7 +41,7 @@ Antes de um trabalho grande, consulte `eac.permissoes(nome)`. O nome é declarad
 
 **Por MCP, de fora do navegador** (v19.314.0). O programa `docs/mcp/eac-mcp.js` (Node, sem dependências) é um servidor
 MCP por stdio: o agente o abre, e ele espera o app em `ws://127.0.0.1:47321` (só aceita a origem do app). No app, a pessoa
-liga a conexão no botão IA (no alto) › Claude, que guia os três passos (v19.321.0); enquanto conectado, o topo mostra "🔌 <agente> conectado". Cada
+prepara tudo no botão IA (no alto) › Claude, em três passos; enquanto conectado, o topo mostra "🔌 <agente> conectado". Cada
 comando vira uma ferramenta com `_` no lugar do ponto (`editais_listar`, `material_anexarCartoes`), com o mesmo esquema;
 há também `app_estado` (chame primeiro) e `app_simular` (`{ comando, argumentos }`). O nome do agente é o `clientInfo` do
 `initialize`, e as permissões da tela Agentes valem do mesmo jeito. A resposta é o mesmo objeto de `eac.executar`, em
@@ -51,11 +51,22 @@ Várias conversas ao mesmo tempo dividem a conexão (v19.322.0): a primeira cóp
 entram por ela. Cada proposta sai com o nome de quem pediu. Se a conversa que tinha a porta fechar, outra assume em
 segundos; um pedido de escrita interrompido nessa hora pode ter chegado: confira antes de repetir.
 
+**Dois jeitos de instalar.** O principal é a **extensão do Claude** (v19.331.0), `docs/mcp/easyankicards.mcpb`: a pessoa baixa,
+arrasta para a página Extensões do programa Claude e clica em Instalar. Não pede Node nem comando, e serve a conta gratuita.
+Dentro dela vai o mesmo `eac-mcp.js`, mais `comandos.json`: a lista de ferramentas aparece no Claude mesmo com o app fechado, e
+chamar uma delas explica como abrir o app. Com o app aberto vale a lista dele. O outro jeito é por comando, para quem usa o
+Claude Code no terminal (na janela, em "Avançado"):
+
 ```powershell
 iwr -UseBasicParsing "https://marlitosdev.github.io/easyankicards/mcp/eac-mcp.js" -OutFile "$env:USERPROFILE\Downloads\eac-mcp.js"   # baixar ou atualizar
 claude mcp add --scope user easyankicards -- node "$env:USERPROFILE\Downloads\eac-mcp.js"
 node "$env:USERPROFILE\Downloads\eac-mcp.js" --config    # o trecho para o claude_desktop_config.json
 ```
+
+O Claude pede licença à pessoa mostrando o **título** de cada ferramenta ("Ver os editais", "Propor questões") e se ela só lê
+(`annotations.readOnlyHint`). Quem propõe ou grava qualquer coisa no app não se diz só leitura.
+
+O app abre o Claude com o pedido já escrito (`claude://…?q=…`, em `cncLink`). Nada é enviado sozinho: quem envia é a pessoa.
 
 **Parou? Pergunte, não adivinhe** (v19.297.0). `ajuda.pedir` deixa a pergunta em "🙋 Precisa de você", o primeiro grupo do
 painel. A pessoa responde quando puder (uma opção, um texto, um arquivo ou "eu resolvo isto") e o agente lê com `ajuda.ler`,
@@ -271,22 +282,29 @@ doc }`. Ele **não** roda a inicialização do `index.html`: chame o que precisa
 3. **Todo texto visível** vem de `docs/i18n.js`, com a mesma chave em `pt` e em `en` (há teste de paridade).
 4. **Backup**: chave nova de dados entra em `BK_CHAVES` (`backup.js`). A chave da IA (`eac_chave_gemini`) fica **fora**
    do backup, de propósito; não a coloque lá. Também valem só para o aparelho o jeito de pedir (`eac_pia_jeito`), o aceite do
-   aviso do Google (`eac_pia_gemini_ok`) e a lista de pedidos (`eac_pedidos`). Nenhuma chave vai para o registro.
+   aviso do Google (`eac_pia_gemini_ok`), a lista de pedidos (`eac_pedidos`) e tudo o que começa com `eac_mcp_` (a conexão com o
+   Claude). Nenhuma chave vai para o registro.
 5. **Nada se perde em silêncio**: correção que apagaria cartão, "Saiba mais" ou etiqueta é cancelada (invariantes
    I1–I6). Antes de uma mudança grande nos dados, o app guarda uma cópia (`bkGuardarAntes`).
+6. **A extensão do Claude em dia**: mudou `docs/mcp/eac-mcp.js`, `docs/icon-512.png` ou a definição de um comando (nome, título,
+   descrição, esquema)? Rode `node scripts/extensao.js` e inclua `docs/mcp/easyankicards.mcpb` no commit.
+   `tests/extensao.js` reprova enquanto ela estiver velha. A versão do programa e o `PM_PROG` de `docs/ponte-mcp.js` andam
+   juntos; `PM_MIN` só sobe quando o programa antigo deixa de servir, porque aí a pessoa é avisada para instalar de novo.
 
 ### Adicionar um comando
 
 1. Se a lógica só existe dentro de um clique, tire-a de lá primeiro para uma função de negócio (foi o que aconteceu com
    `bancadaAnexar`, que saiu de `colarMaisTexto`). O comando chama essa função; a tela também. Nunca copie lógica.
-2. Registre em `docs/comandos.js` com `eacComando(nome, { descricao, esquema, altera, tipo, simular, conferir, aplicar,
-   desfazer })`. `simular` devolve `{ resumo, planos: [{ titulo, onde, itens, dados }] }` ou recusa
+2. Registre em `docs/comandos.js` com `eacComando(nome, { titulo, descricao, esquema, altera, tipo, simular, conferir,
+   aplicar, desfazer })`. `titulo` é obrigatório e é para a pessoa: "Ver…" ou "Ler…" para quem só lê, "Propor…" para quem
+   propõe. Comando de leitura que grava algo no app (a fila de pedidos, "lida") leva `mexe: true`. `simular` devolve `{ resumo, planos: [{ titulo, onde, itens, dados }] }` ou recusa
    (`{ recusa: "motivo" }`); `conferir` diz se o item ainda vale na hora do aceite; `aplicar` devolve o recibo que
    `desfazer` usa. Cada item tem `antes` e `depois`, e `forma` diz como a esteira o desenha (quem não é
    "como era / como fica" registra o próprio desenho em `estDesenhos`). `precisa(p)` põe o item em "Precisa de você";
    `umaAUma: true` o deixa fora do aceite em lote.
 3. Nome de comando é contrato: não renomeie; crie um novo.
-4. Mensagens novas em `i18n.js` (pt e en), teste em `tests/comandos.js` e `tests/esteira.js`, e uma linha na tabela acima.
+4. Mensagens novas em `i18n.js` (pt e en), teste em `tests/comandos.js` e `tests/esteira.js`, uma linha na tabela acima e
+   `node scripts/extensao.js`.
 
 ### Próximos passos possíveis (ainda não feitos)
 

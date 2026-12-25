@@ -51,7 +51,7 @@ async function testes() {
   {
     const { api, L, janela } = cria();
     const S = api.pdSugestoes();
-    ok(S.map((s) => s.cod).join() === "agenda,hoje", "P1a sugestões: " + S.map((s) => s.cod + "=" + s.rot).join(" | "));
+    ok(S.map((s) => s.cod).join() === "agenda,hoje,fraco", "P1a sugestões: " + S.map((s) => s.cod + "=" + s.rot).join(" | "));
     ok(S[0].novo.alvos.length === 3 && /3 próximos tópicos/.test(S[0].rot) && S[0].novo.partes.cartoes, "P1b a da agenda: " + JSON.stringify(S[0]).slice(0, 200));
     ok(!!api.pdAdicionar(S[0].novo).p && !!api.pdAdicionar(S[0].novo).ja && L().length === 1, "P1c o mesmo pedido entrou duas vezes");
     ok(!api.pdSugestoes().some((s) => s.cod === "agenda"), "P1d a sugestão já pedida continua à vista");
@@ -206,12 +206,22 @@ async function testes() {
     el("pdTexto").value = "cartões de despesa pública"; el("pdTexto").oninput();
     el("pdTopico").value = "-"; el("pdTopico").onchange(); el("btnPdAdd").onclick(); await 0;
     ok(L()[1].tipo === "livre" && !L()[1].alvos.length, "P7e 'nenhum destes' ignorado: " + JSON.stringify(L()[1]));
-    ok(/2 pedidos esperando/.test(el("pdMandar").textContent) && /ainda não está conectado/.test(el("pdMandar").textContent) && !!el("btnPdConectar"), "P7f sem conexão: " + el("pdMandar").textContent);
+    /* (19.331.0) desligada ou bloqueada, nada de abrir o Claude: ele não acharia o app */
+    ok(/2 pedidos esperando/.test(el("pdMandar").textContent) && /ainda não está conectado/.test(el("pdMandar").textContent) && !!el("btnPdConectar") && !/Abrir no Claude/.test(el("pdMandar").textContent), "P7f sem conexão: " + el("pdMandar").textContent);
     conecta([{ id: "c1", nome: "Claude Code", pasta: "", versao: "19.322.0" }]);
     ok(api.pdParaColar() === "Faça os pedidos que deixei na fila do conector EasyAnkiCards.", "P7g programa velho não tem o comando: " + api.pdParaColar());
     conecta([{ id: "c1", nome: "claude-ai", pasta: "", versao: "19.325.0" }]);
     ok(/^Faça os pedidos/.test(api.pdParaColar()), "P7h no Claude Desktop o comando não vale");
+    const link = () => decodeURIComponent(el("btnPdAbrir").href);
+    ok(link() === "claude://claude.ai/new?q=" + api.pdParaColar() && /btn-azul/.test(el("btnPdAbrir").className) && !/btn-azul/.test(el("btnPdCopiar").className), "P7h2 o botão que abre o chat com o pedido: " + link());
+    ok(/Não abriu\? Copie e cole/.test(el("pdMandar").textContent) && el("pdMandar").textContent.indexOf(api.pdParaColar()) > 0, "P7h6 se o Claude não abrir, não há saída: " + el("pdMandar").textContent);
+    await api.pdAbrir(); ok(el("btnPdAjuda").hidden === true, "P7h7 a ajuda do /easyankicards para quem usa o chat, onde ele não existe");
+    conecta([{ id: "c1", nome: "Claude Code", pasta: "", versao: "19.331.0", jeito: "extensao" }]);
+    ok(/^Faça os pedidos/.test(api.pdParaColar()) && /^claude:\/\/claude\.ai\//.test(link()), "P7h3 pela extensão o comando tem outro nome: " + api.pdParaColar());
     conecta();
+    ok(/^claude:\/\/code\/new\?q=Faça os pedidos/.test(link()), "P7h4 só o Claude Code conectado, e abre no chat, que não tem a conexão: " + link());
+    await api.pdAbrir(); ok(el("btnPdAjuda").hidden === false, "P7h8 no Claude Code, a ajuda do /easyankicards sumiu");
+    ok(el("btnPdAbrir").onclick() === true && /Abrindo o Claude com o pedido escrito/.test(el("toast").textContent) && /Claude aberto pelo app com o pedido escrito · code/.test(api.registroAtual().map((x) => x.msg + " " + (x.extra || "")).join("\n")), "P7h5 abriu calado: " + el("toast").textContent);
     ok(/\/mcp__easyankicards__pedidos/.test(el("pdMandar").textContent), "P7i a janela não se atualizou ao conectar: " + el("pdMandar").textContent);
     await api.pdCopiar();
     ok(janela.__area === "/mcp__easyankicards__pedidos" && /cole na conversa/.test(el("pdMsg").textContent), "P7j copiou: " + janela.__area);

@@ -196,8 +196,11 @@ async function testes() {
     ok(el("dlgClaude").open && el("dlgMesmoAssunto").open && /não está conectado/.test(el("masMsg").textContent) && !janela.__area, "D7b sem conexão não levou a conectar: " + el("masMsg").textContent);
     conecta();
     ok(/btn-azul/.test(el("btnMasClaude").className) && el("masMsg").hidden === true, "D7c conectou e a janela não acompanhou: " + el("masMsg").textContent);
-    await el("btnMasClaude").onclick();
+    el("toast").textContent = ""; await el("btnMasClaude").onclick();
+    ok(el("toast").textContent === "", "D7o a janela já avisa, e apareceu um segundo aviso: " + el("toast").textContent);
     ok(/assuntos_pares os 3 pares/.test(janela.__area) && /assuntos_avaliar/.test(janela.__area) && /material_ler/.test(janela.__area) && /Pedido copiado/.test(el("masMsg").textContent), "D7d o pedido: " + janela.__area);
+    /* (19.331.0) copiar é a reserva: o botão da mensagem abre o Claude com o mesmo pedido */
+    ok(el("btnMasAbrir").textContent === "Abrir no Claude" && decodeURIComponent(el("btnMasAbrir").href.split("?q=")[1]) === janela.__area && /btn-min/.test(el("btnMasAbrir").className), "D7l o botão que abre o Claude: " + el("btnMasAbrir").href);
     await avalia();
     ok(/Claude avaliou 3 pares/.test(el("masIa").textContent) && el("btnMasVer").textContent === "Conferir 3 respostas" && el("masMsg").hidden === true, "D7e as respostas chegaram e a janela não disse: " + el("masIa").textContent);
     ok(azuis().join() === "btnMasVer", "D7f mais de um botão principal: " + azuis());
@@ -213,6 +216,16 @@ async function testes() {
     const ta = x.el("masCola"); ta.value = "meio texto";
     await x.avalia();
     ok(x.el("masCola") === ta && ta.value === "meio texto", "D7j a chegada apagou o que estava sendo colado");
+  }
+  /* já preparado, só fechado: em vez de mandar preparar de novo, o pedido vai escrito */
+  {
+    const { api, el, janela, conecta } = cria();
+    conecta().onclose();
+    api.masAbrir(api.hubVinculosSugeridos(api.editaisLista()));
+    await el("btnMasClaude").onclick();
+    ok(!el("dlgClaude").open && /Pedido copiado/.test(el("masMsg").textContent) && decodeURIComponent(el("btnMasAbrir").href).indexOf(janela.__area) > 0, "D7m o Claude fechado, e o app manda preparar tudo de novo: " + el("masMsg").textContent);
+    api.pmLigar(false); await el("btnMasClaude").onclick();
+    ok(el("dlgClaude").open && /não está conectado/.test(el("masMsg").textContent), "D7n desligada, prometeu abrir");
   }
   /* no celular não há conector: o botão não aparece */
   {

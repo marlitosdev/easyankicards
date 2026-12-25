@@ -89,7 +89,7 @@ async function testes() {
     { id: "p2", tipo: "lei", comando: "leis.ligar", estado: "pendente", titulo: "Ligar", onde: "x", q: "2026-12-01T10:00:00Z", itens: [item("a"), item("b")] },
     { id: "p3", tipo: "lei", comando: "leis.ligar", estado: "pendente", adiada: true, titulo: "Depois", onde: "x", q: "2026-12-01T10:00:00Z", itens: [item("a")] },
   ];
-  api.eacComando("teste.juntar", { altera: true, tipo: "repetido", simular: () => ({}), conferir: () => "", aplicar: () => ({}), desfazer: () => ({ ok: true }) });
+  api.eacComando("teste.juntar", { titulo: "Teste", altera: true, tipo: "repetido", simular: () => ({}), conferir: () => "", aplicar: () => ({}), desfazer: () => ({ ok: true }) });
   api.estLojaDefinir(fila);
   await api.estCarregar();
   await api.estAbrir();

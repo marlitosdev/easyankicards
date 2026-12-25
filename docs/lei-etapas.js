@@ -137,6 +137,7 @@ function leaResumo(a) {
 
 /* ---------------- os comandos ---------------- */
 eacComando("leis.incluir", {
+  titulo: "Propor leis para incluir",
   descricao: "Põe leis que faltam no painel, para a pessoa entregar o arquivo oficial. Informe nome e, se souber, o endereço da página oficial. Não aceita o texto da lei: ele vem do arquivo, e o app lê, limpa e confere.",
   altera: true, tipo: "lei_nova", umaAUma: true, precisa: (p) => !(p.dados || {}).texto,
   esquema: { type: "object", required: ["leis"], properties: {
@@ -189,6 +190,7 @@ eacComando("leis.incluir", {
   },
 });
 eacComando("leis.analisar", {
+  titulo: "Ver a conferência de uma lei",
   descricao: "O resultado da leitura de uma lei que espera no painel (proposta) ou de uma da biblioteca (lei): artigos, anexos, dúvidas de limpeza e alertas. Não devolve o texto.",
   esquema: { type: "object", properties: { proposta: { type: "string", description: "id (de esteira.listar)" }, lei: { type: "string", description: "id (de leis.listar)" } } },
   simular: async ({ proposta, lei }) => {
@@ -206,6 +208,7 @@ eacComando("leis.analisar", {
   },
 });
 eacComando("leis.dispensar", {
+  titulo: "Propor tirar leis da lista das que faltam",
   descricao: "Propõe tirar leis da lista das que faltam num edital (revogada, já coberta por outra, não cai). A pessoa confirma, e pode voltar atrás.",
   altera: true, tipo: "lei",
   esquema: { type: "object", required: ["leis"], properties: { leis: { type: "array", maxItems: LEA_MAX, items: { type: "string" } }, edital: { type: "string" } } },

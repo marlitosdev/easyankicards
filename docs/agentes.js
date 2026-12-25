@@ -46,9 +46,20 @@ function agGravar(o) {
   try { localStorage.setItem(AG_LOCAL, JSON.stringify(o)); return true; }
   catch (e) { try { reg("ERRO", "agentes: não gravei as permissões", (e && e.message) || String(e)); } catch (x) {} return false; }
 }
+/* (19.331.0) o programa Claude se apresentava como "claude-ai", e agora o app o chama de Claude. A ficha vem junto: o que a
+ * pessoa tinha bloqueado continua bloqueado */
+function agJuntarClaude(o) {
+  const v = o.ag["claude-ai"], a = o.ag.claude;
+  if (!v) return;
+  if (a) a.bloq = Array.from(new Set((a.bloq || []).concat(v.bloq || []))); else o.ag.claude = Object.assign({}, v, { nome: "Claude" });
+  delete o.ag["claude-ai"];
+  agGravar(o);
+  try { reg("AGENTES", "ficha de claude-ai agora é a de Claude", "bloqueados: " + (o.ag.claude.bloq.join(", ") || "nenhum")); } catch (e) {}
+}
 /* o agente (criado na primeira vez) e a marca de "visto agora"; devolve a ficha */
 function agVisto(nome) {
   const o = agLer(), k = agChave(nome), agora = new Date().toISOString();
+  if (k === "claude") agJuntarClaude(o);
   let a = o.ag[k];
   if (!a) {
     const ks = Object.keys(o.ag);

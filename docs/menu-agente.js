@@ -36,7 +36,6 @@ function mnuOpcoes() {
   if (fila) por(estN("mnu_fila", fila), "pedidos_proximo");
   const S = pdSugestoes(), hoje = S.filter((s) => s.cod === "hoje");
   hoje.concat(S.filter((s) => s.cod !== "hoje")).forEach((s) => por(s.rot, "pedidos_criar", { sugestao: s.cod }));
-  if (eacEditalPorId("")) por(t("mnu_fraco"), "pedidos_criar", { texto: t("mnu_fraco_txt") });
   return L;
 }
 function mnuTexto() {
@@ -45,6 +44,7 @@ function mnuTexto() {
 }
 
 eacComando("menu.ver", {
+  titulo: "Ver o menu do app",
   descricao: "O menu do app em texto: como a pessoa está e o que ela pode pedir agora, numerado. Use quando ela digitar /easyankicards, pedir o menu ou as opções. Mostre o campo 'texto' como veio e espere a resposta: um número é a opção de 'opcoes' (chame a ferramenta dela com os dados dela); palavras são um pedido, para pedidos.criar.",
   simular: async () => {
     await bkEsperarDados(); await estCarregar(); await rvcPreparar();

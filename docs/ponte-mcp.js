@@ -10,18 +10,20 @@
  *   · programa (conectou ao programa; o agente ainda não disse o nome) · conectado (o agente disse quem é)
  *
  * VÁRIAS CONVERSAS (19.322.0). O programa divide a conexão entre as conversas do agente e manda a lista delas
- * ({ id, nome, pasta, versao }); cada pedido vem com o "conversa" de quem pediu, e é esse o autor da proposta.
+ * ({ id, nome, pasta, versao, jeito }); cada pedido vem com o "conversa" de quem pediu, e é esse o autor da proposta. O jeito
+ * (19.331.0) diz se o programa veio da extensão do Claude ("extensao") ou do PowerShell ("").
  *
- * O PROGRAMA ENVELHECE: é um arquivo no computador da pessoa. PM_PROG é a versão que este app espera (o teste confere
- * com a do eac-mcp.js); conversa com programa mais velho vira aviso na janela, com o comando que troca o arquivo.
+ * O PROGRAMA ENVELHECE: é um arquivo no computador da pessoa. PM_PROG é a versão que acompanha este app (o teste confere
+ * com a do eac-mcp.js). Só o programa abaixo de PM_MIN vira aviso na janela: instalar de novo dá trabalho, e uma versão nova que
+ * não muda a conversa com o app não vale o incômodo. Mudou o que os dois trocam entre si? Aí suba o PM_MIN junto.
  *
  * O QUE A PESSOA VÊ
- *   - o selo "🔌 <agente> conectado" no topo (#pmSelo), só enquanto conectado; tocar abre a janela Conectar o Claude
- *   - na tela Agentes, a seção Conexão: a chave, o estado e o uso de hoje. Instalar é na janela Conectar o Claude
+ *   - o selo "🔌 <agente> conectado" no topo (#pmSelo), só enquanto conectado; tocar abre a janela Preparar o Claude
+ *   - na tela Agentes, a seção Conexão: a chave, o estado e o uso de hoje. Instalar é na janela Preparar o Claude
  *
  * ┌── MAPA DO ARQUIVO ───────────────────────────────────────────────┐
  * │ pmLigado, pmLigar          a chave (guardada neste aparelho)     │
- * │ pmConectar, pmTentarDeNovo, pmFechar   a conexão                 │
+ * │ pmConectar, pmTentarDeNovo, pmPressa, pmFechar   a conexão       │
  * │ pmMensagem, pmExecutar     o que chega do programa               │
  * │ pmContar                   o uso de hoje                         │
  * │ pmConversasNovas, pmRotulos, pmVelho   as conversas              │
@@ -35,9 +37,13 @@ const PM_USO = "eac_mcp_uso";
 const PM_PORTA = 47321;
 const PM_ESPERAS = [2000, 5000, 10000, 20000, 30000];    /* procurando o programa: espera crescente, até 30 s */
 let pmWs = null, pmEstado = "desligado", pmAgente = "", pmTentativa = 0, pmTimer = null, pmVersaoProg = "";
-const PM_PROG = "19.326.0";                              /* a versão do docs/mcp/eac-mcp.js que acompanha este app */
+const PM_PROG = "19.331.0";                              /* a versão do docs/mcp/eac-mcp.js que acompanha este app */
+const PM_MIN = "19.326.0";                               /* abaixo desta, a pessoa é avisada de que precisa trocar o programa */
+const PM_JEITO = "19.331.0";                             /* desta em diante, o programa que atende repassa o jeito de cada conversa */
+const PM_ESPERA_PRESSA = 3000;                           /* a pessoa está instalando ou acabou de abrir o Claude: procura mais vezes */
+let pmPressaAte = 0;
 let pmSkill = null;                                       /* o /easyankicards deste computador: null (o programa não diz) · "" (não há) · "nossa" · "outra" */
-let pmConversas = [];                                    /* { id, nome, pasta, versao, leituras, propostas } */
+let pmConversas = [];                                    /* { id, nome, pasta, versao, jeito, leituras, propostas } */
 
 function pmLigado() { try { return localStorage.getItem(PM_LOCAL) === "1"; } catch (e) { return false; } }
 function pmPorta() { try { return Number(localStorage.getItem("eac_mcp_porta")) || PM_PORTA; } catch (e) { return PM_PORTA; } }
@@ -93,9 +99,16 @@ function pmConectar() {
 function pmTentarDeNovo() {
   clearTimeout(pmTimer);
   if (!pmLigado()) return;
-  const ms = PM_ESPERAS[Math.min(pmTentativa, PM_ESPERAS.length - 1)];
+  const ms = Date.now() < pmPressaAte ? PM_ESPERA_PRESSA : PM_ESPERAS[Math.min(pmTentativa, PM_ESPERAS.length - 1)];
   pmTentativa++;
   pmTimer = setTimeout(() => { pmTimer = null; pmConectar(); }, ms);
+}
+/* procura já, e de PM_ESPERA_PRESSA em PM_ESPERA_PRESSA pelo tempo dito */
+function pmPressa(ms) {
+  pmPressaAte = Math.max(pmPressaAte, Date.now() + ms);
+  if (!pmLigado()) return;
+  pmTentativa = 0;
+  if (!pmWs) pmConectar();
 }
 function pmFechar() {
   clearTimeout(pmTimer); pmTimer = null;
@@ -126,15 +139,18 @@ function pmMensagem(txt) {
   }
   if (m.t === "executar") { pmExecutar(m); return; }
 }
+function pmLimpo(x) { return typeof agNomeLimpo === "function" ? agNomeLimpo(x) : String(x == null ? "" : x).slice(0, 40); }
+/* (19.331.0) o programa Claude se apresenta como "claude-ai": na tela é Claude */
+function pmNome(x) { const n = pmLimpo(x); return /^(claude[-_ ]?ai|local-agent-mode.*)$/i.test(n) ? "Claude" : n; }
 /* a lista que veio do programa: quem entrou, quem saiu, e a contagem de cada uma */
 function pmConversasNovas(lista) {
-  const limpo = (x) => typeof agNomeLimpo === "function" ? agNomeLimpo(x) : String(x == null ? "" : x).slice(0, 40);
+  const limpo = pmLimpo;
   const antes = pmConversas, vistas = {};
   pmConversas = lista.filter((c) => c && typeof c === "object" && c.id != null).slice(0, 30).map((c) => {
     const id = String(c.id).slice(0, 20), velha = antes.filter((x) => x.id === id)[0] || {};
-    return { id, nome: limpo(c.nome), pasta: limpo(c.pasta), versao: String(c.versao || "").slice(0, 20), leituras: velha.leituras || 0, propostas: velha.propostas || 0 };
+    return { id, nome: pmNome(c.nome), pasta: limpo(c.pasta), versao: String(c.versao || "").slice(0, 20), jeito: c.jeito === "extensao" ? "extensao" : "", leituras: velha.leituras || 0, propostas: velha.propostas || 0 };
   }).filter((c) => c.nome && !vistas[c.id] && (vistas[c.id] = true));
-  const dito = (c) => c.nome + (c.pasta ? " · " + c.pasta : "") + (c.versao ? " · programa " + c.versao : "");
+  const dito = (c) => c.nome + (c.pasta ? " · " + c.pasta : "") + (c.versao ? " · programa " + c.versao : "") + (c.jeito ? " · " + c.jeito : "");
   const novas = pmConversas.filter((c) => !antes.some((x) => x.id === c.id && x.nome === c.nome));
   const idas = antes.filter((c) => !pmConversas.some((x) => x.id === c.id));
   pmAgente = pmConversas.length ? pmConversas[0].nome : "";
@@ -149,21 +165,21 @@ function pmRotulos() {
   return base.map((b, i) => base.filter((x) => x === b).length > 1 ? t("pm_conversa_n", { a: b, n: base.slice(0, i + 1).filter((x) => x === b).length }) : b);
 }
 function pmQuem() { return pmConversas.length > 1 ? t("pm_n_conversas", { n: pmConversas.length }) : pmAgente; }
-/* a versão do programa mais velho em uso, ou "" se estão todos em dia */
+/* a versão do programa mais velho em uso, ou "" se todos ainda servem */
 function pmMaisVelha(a, b) {
   const x = String(a).split(".").map(Number), y = String(b).split(".").map(Number);
   for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0);
   return false;
 }
 function pmVelho() {
-  return pmConversas.map((c) => c.versao).filter((v) => /^\d+(\.\d+)*$/.test(v) && pmMaisVelha(v, PM_PROG)).sort((a, b) => pmMaisVelha(a, b) ? -1 : 1)[0] || "";
+  return pmConversas.map((c) => c.versao).filter((v) => /^\d+(\.\d+)*$/.test(v) && pmMaisVelha(v, PM_MIN)).sort((a, b) => pmMaisVelha(a, b) ? -1 : 1)[0] || "";
 }
 async function pmExecutar(m) {
   const nome = String(m.nome || "");
   const args = m.args && typeof m.args === "object" && !Array.isArray(m.args) ? m.args : {};
   /* quem pediu: a conversa do pedido, e não a primeira da lista */
   const conv = pmConversas.filter((c) => c.id === m.conversa)[0] || (m.conversa == null ? pmConversas[0] : null);
-  const quem = conv ? conv.nome : (typeof agNomeLimpo === "function" ? agNomeLimpo(m.agente) : "") || pmAgente;
+  const quem = conv ? conv.nome : pmNome(m.agente) || pmAgente;
   const rotulo = conv ? pmRotulos()[pmConversas.indexOf(conv)] : quem;
   const conversa = conv ? conv.id : "";
   let r;
@@ -195,10 +211,12 @@ function pmContar(k) {
 }
 
 /* ---------------- a tela ---------------- */
+/* (19.331.0) este computador já está preparado e o Claude é que está fechado: nada a instalar, nada a corrigir */
+function pmFechado() { return pmEstado === "procurando" && cncJaViu(); }
 function pmEstadoTexto() {
   if (pmEstado === "conectado") return t("pm_e_conectado", { a: pmQuem() });
   if (pmEstado === "programa") return t("pm_e_programa");
-  if (pmEstado === "procurando") return t("pm_e_procurando");
+  if (pmEstado === "procurando") return t(pmFechado() ? "cnc_p3_abra" : "pm_e_procurando");
   return t("pm_e_desligado");
 }
 function pmPintar() {
@@ -206,7 +224,7 @@ function pmPintar() {
   const ch = $("pmChave");
   if (ch) { ch.setAttribute("aria-checked", lig ? "true" : "false"); ch.className = "pm-chave" + (lig ? " pm-chave-on" : ""); }
   const es = $("pmEstado");
-  if (es) { es.textContent = pmEstadoTexto(); es.className = "pm-estado pm-e-" + pmEstado; }
+  if (es) { es.textContent = pmEstadoTexto(); es.className = "pm-estado pm-e-" + (pmFechado() ? "fechado" : pmEstado); }
   const uso = $("pmUso");
   if (uso) {
     const u = pmUso();
@@ -219,7 +237,7 @@ function pmPintar() {
     selo.textContent = t(pmConversas.length > 1 ? "pm_selo_n" : "pm_selo", { a: pmAgente || t("ag_sem_nome"), n: pmConversas.length });
     selo.title = t("pm_selo_aj");
   }
-  /* (19.321.0) a luz do botão IA e a janela Conectar o Claude acompanham */
+  /* (19.321.0) a luz do botão IA e a janela Preparar o Claude acompanham */
   try { iacPintarSelo(); cncPintar(); } catch (e) {}
   try { asChegou(); } catch (e) {}
   try { pdChegou(); } catch (e) {}
@@ -255,6 +273,8 @@ function pmIniciar() {
   const liga = (id, fn) => { const b = $(id); if (b) b.onclick = fn; };
   liga("pmChave", () => pmLigar(!pmLigado()));
   liga("pmSelo", () => { try { cncAbrir(); } catch (e) {} });
+  /* (19.331.0) a pessoa voltou para o app, talvez depois de abrir o Claude: procura já, sem esperar a volta seguinte */
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && pmLigado() && !pmWs) pmPressa(20000); });
   pmPintar();
   if (pmLigado()) pmConectar();
 }

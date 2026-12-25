@@ -50,6 +50,7 @@ function pnItem(i) {
 }
 
 eacComando("plano.agenda", {
+  titulo: "Ver a agenda de hoje e da semana",
   descricao: "A agenda que a pessoa vê: a meta da semana (prevista, feita, o que falta e cada dia) e os tópicos de HOJE e de DEPOIS, NESTA SEMANA, na ordem da tela. Cada item traz o tipo (novo, revisao, vencida, fraco, andamento), o dia sugerido (diaSugerido: a data em que ele cai na visão Semana, pela cota de cada dia; null = não cabe nesta semana), os minutos, quanto a disciplina vale na prova (%), o porquê e o ramo por onde começar. A meta é a da agenda inteira, mesmo filtrando um edital. Só leitura.",
   esquema: { type: "object", properties: {
     edital: { type: "string", description: "id (de editais.listar): só os itens dele. Sem ele: a agenda inteira." },
@@ -164,6 +165,7 @@ function pnDiagnostico(e) {
 }
 
 eacComando("plano.diagnostico", {
+  titulo: "Ver o diagnóstico do plano",
   descricao: "O diagnóstico do plano de um edital, com os números da tela: a prova (data, dias), o tempo (planejado contra o ritmo real), esforço contra peso, cada disciplina (quanto vale na prova, quanto do peso foi estudado e revisado, o que falta, tópicos de peso alto nunca estudados, acertos nas questões, domínio por cor, tempo recente) e os riscos, do grave para o leve, cada um com a frase que a pessoa lê e os dados. Comece por aqui para escolher onde trabalhar. Só leitura.",
   esquema: { type: "object", properties: { edital: { type: "string", description: "id (de editais.listar). Sem ele: o aberto, ou o primeiro." } } },
   simular: ({ edital }) => pnDiagnostico(eacEditalObrigatorio(edital)),

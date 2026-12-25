@@ -57,6 +57,9 @@ async function testes() {
     ok(el("dlgJeitoIA").open && !el("dlgPedidos").open && !el("dlgPedirIA").open && !el("jeiEscolha").hidden && el("jeiGemini").hidden, "J1a não perguntou como");
     ok(el("jeiLista").children.length === 3 && azuis().join() === "btnJei_colar" && el("btnJei_colar").textContent === "Começar" && el("btnJei_gemini").textContent === "Preparar" && el("btnJei_claude").textContent === "Preparar", "J1b as opções: " + azuis() + " " + el("jeiLista").textContent);
     ok(g.idas.length === 0 && loja("eac_pia_jeito") === null && !el("btnJeiLink").hidden, "J1c saiu algo, ou escolheu sozinho");
+    ok(/✓ Serve a conta gratuita/.test(el("jeiLista").children[2].textContent) && /Instala uma vez só/.test(el("jeiLista").children[2].textContent) && !/PowerShell|Node/.test(el("jeiLista").textContent), "J1d o cartão do Claude: " + el("jeiLista").children[2].textContent);
+    el("btnJeiLink").onclick(); ok(el("dlgClaude").open && el("cncAv").open === true && !el("dlgJeitoIA").open, "J1e o caminho avançado não abre no lugar certo");
+    el("btnCncVoltar").onclick(); ok(!el("dlgClaude").open && el("dlgJeitoIA").open, "J1f não voltou às opções");
     await el("btnJei_colar").onclick();
     ok(loja("eac_pia_jeito") === "colar" && el("dlgPedirIA").open && !el("dlgJeitoIA").open, "J2a copiar e colar não abriu");
     ok(!el("piaUso").hidden && /Usando copiar e colar/.test(el("piaUso").textContent) && el("btnPiaFila").hidden, "J2b a linha do jeito: " + el("piaUso").textContent);

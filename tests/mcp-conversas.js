@@ -88,6 +88,7 @@ async function testes() {
     const eb = await B.chamar("app_estado");
     ok(!eb.isError && /dividida com outras conversas/.test(eb.content[0].text) && !/em uso/.test(B.err + C.err), "V1b app_estado no ramo: " + eb.content[0].text);
     ok(app.lista.map((x) => x.nome + "|" + x.pasta).sort().join() === "Claude Code|easyankicards,Claude Code|estudos,Codex|" && app.lista.every((x) => x.versao === /const VERSAO = "([\d.]+)"/.exec(require("fs").readFileSync(require("path").join(__dirname, "..", "docs", "mcp", "eac-mcp.js"), "utf8"))[1] && /^[0-9a-f]{8}$/.test(x.id)), "V2a a lista no app: " + JSON.stringify(app.lista));
+    ok(app.lista.every((x) => x.jeito === ""), "V2e instalado pelo PowerShell, e se diz da extensão: " + JSON.stringify(app.lista));
     const rb = j(await B.chamar("editais_listar", { q: "b" })), rc = j(await C.chamar("editais_listar", { q: "c" })), ra = j(await A.chamar("editais_listar", { q: "a" }));
     ok(rb.resultado.eco === "b" && rb.resultado.de === "Claude Code" && rc.resultado.eco === "c" && rc.resultado.de === "Codex" && ra.resultado.eco === "a", "V2b quem pediu: " + JSON.stringify([rb, rc, ra]));
     const ex = app.msgs.filter((m) => m.t === "executar"), idDe = (pasta) => (app.lista.find((x) => x.pasta === pasta) || {}).id;

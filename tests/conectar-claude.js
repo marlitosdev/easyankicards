@@ -1,24 +1,29 @@
 /* =====================================================================
- * O BOTÃO IA E A JANELA "CONECTAR O CLAUDE" (19.321.0)
+ * O BOTÃO IA E A JANELA "PREPARAR O CLAUDE" (19.321.0; por cliques desde a 19.331.0)
  *
  * O QUE PRECISA SER VERDADE:
  *  C1. O botão IA abre o menu; Gemini leva ao preparo (sem chave) ou à chave, Claude à janela, e a terceira linha às
  *      permissões. Escape e o toque fora fecham.
  *  C2. As duas luzes são independentes: a do Gemini é a chave guardada, a do Claude é estar conectado agora.
- *  C3. Cada passo diz o estado de verdade, e só um botão azul aparece por vez. Quem conectou não está "bloqueado".
- *  C4. A permissão: tenta os dois nomes; navegador que não conhece nenhum não vira aviso; o bloqueio vai para o registro
- *      uma vez, como aviso; liberar nas configurações tenta de novo na hora.
- *  C5. Instalar copia e baixa num toque, e diz o que falhou sem esconder o comando.
- *  C9. Várias conversas: a lista no passo 3; o programa velho pede troca no passo 2, com o comando certo.
- *  C10. A ajuda do PowerShell: aberta para quem nunca instalou, e o fim diz o que cada comando mostra.
+ *  C3. O caminho por cliques, do começo ao fim: baixar liga a conexão e mostra como instalar; o passo 2 fica verde sozinho
+ *      quando o Claude aparece; no fim, pedir. Só um botão azul por vez, e nenhum passo pede o que já foi feito.
+ *  C4. O que impede a conexão aparece num aviso só, com o botão que resolve: desligada, bloqueada pelo navegador, prestes a
+ *      perguntar. A permissão tenta os dois nomes; o bloqueio vai para o registro uma vez; liberar tenta de novo na hora.
+ *  C5. "Avançado": o comando copia num toque, e diz o que falhou sem esconder o comando. Fica fechado para quem não o procurou.
+ *  C6. No celular não há passos: só a explicação. C7. O pedido pronto cita ferramentas que existem.
+ *  C9. Várias conversas: a lista no passo 3. Programa velho demais pede troca pelo caminho certo (extensão: baixar a nova;
+ *      PowerShell: o comando); velho que ainda serve não incomoda ninguém.
+ *  C10. A ajuda do PowerShell diz no fim o que cada comando mostra.
  *  C11. O /easyankicards: oferecido só ao Claude Code em dia que ainda não o tem; quem tem é avisado de como usar.
- *  C6. No celular não há passos: só a explicação. C7. Os pedidos prontos citam ferramentas que existem.
- *  C8. Tudo ligado no index.html e no sw.js; a tela Agentes leva à janela.
+ *  C12. Onde o Claude abre: no chat ou no Claude Code, conforme quem conecta; o pedido vai inteiro no endereço.
+ *  C8. Tudo ligado no index.html e no sw.js; cada texto e cada peça da janela existe; o arquivo da extensão também.
  * ===================================================================== */
 const fs = require("fs");
 const path = require("path");
 const { rodar } = require("./fumaca.js");
 const src = (a) => fs.readFileSync(path.join(__dirname, "..", "docs", a), "utf8");
+const PG = /const VERSAO = "([^"]+)"/.exec(src("mcp/eac-mcp.js"))[1];
+const MIN = /const PM_MIN = "([^"]+)"/.exec(src("ponte-mcp.js"))[1];
 
 async function testes() {
   const falhas = [];
@@ -29,21 +34,27 @@ async function testes() {
     const r = rodar({ WebSocket: W, lojaInicial: loja || {}, setTimeout: () => 1 });   /* os prazos ficam parados, só nesta janela */
     const el = (id) => r.janela.document.getElementById(id), nav = r.janela.navigator;
     const log = () => r.api.registroAtual().filter((x) => x.tipo === "AGENTES").map((x) => x.msg);
-    return { api: r.api, janela: r.janela, el, nav, ws, log };
+    const lista = (l, mais) => ws[ws.length - 1].onmessage({ data: JSON.stringify(Object.assign({ t: "conversas", lista: l }, mais)) });
+    return { api: r.api, janela: r.janela, el, nav, ws, log, lista, loja: (k) => r.janela.localStorage.getItem(k) };
   };
   const passo = (el, n) => /cnc-(vez|ok|alerta|depois)/.exec(el("cncP" + n).className)[1];
-  const azuis = (el) => ["btnCncLigar", "btnCncDeNovo", "btnCncInstalar"].filter((id) => !el(id).hidden && /btn-azul/.test(id === "btnCncInstalar" ? el(id).className : "btn-azul"));
-  const conecta = (w, nome) => { w.onopen(); w.onmessage({ data: JSON.stringify({ t: "ola", agente: nome || "Claude Code", versao: "19.321.0" }) }); };
+  const passos = (el) => [1, 2, 3].map((n) => passo(el, n)).join();
+  /* os botões azuis à vista: o de um passo que não aparece não conta */
+  const azuis = (el) => ["btnCncAviso", "btnCncBaixar", "btnCncAbrir", "btnCncPedir", "btnCncAbrir3"].filter((id) => !el(id).hidden
+    && !(id === "btnCncAviso" && el("cncAviso").hidden) && !(id === "btnCncAbrir" && el("cncQuadros").hidden) && (id === "btnCncAviso" || /btn-azul/.test(el(id).className))).join();
+  const conecta = (w, nome) => { w.onopen(); w.onmessage({ data: JSON.stringify({ t: "ola", agente: nome || "Claude Code", versao: PG }) }); };
   const permite = (nav, f) => { nav.permissions = { query: async ({ name }) => { const x = f(name); if (!x) throw new TypeError("nome desconhecido"); return x; } }; };
+  const EXT = (v) => ({ id: "x", nome: "claude-ai", pasta: "", versao: v || PG, jeito: "extensao" });
+  const COD = (v, id) => ({ id: id || "a", nome: "Claude Code", pasta: "estudos", versao: v || PG });
 
   /* ---- C1, C2 ---- */
   {
     const { api, janela, el } = cria();
     api.cncIniciar(); api.iacPintarSelo();
     el("iaMenu").hidden = true;
-    ok(el("hdrIaTxt").textContent === "IA" && !/\b(tem|claude)\b/.test(el("btnHdrIa").className) && /colar a chave/.test(el("btnHdrIa").title) && /conectar/.test(el("btnHdrIa").title), "C1a o botão apagado: " + el("btnHdrIa").title);
+    ok(el("hdrIaTxt").textContent === "IA" && !/\b(tem|claude)\b/.test(el("btnHdrIa").className) && /colar a chave/.test(el("btnHdrIa").title) && /preparar/.test(el("btnHdrIa").title), "C1a o botão apagado: " + el("btnHdrIa").title);
     el("btnHdrIa").onclick();
-    ok(el("iaMenu").hidden === false && el("btnHdrIa").getAttribute("aria-expanded") === "true" && el("iamGemEst").textContent === "colar a chave" && el("iamClaEst").textContent === "conectar", "C1b o menu: " + el("iamClaEst").textContent);
+    ok(el("iaMenu").hidden === false && el("btnHdrIa").getAttribute("aria-expanded") === "true" && el("iamGemEst").textContent === "colar a chave" && el("iamClaEst").textContent === "preparar", "C1b o menu: " + el("iamClaEst").textContent);
     el("iaMenu").onkeydown({ key: "Escape", preventDefault() {} });
     ok(el("iaMenu").hidden === true && el("btnHdrIa").getAttribute("aria-expanded") === "false", "C1c Escape não fechou");
     el("btnHdrIa").onclick(); el("iamGemini").onclick();
@@ -66,22 +77,36 @@ async function testes() {
     ok(el("dlgVzChave").open && !el("dlgJeitoIA").open, "C1h Gemini com chave não abriu a chave");
   }
 
-  /* ---- C3 ---- */
+  /* ---- C3: do começo ao fim, só com cliques ---- */
   {
-    const { api, janela, el, nav, ws } = cria();
+    const { api, el, nav, ws, log, lista, loja } = cria();
     nav.permissions = undefined;
-    api.pmIniciar(); api.cncIniciar(); api.cncAbrir();
-    ok([1, 2, 3].map((n) => passo(el, n)).join() === "vez,depois,depois" && azuis(el).join() === "btnCncLigar" && el("btnCncDesligar").hidden === true && el("cncPedidos").hidden === true, "C3a desligado: " + [1, 2, 3].map((n) => passo(el, n)) + " " + azuis(el));
-    await el("btnCncLigar").onclick();
-    ok(api.pmLigado() && ws.length === 1 && [1, 2, 3].map((n) => passo(el, n)).join() === "ok,vez,depois" && azuis(el).join() === "btnCncInstalar" && el("btnCncDesligar").hidden === false && el("cncN1").textContent === "✓", "C3b ligado: " + [1, 2, 3].map((n) => passo(el, n)) + " " + azuis(el));
-    ws[0].onopen();
-    ok(janela.localStorage.getItem("eac_mcp_visto") === "1" && passo(el, 2) === "ok" && passo(el, 3) === "vez" && /Esperando o Claude/.test(el("cncT3").textContent) && azuis(el).length === 0, "C3c o programa achado: " + passo(el, 2) + el("cncT3").textContent);
-    conecta(ws[0]);
-    ok(passo(el, 3) === "ok" && el("cncPedidos").hidden === false && el("cncTit3").textContent === "Claude conectado" && el("cncLista").children.length === 1 && /\bclaude\b/.test(el("btnHdrIa").className) && !/\btem\b/.test(el("btnHdrIa").className) && el("iamClaEst").textContent === "conectado", "C3d conectado: " + el("cncT3").textContent);
-    ws[0].onclose();
-    ok(passo(el, 2) === "ok" && passo(el, 3) === "vez" && !/\bclaude\b/.test(el("btnHdrIa").className) && el("iamClaEst").textContent === "esperando" && el("cncPedidos").hidden === true, "C3e a queda: " + el("btnHdrIa").className);
-    el("btnCncDesligar").onclick();
-    ok(!api.pmLigado() && passo(el, 1) === "vez" && azuis(el).join() === "btnCncLigar", "C3f desligar");
+    api.pmIniciar(); api.pdIniciar(); api.jeiIniciar(); api.cncIniciar(); api.cncAbrir();
+    ok(passos(el) === "vez,depois,depois" && azuis(el) === "btnCncBaixar" && el("btnCncBaixar").textContent === "Baixar a extensão" && el("cncAviso").hidden === true && el("cncQuadros").hidden === true
+      && el("btnCncDesligar").hidden === true && el("cncSemClaude").hidden === false && el("cncAv").open === false && ws.length === 0, "C3a nunca preparou: " + passos(el) + " " + azuis(el));
+    ok(/conta gratuita/.test(el("cncT1").textContent), "C3a2 não diz que serve a conta gratuita: " + el("cncT1").textContent);
+    const b = el("btnCncBaixar").onclick();
+    ok(b !== false && api.pmLigado() && ws.length === 1 && loja("eac_mcp_baixou") === PG && /Extensão baixada/.test(el("toast").textContent) && log().some((x) => /extensão do Claude baixada/.test(x)), "C3b baixar não ligou a conexão, ou calou: " + el("toast").textContent);
+    await b;
+    ok(passos(el) === "ok,vez,depois" && azuis(el) === "btnCncAbrir" && el("cncQuadros").hidden === false && el("btnCncBaixar").textContent === "Baixar de novo" && el("iamClaEst").textContent === "falta instalar" && el("cncN1").textContent === "✓", "C3c baixada: " + passos(el) + " " + azuis(el) + " " + el("iamClaEst").textContent);
+    ok(el("btnCncAbrir").href === "claude://claude.ai/new" && el("btnCncAbrir").onclick() === true && /Abrindo o Claude/.test(el("toast").textContent) && log().some((x) => /Claude aberto pelo app/.test(x)), "C3d abrir o Claude: " + el("btnCncAbrir").href);
+    ws[0].onopen(); lista([EXT()]);
+    ok(passos(el) === "ok,ok,ok" && azuis(el) === "btnCncPedir" && el("cncQuadros").hidden === true && el("cncTit3").textContent === "Claude conectado" && /Permitir sempre/.test(el("cncT3").textContent) && loja("eac_mcp_visto") === "1" && el("cncSemClaude").hidden === true
+      && el("btnCncDesligar").hidden === false, "C3e instalada, e os passos não ficaram verdes sozinhos: " + passos(el) + " " + azuis(el) + " " + el("cncT3").textContent);
+    ok(Array.from(el("cncLista").children[0].children).map((x) => x.textContent).join("|") === "|Claude|0 leitura(s) · 0 proposta(s)" && /\bclaude\b/.test(el("btnHdrIa").className) && el("iamClaEst").textContent === "conectado" && api.pmAgenteAtual() === "Claude", "C3f o nome técnico foi para a tela: " + el("cncLista").textContent);
+    await el("btnCncPedir").onclick();
+    ok(!el("dlgClaude").open && el("dlgPedidos").open && loja("eac_pia_jeito") === "claude", "C3g o último passo não leva ao pedido");
+    el("dlgPedidos").close(); api.cncAbrir(); ws[0].onclose();
+    ok(passos(el) === "ok,ok,vez" && azuis(el) === "btnCncAbrir3" && /fechado ou ainda não respondeu/.test(el("cncT3").textContent) && el("iamClaEst").textContent === "esperando" && !/\bclaude\b/.test(el("btnHdrIa").className) && el("cncLista").hidden === true, "C3h o Claude fechou: " + passos(el) + azuis(el));
+    el("btnCncVoltar").onclick();
+    ok(!el("dlgClaude").open && el("dlgJeitoIA").open && !el("jeiEscolha").hidden, "C3i voltar às opções");
+    /* a página recarregada antes de instalar continua no passo 2 */
+    const z = cria({ eac_mcp_ligado: "1", eac_mcp_baixou: PG });
+    z.nav.permissions = undefined; z.api.pmIniciar(); z.api.cncIniciar(); z.api.cncAbrir();
+    ok(passos(z.el) === "ok,vez,depois" && azuis(z.el) === "btnCncAbrir" && z.el("iamClaEst").textContent === "falta instalar", "C3j recarregou e voltou ao começo: " + passos(z.el));
+    /* desistiu da extensão e foi pelo PowerShell: nada fica esperando */
+    await z.el("btnCncBaixar").onclick(); await z.api.cncInstalar("code"); conecta(z.ws[z.ws.length - 1]);
+    ok(passos(z.el) === "ok,ok,ok" && azuis(z.el) === "btnCncPedir", "C3k conectou pelo outro caminho, e o passo 2 ainda pede a extensão: " + passos(z.el));
   }
 
   /* ---- C4 ---- */
@@ -91,17 +116,20 @@ async function testes() {
     const p = { state: "denied", onchange: null };
     permite(nav, (n) => n === "local-network-access" ? p : null);
     api.pmIniciar(); api.cncIniciar(); api.cncAbrir(); await api.cncVerPermissao(); api.cncPintar();
-    ok(passo(el, 1) === "alerta" && /bloqueando/.test(el("cncTit1").textContent) && /à esquerda do endereço/.test(el("cncT1").textContent) && azuis(el).join() === "btnCncDeNovo" && el("iamClaEst").textContent === "bloqueado", "C4a o bloqueio calado: " + el("cncT1").textContent + azuis(el));
-    await el("btnCncLigar").onclick(); aviso = el("toast").textContent;
-    ok(/está bloqueando/.test(aviso), "C4g ligar bloqueado prometeu procurar: " + aviso);
+    ok(el("cncAviso").hidden === false && /bloqueando/.test(el("cncAvTit").textContent) && /à esquerda do endereço/.test(el("cncAvTx").textContent) && azuis(el) === "btnCncAviso" && el("iamClaEst").textContent === "bloqueado", "C4a o bloqueio calado: " + el("cncAvTx").textContent + azuis(el));
+    ok(!el("btnCncBaixar").hidden && /btn-min/.test(el("btnCncBaixar").className), "C4a2 bloqueado, e baixar sumiu ou disputa a atenção: " + el("btnCncBaixar").className);
+    await el("btnCncAviso").onclick(); aviso = el("toast").textContent;
+    ok(/está bloqueando/.test(aviso), "C4g tentar de novo, ainda bloqueado, prometeu procurar: " + aviso);
     await api.cncVerPermissao(); await api.cncVerPermissao();
     ok(log().filter((x) => /bloqueou/.test(x)).length === 1 && api.rtNivel("AGENTES", log().find((x) => /bloqueou/.test(x)), "") === "aviso", "C4b o registro do bloqueio: " + log().join(" | "));
     ws[0].onclose();
     const n = ws.length;
     p.state = "granted"; p.onchange();
-    ok(ws.length === n + 1 && passo(el, 1) === "ok", "C4c liberar não tentou de novo: " + ws.length);
+    ok(ws.length === n + 1 && el("cncAviso").hidden === true && azuis(el) === "btnCncBaixar", "C4c liberar não tentou de novo: " + ws.length + azuis(el));
+    p.state = "prompt"; await api.cncVerPermissao(); api.cncPintar();
+    ok(el("cncAviso").hidden === false && /cnc-av-info/.test(el("cncAviso").className) && el("btnCncAviso").hidden === true && /“Permitir”/.test(el("cncAvTx").textContent) && azuis(el) === "btnCncBaixar", "C4i o navegador vai perguntar, e ninguém avisou: " + el("cncAvTx").textContent + azuis(el));
     p.state = "denied"; await api.cncVerPermissao(); conecta(ws[ws.length - 1]); api.cncPintar();
-    ok(passo(el, 1) === "ok" && passo(el, 3) === "ok", "C4d conectado e 'bloqueado' ao mesmo tempo");
+    ok(el("cncAviso").hidden === true && passo(el, 3) === "ok", "C4d conectado e 'bloqueado' ao mesmo tempo");
     permite(nav, () => null);
     ok((await api.cncVerPermissao()) === "", "C4e nome desconhecido virou permissão");
     const casa = janela.location.hostname;
@@ -111,60 +139,107 @@ async function testes() {
     const visto = [];
     permite(nav, (nm) => { visto.push(nm); return nm === "loopback-network" ? { state: "granted" } : { state: "denied" }; });
     ok((await api.cncVerPermissao()) === "granted" && visto[0] === "loopback-network", "C4f o nome novo vem primeiro: " + visto);
+    /* desligada: quem já preparou é avisado, com o botão; ligar procura na hora */
+    el("btnCncDesligar").onclick();
+    ok(!api.pmLigado() && /desligada/.test(el("cncAvTit").textContent) && azuis(el) === "btnCncAviso" && el("btnCncAviso").textContent === "Ligar a conexão" && el("btnCncAbrir3").hidden === true, "C4j desligada: " + azuis(el));
+    const m = ws.length; await el("btnCncAviso").onclick();
+    ok(api.pmLigado() && ws.length === m + 1 && el("cncAviso").hidden === true && azuis(el) === "btnCncAbrir3", "C4k ligar de novo: " + azuis(el));
+  }
+  {
+    const { api, el, nav } = cria({ eac_mcp_visto: "1" });
+    permite(nav, () => ({ state: "denied" }));
+    api.pmIniciar(); api.cncIniciar(); api.cncAbrir();
+    await el("btnCncAviso").onclick();
+    ok(/está bloqueando/.test(el("toast").textContent) && azuis(el) === "btnCncAviso" && /bloqueando/.test(el("cncAvTit").textContent), "C4l ligar, com o navegador bloqueando, prometeu procurar: " + el("toast").textContent);
   }
 
   /* ---- C5, C7 ---- */
   {
     const { api, janela, el } = cria({ eac_mcp_ligado: "1" });
     api.cncIniciar(); api.cncAbrir();
-    ok(el("cncCmdCx").hidden === true, "C5a o comando antes da hora");
-    ok((await el("btnCncInstalar").onclick()) === true && janela.__area === api.pmTextoCode() && el("cncCmdCx").hidden === false && el("cncCmd").textContent === api.pmTextoCode() && /Comando copiado/.test(el("cncInstRes").textContent), "C5b instalar: " + el("cncInstRes").textContent);
+    ok(el("cncCmdCx").hidden === true && el("cncAv").open === false && el("cncPs").open === false, "C5a o comando antes da hora");
+    api.cncAbrir("avancado"); ok(el("cncAv").open === true && el("cncPs").open === false, "C5a2 pediu o caminho por comando e não o encontrou");
+    ok((await el("btnCncInstalar").onclick()) === true && janela.__area === api.pmTextoCode() && el("cncCmdCx").hidden === false && el("cncPs").open === true && el("cncCmd").textContent === api.pmTextoCode() && /Comando copiado/.test(el("cncInstRes").textContent), "C5b instalar: " + el("cncInstRes").textContent);
     await el("btnCncDesktop").onclick();
     ok(janela.__area === api.pmTextoDesktop() && /reinicie o Claude Desktop/.test(el("cncCmdAj").textContent), "C5c o do Claude Desktop");
     janela.navigator.clipboard.writeText = async () => { throw new Error("negado"); };
     ok((await api.cncInstalar("code")) === false && /selecione o comando/.test(el("cncInstRes").textContent) && el("cncCmd").textContent === api.pmTextoCode(), "C5e a falha de copiar: " + el("cncInstRes").textContent);
+    api.cncAbrir(); ok(el("cncAv").open === false && el("cncCmdCx").hidden === true, "C5f reabriu com o comando de antes à vista");
     const cop = []; janela.navigator.clipboard.writeText = async (x) => { cop.push(x); };
-    await el("btnCncPedHoje").onclick(); await el("btnCncPedFraco").onclick(); await el("btnCncPedReg").onclick();
+    await el("btnCncPedReg").onclick();
+    ok(/cole na conversa do Claude/.test(el("toast").textContent), "C7b o aviso fala de outra coisa: " + el("toast").textContent);
     const nomes = janela.eac.comandos().map((c) => c.nome.replace(/\./g, "_")).concat("app_estado");
     const cit = cop.join(" ").match(/\b[a-z]+[_][a-z]+\b/g) || [], cp = cop.join(" ").match(/\bregistros\.\w+|\bmelhorias\.\w+/g) || [];
-    ok(cop.length === 3 && cit.length >= 4 && cit.every((x) => nomes.indexOf(x) >= 0) && cp.every((x) => nomes.indexOf(x.replace(".", "_")) >= 0) && cop.every((x) => /Não mude nada/.test(x)), "C7 os pedidos: " + cit.concat(cp).filter((x) => nomes.indexOf(x.replace(".", "_")) < 0));
+    ok(cop.length === 1 && cit.length + cp.length >= 2 && cit.every((x) => nomes.indexOf(x) >= 0) && cp.every((x) => nomes.indexOf(x.replace(".", "_")) >= 0) && /Não mude nada/.test(cop[0]), "C7 o pedido: " + cit.concat(cp).filter((x) => nomes.indexOf(x.replace(".", "_")) < 0));
   }
 
   /* ---- C9: várias conversas e o programa velho ---- */
   {
-    const { api, janela, el, nav, ws } = cria({ eac_mcp_ligado: "1" });
+    const { api, janela, el, nav, ws, lista, loja } = cria({ eac_mcp_ligado: "1" });
     nav.permissions = undefined;
     api.pmIniciar(); api.cncIniciar(); api.cncAbrir();
-    const PG = /const VERSAO = "([^"]+)"/.exec(src("mcp/eac-mcp.js"))[1];
-    const lista = (l) => ws[0].onmessage({ data: JSON.stringify({ t: "conversas", lista: l }) });
     ws[0].onopen();
-    lista([{ id: "a", nome: "Claude Code", pasta: "estudos", versao: PG }, { id: "b", nome: "Claude Code", pasta: "leis", versao: PG }]);
+    lista([COD(PG, "a"), Object.assign(COD(PG, "b"), { pasta: "leis" })]);
     const L = Array.from(el("cncLista").children).map((li) => Array.from(li.children).map((x) => x.textContent).join("|"));
     ok(el("cncTit3").textContent === "2 conversas conectadas" && L.length === 2 && L[1] === "|Claude Code · leis|0 leitura(s) · 0 proposta(s)" && el("iamClaEst").textContent === "2 conversas", "C9a a lista: " + JSON.stringify(L) + el("iamClaEst").textContent);
-    ok(passo(el, 2) === "ok" && azuis(el).length === 0 && el("btnCncDesktop").hidden === false, "C9b em dia, e o passo 2 reclama");
-    lista([{ id: "a", nome: "Claude Code", pasta: "estudos", versao: "19.321.0" }]);
-    ok(passo(el, 2) === "alerta" && el("cncTit2").textContent === "Há um programa mais novo" && el("cncT2").textContent.indexOf("19.321.0") > 0 && el("cncT2").textContent.indexOf(PG) > 0 && azuis(el).join() === "btnCncInstalar" && el("btnCncDesktop").hidden === true, "C9c o programa velho calado: " + el("cncT2").textContent);
-    ok((await el("btnCncInstalar").onclick()) === true && janela.__area === api.pmTextoAtualizar() && !/mcp add/.test(janela.__area) && /feche as conversas antigas/.test(el("cncCmdAj").textContent), "C9d o comando de atualizar: " + janela.__area);
-    lista([{ id: "z", nome: "Claude Code", pasta: "estudos", versao: PG }]);
-    ok(passo(el, 2) === "ok" && el("cncCmdCx").hidden === true && el("cncTit2").textContent === "Instalar no Claude (uma vez só)", "C9e trocado o programa, o aviso ficou");
+    ok(passos(el) === "ok,ok,ok" && azuis(el) === "btnCncPedir" && el("cncAviso").hidden === true, "C9b em dia, e a janela reclama: " + passos(el) + azuis(el));
+    lista([COD(MIN)]);
+    ok(el("cncAviso").hidden === true && passos(el) === "ok,ok,ok", "C9b2 o programa de antes ainda serve, e a janela pede para trocar");
+    lista([COD("19.321.0")]);
+    ok(el("cncAvTit").textContent === "Há um programa mais novo" && el("cncAvTx").textContent.indexOf("19.321.0") > 0 && el("cncAvTx").textContent.indexOf(PG) > 0 && azuis(el) === "btnCncAviso" && !/btn-azul/.test(el("btnCncBaixar").className), "C9c o programa velho calado: " + el("cncAvTx").textContent + azuis(el));
+    ok((await el("btnCncAviso").onclick()) === true && janela.__area === api.pmTextoAtualizar() && !/mcp add/.test(janela.__area) && el("cncAv").open === true && /feche as conversas antigas/.test(el("cncCmdAj").textContent), "C9d o comando de atualizar: " + janela.__area);
+    lista([Object.assign(COD(), { id: "z" })]);
+    ok(el("cncAviso").hidden === true && el("cncCmdCx").hidden === true, "C9e trocado o programa, o aviso ficou");
+    /* a extensão velha se troca baixando a nova, sem PowerShell */
+    lista([EXT("19.300.0")]);
+    ok(passo(el, 1) === "alerta" && el("cncAviso").hidden === true && azuis(el) === "btnCncBaixar" && el("cncT1").textContent.indexOf("19.300.0") > 0 && el("cncT1").textContent.indexOf(PG) > 0 && /instale por cima/.test(el("cncT1").textContent), "C9g a extensão velha: " + el("cncT1").textContent + azuis(el));
+    await el("btnCncBaixar").onclick();
+    ok(passos(el) === "ok,vez,ok" && azuis(el) === "btnCncAbrir" && el("cncQuadros").hidden === false, "C9h baixou a nova, e não ensina a instalar: " + passos(el) + azuis(el));
+    lista([EXT()]);
+    ok(passos(el) === "ok,ok,ok" && azuis(el) === "btnCncPedir" && loja("eac_mcp_baixou") === PG, "C9i a nova entrou, e a janela não percebeu: " + passos(el));
     ws[0].onclose();
     ok(el("cncLista").hidden === true && el("cncLista").children.length === 0, "C9f a lista depois da queda");
+  }
+  /* o Claude Code já estava aberto pelo PowerShell quando a pessoa instalou a extensão: é o programa DELE que atende o app */
+  {
+    const semJeito = Object.assign(EXT(), { id: "n", jeito: undefined }), quem = (v) => ({ t: "ola", agente: "claude-code", versao: v });
+    /* o programa antigo não sabe repassar que a outra conversa veio da extensão */
+    const a = cria({ eac_mcp_ligado: "1", eac_mcp_visto: "1" }); a.nav.permissions = undefined;
+    a.api.pmIniciar(); a.api.cncIniciar(); a.api.cncAbrir(); a.ws[0].onopen();
+    a.ws[0].onmessage({ data: JSON.stringify(Object.assign(quem(MIN), { conversas: [COD(MIN)] })) });
+    ok(passos(a.el) === "ok,ok,ok" && a.el("btnCncBaixar").textContent === "Baixar a extensão" && a.el("btnCncBaixar").hidden === false, "C9j quem veio do PowerShell não vê como baixar: " + a.el("btnCncBaixar").textContent);
+    await a.el("btnCncBaixar").onclick();
+    a.lista([COD(MIN)]);
+    ok(passos(a.el) === "ok,vez,ok" && a.el("cncQuadros").hidden === false, "C9k não ensina a instalar: " + passos(a.el));
+    a.lista([COD(MIN), semJeito]);
+    ok(passos(a.el) === "ok,ok,ok" && azuis(a.el) === "btnCncPedir" && a.loja("eac_mcp_onde") === "chat", "C9l instalada, e o passo 2 espera para sempre: " + passos(a.el) + " " + a.loja("eac_mcp_onde"));
+    /* uma conversa do PowerShell já trocado, aberta antes de baixar, também não é a extensão */
+    a.ws[0].onmessage({ data: JSON.stringify(Object.assign(quem(MIN), { conversas: [COD(MIN), COD(PG, "trocada")] })) });
+    await a.el("btnCncBaixar").onclick();
+    ok(passos(a.el) === "ok,vez,ok", "C9o tomou por extensão quem já estava conectado: " + passos(a.el));
+    /* o programa novo repassa: uma conversa nova do PowerShell não é a extensão que se espera */
+    const b = cria({ eac_mcp_ligado: "1", eac_mcp_visto: "1" }); b.nav.permissions = undefined;
+    b.api.pmIniciar(); b.api.cncIniciar(); b.api.cncAbrir(); b.ws[0].onopen();
+    b.ws[0].onmessage({ data: JSON.stringify(Object.assign(quem(PG), { conversas: [COD()] })) });
+    await b.el("btnCncBaixar").onclick();
+    b.lista([COD(), COD(PG, "outra")]);
+    ok(passos(b.el) === "ok,vez,ok", "C9m uma conversa do PowerShell passou por extensão: " + passos(b.el));
+    b.lista([COD(), COD(PG, "outra"), EXT()]);
+    ok(passos(b.el) === "ok,ok,ok", "C9n a extensão entrou, e a janela não percebeu: " + passos(b.el));
   }
 
   /* ---- C10 (19.323.0): a ajuda do PowerShell ---- */
   {
     const { api, el } = cria({ eac_mcp_ligado: "1" });
-    api.cncIniciar(); api.cncAbrir();
-    ok(el("cncPs").hidden === false && el("cncPs").open === true && /“Added”/.test(el("cncPsFimT").textContent) && /^Added/.test(el("cncPsFim").textContent) && /Ctrl e V/.test(el("cncPsI2").getAttribute("aria-label")), "C10a quem nunca instalou não encontra os passos: " + el("cncPsFimT").textContent);
+    api.cncIniciar(); api.cncAbrir("avancado"); await api.cncInstalar("code");
+    ok(el("cncPs").open === true && /“Added”/.test(el("cncPsFimT").textContent) && /^Added/.test(el("cncPsFim").textContent) && /Ctrl e V/.test(el("cncPsI2").getAttribute("aria-label")), "C10a quem copiou o comando não encontra os passos: " + el("cncPsFimT").textContent);
     await api.cncInstalar("desktop");
     ok(/chaves/.test(el("cncPsFimT").textContent), "C10b o fim do Claude Desktop");
     const { api: a2, el: e2, ws } = cria({ eac_mcp_ligado: "1", eac_mcp_visto: "1" });
     a2.pmIniciar(); a2.cncIniciar(); a2.cncAbrir();
-    ok(e2("cncPs").hidden === true && e2("cncPs").open === false, "C10c já instalado, a ajuda sobra na tela");
-    ws[0].onopen(); ws[0].onmessage({ data: JSON.stringify({ t: "conversas", lista: [{ id: "a", nome: "Claude Code", pasta: "x", versao: "19.321.0" }] }) });
-    ok(e2("cncPs").hidden === false && /“Pronto”/.test(e2("cncPsFimT").textContent), "C10d o programa velho pede troca sem ensinar: " + e2("cncPsFimT").textContent);
-    const hh = src("index.html"), dl = hh.slice(hh.indexOf('id="cncPs"'), hh.indexOf('id="cncP3"'));
-    ok((dl.match(/<li>/g) || []).length === 3 && !/<img|https?:\/\/[a-z]/.test(dl), "C10e os três desenhos, sem imagem de fora");
+    ok(e2("cncPs").open === false && e2("cncAv").open === false, "C10c já instalado, a ajuda sobra na tela");
+    ws[0].onopen(); ws[0].onmessage({ data: JSON.stringify({ t: "conversas", lista: [COD("19.321.0")] }) }); await e2("btnCncAviso").onclick();
+    ok(e2("cncPs").open === true && /“Pronto”/.test(e2("cncPsFimT").textContent), "C10d o programa velho pede troca sem ensinar: " + e2("cncPsFimT").textContent);
   }
 
   /* ---- C11 (19.326.0): o comando /easyankicards ---- */
@@ -172,32 +247,62 @@ async function testes() {
     const { api, janela, el, nav, ws } = cria({ eac_mcp_ligado: "1" });
     nav.permissions = undefined;
     api.pmIniciar(); api.cncIniciar(); api.cncAbrir();
-    const PG = /const VERSAO = "([^"]+)"/.exec(src("mcp/eac-mcp.js"))[1];
     const diz = (skill, nome, versao) => ws[0].onmessage({ data: JSON.stringify({ t: "conversas", lista: [{ id: "a", nome: nome || "Claude Code", pasta: "", versao: versao || PG }], skill }) });
     ws[0].onopen();
     ok(el("btnCncSkill").hidden === true, "C11a oferecido antes de conectar");
     diz(""); ok(el("btnCncSkill").hidden === false && !/easyankicards/.test(el("cncT3").textContent), "C11b quem não tem não recebe a oferta");
-    ok((await el("btnCncSkill").onclick()) === true && janela.__area === api.pmTextoSkill() && /digite \/easyankicards/.test(el("cncCmdAj").textContent) && /^Pronto/.test(el("cncPsFim").textContent) && el("cncPs").hidden === false, "C11c o comando: " + janela.__area);
+    ok((await el("btnCncSkill").onclick()) === true && janela.__area === api.pmTextoSkill() && /digite \/easyankicards/.test(el("cncCmdAj").textContent) && /^Pronto/.test(el("cncPsFim").textContent) && el("cncPs").open === true, "C11c o comando: " + janela.__area);
     diz("nossa"); ok(el("btnCncSkill").hidden === true && el("cncCmdCx").hidden === true && /Digite \/easyankicards/.test(el("cncT3").textContent), "C11d criado, e a tela não soube: " + el("cncT3").textContent);
     diz("outra"); ok(el("btnCncSkill").hidden === true && !/Digite/.test(el("cncT3").textContent), "C11e por cima do arquivo de outra pessoa");
-    diz("", "claude-ai"); ok(el("btnCncSkill").hidden === true, "C11f oferecido no Claude Desktop, que não lê a pasta");
+    diz("", "claude-ai"); ok(el("btnCncSkill").hidden === true, "C11f oferecido no programa Claude, que não lê a pasta");
     diz(undefined); ok(el("btnCncSkill").hidden === true, "C11h o programa não disse, e a tela ofereceu");
-    diz(undefined, "Claude Code", "19.325.0"); ok(el("btnCncSkill").hidden === true && el("cncTit2").textContent === "Há um programa mais novo", "C11g programa velho: primeiro atualizar");
+    diz(undefined, "Claude Code", "19.325.0"); ok(el("btnCncSkill").hidden === true && el("cncAvTit").textContent === "Há um programa mais novo", "C11g programa velho: primeiro atualizar");
+  }
+
+  /* ---- C12: onde o Claude abre ---- */
+  {
+    const novo = cria(), velho = cria({ eac_mcp_visto: "1", eac_mcp_ligado: "1" });
+    novo.nav.permissions = velho.nav.permissions = undefined;
+    ok(novo.api.cncOnde() === "chat" && velho.api.cncOnde() === "code", "C12a quem já usava veio pelo Claude Code; quem começa agora, pela extensão: " + novo.api.cncOnde() + velho.api.cncOnde());
+    const txt = "Faça os pedidos: \"crase\" & 100% #1\nlinha 2", a = velho.api.cncAbreEl(txt, "btn", "x");
+    ok(a.href.indexOf("claude://code/new?q=") === 0 && decodeURIComponent(a.href.split("?q=")[1]) === txt && !/[ \n"#]/.test(a.href) && a.textContent === "Abrir no Claude", "C12b o pedido não vai inteiro: " + a.href);
+    velho.api.pmIniciar(); velho.api.cncIniciar(); velho.ws[0].onopen();
+    velho.lista([COD()]); ok(velho.api.cncOnde() === "code" && velho.loja("eac_mcp_onde") === "code", "C12c");
+    velho.lista([COD(), EXT()]); ok(velho.api.cncOnde() === "chat" && velho.log().some((x) => /passam a abrir no chat/.test(x)), "C12d com a extensão, o pedido abre no chat");
+    velho.ws[0].onclose(); ok(velho.api.cncOnde() === "chat", "C12e o Claude fechou e o app esqueceu onde abrir");
+    velho.ws[velho.ws.length - 1].onopen(); velho.lista([Object.assign(COD(), { jeito: "extensao" })]);
+    ok(velho.api.cncOnde() === "chat" && velho.log().filter((x) => /passam a abrir/.test(x)).length === 2, "C12f a extensão no Claude Code também serve ao chat, e anota só quando muda: " + velho.log().join(" | "));
   }
 
   /* ---- C6 ---- */
   {
-    const { api, el, nav } = cria();
+    const { api, el, nav } = cria({ eac_mcp_visto: "1" });
     nav.userAgent = "Mozilla/5.0 (Linux; Android 14) Mobile";
     api.cncIniciar(); api.cncAbrir();
-    ok(el("cncPassos").hidden === true && el("cncCelular").hidden === false && el("iamClaEst").textContent === "só no computador", "C6 o celular mostra os passos");
+    ok(el("cncPassos").hidden === true && el("cncCelular").hidden === false && el("cncAv").hidden === true && el("cncAviso").hidden === true && el("iamClaEst").textContent === "só no computador", "C6 o celular mostra os passos");
   }
 
   /* ---- C8 ---- */
-  const h = src("index.html"), ag = h.slice(h.indexOf('<dialog id="dlgAgentes"')), dag = ag.slice(0, ag.indexOf("</dialog>"));
+  const h = src("index.html"), m = src("conectar-claude.js"), i = src("i18n.js"), ag = h.slice(h.indexOf('<dialog id="dlgAgentes"')), dag = ag.slice(0, ag.indexOf("</dialog>"));
   ok(/<script src="conectar-claude\.js">/.test(h) && /cncIniciar\(\)/.test(h) && /"conectar-claude\.js"/.test(src("sw.js")) && h.indexOf('src="ponte-mcp.js"') < h.indexOf('src="conectar-claude.js"'), "C8a falta ligar");
   ok(/id="pmChave"/.test(dag) && /id="btnPmGuiar"/.test(dag) && !/pm_passo/.test(dag), "C8b a tela Agentes não leva à janela");
   { const { api, el } = cria(); api.pmIniciar(); api.cncIniciar(); api.agAbrir ? api.agAbrir() : 0; el("btnPmGuiar").onclick(); ok(el("dlgClaude").open, "C8c o botão da tela Agentes"); el("pmSelo").onclick(); ok(el("dlgClaude").open, "C8d o selo"); }
+  const d = h.slice(h.indexOf('<dialog id="dlgClaude"')), dlg = d.slice(0, d.indexOf("</dialog>"));
+  const naJanela = new Set(Array.from(dlg.matchAll(/ id="([^"]+)"/g), (x) => x[1]));
+  Array.from(m.matchAll(/["']((?:cnc|btnCnc)[A-Z][A-Za-z0-9]*)["']/g), (x) => x[1]).forEach((id) => ok(/^cnc(P|N|T|Q|PsI)$/.test(id) || naJanela.has(id), "C8e o código procura uma peça que a janela não tem: " + id));
+  ["cncP", "cncN", "cncT", "cncQ", "cncPsI"].forEach((p) => [1, 2, 3].forEach((n) => ok(naJanela.has(p + n), "C8f falta " + p + n)));
+  const usadas = new Set(Array.from((m + h).matchAll(/["'](cnc_[a-z0-9_]+)["']/g), (x) => x[1]));
+  ["cnc_av_off", "cnc_av_bloq", "cnc_av_perg", "cnc_av_velho"].forEach((k) => { usadas.add(k); usadas.add(k + "_tit"); });
+  [1, 2, 3].forEach((n) => usadas.add("cnc_img" + n)); ["code", "desktop", "atualizar", "skill"].forEach((j) => usadas.add("cnc_cmd_" + j));
+  usadas.delete("cnc_img");      /* só o começo: o número vem do código */
+  usadas.forEach((k) => { if (!/_$/.test(k)) ok(i.split('"' + k + '":').length === 3, "C8g texto fora dos dois idiomas: " + k); });
+  const outros = fs.readdirSync(path.join(__dirname, "..", "docs")).filter((f) => /\.js$/.test(f) && f !== "i18n.js").map(src).join("\n");
+  new Set(Array.from(i.matchAll(/^ {2}"(cnc_[a-z0-9_]+)":/gm), (x) => x[1])).forEach((k) => ok(usadas.has(k) || outros.indexOf('"' + k + '"') > 0, "C8h texto que ninguém usa mais: " + k));
+  ok(/<a [^>]*id="btnCncBaixar"[^>]*href="mcp\/easyankicards\.mcpb"[^>]*download/.test(dlg) && fs.existsSync(path.join(__dirname, "..", "docs", "mcp", "easyankicards.mcpb")), "C8i o botão de baixar não aponta para a extensão");
+  ok(/<a [^>]*href="https:\/\/claude\.com\/download"[^>]*rel="noopener noreferrer"/.test(dlg) && !/<img|src="http/.test(dlg), "C8j o endereço do Claude, ou imagem de fora");
+  ok((dlg.slice(dlg.indexOf('id="cncPs"')).match(/<li>/g) || []).length === 3 && (dlg.slice(dlg.indexOf('cnc-quad'), dlg.indexOf('id="cncAjuda"')).match(/<li>/g) || []).length === 3, "C8k os três desenhos de cada caminho");
+  ok(!/PowerShell|Node\b|\bMCP\b|terminal/i.test(["cnc_explica", "cnc_p1", "cnc_p2", "cnc_p3", "cnc_p3_con", "cnc_p3_abra", "cnc_q1t", "cnc_q2t", "cnc_q3t", "cnc_aj1t", "cnc_aj2t", "cnc_aj3t", "cnc_aj4t", "cnc_av_off", "cnc_av_bloq", "cnc_av_perg"].map((k) => new RegExp('"' + k + '": "([^\\n]*)"').exec(i)[1]).join(" ")), "C8l palavra técnica no caminho de quem só quer estudar");
+  ok(!/eac_mcp_(baixou|onde|visto)/.test(src("backup.js") + src("backup-ui.js") + src("backup-auto.js")), "C8m o que vale só para este computador foi para o backup");
   return falhas;
 }
 module.exports = { testes };

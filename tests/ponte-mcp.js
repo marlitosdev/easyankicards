@@ -13,6 +13,8 @@
  *  M8. Chave ligada sobrevive ao recarregar (pmIniciar conecta); a chave não vai no backup.
  *  M9. Os comandos baixam o programa por cima do arquivo certo e o instalam.
  *  M11. Várias conversas (19.322.0): a lista, os nomes, o autor de cada proposta, a contagem e o programa velho.
+ *  M12. A extensão do Claude (19.331.0): o nome técnico vira "Claude", o app sabe que veio da extensão; quem está instalando ou
+ *       acabou de abrir o Claude é procurado de 3 em 3 s, e voltar à página procura na hora.
  *  M10. O programa está em docs/mcp, a tela e o selo estão no index.html, e "Agentes" está sempre no menu.
  * ===================================================================== */
 const fs = require("fs");
@@ -57,7 +59,14 @@ async function testes() {
   el("pmChave").onclick();
   ok(api.pmLigado() && janela.localStorage.getItem("eac_mcp_ligado") === "1", "M2a a chave não gravou");
   ok(criados.length === 1 && criados[0].url === "ws://127.0.0.1:47321" && api.pmEstadoAtual() === "procurando", "M2b não procurou o programa: " + (criados[0] && criados[0].url) + " " + api.pmEstadoAtual());
-  ok(/Procurando o programa/.test(el("pmEstado").textContent) && el("pmChave").getAttribute("aria-checked") === "true", "M2c a tela não diz que procura");
+  ok(/Procurando o Claude/.test(el("pmEstado").textContent) && el("pmChave").getAttribute("aria-checked") === "true", "M2c a tela não diz que procura");
+  /* a frase manda tocar num botão: o nome tem de ser o que está escrito nele, nos dois idiomas */
+  const I18 = fs.readFileSync(path.join(__dirname, "..", "docs", "i18n.js"), "utf8").replace(/\r\n/g, "\n");
+  const texto = (k) => Array.from(I18.matchAll(new RegExp('^\\s*"' + k + '": "(.*)",$', "gm")), (m) => m[1]);
+  const frase = texto("pm_e_procurando"), nomeBt = texto("cnc_titulo");
+  ok(frase.length === 2 && nomeBt.length === 2 && frase.every((f, i) => (/“([^”]+)”/.exec(f) || [])[1] === nomeBt[i].replace(/^\S+\s/, "") && !/\.js|MCP|programa|program\b/.test(f)),
+    "M2h a frase manda tocar num botão que não tem esse nome: " + frase.join(" / ") + " × " + nomeBt.join(" / "));
+  ok(/pm-e-procurando/.test(el("pmEstado").className), "M2i falta preparar, e a frase não chama a atenção: " + el("pmEstado").className);
   const ws = criados[0];
   ws.abrir();
   const ola = ws.enviados[0];
@@ -112,6 +121,8 @@ async function testes() {
   ws.cair();
   ok(api.pmEstadoAtual() === "procurando" && el("pmSelo").hidden === true && api.adiadosPresos() > presos, "M7a a queda não procura de novo: " + api.pmEstadoAtual());
   ok(/caiu/.test(log()) || /MCP: procurando/.test(log()), "M7b a queda não ficou no registro");
+  /* (19.331.0) já preparado: o Claude só está fechado. Nem manda preparar de novo, nem usa a cor de problema */
+  ok(/está fechado/.test(el("pmEstado").textContent) && !/Preparar/.test(el("pmEstado").textContent) && /pm-e-fechado/.test(el("pmEstado").className), "M7f Claude fechado tratado como não instalado: " + el("pmEstado").textContent + " " + el("pmEstado").className);
   api.soltarAdiados();
   ok(criados.length === 2, "M7c não tentou de novo: " + criados.length);
   criados[1].abrir();
@@ -185,6 +196,37 @@ async function testes() {
     w.cair();
     ok(api.pmConversasVer().length === 0 && el("pmSelo").hidden === true, "M11l a queda deixou conversas na lista");
     api.pmLigar(false);
+  }
+
+  /* ---- M12 ---- */
+  {
+    const cria = () => {
+      const prazos = [], n = criados.length, x = rodar({ WebSocket: FakeWS, lojaInicial: { eac_mcp_ligado: "1" }, setTimeout: (f, ms) => { prazos.push({ f, ms }); return prazos.length; } });
+      const conexoes = () => criados.slice(n), ultima = () => criados[criados.length - 1], espera = () => prazos.filter((p) => p.ms >= 1000).pop();
+      x.api.pmIniciar();
+      return { x, api: x.api, prazos, conexoes, ultima, cai: () => { ultima().cair(); return espera().ms; }, volta: () => espera().f() };
+    };
+    const a = cria();
+    ok(["claude-ai", "Claude AI", "local-agent-mode-easyankicards"].every((n) => a.api.pmNome(n) === "Claude") && a.api.pmNome("Claude Code") === "Claude Code" && a.api.pmNome("Codex<b>") === "Codexb", "M12a o nome técnico: " + a.api.pmNome("claude-ai"));
+    a.ultima().abrir();
+    a.ultima().receber({ t: "conversas", lista: [{ id: "x", nome: "claude-ai", pasta: "", versao: "19.331.0", jeito: "extensao" }, { id: "y", nome: "Claude Code", pasta: "p", versao: "19.331.0", jeito: "<b>" }] });
+    const cv = a.api.pmConversasVer(), lg = JSON.stringify(a.api.registroAtual());
+    ok(cv[0].nome === "Claude" && cv[0].jeito === "extensao" && cv[1].jeito === "" && /Claude · programa 19\.331\.0 · extensao/.test(lg), "M12b a extensão: " + JSON.stringify(cv));
+    ok(a.api.agLer && a.api.pmAgenteAtual() === "Claude", "M12c o nome no topo: " + a.api.pmAgenteAtual());
+    /* sem pressa a espera cresce; com pressa é curta e não cresce */
+    const b = cria(), normais = [b.cai()]; b.volta(); normais.push(b.cai()); b.volta(); normais.push(b.cai());
+    ok(normais.join() === "2000,5000,10000", "M12d a espera de sempre: " + normais);
+    const antes = b.conexoes().length;
+    b.api.pmPressa(60000);
+    ok(b.conexoes().length === antes + 1, "M12e com pressa, não procurou na hora");
+    const p = [b.cai()]; b.volta(); p.push(b.cai()); b.volta(); p.push(b.cai());
+    ok(p.join() === "3000,3000,3000", "M12f a espera com pressa: " + p);
+    /* voltar à página */
+    const doc = b.x.janela.document, mudou = () => doc._ouvintes.visibilitychange.forEach((f) => f({})), n1 = b.conexoes().length;
+    doc.visibilityState = "hidden"; mudou(); ok(b.conexoes().length === n1, "M12g procurou ao sair da página");
+    doc.visibilityState = "visible"; mudou(); ok(b.conexoes().length === n1 + 1, "M12h voltou à página, e o app esperou a vez");
+    b.ultima().abrir(); mudou(); ok(b.conexoes().length === n1 + 1, "M12i já ligado, abriu outra conexão");
+    b.api.pmLigar(false); b.api.pmPressa(60000); mudou(); ok(b.conexoes().length === n1 + 1, "M12j desligada, procurou");
   }
 
   /* ---- M10 ---- */

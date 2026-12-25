@@ -1,0 +1,2 @@
+# a extensão do Claude é um ZIP: o git não pode trocar finais de linha dentro dela
+*.mcpb binary

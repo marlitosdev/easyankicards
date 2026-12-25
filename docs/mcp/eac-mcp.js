@@ -3,6 +3,7 @@
  * eac-mcp.js — liga um agente de IA (Claude Code, Claude Desktop…) ao EasyAnkiCards aberto no navegador (19.314.0)
  *
  * COMO SE USA
+ *   Claude (o programa):       a extensão easyankicards.mcpb, que traz este arquivo dentro (19.331.0; scripts/extensao.js)
  *   Claude Code (PowerShell):  claude mcp add --scope user easyankicards -- node "$env:USERPROFILE\Downloads\eac-mcp.js"
  *   Claude Desktop:            node "<onde está>\eac-mcp.js" --config     (mostra o trecho para o claude_desktop_config.json)
  *   O comando /easyankicards:  node "<onde está>\eac-mcp.js" --skill      (cria; --tirar-skill apaga)
@@ -27,6 +28,12 @@
  *   Uma skill do Claude Code: um arquivo de texto em ~/.claude/skills/easyankicards/SKILL.md. Só é gravado com --skill, e só
  *   por cima de um arquivo que este programa gravou (a marca SKILL_MARCA). Ela manda chamar menu_ver: o menu é o app que monta.
  *
+ * NA EXTENSÃO DO CLAUDE (19.331.0)
+ *   O manifesto liga EAC_JEITO=extensao. Aí o programa também lê comandos.json, que vem ao lado dele no pacote: a lista de
+ *   ferramentas aparece no Claude mesmo com o app fechado, e chamar uma delas explica como abrir. Fora da extensão esse arquivo
+ *   nunca é lido: a pasta Downloads recebe arquivo de qualquer site. Cada ferramenta leva o título que a pessoa entende e se
+ *   ela só lê (annotations): é o que o Claude usa para pedir licença.
+ *
  * SEGURANÇA
  *   - Os ramos entram por um "Upgrade: eac-conversa" sem Origin: página de navegador nenhuma consegue mandar isso.
  *   - Escuta só em 127.0.0.1 (nada de fora do computador chega aqui).
@@ -37,6 +44,7 @@
  * REGRA DO MCP POR STDIO: a saída padrão é SÓ do protocolo, uma mensagem JSON por linha. Todo aviso vai para stderr.
  *
  * Variáveis: EAC_PORTA (47321) · EAC_ORIGENS (lista separada por vírgula) · EAC_PRAZO_MS (120000) · EAC_AGENTE (nome)
+ *            EAC_JEITO ("extensao": quem abriu foi a extensão do Claude)
  * Sem dependências: só Node 18 ou mais novo.
  * ===================================================================== */
 "use strict";
@@ -46,7 +54,7 @@ const os = require("os");
 const path = require("path");
 const fs = require("fs");
 
-const VERSAO = "19.326.0";
+const VERSAO = "19.331.0";
 const PORTA = Number(process.env.EAC_PORTA) || 47321;
 const PRAZO_MS = Number(process.env.EAC_PRAZO_MS) || 120000;
 const ORIGENS = ["https://marlitosdev.github.io"].concat(String(process.env.EAC_ORIGENS || "").split(",").map((x) => x.trim()).filter(Boolean));
@@ -54,6 +62,8 @@ const ORIGEM_LOCAL = /^http:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?$/;      /* o
 const WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 const MAX_MSG = 32 * 1024 * 1024;
 const RETENTA_MS = Number(process.env.EAC_RETENTA_MS) || 5000;      /* a porta ocupada por quem não divide: tenta de novo */
+const JEITO = process.env.EAC_JEITO === "extensao" ? "extensao" : "";      /* como foi instalado: a janela do app ensina a atualizar do jeito certo */
+const APP_URL = "https://marlitosdev.github.io/easyankicards/";
 
 /* ---------------- avisos (stderr) ---------------- */
 function aviso(...a) { try { process.stderr.write("[eac-mcp] " + a.join(" ") + "\n"); } catch (e) {} }
@@ -133,12 +143,21 @@ function minhaPasta() {
 }
 const PASTA = minhaPasta();
 
+/* só na extensão: as ferramentas que vieram no pacote, para o Claude conhecê-las antes de o app abrir */
+function comandosBons(L) { return Array.isArray(L) ? L.filter((c) => c && typeof c.nome === "string") : []; }
+function doPacote() {
+  if (JEITO !== "extensao") return [];
+  try { return comandosBons(JSON.parse(fs.readFileSync(path.join(__dirname, "comandos.json"), "utf8"))); }
+  catch (e) { aviso("a lista que vem no pacote não abriu:", (e && e.message) || e); return []; }
+}
+const PACOTE = doPacote();
+
 /* ---------------- MCP: JSON-RPC por linhas no stdin/stdout ---------------- */
 function enviar(msg) { process.stdout.write(JSON.stringify(msg) + "\n"); }
 function responder(id, result) { enviar({ jsonrpc: "2.0", id, result }); }
 function falhar(id, code, message) { enviar({ jsonrpc: "2.0", id, error: { code, message } }); }
 
-const COMO_LIGAR = "O EasyAnkiCards não está conectado. Peça à pessoa: abrir o app no navegador deste computador, tocar no botão IA (no alto) › Claude e seguir os três passos. Se já fez isso, a conexão pode levar até 30 s: espere e chame app_estado de novo.";
+const COMO_LIGAR = "O EasyAnkiCards não está conectado. Peça à pessoa para abrir o app no navegador deste computador e deixar a página aberta (mostre o link: " + APP_URL + "). A conexão pode levar até 30 s: espere e chame app_estado de novo. Se ainda assim não conectar: no app, botão IA (no alto) › Claude, e seguir os passos.";
 
 /* o comando pronto: o que a pessoa diria, escrito uma vez só */
 const PROMPTS = [{ name: "pedidos", title: "Fazer os pedidos do EasyAnkiCards", description: "Faz a fila de pedidos do app, um por vez, e para.",
@@ -153,23 +172,32 @@ function nomeFerramenta(cmd) { return cmd.replace(/\./g, "_"); }
 function ferramentas() {
   const estado = {
     name: "app_estado",
+    title: "Ver se o app está aberto",
+    annotations: { title: "Ver se o app está aberto", readOnlyHint: true, openWorldHint: false },
     description: "Diz se o EasyAnkiCards está aberto e conectado, a versão, e o que fazer se não estiver. Chame primeiro.",
     inputSchema: { type: "object", properties: {} },
   };
-  if (!temApp() && !(trocando() && appComandos.length)) return [estado];
+  const lista = appComandos.length ? appComandos : PACOTE;      /* vazia sem o app, passada a troca de principal */
+  if (!lista.length) return [estado];
   const simular = {
     name: "app_simular",
+    title: "Simular uma proposta, sem propor",
+    annotations: { title: "Simular uma proposta, sem propor", readOnlyHint: true, openWorldHint: false },
     description: "Mostra o que um comando de ESCRITA mudaria, sem propor nada. Use antes de propor muitos itens.",
     inputSchema: { type: "object", required: ["comando"], properties: {
       comando: { type: "string", description: "o nome do comando com ponto, ex.: material.anexarCartoes" },
       argumentos: { type: "object", description: "os argumentos do comando" } } },
   };
-  return [estado, simular].concat(appComandos.map((c) => {
+  return [estado, simular].concat(lista.map((c) => {
     const esq = JSON.parse(JSON.stringify(c.esquema || { type: "object", properties: {} }));
     if (esq.properties) delete esq.properties.agente;      /* o nome vem da conexão, não do argumento */
+    const titulo = String(c.titulo || c.nome).slice(0, 80);
     return {
       name: nomeFerramenta(c.nome),
-      description: String(c.descricao || "") + (c.altera ? " [ESCRITA: vira proposta em 'Para conferir'; nada muda sem o aceite da pessoa. Preencha motivo e fonte.]" : " [LEITURA]"),
+      title: titulo,
+      /* propor não estraga nada: fica à espera da pessoa. "mexe" (a fila de pedidos) grava no app, e por isso não é só leitura */
+      annotations: Object.assign({ title: titulo, readOnlyHint: !c.altera && !c.mexe, openWorldHint: false }, c.altera || c.mexe ? { destructiveHint: false } : {}),
+      description: String(c.descricao || "") + (c.altera ? " [ESCRITA: vira proposta em 'Para conferir'; nada muda sem o aceite da pessoa. Preencha motivo e fonte.]" : c.mexe ? " [grava só no app; não toca no material]" : " [LEITURA]"),
       inputSchema: esq,
     };
   }));
@@ -348,7 +376,7 @@ function lerLinhas(sock, inicio, aoObjeto) {
   if (inicio && inicio.length) come(inicio);
   sock.on("data", come);
 }
-function listaConversas() { return Array.from(conversas.values()).map((c) => ({ id: c.id, nome: c.nome, pasta: c.pasta, versao: c.versao })); }
+function listaConversas() { return Array.from(conversas.values()).map((c) => ({ id: c.id, nome: c.nome, pasta: c.pasta, versao: c.versao, jeito: c.jeito })); }
 function avisarConversas() {
   if (!app) return;
   wsEnviar(app, { t: "conversas", lista: listaConversas(), skill: skillEstado() });
@@ -356,21 +384,21 @@ function avisarConversas() {
 }
 /* diz quem é esta conversa: direto ao app (principal) ou à principal (ramo) */
 function apresentar() {
-  if (papel === "principal") { conversas.set(EU, { id: EU, nome: cliente, pasta: PASTA, versao: VERSAO, sock: null }); avisarConversas(); }
-  else if (papel === "ramo") linha(principal, { t: "ola", id: EU, nome: cliente, pasta: PASTA, versao: VERSAO });
+  if (papel === "principal") { conversas.set(EU, { id: EU, nome: cliente, pasta: PASTA, versao: VERSAO, jeito: JEITO, sock: null }); avisarConversas(); }
+  else if (papel === "ramo") linha(principal, { t: "ola", id: EU, nome: cliente, pasta: PASTA, versao: VERSAO, jeito: JEITO });
 }
 function estadoDoApp() { return { t: "app", conectado: !!app && !!appVersao, versao: appVersao, comandos: appComandos }; }
 function contarAosRamos() { conversas.forEach((c) => { if (c.sock) linha(c.sock, estadoDoApp()); }); }
 
 /* um ramo entrou (na principal) */
 function entrouRamo(sock, inicio) {
-  const conv = { id: "", nome: "", pasta: "", versao: "", sock };
+  const conv = { id: "", nome: "", pasta: "", versao: "", jeito: "", sock };
   sock.setNoDelay(true);
   sock.write("HTTP/1.1 101 Switching Protocols\r\nUpgrade: eac-conversa\r\nConnection: Upgrade\r\n\r\n");
   lerLinhas(sock, inicio, (m) => {
     if (m.t === "ola") {
       if (!conv.id) { const id = String(m.id || ""); conv.id = /^[0-9a-f]{8}$/.test(id) && !conversas.has(id) ? id : crypto.randomBytes(4).toString("hex"); aviso("outra conversa entrou"); }
-      conv.nome = String(m.nome || "").slice(0, 40); conv.pasta = String(m.pasta || "").slice(0, 40); conv.versao = String(m.versao || "").slice(0, 20);
+      conv.nome = String(m.nome || "").slice(0, 40); conv.pasta = String(m.pasta || "").slice(0, 40); conv.versao = String(m.versao || "").slice(0, 20); conv.jeito = m.jeito === "extensao" ? "extensao" : "";
       conversas.set(conv.id, conv);
       avisarConversas();
       linha(sock, estadoDoApp());
@@ -395,7 +423,7 @@ function entrarPelaPrincipal() {
       if (m.t === "app") {
         const tinha = ramoApp;
         ramoApp = !!m.conectado;
-        if (ramoApp) { appComandos = Array.isArray(m.comandos) ? m.comandos.filter((c) => c && typeof c.nome === "string") : []; appVersao = String(m.versao || ""); trocaFim(); }
+        if (ramoApp) { appComandos = comandosBons(m.comandos); appVersao = String(m.versao || ""); trocaFim(); }
         else if (!trocando()) { appComandos = []; appVersao = ""; }
         if (ramoApp || tinha) mudouFerramentas();
       } else if (m.t === "resposta" && pendentes.has(m.id)) {
@@ -453,7 +481,7 @@ function doApp(txt) {
   try { m = JSON.parse(txt); } catch (e) { aviso("mensagem do app que não é JSON"); return; }
   if (!m || typeof m !== "object") return;
   if (m.t === "ola" || m.t === "comandos") {
-    appComandos = Array.isArray(m.comandos) ? m.comandos.filter((c) => c && typeof c.nome === "string") : [];
+    appComandos = comandosBons(m.comandos);
     if (m.versao) appVersao = String(m.versao);
     aviso("app conectado:", appVersao, appComandos.length + " comandos");
     /* uma página aberta antes da 19.322.0 só entende um nome */

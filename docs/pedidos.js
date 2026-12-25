@@ -188,7 +188,7 @@ function pdSugestoes() {
   tenta(() => { const n = rvcEscolher({}).length; if (n) { const rot = estN("pd_s_revisar", n); L.push({ cod: "revisar", rot, novo: { tipo: "revisar", texto: rot } }); } });
   if (e) tenta(() => { const foi = new Set([].concat(...asPendentes().map((p) => p.itens.map((x) => x.k)))), n = asPares().filter((x) => !foi.has(x.k)).length; if (n) { const rot = estN("pd_s_pares", n); L.push({ cod: "pares", rot, novo: { tipo: "pares", texto: rot } }); } });
   if (e) tenta(() => { const n = pgLeis(e.id).length; if (n) { const rot = estN("pd_s_leis", n); L.push({ cod: "leis", rot, novo: { tipo: "leis", texto: rot, editalId: e.id } }); } });
-  if (e) L.push({ cod: "hoje", rot: t("pd_s_hoje"), novo: { tipo: "livre", texto: t("pd_s_hoje_txt"), editalId: e.id } });
+  if (e) L.push({ cod: "hoje", rot: t("pd_s_hoje"), novo: { tipo: "livre", texto: t("pd_s_hoje_txt"), editalId: e.id } }, { cod: "fraco", rot: t("mnu_fraco"), novo: { tipo: "livre", texto: t("mnu_fraco_txt"), editalId: e.id } });
   const abertos = pdLer().filter((p) => p.estado !== "pronto");
   return L.filter((s) => !abertos.some((p) => pdMesmo(p, s.novo) || (s.novo.tipo !== "topicos" && s.novo.tipo !== "livre" && p.tipo === s.novo.tipo)));
 }
@@ -234,6 +234,7 @@ function pdPronto(p, resposta) {
 }
 
 eacComando("pedidos.listar", {
+  titulo: "Ver a fila de pedidos",
   descricao: "A fila de pedidos do app e em que pé está cada um, e as sugestões do que mais ajuda a pessoa agora (cada uma com um código para pedidos.criar). Para fazer a fila, use pedidos.proximo.",
   simular: async () => {
     await bkEsperarDados(); await estCarregar(); await rvcPreparar();
@@ -243,13 +244,14 @@ eacComando("pedidos.listar", {
 });
 
 eacComando("pedidos.criar", {
+  titulo: "Anotar um pedido seu no app", mexe: true,
   descricao: "Quando a pessoa pedir, NESTA CONVERSA, algo sobre os estudos dela (criar ou revisar cartões, resumo, questões, leis, assuntos repetidos, o que estudar), comece por aqui: registra o pedido com as palavras dela e já devolve o que fazer e o contexto reunido, como em pedidos.proximo. Ele aparece na tela dela. Depois deixe as propostas e chame pedidos.concluir. Não use para o que ela já deixou na fila.",
   esquema: { type: "object", properties: {
     texto: { type: "string", maxLength: 2000, description: "o pedido, com as palavras da pessoa (ou use sugestao)" },
     topicos: { type: "array", maxItems: PD_TOPICOS, description: "os tópicos do pedido, com os nomes de topicos.listar; sem isto, o app procura no texto. Só para revisar cartões, sem topico vale a disciplina toda", items: { type: "object", required: ["disciplina"], properties: { disciplina: { type: "string", maxLength: 200 }, topico: { type: "string", maxLength: 300 } } } },
     entregar: { type: "array", maxItems: 3, description: "cartoes, resumo e/ou questoes; sem isto, o app procura no texto", items: { type: "string" } },
     edital: { type: "string", maxLength: 60, description: "id (de editais.listar); sem ele, o que está aberto" },
-    sugestao: { type: "string", enum: ["agenda", "revisar", "pares", "leis", "hoje"], description: "o código de uma sugestão de pedidos.listar" },
+    sugestao: { type: "string", enum: ["agenda", "revisar", "pares", "leis", "hoje", "fraco"], description: "o código de uma sugestão de pedidos.listar" },
     depois: { type: "boolean", description: "true: só põe na fila, para fazer mais tarde" } } },
   simular: async (a, quem) => {
     await bkEsperarDados(); await estCarregar(); await rvcPreparar();
@@ -299,6 +301,7 @@ function pdDeFora(a) {
 }
 
 eacComando("pedidos.proximo", {
+  titulo: "Pegar o próximo pedido da fila", mexe: true,
   descricao: "Pega o próximo pedido que a pessoa deixou na fila do app, com o que fazer e o contexto já reunido. Use quando ela mandar fazer os pedidos ou a fila. Um por vez: faça, deixe as propostas e chame pedidos.concluir. Quando vier fim: true, pare e diga a ela o que ficou pronto; não espere por novos pedidos.",
   simular: async (a, quem) => {
     await bkEsperarDados(); await estCarregar();
@@ -313,6 +316,7 @@ eacComando("pedidos.proximo", {
 });
 
 eacComando("pedidos.concluir", {
+  titulo: "Dizer que um pedido ficou pronto", mexe: true,
   descricao: "Diz que o pedido terminou e entrega a resposta que a pessoa lê no app (não muda o material: isso é com as propostas). Devolve continuar: true para pegar o próximo com pedidos.proximo, ou false para parar.",
   esquema: { type: "object", required: ["pedido", "resposta"], properties: {
     pedido: { type: "string", maxLength: 40, description: "o id que pedidos.proximo devolveu" },
@@ -348,8 +352,9 @@ function pdSinal(quem) {
 }
 
 /* ---------------- a janela ---------------- */
-/* o que colar no Claude: o comando, se todas as conversas são do Claude Code com o programa novo; senão, a frase */
-function pdTemComando() { const C = typeof pmConversas !== "undefined" ? pmConversas : []; return C.length > 0 && C.every((c) => /claude[\s-]*code/i.test(c.nome) && /^\d/.test(c.versao) && !pmMaisVelha(c.versao, PD_PROG)); }
+/* o que colar no Claude: o comando, se todas as conversas são do Claude Code com o programa novo; senão, a frase. Pela extensão o
+ * comando tem outro nome, que o Claude escolhe: lá também é a frase */
+function pdTemComando() { const C = typeof pmConversas !== "undefined" ? pmConversas : []; return C.length > 0 && C.every((c) => !c.jeito && /claude[\s-]*code/i.test(c.nome) && /^\d/.test(c.versao) && !pmMaisVelha(c.versao, PD_PROG)); }
 function pdParaColar() { return pdTemComando() ? PD_COMANDO : t("pd_frase"); }
 
 /* (19.330.0) abre no jeito que a pessoa escolheu (jeito-ia.js); na primeira vez, a escolha. opc.lista: só os pedidos já feitos */
@@ -365,7 +370,7 @@ async function pdAbrir(opc) {
   $("pdTexto").setAttribute("aria-label", t("pia_titulo"));
   $("btnPdAdd").textContent = t(g ? "pg_pedir" : "pd_add");
   $("btnPdOutra").textContent = t(g ? "pg_outra" : "pd_outra"); $("btnPdOutra").hidden = lista;
-  $("btnPdAjuda").hidden = j !== "claude"; $("pdNovo").hidden = lista;
+  $("btnPdAjuda").hidden = j !== "claude" || cncOnde() !== "code"; $("pdNovo").hidden = lista;      /* o /easyankicards só existe no Claude Code */
   if (lista) $("pdTexto").value = "";
   pdDizer("");
   pdEntendi();
@@ -530,10 +535,14 @@ function pdPintarMandar() {
   /* um destaque por vez: com texto escrito, o azul é o de adicionar */
   const cor = String($("pdTexto").value || "").trim() ? "btn-cinza" : "btn-azul";
   cx.append(estEl("b", "", estN("pd_m", c.fila + c.fazendo)));
-  if (!con) { cx.append(estEl("p", "pia-sutil", t("pd_m_conecte")), estBt(t("pd_conectar"), "btn " + cor, () => cncAbrir(), "btnPdConectar")); return; }
-  const l = estEl("div", "pd-cmd"), cod = estEl("code", "", pdParaColar());
-  l.append(cod, estBt(t("pd_copiar"), "btn " + cor, pdCopiar, "btnPdCopiar"));
-  cx.append(estEl("p", "pia-sutil", t("pd_m_cole")), l);
+  /* nunca conectou, desligou ou o navegador bloqueou: a janela de preparo diz o que falta */
+  if (!con && (!cncJaViu() || cncPasso1() !== "ligado")) { cx.append(estEl("p", "pia-sutil", t("pd_m_conecte")), estBt(t("pd_conectar"), "btn " + cor, () => cncAbrir(), "btnPdConectar")); return; }
+  /* (19.331.0) um toque abre o Claude com o pedido escrito. O app não tem como saber se abriu: copiar fica logo abaixo */
+  const bts = estEl("div", "pm-bts"), l = estEl("div", "pd-cmd"), cod = estEl("code", "", pdParaColar());
+  bts.append(cncAbreEl(t("pd_frase"), "btn " + cor, "btnPdAbrir"));
+  if (!con) bts.append(estBt(t("pd_m_ajuda"), "btn-link", () => cncAbrir(), "btnPdConectar"));
+  l.append(cod, estBt(t("pd_copiar"), "btn-min", pdCopiar, "btnPdCopiar"));
+  cx.append(estEl("p", "pia-sutil", t(con ? "pd_m_abra" : "pd_m_fechado")), bts, estEl("p", "pia-sutil pd-ou", t("pd_m_ou")), l);
 }
 async function pdCopiar() {
   const txt = pdParaColar();

@@ -1291,7 +1291,9 @@ dialog.ag-dlg{max-width:640px}
 .pm-e-procurando{color:var(--atencao)}
 .pm-uso{margin:var(--esp-1) 0 0;font-size:var(--fs-2);color:var(--sutil)}
 .pm-nota{margin:var(--esp-2) 0 0}
+.pm-nota+.pm-bts{margin-top:var(--esp-2)}
 .pm-bts{display:flex;flex-wrap:wrap;gap:var(--esp-2);margin-top:var(--esp-1)}
+.pm-bts .btn-link{display:inline-flex;align-items:center;min-height:var(--h-p);font-size:var(--fs-2)}
 .pm-selo{font:inherit;font-size:var(--fs-1);padding:0 var(--esp-2);min-height:var(--h-p);border-radius:var(--r-pilula);border:1px solid color-mix(in srgb,var(--ok) 45%,var(--borda));color:var(--ok);background:color-mix(in srgb,var(--ok) 12%,transparent);cursor:pointer}
 .pm-selo:focus-visible{outline:none;box-shadow:var(--anel)}
 .ag-lista{display:flex;flex-direction:column;gap:var(--esp-3);margin:var(--esp-3) 0}
@@ -1365,6 +1367,7 @@ dialog.pd-dlg[open]{display:flex;flex-direction:column;width:min(96vw,760px);max
 .pd-resp{flex:1 1 100%;font-size:var(--fs-3);white-space:pre-wrap;overflow-wrap:anywhere;color:var(--texto)}
 .pd-mandar{margin:var(--esp-3) 0;padding:var(--esp-3);border:1px solid var(--info);border-radius:var(--r-m);font-size:var(--fs-3)}
 .pd-mandar p{margin:var(--esp-1) 0 var(--esp-2)}
+.pd-mandar .pd-ou{margin-top:var(--esp-3)}
 .pd-cmd{display:flex;flex-wrap:wrap;align-items:center;gap:var(--esp-2)}
 .pd-cmd code{flex:1 1 240px;min-width:0;box-sizing:border-box;padding:var(--esp-2);border:1px solid var(--borda);border-radius:var(--r-p);background:var(--campo);font-size:var(--fs-2);overflow-wrap:anywhere;user-select:all}
 .pd-rodape{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--esp-1) var(--esp-3);padding-top:var(--esp-2);border-top:1px solid var(--borda)}
@@ -1439,7 +1442,7 @@ dialog.cnc-dlg{color-scheme:light dark}
 .mas-pe-bts{display:flex;flex-wrap:wrap;gap:var(--esp-2)}
 @media (max-width:760px){.mas-par{grid-template-columns:minmax(0,1fr);gap:var(--esp-2);padding:var(--esp-3) 0 var(--esp-3) var(--esp-2)}.mas-ed{display:block}.mas-r{flex:1 1 0;min-height:var(--h-g);padding:0 var(--esp-1)}}
 @media (max-width:640px){dialog.mas-dlg[open]{width:100vw;height:100vh;height:100dvh;max-height:none;margin:0;border-radius:0}.mas-pe-bts{flex:1 1 100%}.mas-pe-bts>.btn{flex:1 1 auto}.mas-ia-bts>*{flex:1 1 auto}}
-/* (19.323.0) como usar o PowerShell: os três passos desenhados na janela Conectar o Claude */
+/* (19.323.0) como usar o PowerShell e como instalar a extensão: os passos desenhados na janela Preparar o Claude */
 .cps{margin-top:var(--esp-3);border-top:1px solid var(--borda);padding-top:var(--esp-2);font-size:var(--fs-2)}
 .cps[hidden]{display:none}
 .cps>summary{cursor:pointer;color:var(--info);font-weight:var(--peso-m);min-height:var(--h-p);display:flex;align-items:center;gap:var(--esp-1)}
@@ -1458,6 +1461,16 @@ dialog.cnc-dlg{color-scheme:light dark}
 .cps-win{display:grid;grid-template-columns:auto auto;gap:1px;padding:var(--esp-1);border:2px solid var(--acao);border-radius:var(--r-p)}
 .cps-win>i{width:7px;height:7px;background:var(--info)}
 .cps-topo{display:flex;align-items:center;gap:var(--esp-1);margin:0 0 var(--esp-1);color:var(--sutil)}
+/* (19.331.0) a extensão do Claude: a linha das Configurações, a área de soltar o arquivo e, marcado, onde clicar */
+.cnc-quad{margin-top:var(--esp-3)}
+#cncAv{margin-bottom:var(--esp-3)}
+.cnc-lin{display:flex;align-items:center;justify-content:space-between;gap:var(--esp-2);padding:var(--esp-2) 0}
+.cnc-lin small{display:block;font-size:var(--fs-1);color:var(--sutil)}
+.cnc-alvo{display:inline-block;padding:var(--esp-1) var(--esp-2);border:1px solid var(--acao);border-radius:var(--r-p);background:color-mix(in srgb,var(--acao) 24%,var(--panel));color:var(--texto)}
+.cnc-solta{padding:var(--esp-3) var(--esp-2);border:2px dashed var(--borda);border-radius:var(--r-p);text-align:center}
+.cnc-aj{margin:var(--esp-1) 0 0;padding-left:var(--esp-4);display:flex;flex-direction:column;gap:var(--esp-2)}
+.cnc-aj span{color:var(--sutil)}
+.cnc-av-info{border-color:var(--info)}
 .cps-term code{display:block;font-size:var(--fs-1);overflow-wrap:anywhere;white-space:pre-wrap}
 .cps-term mark{background:color-mix(in srgb,var(--acao) 24%,var(--panel));color:var(--texto)}
 .cps-teclas{display:flex;justify-content:center;align-items:center;gap:var(--esp-1);font-size:var(--fs-1)}
@@ -6337,7 +6350,7 @@ dialog.plog-cheia[open]{max-width:100vw;width:100vw;height:100dvh;max-height:100
 /* (19.135.0) a luz da chave: verde com chave guardada, cinza sem */
 .hdr-ia-luz{width:8px;height:8px;border-radius:50%;background:var(--sutil);flex:none}
 .hdr-ia.tem #hdrIaLuz,.hdr-ia.claude #hdrIaLuzC,.hdr-ia-luz.acesa{background:var(--ok)}
-/* (19.321.0) o menu do botão IA e a janela Conectar o Claude (conectar-claude.js) */
+/* (19.321.0) o menu do botão IA e a janela Preparar o Claude (conectar-claude.js) */
 .hdr-ia-luz2{margin-left:calc(-1 * var(--esp-1))}
 .iam-cx{position:relative;flex:none}
 .iam-menu{position:absolute;top:100%;right:0;z-index:30;margin-top:var(--esp-1);width:max-content;max-width:min(400px,94vw);box-sizing:border-box;padding:var(--esp-1);display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--borda);border-radius:var(--r-m);box-shadow:var(--sombra-2)}
@@ -6366,6 +6379,7 @@ dialog.cnc-dlg{max-width:min(600px,94vw)}
 .cnc-alerta .cnc-n{border-color:var(--atencao);color:var(--atencao)}
 .cnc-t{margin:var(--esp-1) 0 0;font-size:var(--fs-2);color:var(--sutil)}
 .cnc-c .pm-bts:not([hidden]){margin-top:var(--esp-2)}
+.cnc-c .pm-bts:not(:has(>:not([hidden]))){display:none}      /* nenhum botão à vista: a linha não deixa sobra */
 .cnc-res{margin:var(--esp-2) 0 0;font-size:var(--fs-2);font-weight:var(--peso-m)}
 .cnc-lista{list-style:none;margin:var(--esp-2) 0 0;padding:0}
 .cnc-conv{display:flex;align-items:center;flex-wrap:wrap;gap:var(--esp-1) var(--esp-2);padding:var(--esp-2) 0;border-top:1px solid var(--borda);font-size:var(--fs-2)}
@@ -10424,7 +10438,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.330.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.331.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>
@@ -14647,23 +14661,55 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
   </div>
 </dialog>
 
-<!-- (19.321.0) CONECTAR O CLAUDE (conectar-claude.js): três passos, cada um fica verde sozinho -->
-<dialog id="dlgClaude" class="ui-modal diag-modal cnc-dlg">
+<!-- (19.331.0) PREPARAR O CLAUDE (conectar-claude.js): baixar a extensão, instalar no Claude, pedir. O caminho por comando fica em "Avançado" -->
+<dialog id="dlgClaude" class="ui-modal diag-modal pd-dlg">
   <div class="vka-cab">
     <h3 data-i18n="cnc_titulo"></h3>
     <button type="button" class="dlg-x" id="btnCncX" data-i18n-title="help_close" aria-label="Fechar">✖</button>
   </div>
-  <p class="cnc-t" data-i18n="cnc_explica"></p>
-  <p class="cnc-celular" id="cncCelular" role="status" data-i18n="cnc_celular" hidden></p>
-  <ol class="cnc-passos" id="cncPassos">
-    <li class="cnc-passo" id="cncP1"><span class="cnc-n" id="cncN1" aria-hidden="true">1</span><div class="cnc-c">
-      <b id="cncTit1"></b><p class="cnc-t" id="cncT1" role="status"></p>
-      <div class="pm-bts"><button type="button" class="btn btn-azul" id="btnCncLigar" data-i18n="cnc_ligar"></button>
-        <button type="button" class="btn btn-azul" id="btnCncDeNovo" data-i18n="cnc_denovo" hidden></button>
-        <button type="button" class="btn-min" id="btnCncDesligar" data-i18n="cnc_desligar" hidden></button></div></div></li>
-    <li class="cnc-passo" id="cncP2"><span class="cnc-n" id="cncN2" aria-hidden="true">2</span><div class="cnc-c">
-      <b id="cncTit2"></b><p class="cnc-t" id="cncT2"></p>
-      <div class="pm-bts"><button type="button" class="btn btn-azul" id="btnCncInstalar"></button>
+  <div class="pd-corpo cja-c" id="cncCorpo">
+    <p class="cja-perg" data-i18n="cnc_explica"></p>
+    <p class="cnc-celular" id="cncCelular" role="status" data-i18n="cnc_celular" hidden></p>
+    <!-- o que impede a conexão agora, com o botão que resolve -->
+    <section class="cja-av" id="cncAviso" role="status" hidden>
+      <b id="cncAvTit"></b><p id="cncAvTx"></p>
+      <button type="button" class="btn btn-azul" id="btnCncAviso"></button>
+    </section>
+    <ol class="cnc-passos" id="cncPassos">
+      <li class="cnc-passo" id="cncP1"><span class="cnc-n" id="cncN1" aria-hidden="true">1</span><div class="cnc-c">
+        <b data-i18n="cnc_p1_tit"></b><p class="cnc-t" id="cncT1" role="status"></p>
+        <div class="pm-bts"><a class="btn btn-azul cja-pag" id="btnCncBaixar" href="mcp/easyankicards.mcpb" download="easyankicards.mcpb"></a>
+          <a class="btn-link cja-pag" id="cncSemClaude" href="https://claude.com/download" target="_blank" rel="noopener noreferrer" data-i18n="cnc_sem_claude"></a></div></div></li>
+      <li class="cnc-passo" id="cncP2"><span class="cnc-n" id="cncN2" aria-hidden="true">2</span><div class="cnc-c">
+        <b data-i18n="cnc_p2_tit"></b><p class="cnc-t" id="cncT2" role="status"></p>
+        <div id="cncQuadros" hidden>
+          <div class="pm-bts"><a class="btn btn-azul cja-pag" id="btnCncAbrir" data-i18n="cnc_abrir"></a></div>
+          <!-- o que clicar fica marcado, como nos desenhos do PowerShell -->
+          <ol class="cps-l cnc-quad">
+            <li><div class="cps-img" role="img" id="cncQ1"><div class="cps-jan"><div class="cps-topo" data-i18n="cnc_d_cam"></div>
+                <div class="cnc-lin"><span data-i18n="cnc_d_ext"></span><span class="cnc-alvo" data-i18n="cnc_d_ger"></span></div></div></div>
+              <div><b data-i18n="cnc_q1"></b><p data-i18n="cnc_q1t"></p></div></li>
+            <li><div class="cps-img" role="img" id="cncQ2"><div class="cps-jan"><div class="cps-topo" data-i18n="cnc_d_ext"></div>
+                <div class="cnc-solta"><span class="cnc-alvo">🧩 easyankicards.mcpb</span></div></div></div>
+              <div><b data-i18n="cnc_q2"></b><p data-i18n="cnc_q2t"></p></div></li>
+            <li><div class="cps-img" role="img" id="cncQ3"><div class="cps-jan">
+                <div class="cnc-lin"><span><b>EasyAnkiCards</b><small>MarlitosDev</small></span><span class="cnc-alvo" data-i18n="cnc_d_inst"></span></div></div></div>
+              <div><b data-i18n="cnc_q3"></b><p data-i18n="cnc_q3t"></p></div></li>
+          </ol>
+          <details class="cps" id="cncAjuda"><summary data-i18n="cnc_aj_tit"></summary>
+            <ul class="cnc-aj"><li><b data-i18n="cnc_aj1"></b> <span data-i18n="cnc_aj1t"></span></li><li><b data-i18n="cnc_aj2"></b> <span data-i18n="cnc_aj2t"></span></li>
+              <li><b data-i18n="cnc_aj3"></b> <span data-i18n="cnc_aj3t"></span></li><li><b data-i18n="cnc_aj4"></b> <span data-i18n="cnc_aj4t"></span></li></ul></details>
+        </div></div></li>
+      <li class="cnc-passo" id="cncP3"><span class="cnc-n" id="cncN3" aria-hidden="true">3</span><div class="cnc-c">
+        <b id="cncTit3"></b><ul class="cnc-lista" id="cncLista" hidden></ul><p class="cnc-t" id="cncT3" role="status"></p>
+        <div class="pm-bts"><button type="button" class="btn btn-azul" id="btnCncPedir" data-i18n="jei_p3_bt" hidden></button>
+          <a class="btn btn-azul cja-pag" id="btnCncAbrir3" data-i18n="cnc_abrir" hidden></a>
+          <button type="button" class="btn-min" id="btnCncDesligar" data-i18n="cnc_desligar" hidden></button></div></div></li>
+    </ol>
+    <!-- por comando: quem usa o Claude Code no terminal -->
+    <details class="cps" id="cncAv"><summary data-i18n="cnc_pw_tit"></summary>
+      <p class="cnc-t" data-i18n="cnc_pw"></p>
+      <div class="pm-bts"><button type="button" class="btn-min" id="btnCncInstalar" data-i18n="cnc_inst"></button>
         <button type="button" class="btn-min" id="btnCncDesktop" data-i18n="cnc_inst_desktop"></button>
         <button type="button" class="btn-min" id="btnCncSkill" data-i18n="cnc_skill" hidden></button></div>
       <p class="cnc-res" id="cncInstRes" role="status" hidden></p>
@@ -14684,17 +14730,14 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
             <div><b data-i18n="cps_3"></b><p id="cncPsFimT"></p></div></li>
         </ol>
         <p class="cps-erro"><b data-i18n="cps_erro"></b> <span data-i18n="cps_erro_t"></span></p>
-      </details></div></li>
-    <li class="cnc-passo" id="cncP3"><span class="cnc-n" id="cncN3" aria-hidden="true">3</span><div class="cnc-c">
-      <b id="cncTit3"></b><ul class="cnc-lista" id="cncLista" hidden></ul><p class="cnc-t" id="cncT3" role="status"></p>
-      <div class="pm-bts" id="cncPedidos" hidden><button type="button" class="btn-min" id="btnCncPedHoje" data-i18n="cnc_ped_hoje"></button>
-        <button type="button" class="btn-min" id="btnCncPedFraco" data-i18n="cnc_ped_fraco"></button>
-        <button type="button" class="btn-min" id="btnCncPedReg" data-i18n="cnc_ped_reg"></button></div></div></li>
-  </ol>
-  <div class="dlg-rodape">
-    <button type="button" class="btn-min" id="btnCncAjuda" data-i18n="ask_abrir"></button>
-    <button type="button" class="btn-min" id="btnCncPerm" data-i18n="iam_perm"></button>
-    <button type="button" class="btn-min" id="btnCncFechar" data-i18n="help_close"></button>
+      </details>
+      <div class="pm-bts"><button type="button" class="btn-min" id="btnCncAjuda" data-i18n="ask_abrir"></button>
+        <button type="button" class="btn-min" id="btnCncPedReg" data-i18n="cnc_ped_reg"></button></div>
+    </details>
+  </div>
+  <div class="pd-rodape">
+    <button type="button" class="btn-link" id="btnCncVoltar" data-i18n="jei_voltar"></button>
+    <button type="button" class="btn-link" id="btnCncPerm" data-i18n="iam_perm"></button>
   </div>
 </dialog>
 

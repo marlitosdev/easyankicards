@@ -45,7 +45,7 @@ async function testes() {
     const { api, pede, ferramentas } = cria(daqui(60));
     const r = await pede("menu.ver"), m = r.resultado;
     ok(r.ok && linhas(m)[0] === "ISS · prova em 60 dias" && linhas(m)[1] === "" && /número ou escreva/.test(m.texto) && !/conferir/.test(m.texto), "N1a o alto: " + JSON.stringify(r).slice(0, 400));
-    ok(m.opcoes.map((o) => o.dados.sugestao || o.ferramenta).join() === "hoje,agenda,pedidos_criar" && !/repetido|leis/.test(m.texto), "N1b as opções: " + m.texto); casa(m, "N1c");
+    ok(m.opcoes.map((o) => o.dados.sugestao || o.ferramenta).join() === "hoje,agenda,fraco" && !/repetido|leis/.test(m.texto), "N1b as opções: " + m.texto); casa(m, "N1c");
     ok(m.opcoes.every((o) => ferramentas.indexOf(o.ferramenta.replace("_", ".")) >= 0) && /Mostre 'texto' como veio e espere/.test(m.comoFazer), "N2a ferramenta que não existe");
     ok(api.pdLer().length === 0 && api.estPendentes().length === 0, "N3a ver o menu criou algo");
     for (const o of m.opcoes) {

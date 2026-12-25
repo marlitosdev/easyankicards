@@ -31,14 +31,14 @@ async function testes() {
     const liga = () => { api.pmLigar(true); ws[ws.length - 1].onopen(); };
     const diz = (skill, nome, versao) => ws[ws.length - 1].onmessage({ data: JSON.stringify({ t: "conversas", lista: [{ id: "a", nome: nome || "Claude Code", pasta: "", versao: versao || PG }], skill }) });
     const sit = () => Array.from(el("askSit").children).map((x) => x.textContent).join("|");
-    return { api, janela: r.janela, el, ws, liga, diz, sit, cop, log: () => r.api.registroAtual().map((x) => x.msg + " " + x.det).join("\n") };
+    return { api, janela: r.janela, el, ws, liga, diz, sit, cop, log: () => r.api.registroAtual().map((x) => x.msg + " " + (x.extra || "")).join("\n") };
   };
 
   /* ---- K1, K4: a situação acompanha a conexão com a janela aberta ---- */
   {
     const { api, el, ws, liga, diz, sit, log } = cria(true);
     await el("btnCncAjuda").onclick();
-    ok(el("dlgSkill").open && api.askEstado() === "fora" && /não está conectado/.test(sit()) && /Conectar o Claude/.test(sit()), "K1a sem conexão: " + sit());
+    ok(el("dlgSkill").open && api.askEstado() === "fora" && /não está conectado/.test(sit()) && /Preparar o Claude/.test(sit()), "K1a sem conexão: " + sit());
     ok(/ajuda do \/easyankicards aberta/.test(log()), "K4a não foi para o registro");
     liga(); ok(api.askEstado() === "fora", "K1b só o programa, sem o Claude, não basta: " + api.askEstado());
     diz("nossa"); ok(api.askEstado() === "pronto" && /^✓ Pronto neste computador/.test(sit()) && el("askSit").children.length === 1 && /ask-ok/.test(el("askSit").className), "K1c pronto: " + sit());

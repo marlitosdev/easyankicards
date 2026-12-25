@@ -426,12 +426,13 @@ function relAbrir(r) {
   abrirModal("dlgRelatar");
   return true;
 }
-async function relCopiar(txt, id) {
+/* aviso: o texto do aviso na tela (vazio = a própria janela já avisa); sem ele, é um relatório da tela */
+async function relCopiar(txt, id, aviso) {
   try {
     await navigator.clipboard.writeText(txt);
     if (id) confirmarBotao(id, "diag_copiado");
-    toastMsg(t("rel_copiou"), 5000);
-    try { reg("RELATAR", "relatório copiado", txt.length + " letras"); } catch (e) {}
+    if (aviso !== "") toastMsg(t(aviso || "rel_copiou"), 5000);
+    try { reg("RELATAR", aviso === undefined ? "relatório copiado" : "pedido copiado", txt.length + " letras"); } catch (e) {}
     return true;
   } catch (e) {
     try { reg("ERRO", "relatar: não copiei", (e && e.message) || String(e)); } catch (x) {}

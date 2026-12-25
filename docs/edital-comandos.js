@@ -102,6 +102,7 @@ function ecTrocar(texto, k, valor) {
 
 /* ---------------- ler ---------------- */
 eacComando("edital.ler", {
+  titulo: "Ler um edital",
   descricao: "Os dados de um edital: ficha (banca, cargo, vagas, inscrições, salário, taxa, link), data da prova, quanto cada disciplina vale, blocos com nota mínima e o formato da discursiva. 'falta' diz o que o plano não tem.",
   esquema: { type: "object", properties: { edital: { type: "string", description: "id (de editais.listar). Sem ele: o aberto, ou o primeiro." } } },
   simular: ({ edital }) => {
@@ -138,6 +139,7 @@ function ecSomaPontos(r) { const V = r.disciplinas.filter((d) => !d.inativa); re
 
 const EC_FICHA_DESC = { banca: "", cargo: "", vagas: "só o número", inscricoes: "o último dia, AAAA-MM-DD", salario: "como no edital: R$ 22.921,71", taxa: "como no edital", zerar: "'elimina' ou 'nao elimina': tirar zero em uma disciplina elimina o candidato?", edital: "o endereço (http ou https)" };
 eacComando("edital.ajustar", {
+  titulo: "Propor correções no edital",
   descricao: "Propõe corrigir dados de um edital a partir do documento oficial: ficha, quanto cada disciplina vale, blocos com nota mínima e o formato da discursiva. Mande só o que muda. Não mexe em tópicos, na data da prova nem no progresso. 'fonte' é obrigatória: o documento e o item de onde o dado saiu.",
   altera: true, tipo: "edital", umaAUma: true,
   esquema: { type: "object", required: ["fonte"], properties: {

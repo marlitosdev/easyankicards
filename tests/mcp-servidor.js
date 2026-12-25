@@ -10,7 +10,8 @@
  *  S2. Sem o app: só app_estado, que explica como ligar; chamar outra ferramenta dá isError com o mesmo caminho.
  *  S3. Só o endereço do app conecta: outra origem ou nenhuma é recusada.
  *  S4. O app conecta: recebe o "ola" com o nome do agente; manda os comandos; o agente recebe list_changed e as
- *      ferramentas aparecem com "_" no lugar do ponto, o esquema sem "agente", e a marca de leitura ou escrita.
+ *      ferramentas aparecem com "_" no lugar do ponto, o esquema sem "agente", e a marca de leitura ou escrita. O título
+ *      e o aviso de "só lê" (19.331.0) são o que o Claude mostra ao pedir licença; o app antigo, sem título, não quebra.
  *  S5. tools/call vira "executar" no app, com os argumentos; a resposta volta como texto JSON; ok:false vira isError.
  *  S6. app_simular manda simular:true.
  *  S7. O app cai no meio de um pedido: o agente recebe isError na hora, e as ferramentas somem (list_changed).
@@ -126,7 +127,7 @@ async function testes() {
     const grande = "x".repeat(70000);
     const comandos = [
       { nome: "editais.listar", descricao: "Os editais.", altera: false, esquema: { type: "object", properties: {} } },
-      { nome: "material.anexarCartoes", descricao: "Cartões novos num tópico. " + grande, altera: true,
+      { nome: "material.anexarCartoes", titulo: "Propor cartões novos num tópico", descricao: "Cartões novos num tópico. " + grande, altera: true,
         esquema: { type: "object", required: ["texto"], properties: { texto: { type: "string" }, motivo: { type: "string" }, agente: { type: "string" } } } },
     ];
     app.ws.send(JSON.stringify({ t: "ola", versao: "19.314.0", comandos }));
@@ -138,6 +139,8 @@ async function testes() {
     ok(fa && !fa.inputSchema.properties.agente && fa.inputSchema.required[0] === "texto" && /ESCRITA/.test(fa.description) && fa.description.length > 70000,
       "S4e o esquema e a marca da escrita (e a mensagem grande do app)");
     ok(/LEITURA/.test(l1.result.tools.find((x) => x.name === "editais_listar").description), "S4f a marca da leitura");
+    const fl = l1.result.tools.find((x) => x.name === "editais_listar");
+    ok(fa.title === "Propor cartões novos num tópico" && fa.annotations.readOnlyHint === false && fa.annotations.destructiveHint === false && fl.title === "editais.listar" && fl.annotations.readOnlyHint === true && !("destructiveHint" in fl.annotations), "S4h o título e o aviso: " + JSON.stringify([fa.title, fa.annotations, fl.title, fl.annotations]));
     const e1 = await s.pedir("tools/call", { name: "app_estado", arguments: {} });
     ok(!e1.result.isError && /Conectado ao EasyAnkiCards 19\.314\.0/.test(e1.result.content[0].text), "S4g app_estado conectado: " + JSON.stringify(e1.result));
 

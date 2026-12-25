@@ -236,6 +236,7 @@ function masPintarMsg() {
   s.id = "masMsgTxt";
   c.append(s);
   if (masRelogio) c.append(masBt(t("jur_ia_cancelar"), "btn-min", () => jurIaCancelar(), "btnMasParar"));
+  else if (masMsg.claude) c.append(cncAbreEl(masMsg.claude, "btn-min", "btnMasAbrir"));
   else if (masMsg.faltam) c.append(masBt(estN("mas_copiar_faltam", masMsg.faltam), "btn-min", masCopiar, "btnMasFaltam"));
 }
 function masPintarIa() {

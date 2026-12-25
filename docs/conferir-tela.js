@@ -357,6 +357,7 @@ function cnfRetorno(ids, autor) {
   return { conferencia: conf };
 }
 eacComando("esteira.corrigir", {
+  titulo: "Consertar uma proposta que ele mesmo fez", mexe: true,
   descricao: "Conserta itens de uma proposta sua que ainda espera a pessoa (cartões e questões), quando 'conferencia.defeitos' apontou problema. Mande o item inteiro, no mesmo formato. Só entra o que ficou melhor; faça uma vez só.",
   esquema: { type: "object", required: ["proposta", "itens"], properties: {
     proposta: { type: "string", description: "id da proposta" },
