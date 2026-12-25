@@ -54,7 +54,7 @@ const os = require("os");
 const path = require("path");
 const fs = require("fs");
 
-const VERSAO = "19.331.0";
+const VERSAO = "19.334.0";
 const PORTA = Number(process.env.EAC_PORTA) || 47321;
 const PRAZO_MS = Number(process.env.EAC_PRAZO_MS) || 120000;
 const ORIGENS = ["https://marlitosdev.github.io"].concat(String(process.env.EAC_ORIGENS || "").split(",").map((x) => x.trim()).filter(Boolean));
