@@ -259,7 +259,10 @@ node tests/rodar.js
 Sem dependências (o DOM é simulado à mão em `tests/fumaca.js`). Tem de terminar em **"Tudo certo"**. Leva alguns
 minutos. Teste novo: crie `tests/<nome>.js` exportando `testes()` (devolve a lista de falhas) e registre em
 `tests/rodar.js` — a linha `const xP = await comVigia(...)`, o `xP`/`xT` no `Promise.all` e uma linha na lista de
-extras.
+extras. Para rodar só alguns: `node tests/um.js mcp-conversas extensao`.
+
+O GitHub roda a suíte inteira a cada push na `main` e em cada pull request, e os testes do conector também no Windows e no
+Mac (`.github/workflows/testes.yml`).
 
 Para um teste de interface, `rodar({ lojaInicial })` de `fumaca.js` carrega o app inteiro e devolve `{ api, janela,
 doc }`. Ele **não** roda a inicialização do `index.html`: chame o que precisar (`api.matIniciar()`,

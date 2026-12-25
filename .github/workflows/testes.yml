@@ -1,0 +1,44 @@
+# Roda os testes a cada mudança publicada na main e em cada pull request.
+name: Testes
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# mudança nova no mesmo pull request: a rodada antiga para (na main, cada versão termina a sua)
+concurrency:
+  group: testes-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  suite:
+    name: Todos os testes
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: node tests/rodar.js
+
+  # o programa que liga o Claude ao app roda no computador da pessoa: cada sistema fecha conexões de um jeito
+  conector:
+    name: Conector do Claude (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: node tests/um.js mcp-conversas mcp-servidor extensao
