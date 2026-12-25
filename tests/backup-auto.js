@@ -9,7 +9,7 @@
  *  S-B com 7 dias na pasta, o oitavo apaga o mais antigo — nunca o mais novo, nunca o de outro aparelho, nunca um manual;
  *  S-D permissão vencida mostra "reconectar" (selo e painel) — nunca falha calada;
  *  S-E sem mudança, nenhuma gravação nova;
- *  S-F backup mais novo de outro aparelho: aviso, e só restaura passando pela conferência;
+ *  S-F backup de outro aparelho com novidades: aviso, e só restaura passando pela conferência (a conta: backup-comparar.js);
  *  E   os dados ENCOLHERAM muito: não sobrescreve a cópia do dia, grava à parte, pausa até "fui eu";
  *  M   o backup manual (baixar) continua lá e funcionando.
  * ===================================================================== */
@@ -374,9 +374,9 @@ async function testes() {
     agora += 3 * 3600000;
     P.arqs.set("easyankicards-auto-notebook-20261025.json.gz", { dados: new Uint8Array(zlib.gzipSync(JSON.stringify(outro))), mod: agora });
     const m = await api.bkaProcurarMaisNovo();
-    ok(m && m.aparelho === "notebook" && m.localMudou === false, "S-F achou o backup mais novo do notebook (e este aparelho não mudou desde o seu): " + JSON.stringify(m && { a: m.aparelho, l: m.localMudou }));
-    api.bkPintarPainel();
-    ok(/mais novo de outro aparelho \(notebook\)/.test(corpo(api)) && api.$("btnBkaVerMaisNovo") && /notebook/.test(api.$("seloBase").textContent), "S-F2 aviso no painel e no selo");
+    ok(m && m.aparelho === "notebook" && m.n === 1 && m.nFalta === 30, "S-F a novidade do notebook (1 cartão que nunca passou por aqui; os 30 daqui faltam nele): " + JSON.stringify(m && { a: m.aparelho, n: m.n, f: m.nFalta }));
+    await api.bkAbrirPainel();
+    ok(/Só no backup de notebook .*1 cartão na bancada\. Só aqui: 30 cartões na bancada/.test(api.$("bkaAvancado").textContent) && api.$("btnBkaVerMaisNovo") && /notebook/.test(api.$("seloBase").textContent), "S-F2 aviso no painel e no selo: " + api.$("bkaAvancado").textContent);
     ok(L.getItem("eac_texto") !== "Do notebook :: x", "S-F3 nada foi restaurado sozinho");
     await api.bkaVerMaisNovo();
     ok(api.$("dlgBkConf").open && /notebook/.test(api.$("bkConfArquivo").textContent), "S-F4 'Ver e restaurar' abre a conferência de sempre");
@@ -384,13 +384,14 @@ async function testes() {
     ok(L.getItem("eac_texto") === "Do notebook :: x" && !api.bkaMaisNovoAtual(), "S-F5 confirmado: restaurou, e o aviso some");
     const m2 = await api.bkaProcurarMaisNovo();
     ok(!m2, "S-F6 o arquivo restaurado não volta a ser 'mais novo'");
-    /* este aparelho mudou também: o aviso diz */
+    /* este aparelho mudou também, e o notebook trouxe mais: o aviso diz os dois lados */
     L.setItem("eac_texto", "mexi aqui :: x");
+    outro.dados.cartoes.eac_texto = "Do notebook :: x\nMais uma :: y";
     agora += 3600000;
     P.arqs.set("easyankicards-auto-notebook-20261025.json.gz", { dados: new Uint8Array(zlib.gzipSync(JSON.stringify(outro))), mod: agora });
     const m3 = await api.bkaProcurarMaisNovo();
-    api.bkPintarPainel();
-    ok(m3 && m3.localMudou && /também tem mudanças/.test(corpo(api)), "S-F7 este aparelho também mudou: o aviso diz que restaurar troca essas mudanças");
+    await api.bkAbrirPainel();
+    ok(m3 && m3.nFalta === 1 && /Cada um tem algo que o outro não tem/.test(api.$("bkaAvancado").textContent), "S-F7 este aparelho também mudou: o aviso diz o que há em cada lado: " + api.$("bkaAvancado").textContent);
     /* restaurar uma base menor não pausa o automático (a referência passa a ser o que veio) */
     const menor = api.montarBackup();
     menor.dados.material.eac_questoes = "[]";
@@ -427,7 +428,7 @@ async function testes() {
   {
     const { api } = rodar();
     ["bk_onde_auto", "bka_tit", "bka_exp", "bka_sem_suporte", "bka_conectar", "bka_pasta", "bka_pasta_perdida", "bka_permissao", "bka_reconectar", "bka_pausado", "bka_pausado_item",
-      "bka_aceitar", "bka_aceitar_tip", "bka_erro", "bka_ultimo", "bka_ainda_nao", "bka_mais_novo", "bka_mais_novo_local", "bka_ver_mais_novo", "bka_gravar_agora", "bka_gravado",
+      "bka_aceitar", "bka_aceitar_tip", "bka_erro", "bka_ultimo", "bka_ainda_nao", "bka_gravar_agora", "bka_gravado",
       "bka_renomear", "bka_renomear_pergunta", "bka_trocar", "bka_desligar", "bka_desligado", "bka_selo_reconectar", "bka_selo_pausado", "bka_selo_erro", "bka_selo_mais_novo"].forEach((k) =>
       ["pt", "en"].forEach((l) => { api.setLanguage(l); ok(api.t(k) && api.t(k) !== k, "X falta " + k + " em " + l); }));
     api.setLanguage("pt");

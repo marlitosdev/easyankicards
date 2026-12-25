@@ -1146,6 +1146,27 @@ dialog.qs-bizu-dlg{width:min(820px,96vw);max-height:88vh}
 .bk-restauro.ok{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 10%,var(--campo))}
 .bk-restauro.falhou{border-color:var(--erro);background:color-mix(in srgb,var(--erro) 10%,var(--campo))}
 .bk-restauro-txt{flex:1 1 220px;min-width:0}
+/* (19.333.0) QUAL ESTÁ MAIS AVANÇADO? / QUAL BACKUP RESTAURAR? (backup-comparar.js): a frase que responde, com a cor do que ela
+ * pede, e cada backup com o que acrescenta, o que não tem e quanto tem ao todo */
+.bkc-resp{margin:var(--esp-2) 0;padding:var(--esp-2) var(--esp-3);border:1px solid var(--borda);border-left:3px solid var(--sutil);border-radius:var(--r-p);background:var(--campo);font-size:var(--fs-3);line-height:1.45}
+.bkc-ok{border-left-color:var(--ok)}
+.bkc-outro{border-left-color:var(--acao)}
+.bkc-dois{border-left-color:var(--atencao)}
+.bk-passo .bka-travado{margin:0 0 var(--esp-2);font-size:var(--fs-2);color:var(--sutil);overflow-wrap:anywhere}
+.bkw-lista{list-style:none;margin:var(--esp-3) 0;padding:0;display:flex;flex-direction:column;gap:var(--esp-2)}
+.bkw-li{padding:var(--esp-3);border:1px solid var(--borda);border-radius:var(--r-m);font-size:var(--fs-2)}
+.bkw-li p{margin:var(--esp-1) 0 0}
+.bkw-li>button{margin-top:var(--esp-2)}
+.bkw-app{background:var(--campo)}
+.bkw-mais{border-color:var(--ok)}
+.bkw-cab{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--esp-1) var(--esp-2)}
+.bkw-nome{font-size:var(--fs-3);overflow-wrap:anywhere;min-width:0}
+.bkw-q{color:var(--sutil)}
+.bkw-selo{margin-left:auto;padding:0 var(--esp-2);border:1px solid var(--borda);border-radius:var(--r-pilula);font-size:var(--fs-1);color:var(--sutil);white-space:nowrap}
+.bkw-mais .bkw-selo{border-color:var(--ok);color:var(--ok)}
+.bkw-d-mais{color:var(--ok)}
+.bkw-d-menos,.bkw-tot{color:var(--sutil)}
+.bkw-tot{font-size:var(--fs-1)}
 /* (19.284.0) "como as citações chamam esta lei": etiquetas inteiras, as sugeridas tracejadas */
 .lei-cham{display:flex;flex-direction:column;gap:var(--esp-2);margin:0 0 var(--esp-2)}
 .lei-cham-auto{margin:0;font-size:var(--fs-2);color:var(--sutil)}
@@ -10437,7 +10458,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.332.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.333.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>
@@ -16293,6 +16314,8 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
   <!-- (19.283.0) O ÚLTIMO RESTAURO, logo abaixo da situação: o que entrou e a volta (ou, recusado, o motivo e o relatório).
        Fica por 7 dias — o aviso de antes de recarregar sumia, e com ele a resposta a "o que eu restaurei?". -->
   <div class="bk-restauro" id="bkRestauro" role="status" hidden></div>
+  <!-- (19.333.0) QUAL ESTÁ MAIS AVANÇADO? (bkaAvPintar, backup-comparar.js): o app contra a última cópia de cada aparelho -->
+  <div class="bk-passo" id="bkaAvancado" hidden></div>
   <!-- (v19.17.0) BACKUP AUTOMÁTICO NUMA PASTA — pintado por bkaPintar (backup-auto.js) conforme o estado -->
   <div class="bk-passo bka-bloco" id="bkaBloco">
     <b data-i18n="bka_tit"></b>
@@ -16315,7 +16338,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
       <button class="btn btn-azul bk-bt" id="btnBkCarregar"></button>
     </div>
     <!-- sem filtro de tipo: .json, .json.gz ou sem extensão (e-mail, WhatsApp) — quem decide é a assinatura do conteúdo -->
-    <input type="file" id="bkArquivo" style="display:none">
+    <input type="file" id="bkArquivo" style="display:none" multiple>
   </div>
   <details class="bk-passo bk-mais" id="bkMais">
     <summary data-i18n="bk_mais_tit"></summary>
@@ -16327,6 +16350,23 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
   </details>
   <div class="dlg-rodape">
     <button class="btn btn-cinza" id="btnBkFechar" data-i18n="help_close"></button>
+  </div>
+</dialog>
+
+<!-- (19.333.0) QUAL BACKUP RESTAURAR? (bkwPintar, backup-comparar.js): todos os da pasta e os escolhidos à mão, comparados com o
+     app; o que mais acrescenta vem primeiro -->
+<dialog id="dlgBkComparar" class="ui-modal diag-modal pd-dlg">
+  <div class="vka-cab">
+    <h3 data-i18n="bkw_tit"></h3>
+    <button type="button" class="dlg-x" id="btnBkwX" data-i18n-title="help_close" aria-label="Fechar">✖</button>
+  </div>
+  <div class="pd-corpo">
+    <p class="bkc-resp" id="bkwResp" role="status" aria-live="polite"></p>
+    <ol class="bkw-lista" id="bkwLista"></ol>
+  </div>
+  <div class="dlg-rodape">
+    <button type="button" class="btn btn-cinza" id="btnBkwArquivos" data-i18n="bkw_arquivos" data-i18n-title="bkw_arquivos_tip"></button>
+    <button type="button" class="btn btn-cinza" id="btnBkwFechar" data-i18n="help_close"></button>
   </div>
 </dialog>
 
@@ -16710,6 +16750,7 @@ window.__sqlPromise = initSqlJs({
 <script src="backup.js"></script>
 <script src="backup-ui.js"></script>
 <script src="backup-auto.js"></script>
+<script src="backup-comparar.js"></script>
 <script src="idb-resumos.js"></script>
 <script src="idb-recibo.js"></script>
 <script src="material.js"></script>

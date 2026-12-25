@@ -29,7 +29,7 @@
  *     automática de que todo $("id") existe no index.html.
  */
 
-const VERSAO = "19.332.0";
+const VERSAO = "19.333.0";
 const $ = (id) => document.getElementById(id);
 let ultimoResult = null;
 let previewTimer = null;
@@ -300,7 +300,17 @@ function avisarGravacaoFalhou() {
 
 /* Erro de JavaScript entra no registro sozinho — é o tipo de falha que o
  * usuário não sabe descrever e que some no console sem ninguém ver. */
+/* (19.333.0) O ERRO DE UMA EXTENSÃO DO NAVEGADOR NÃO É DO APP. A MetaMask reclama em toda página que abre, e isso ia para o
+ * registro como erro nosso, e de lá para os relatórios. Fica uma linha por sessão, que diz de quem é. */
+let regDeForaVisto = false;
+function regDeFora(onde, err) {
+  const tx = String(onde || "") + " " + String((err && err.stack) || "");
+  if (!/-extension:\/\//.test(tx)) return false;
+  if (!regDeForaVisto) { regDeForaVisto = true; reg("NAVEGADOR", "uma extensão do navegador reclamou nesta página (não é do app)", String((err && err.message) || "").slice(0, 120)); }
+  return true;
+}
 window.addEventListener("error", (e) => {
+  if (regDeFora(e && e.filename, e && e.error)) return;
   reg("ERRO", (e.message || "erro") + " @ "
     + String(e.filename || "").split("/").pop() + ":" + (e.lineno || "?"),
     /* (19.85.0) o caminho até o erro (as 3 primeiras chamadas), que "arquivo:linha" sozinho não dá */
@@ -324,6 +334,7 @@ window.addEventListener("error", (e) => {
   reg("ERRO", "arquivo do app não carregou: " + arq, "parte do app fica sem funcionar até recarregar a página");
 }, true);
 window.addEventListener("unhandledrejection", (e) => {
+  if (regDeFora("", e && e.reason)) return;
   reg("ERRO", "promessa rejeitada: " + ((e.reason && e.reason.message) || e.reason), diagPilha(e && e.reason));
 });
 /* (19.85.0) qual versão cada sessão rodou — para dar versão aos eventos antigos, gravados antes do campo "v" */
@@ -5003,7 +5014,7 @@ function diagBackup(L) {
       const pend = typeof bkaMudancasSemCopia === "function" ? bkaMudancasSemCopia() : null;
       if (pend) L.push("mudanças desde o último backup: " + (pend.mudou ? "SIM — ainda sem cópia" : "não (a cópia está em dia)"));
       if (est.erro && typeof bkaErroInfo === "function") { const ie = bkaErroInfo(est.erro); L.push("falha: " + ie.cod + " · " + ie.n + "ª seguida · desde " + diagQuando(new Date(ie.desde).getTime()) + (ie.proxima ? " · nova tentativa às " + new Date(ie.proxima).toTimeString().slice(0, 5) : "")); }
-      if (est.travado) L.push("parado por backup mais novo de outro aparelho: " + (est.travado.aparelho || "?"));
+      if (typeof bkaOutrosLinhas === "function") bkaOutrosLinhas(est).forEach((x) => L.push(x));
       /* (19.206.0) a gravação em andamento (e há quanto tempo) e as últimas tentativas, etapa por etapa */
       if (typeof bkaGravando !== "undefined" && bkaGravando) L.push("gravando agora: há " + Math.round((Date.now() - (bkaGravandoDesde || Date.now())) / 1000) + " s");
       const mp = typeof bkaMotivoParado === "function" ? bkaMotivoParado() : "";

@@ -290,6 +290,9 @@ doc }`. Ele **não** roda a inicialização do `index.html`: chame o que precisa
    do backup, de propósito; não a coloque lá. Também valem só para o aparelho o jeito de pedir (`eac_pia_jeito`), o aceite do
    aviso do Google (`eac_pia_gemini_ok`), a lista de pedidos (`eac_pedidos`) e tudo o que começa com `eac_mcp_` (a conexão com o
    Claude). Nenhuma chave vai para o registro.
+   A comparação entre backups (`backup-comparar.js`) trata toda chave nova como trabalho da pessoa. Se ela muda sozinha, ponha em
+   `BKC_SOZINHAS`, ou dois aparelhos iguais vão parecer diferentes; se é uma lista de itens sem `id`, diga em `BKC_QUEM` os campos
+   que identificam cada um.
 5. **Nada se perde em silêncio**: correção que apagaria cartão, "Saiba mais" ou etiqueta é cancelada (invariantes
    I1–I6). Antes de uma mudança grande nos dados, o app guarda uma cópia (`bkGuardarAntes`).
 6. **A extensão do Claude em dia**: mudou `docs/mcp/eac-mcp.js`, `docs/icon-512.png` ou a definição de um comando (nome, título,
