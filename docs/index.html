@@ -1556,6 +1556,11 @@ dialog.rel-dlg .rel-corpo{flex:1 1 auto;min-height:0;overflow:auto;padding-right
 .rel-coment{margin-top:var(--esp-1);white-space:pre-wrap}
 .rel-selo{padding:0 var(--esp-2);border:1px solid var(--atencao);border-radius:var(--r-pilula);font-size:var(--fs-1)}
 .rel-selo-ok{border-color:var(--ok)}
+/* (19.337.0) os registros da IA no Diagnóstico (registro-ia.js); a lista é a mesma da janela Preparar o Claude */
+.rcl-tit{margin:0;font-size:var(--fs-3)}
+.rcl-agora{margin:var(--esp-1) 0 0;font-size:var(--fs-3);overflow-wrap:anywhere}
+.rcl-alerta{color:var(--atencao)}
+#rclCx .rel-diag-bts{margin-top:var(--esp-2)}
 /* (19.316.0) cada grupo é uma faixa com o ícone do tipo; a disciplina sai do cinza */
 /* (19.318.0) o grupo é um cartão: ícone, nome, contagem e explicação no alto; as propostas embaixo, separadas por uma linha */
 .esr-gr{border:1px solid var(--borda);border-radius:var(--r-m);margin-bottom:var(--esp-3);overflow:clip}
@@ -10476,7 +10481,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.335.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.337.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>
@@ -11335,6 +11340,18 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
     <p class="rel-sutil" data-i18n="rg_agente_aj"></p>
     <div class="rel-diag-bts"><button type="button" class="btn-min" id="btnRgPedir" data-i18n="rg_pedir"></button></div>
   </div>
+
+  <!-- (19.337.0) os registros da IA: que versão da conexão do Claude este aparelho usa e usou (registro-ia.js) -->
+  <section class="rel-diag" id="rclCx" aria-labelledby="rclTit">
+    <h4 class="rcl-tit" id="rclTit" data-i18n="rcl_tit"></h4>
+    <p class="rcl-agora" id="rclAgora"></p>
+    <ul class="cnc-lista" id="rclLista" hidden></ul>
+    <p class="rel-sutil" id="rclMais" hidden></p>
+    <div class="rel-diag-bts">
+      <button type="button" class="btn-min" id="btnRclVer" data-i18n="rcl_ver"></button>
+      <button type="button" class="btn-min" id="btnRclPreparar" data-i18n="cnc_titulo" hidden></button>
+    </div>
+  </section>
 
   <!-- UM SÓ MODELO DE FILTRO: assunto, período, gravidade. O que aparece
        na prévia abaixo é exatamente o que os botões de cima levam. -->
@@ -16895,6 +16912,7 @@ window.__sqlPromise = initSqlJs({
 <script src="agentes.js"></script>
 <script src="ponte-mcp.js"></script>
 <script src="conectar-claude.js"></script>
+<script src="registro-ia.js"></script>
 <script src="mesmo-assunto.js"></script>
 <script src="relatar-tela.js"></script>
 <script src="relatar-fichas.js"></script>
@@ -16966,6 +16984,7 @@ try { estIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao 
 try { pmIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao iniciar a ponte MCP: " + (e && e.message), ""); } catch (x) {} }
 try { cncIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao iniciar cncIniciar", String(e && e.message)); } catch (x) {} }
 try { masIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao iniciar masIniciar", String(e && e.message)); } catch (x) {} }
+try { rclIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao iniciar rclIniciar", String(e && e.message)); } catch (x) {} }
 try { rgIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao iniciar rgIniciar", String(e && e.message)); } catch (x) {} }
 try { relIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao iniciar o relatório de tela: " + (e && e.message), ""); } catch (x) {} }
 try { agIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao iniciar a tela de agentes: " + (e && e.message), ""); } catch (x) {} }

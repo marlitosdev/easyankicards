@@ -197,7 +197,8 @@ basta → `assuntos.avaliar` com todos os pares de uma vez. `mesmo` tira uma lin
 `aconteceNaVersaoAtual: true` → `registros.listar` com `perto: <id>`, que traz o que houve antes e depois, na ordem. Cada evento é
 `{ id, quando, nivel, assuntos, origem, tipo, mensagem, detalhe, versao, sessao, vezes?, primeiraVez? }`: `quando` é a hora local com
 o fuso, `sessao` é uma abertura do app e `nivel` é `erro`, `aviso`, `info` ou `detalhe`. O registro tem limite: antes de concluir que
-algo nunca aconteceu, veja `guarda` no resumo. E-mail, CPF, telefone e chaves saem mascarados.
+algo nunca aconteceu, veja `guarda` no resumo. `conexaoDoClaude`, no resumo, diz a versão do programa que liga o agente ao app, se há
+uma mais nova e as que já passaram por este aparelho (`docs/registro-ia.js`). E-mail, CPF, telefone e chaves saem mascarados.
 
 Corrigir um edital pelo documento oficial: `edital.ler` → comparar com o PDF → `edital.ajustar` só com o que muda:
 ```js

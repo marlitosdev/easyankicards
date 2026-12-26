@@ -29,7 +29,7 @@
  *     automática de que todo $("id") existe no index.html.
  */
 
-const VERSAO = "19.335.0";
+const VERSAO = "19.337.0";
 const $ = (id) => document.getElementById(id);
 let ultimoResult = null;
 let previewTimer = null;
@@ -5114,6 +5114,8 @@ function montarDiagnostico() {
   bloco(L, () => diagMaioresChaves(L));
   sec("BACKUP");
   bloco(L, () => diagBackup(L));
+  sec("IA E CONEXÃO DO CLAUDE");
+  bloco(L, () => rclRelatorio(L));
   sec("EDITAIS");
   bloco(L, () => diagEditais(L));
   sec("TELA");
@@ -5333,6 +5335,7 @@ async function abrirDiagnostico(opc) {
   if (g) g.open = false;
   montarPainelDiag();
   diagPintarConsertos();
+  try { rclPintar(); } catch (e) { reg("ERRO", "não montei os Registros da IA", (e && e.message) || ""); }
   try { if (typeof relPintarDiag === "function") relPintarDiag(); } catch (e) { reg("ERRO", "não montei Reportar e Melhorias", (e && e.message) || ""); }
   reg("DIAGNOSTICO", "painel aberto",
       rtRelatorio(rtOpcoesAtuais()).n + " eventos, assunto: " + diagAssunto);

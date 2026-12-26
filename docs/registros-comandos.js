@@ -82,6 +82,7 @@ eacComando("registros.resumo", {
     return { versaoAtual: typeof VERSAO !== "undefined" ? VERSAO : "", agora: rgQuando(Date.now()), sessaoAtual: typeof SESSAO !== "undefined" ? SESSAO : "", total: L.length, porNivel: rtContarPorNivel(L), porAssunto: ass,
       problemas: G.slice(0, RG_GRUPOS), outrosProblemas: Math.max(0, G.length - RG_GRUPOS),
       aberturas: L.filter((x) => x.tag === "INICIO").slice(0, 5).map((x) => ({ quando: rgQuando(x.quando), versao: x.versao, sessao: x.sessao })),
+      conexaoDoClaude: rclDados(),      /* a versão do programa que liga o agente ao app, e as anteriores (registro-ia.js) */
       /* o registro tem tamanho: "não achei" pode ser só "já saiu" */
       guarda: rtCobertura().map((f) => { const D = todos.filter((x) => x.fonte === (RG_FONTE[f.nome] || f.nome)); return { origem: RG_FONTE[f.nome] || f.nome, eventos: f.n, maximo: f.max, desde: D.length ? rgQuando(D[D.length - 1].quando) : null, cheio: f.cheio }; }) };
   },

@@ -154,6 +154,8 @@ function pmConversasNovas(lista) {
   const novas = pmConversas.filter((c) => !antes.some((x) => x.id === c.id && x.nome === c.nome));
   const idas = antes.filter((c) => !pmConversas.some((x) => x.id === c.id));
   pmAgente = pmConversas.length ? pmConversas[0].nome : "";
+  /* a versão de cada uma fica nos registros da IA (registro-ia.js): antes do reg, que é de onde o histórico nasce na primeira vez */
+  try { rclAnotar(novas.concat(idas)); } catch (e) { try { reg("ERRO", "não anotei a versão da conexão", (e && e.message) || String(e)); } catch (x) {} }
   try { novas.forEach((c) => reg("AGENTES", "MCP: agente conectado", dito(c))); idas.forEach((c) => reg("AGENTES", "MCP: conversa saiu", dito(c))); } catch (e) {}
   if (novas.length) { try { toastMsg(t("pm_conectou", { a: pmRotulos()[pmConversas.indexOf(novas[novas.length - 1])] }), 3500); } catch (e) {} }
   pmMudarEstado(pmConversas.length ? "conectado" : "programa");
@@ -241,6 +243,7 @@ function pmPintar() {
   try { iacPintarSelo(); cncPintar(); } catch (e) {}
   try { asChegou(); } catch (e) {}
   try { pdChegou(); } catch (e) {}
+  try { if ($("dlgDiagnostico").open) rclPintar(); } catch (e) {}
 }
 
 /* ---------------- como instalar ----------------
