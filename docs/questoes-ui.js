@@ -354,6 +354,25 @@ function qsUiLerAbrir(chaveTitulo, encher) {
   try { reg("QUESTOES", "leitura em tela cheia", t(chaveTitulo)); } catch (e) {}
   return true;
 }
+/* SAIR DA QUESTAO COM RABISCO NA TELA.
+ * Nao salva sozinho (o pedido foi "a pedido do usuario"), mas
+ * tambem nao joga fora calado: pergunta uma vez e segue.
+ * (19.338.0) TODO caminho que tira a questão da tela passa por aqui: só "próxima", "pular" e "Fechar" passavam. */
+function qsUiSairDaQuestao(segue) {
+  let perguntar = false;
+  try { perguntar = rsPrecisaPerguntar(); } catch (e) { perguntar = false; }
+  if (!perguntar) { segue(); return; }
+  return rsGuardarSeSair().then((pode) => { if (pode) segue(); }, segue);
+}
+/* Esc e o "voltar" do celular, com rabisco por guardar, são o "Fechar" da janela. Devolve se segurou a janela aberta
+ * (o navegador nem sempre deixa segurar o "voltar": aí ela fecha, e o desenho espera a pessoa voltar à questão). */
+function qsUiFecharComRabisco(ev) {
+  if (!ev || ev.defaultPrevented || ev.cancelable === false || rsCheia || !rsPrecisaPerguntar()) return false;
+  ev.preventDefault();
+  $("btnQsSessFechar").onclick();
+  return true;
+}
+
 /* IR PARA A QUESTÃO Nº: anda sem responder (o placar não muda) */
 async function qsUiIrPara() {
   const pos = typeof qsPosicao === "function" ? qsPosicao() : { pos: 0, total: 0 };
@@ -362,7 +381,7 @@ async function qsUiIrPara() {
   if (txt === null) return false;
   const alvo = Math.floor(Number(String(txt).replace(/\D/g, "")));
   if (!alvo || alvo < 1 || alvo > pos.total) { try { toast("qs_ir_invalido"); } catch (e) {} return false; }
-  if (alvo !== pos.pos) { qsAndar(alvo - pos.pos); qsUiPintarSessao(); }
+  if (alvo !== pos.pos) await qsUiSairDaQuestao(() => { qsAndar(alvo - pos.pos); qsUiPintarSessao(); });
   return true;
 }
 
@@ -1787,7 +1806,7 @@ function qsUiPintarSessao() {
     b.hidden = !s2 || (s2.i || 0) <= 0;
     b.textContent = t("qs_voltar");
     b.title = t("qs_voltar_ajuda");
-    b.onclick = () => { qsAndar(-1); qsUiPintarSessao(); };
+    b.onclick = () => qsUiSairDaQuestao(() => { qsAndar(-1); qsUiPintarSessao(); });
   }
   if ($("btnQsIr")) {
     const bi = $("btnQsIr");
@@ -3490,11 +3509,13 @@ async function qsUiEncerrarComPlacar() {
     c: p.certas, n: p.feitas, pct: p.pct, f: faltam })))) return;
   if (!(await uiConfirm(t("qs_encerrar_conf2", { n: p.feitas })))) return;
 
-  matReg("questao", "rodada encerrada pelo placar parcial",
-         p.certas + "/" + p.feitas + " (" + p.pct + "%) · " + faltam + " pendentes");
-  /* o registro precisa da sessão VIVA para saber o tópico e o tempo;
-   * apagar antes deixaria o registro sem de onde tirar os dados */
-  qsUiRegistrarEstudo();
+  return qsUiSairDaQuestao(() => {
+    matReg("questao", "rodada encerrada pelo placar parcial",
+           p.certas + "/" + p.feitas + " (" + p.pct + "%) · " + faltam + " pendentes");
+    /* o registro precisa da sessão VIVA para saber o tópico e o tempo;
+     * apagar antes deixaria o registro sem de onde tirar os dados */
+    qsUiRegistrarEstudo();
+  });
 }
 
 /* SEGUNDA PASSADA, só nas que erraram — e com placar próprio.
@@ -6176,15 +6197,6 @@ function qsUiIniciar() {
       } catch (e) {}
     };
   }
-  /* SAIR DA QUESTAO COM RABISCO NA TELA.
-   * Nao salva sozinho (o pedido foi "a pedido do usuario"), mas
-   * tambem nao joga fora calado: pergunta uma vez e segue. */
-  const sairDaQuestao = (segue) => {
-    let perguntar = false;
-    try { perguntar = rsPrecisaPerguntar(); } catch (e) { perguntar = false; }
-    if (!perguntar) { segue(); return; }
-    return rsGuardarSeSair().then((pode) => { if (pode) segue(); }, segue);
-  };
   if ($("btnQsProxima")) {
     $("btnQsProxima").onclick = () => {
       /* AINDA NÃO RESPONDIDA: este toque É o "responder" — grava a
@@ -6201,12 +6213,12 @@ function qsUiIniciar() {
         qsUiPintarSessao();
         return;
       }
-      sairDaQuestao(() => { qsAndar(1); qsUiPintarSessao(); });
+      qsUiSairDaQuestao(() => { qsAndar(1); qsUiPintarSessao(); });
     };
   }
   if ($("btnQsChute")) $("btnQsChute").onclick = () => qsUiChuteAlternar();
   if ($("btnQsPular")) {
-    $("btnQsPular").onclick = () => sairDaQuestao(() => {
+    $("btnQsPular").onclick = () => qsUiSairDaQuestao(() => {
       const q = qsAtual();
       qsPular();
       qsUiPintarSessao();
@@ -6242,15 +6254,19 @@ function qsUiIniciar() {
   if ($("btnQsSoFalhas")) {
     $("btnQsSoFalhas").onclick = () => {
       qsFerFechar();
-      const lig = qsFiltroFalhas(!qsFiltroFalhasLigado());
-      qsUiPintarSessao();
-      if (lig && !qsAtual() && !qsQuantasFalhas()) uiAlert(t("qs_so_falhas_fim"));
-      matReg("questao", "filtro de erradas " + (lig ? "ligado" : "desligado"),
-             qsQuantasFalhas() + " interessam");
+      const trocar = () => {
+        const lig = qsFiltroFalhas(!qsFiltroFalhasLigado());
+        qsUiPintarSessao();
+        if (lig && !qsAtual() && !qsQuantasFalhas()) uiAlert(t("qs_so_falhas_fim"));
+        matReg("questao", "filtro de erradas " + (lig ? "ligado" : "desligado"),
+               qsQuantasFalhas() + " interessam");
+      };
+      /* ligar vai para a primeira errada; desligar não tira a questão da tela */
+      return qsFiltroFalhasLigado() ? trocar() : qsUiSairDaQuestao(trocar);
     };
   }
   if ($("btnQsSessFechar")) {
-    $("btnQsSessFechar").onclick = () => sairDaQuestao(() => {
+    $("btnQsSessFechar").onclick = () => qsUiSairDaQuestao(() => {
       $("dlgQsResponder").close();
       qsUiRender();
       if (qsUiVoltarPara === "resumo") qsUiPintarBotaoResumo();
@@ -6259,6 +6275,7 @@ function qsUiIniciar() {
     });
   }
   if ($("btnQsX")) $("btnQsX").onclick = () => { const f = $("btnQsSessFechar"); if (f && typeof f.onclick === "function") f.onclick(); };
+  if ($("dlgQsResponder")) $("dlgQsResponder").addEventListener("cancel", (ev) => { qsUiFecharComRabisco(ev); });
   if ($("btnQsLerX")) $("btnQsLerX").onclick = () => $("dlgQsLer").close();
   if ($("btnQsLerVoltar")) $("btnQsLerVoltar").onclick = () => $("dlgQsLer").close();
   if ($("btnQsLerMenos")) $("btnQsLerMenos").onclick = () => qsLerFsMudar(-1);
@@ -6324,10 +6341,10 @@ function qsUiIniciar() {
   if ($("btnQsFocoProx")) $("btnQsFocoProx").onclick = () => qsUiFocoProximo();
   if ($("btnQsDesfazer")) $("btnQsDesfazer").onclick = () => qsUiDesfazer();
   if ($("btnQsCriarDaSessao")) {
-    $("btnQsCriarDaSessao").onclick = () => {
+    $("btnQsCriarDaSessao").onclick = () => qsUiSairDaQuestao(() => {
       $("dlgQsResponder").close();
       qsUiVirarSelecao();
-    };
+    });
   }
   if ($("btnMatQstTrecho")) {
     $("btnMatQstTrecho").onclick = () => qsUiVirarSelecao("trecho");
@@ -6557,9 +6574,11 @@ function qsUiFerramentas(q) {
     be.title = t("qs_embaralhar_ajuda");
     be.onclick = () => {
       qsFerFechar();
-      const n = qsEmbaralharRestantes();
-      qsUiPintarSessao();
-      matReg("questao", "questões restantes embaralhadas", n + " pendentes");
+      return qsUiSairDaQuestao(() => {
+        const n = qsEmbaralharRestantes();
+        qsUiPintarSessao();
+        matReg("questao", "questões restantes embaralhadas", n + " pendentes");
+      });
     };
     menu.append(be);
   }
@@ -6867,19 +6886,18 @@ function qsUiIrmaLinha(q) {
     if (ag.adiante > 0) lin.append(bt(t("qs_irma_desfazer"), "", () => { qsIrmaDesfazer(q.id); qsUiPintarSessao(); }));
     return lin;
   }
+  const agora = () => qsUiSairDaQuestao(() => {
+    const r = qsAgendarIrma(1);
+    try { matReg("questao", "questão irmã agora", r ? r.artigo : ""); } catch (e) {}
+    qsAndar(1);
+    qsUiPintarSessao();
+  });
   /* (19.118.1) a melhor irmã já vem daqui a pouco: dizer, em vez de oferecer agendar o que não muda nada */
   const jaVem = qsIrmaJaVem(irmas);
   if (jaVem) {
     tx.textContent = t("qs_irma_ja_vem", { a: jaVem.artigo, n: jaVem.adiante });
     lin.append(tx);
-    if (jaVem.adiante > 1) {
-      lin.append(bt(t("qs_irma_agora"), t("qs_irma_agora_tip"), () => {
-        const r = qsAgendarIrma(1);
-        try { matReg("questao", "questão irmã agora", r ? r.artigo : ""); } catch (e) {}
-        qsAndar(1);
-        qsUiPintarSessao();
-      }));
-    }
+    if (jaVem.adiante > 1) lin.append(bt(t("qs_irma_agora"), t("qs_irma_agora_tip"), agora));
     return lin;
   }
   tx.textContent = t("qs_irma_ha", { n: irmas.length, a: irmas[0].artigo });
@@ -6889,12 +6907,7 @@ function qsUiIrmaLinha(q) {
       try { matReg("questao", "questão irmã agendada", r ? r.artigo + " · " + r.adiante + " adiante" : ""); } catch (e) {}
       qsUiPintarSessao();
     }, "btn-min-ok"),
-    bt(t("qs_irma_agora"), t("qs_irma_agora_tip"), () => {
-      const r = qsAgendarIrma(1);
-      try { matReg("questao", "questão irmã agora", r ? r.artigo : ""); } catch (e) {}
-      qsAndar(1);
-      qsUiPintarSessao();
-    }));
+    bt(t("qs_irma_agora"), t("qs_irma_agora_tip"), agora));
   return lin;
 }
 
@@ -6984,6 +6997,8 @@ function qsTeclaResponder(ev) {
     else if (!jaFoi && pode("btnQsPular")) feito = clicar("btnQsPular");
   } else if (ev.key === "ArrowLeft") {
     if (pode("btnQsVoltar")) feito = clicar("btnQsVoltar");
+  } else if (ev.key === "Escape") {
+    feito = qsUiFecharComRabisco(ev);
   } else if (ev.key === "?") {
     /* (v18.80.0) "?" = dúvida/chute (o C é alternativa e é o Certo do certo/errado) */
     if (pode("btnQsChute")) feito = clicar("btnQsChute");

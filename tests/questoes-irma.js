@@ -50,6 +50,19 @@ async function testes() {
   };
   const linha = (a) => achar(a.$("qsSessCorpo"), (e) => cls(e, "qs-irma"))[0];
   const botao = (el, txt) => achar(el, (e) => e.tagName && /button/i.test(e.tagName) && e.textContent === txt)[0];
+  /* (19.338.0) "fazer agora" tira a questão da tela: com desenho por guardar, pergunta antes (como "próxima") */
+  const agoraComDesenho = async (a, lin, nome) => {
+    const daqui = a.qsAtual().id;
+    a.rsRecolher(false);
+    a.rsComecar({ clientX: 10, clientY: 10 }); a.rsMover({ clientX: 40, clientY: 40 }); a.rsSoltar();
+    a.rsRecolher(true);
+    const p = botao(lin, a.t("qs_irma_agora")).onclick();
+    ok(a.uiPerguntando() && a.$("uiModalMsg").textContent === a.t("rs_sair_conf") && a.qsAtual().id === daqui,
+      nome + " 'fazer agora' com desenho por guardar saiu da questão sem perguntar");
+    a._uiFechar("guardar");
+    await p;
+    ok(!!a.rsDaQuestao(daqui), nome + " mandei guardar antes da irmã e não guardou");
+  };
   const responder = (a, certo, chute) => {
     const q = a.qsAtual();
     if (chute) a.$("btnQsChute").onclick();
@@ -110,7 +123,7 @@ async function testes() {
     responder(a, true, true);
     const lin = linha(a);
     ok(lin, "R5 acertou no chute: também oferece a irmã");
-    botao(lin, a.t("qs_irma_agora")).onclick();
+    await agoraComDesenho(a, lin, "R5b");
     ok(a.qsAtual().id === "q2", "R5a 'fazer agora': a irmã vem já na próxima");
     /* q2 respondida nesta rodada: não volta como irmã */
     responder(a, false);
@@ -167,7 +180,7 @@ async function testes() {
     const l1 = linha(a);
     ok(l1 && l1.textContent.indexOf("já vem nesta rodada, daqui a 5") >= 0 && !botao(l1, a.t("qs_irma_depois", { n: 5 })),
       "A3 a melhor irmã já vem daqui a 5: a linha diz isso, sem oferecer agendar o que não muda nada: " + (l1 && l1.textContent));
-    botao(l1, a.t("qs_irma_agora")).onclick();       /* traz agora: p2 vira a próxima, com selo */
+    await agoraComDesenho(a, l1, "A3b");             /* traz agora: p2 vira a próxima, com selo */
     ok(a.qsAtual().id === "p2" && a.qsSessaoAtual().irmas.p2.origem === "p1", "A3a 'fazer agora' traz a irmã e guarda de onde veio");
     /* p2 é irmã de p1; errar p2 não pode roubar a irmã de outra — e a irmã de p1 não pode ser tomada por outra errada */
     a.qsSessaoAtual().irmas.o2 = { origem: "p1", artigo: "teste" };

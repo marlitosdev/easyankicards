@@ -328,8 +328,10 @@ app abriu, não pergunte pela capa da abertura: ela some 0,4 s depois.
 8. **Fechar uma pergunta não é escolher.** Esc, toque fora e o voltar do celular respondem `false` em `uiEscolha` e `uiConfirm`.
    Compare a resposta com os valores que você ofereceu (`if (r !== "continuar" && r !== "recomecar") return;`) e nunca deixe o
    resto cair na opção que apaga: era assim que a rodada de questões sumia. As teclas dos avisos ficam num lugar só, `_uiTecla`
-   (`app.js`); não ligue outro Enter ou Esc para eles. Quem cobra: `tests/avisos-teclado.js`, `tests/rodada-nao-some.js` e
-   `tests/rascunho.js` (o desenho por guardar).
+   (`app.js`); não ligue outro Enter ou Esc para eles. Quem cobra: `tests/avisos-teclado.js` e `tests/rodada-nao-some.js`.
+
+9. **Tirar a questão da tela passa por `qsUiSairDaQuestao`** (`questoes-ui.js`), seja por botão, tecla ou menu: é ela que
+   pergunta do desenho por guardar. Caminho novo entra na lista do bloco R8 de `tests/rascunho.js`.
 
 ### Adicionar um comando
 

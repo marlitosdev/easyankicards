@@ -108,7 +108,7 @@ let rsBorracha = false;
 let rsDesenhando = false;
 let rsSalvo = false;     // reflete o que está no armazenamento
 /* (19.338.0) O QUE NÃO FOI GUARDADO ESPERA AQUI a pessoa voltar à questão, enquanto o app estiver aberto (como os traços do
- * lápis). "◀ anterior", "Ir para" e fechar a rodada trocam de questão sem perguntar, e o desenho sumia calado. */
+ * lápis): quem segue sem guardar, ou fecha por um caminho que o navegador não deixa segurar, não perde o desenho. */
 let rsEmEspera = {};     // id da questão → {tracos, texto, notas}
 let rsLixo = [];         // pilha para desfazer (traços apagados/limpos)
 let rsIniciado = false;
@@ -836,7 +836,7 @@ function rsPintar() {
 
 /* ---------------- salvar ---------------- */
 
-function rsSalvarNaQuestao() {
+function rsSalvarNaQuestao(saindo) {
   if (!rsQid) { uiAlert(t("rs_sem_questao")); return false; }
   /* TRAÇO OU TEXTO: as duas metades do mesmo rascunho. Exigir traço
    * faria "salvar" recusar uma conta inteiramente digitada. */
@@ -852,7 +852,9 @@ function rsSalvarNaQuestao() {
     rsTracos.length + " traços"
     + (rsTextoAtual().trim() ? " · " + rsTextoAtual().length + " caracteres" : "")); }
   catch (e) {}
-  uiAlert(t("rs_salvo_ok"));
+  /* saindo, o que vem depois abre por cima: uma janela de aviso ficaria escondida atrás, esperando um OK */
+  if (saindo) toastMsg(t("rs_salvo_ok"), 3000);
+  else uiAlert(t("rs_salvo_ok"));
   return true;
 }
 
@@ -891,7 +893,7 @@ async function rsGuardarSeSair() {
     { valor: "seguir", rot: t("rs_sair_seguir"), classe: "btn-cinza" },
     { valor: "ficar", rot: t("rs_sair_ficar"), classe: "btn-cinza" },
   ]);
-  return r === "guardar" ? rsSalvarNaQuestao() : r === "seguir";
+  return r === "guardar" ? rsSalvarNaQuestao(true) : r === "seguir";
 }
 
 /* =====================================================================

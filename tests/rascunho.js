@@ -365,8 +365,8 @@ async function testes() {
   }
 
   /* ---- R7: O QUE NÃO FOI GUARDADO ESPERA A PESSOA VOLTAR ----
-   * "◀ anterior", "Ir para", o filtro de erradas e fechar a rodada trocam de questão sem perguntar nada (e devem continuar
-   * assim). O desenho sumia calado. Agora ele volta com a questão, ainda por guardar, enquanto o app estiver aberto. */
+   * Quem segue sem guardar (ou fecha por um caminho que o navegador não deixa segurar) não perde o desenho: ele volta com a
+   * questão, ainda por guardar, enquanto o app estiver aberto. */
   {
     const { api } = rodar();
     api.matIniciar(); api.qsUiIniciar();
@@ -384,8 +384,9 @@ async function testes() {
     traco(api, [[10, 10], [40, 40]]);
     ok(riscos(api) === 2, "R7a o traco e a caixa de texto nao entraram no quadro: " + riscos(api));
 
-    api.$("btnQsVoltar").onclick();
-    ok(api.uiPerguntando() === false, "R7b voltar uma questao passou a perguntar");
+    const volta = api.$("btnQsVoltar").onclick();
+    apertar(api, /^Seguir sem/);
+    await volta;
     ok(api.qsAtual().id !== meio && riscos(api) === 0, "R7c o desenho foi parar na questao anterior");
     seguinte();
     ok(api.qsAtual().id === meio && riscos(api) === 2,
@@ -403,7 +404,11 @@ async function testes() {
     await respirar();
     ok(api.qsAtual().id !== meio && riscos(api) === 0, "R7i pular sem guardar nao saiu da questao");
 
-    /* fechar esta rodada e fazer outra no meio */
+    /* fechar esta rodada (sem o navegador deixar perguntar) e fazer outra no meio */
+    api.qsAndar(-1); api.qsUiPintarSessao();
+    ok(api.qsAtual().id === meio && riscos(api) === 2, "R7i2 o desenho nao voltou depois de pular: " + riscos(api));
+    api.$("dlgQsResponder")._ouv.cancel.forEach((f) => f({ cancelable: false, defaultPrevented: false, preventDefault() {} }));
+    ok(api.uiPerguntando() === false, "R7b o navegador ja vai fechar a janela, e a pergunta abriu por cima de nada");
     api.$("dlgQsResponder").close();
     api.qsUiResponderAbrir(banco.map((q) => Object.assign({}, q, { id: "z" + q.id })), "aba", "outra");
     await respirar();
@@ -421,6 +426,99 @@ async function testes() {
     ok(riscos(api) === 3 && api.rsPrecisaPerguntar() === true,
        "R7m o risco feito por cima do guardado nao voltou: " + riscos(api));
     ok((api.rsDaQuestao(meio) || { tracos: [] }).tracos.length === 1, "R7n o guardado mudou sem ninguem mandar guardar");
+  }
+
+  /* ---- R8: SAIR COM RABISCO PERGUNTA, POR QUALQUER CAMINHO (19.338.0) ----
+   * A pergunta existe desde a 9.12, e o README a promete, mas só "próxima", "pular" e "Fechar" passavam por ela: por
+   * "◀ anterior" ou pelo Esc o desenho saía da tela calado. Caminho novo que tire a questão da tela entra nesta lista. */
+  {
+    const { api } = rodar();
+    api.matIniciar(); api.edIniciar(); api.qsUiIniciar();
+    const dlg = api.$("dlgQsResponder");
+    const achar = (el, escrito) => {
+      for (const f of Array.from((el && el.children) || [])) {
+        if (/^button$/i.test(f.tagName || "") && escrito.test(f.textContent || "")) return f;
+        const dentro = achar(f, escrito);
+        if (dentro) return dentro;
+      }
+      return null;
+    };
+    const evento = (mais) => Object.assign({ cancelable: true, defaultPrevented: false,
+      preventDefault() { this.defaultPrevented = true; }, stopPropagation() {} }, mais);
+    let ultimo = null;
+    /* sem "return" nos cliques: o botão devolve a promessa da pergunta, e esperar por ela aqui seria esperar a própria resposta */
+    const andou = (daqui) => !dlg.open || api.qsAtual().id !== daqui;
+    const caminhos = {
+      "próxima": { antes: () => { api.qsResponder("C"); api.qsUiPintarSessao(); }, sair: () => { api.$("btnQsProxima").onclick(); } },
+      "pular": { sair: () => { api.$("btnQsPular").onclick(); } },
+      "anterior": { sair: () => { api.$("btnQsVoltar").onclick(); } },
+      "ir para": { sair: () => { api.$("btnQsIr").onclick(); api.$("txtLivreCampo").value = "1"; api.$("btnTxtLivreOk").onclick(); } },
+      "só as que errei": { sair: () => { api.$("btnQsSoFalhas").onclick(); } },
+      /* o sorteio pode devolver a mesma questão: o que prova que embaralhou é o registro */
+      "embaralhar": { sair: () => { achar(api.$("qsSessCorpo"), /^embaralhar/i).onclick(); },
+        saiu: () => /restantes embaralhadas/.test(api.registroTexto()) },
+      "criar mais questões": { sair: () => { api.$("btnQsCriarDaSessao").onclick(); } },
+      "encerrar agora": { sair: async () => {
+        api.$("btnQsEncerrar").onclick(); await respirar();
+        api.uiModalResponder(true); await respirar();
+        api.uiModalResponder(true); } },
+      "fechar": { sair: () => { api.$("btnQsX").onclick(); } },
+      "Esc": { sair: () => { ultimo = evento({ key: "Escape", target: { tagName: "BODY" } }); api.docDisparar("keydown", ultimo);
+        if (!ultimo.defaultPrevented) dlg.close(); } },
+      "voltar do celular": { sair: () => { ultimo = evento(); dlg._ouv.cancel.forEach((f) => f(ultimo)); if (!ultimo.defaultPrevented) dlg.close(); } },
+    };
+    let k = 0;
+    const abrir = async (c) => {
+      const r = "r8x" + (k++);
+      api.qsUiResponderAbrir([1, 2, 3, 4, 5].map((i) => ({ id: r + i, enunciado: "Afirmação " + r + i, tipo: "ce", gabarito: "C",
+        opcoes: null, disciplina: "D", topico: "T", chave: api.matChave("D", "T") })), "aba", r);
+      await respirar();
+      api.qsResponder("E"); api.qsAndar(2); api.qsUiPintarSessao();   /* a 1ª errada; na tela, a 3ª */
+      if (c.antes) c.antes();
+      return api.qsAtual().id;
+    };
+    const sobreODesenho = () => api.uiPerguntando() && /rascunho/i.test(api.$("uiModalMsg").textContent || "");
+    for (const nome of Object.keys(caminhos)) {
+      const c = caminhos[nome];
+      const saiu = c.saiu || andou;
+      let daqui = await abrir(c);
+      await c.sair(); await respirar();
+      ok(!sobreODesenho() && saiu(daqui), "R8 (" + nome + ") sem desenho nenhum, perguntou do rascunho ou nao saiu da questao");
+      if (api.uiPerguntando()) api.uiModalResponder(false);
+      if (dlg.open) dlg.close();
+
+      api.limparRegistro && api.limparRegistro();
+      daqui = await abrir(c);
+      api.rsRecolher(false); traco(api, [[10, 10], [40, 40]]); api.rsRecolher(true);
+      await c.sair(); await respirar();
+      ok(sobreODesenho(), "R8a (" + nome + ") o desenho por guardar saiu da tela sem pergunta");
+      if (!sobreODesenho()) { if (api.uiPerguntando()) api.uiModalResponder(false); if (dlg.open) dlg.close(); continue; }
+      apertar(api, /^Ficar nesta/); await respirar();
+      ok(dlg.open && api.qsAtual().id === daqui && riscos(api) === 1, "R8b (" + nome + ") escolhi ficar, e a questao (ou o desenho) saiu da tela");
+
+      await c.sair(); await respirar();
+      apertar(api, /^Guardar e/); await respirar();
+      ok(saiu(daqui) && !!api.rsDaQuestao(daqui), "R8c (" + nome + ") mandei guardar e seguir: nao guardou ou nao saiu");
+      ok(!sobreODesenho() && /Rascunho guardado/.test(api.$("toast").textContent || ""),
+         "R8d (" + nome + ") o aviso de guardado ficou como janela, atras do que abriu depois");
+      if (api.uiPerguntando()) api.uiModalResponder(false);
+      if (dlg.open) dlg.close();
+    }
+
+    /* desligar o filtro não tira a questão da tela: não pergunta */
+    await abrir({});
+    api.$("btnQsSoFalhas").onclick();
+    const errada = api.qsAtual().id;
+    api.rsRecolher(false); traco(api, [[10, 10], [40, 40]]); api.rsRecolher(true);
+    api.$("btnQsSoFalhas").onclick();
+    ok(!sobreODesenho() && api.qsAtual().id === errada && !api.qsFiltroFalhasLigado(), "R8e desligar o filtro perguntou do rascunho sem sair da questao");
+
+    /* o quadro aberto (ou na folha inteira) é a camada de cima: o primeiro Esc fecha só ele */
+    const cancelar = () => { ultimo = evento(); dlg._ouv.cancel.forEach((f) => f(ultimo)); return ultimo.defaultPrevented; };
+    api.rsRecolher(false);
+    ok(cancelar() && !sobreODesenho() && dlg.open && !api.rsAberto(), "R8f com o quadro aberto, o Esc perguntou em vez de so fechar o quadro");
+    api.rsRecolher(false); api.rsCheiaTrocar(true);
+    ok(cancelar() && !sobreODesenho() && dlg.open && !dlg.classList.contains("rs-cheia"), "R8g na folha inteira, o Esc perguntou em vez de voltar a questao");
   }
 
   falhas.quantas = n;

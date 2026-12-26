@@ -76,7 +76,7 @@ O **texto é a única fonte de verdade**: o que você edita na tela é reescrito
 
 **Aparência, conforto e confiabilidade**
 - Temas Auto / Claro / Escuro / Preto (alto contraste) e seletor de **cor da letra**; controles do cabeçalho padronizados.
-- **Diálogos animados** (sem os avisos nativos que travam a aba); confirmação antes de ações destrutivas.
+- **Diálogos animados** (sem os avisos nativos que travam a aba); confirmação antes de ações destrutivas. No teclado, Enter aperta o botão em foco e Esc fecha só o aviso — e fechar um aviso nunca conta como escolha.
 - Dicas em todos os botões (hover no desktop, toque longo no celular) e avisos curtos após cada ação, dizendo o próximo passo.
 - Instalável e offline (service worker "rede primeiro": sempre carrega a versão mais recente com internet). **Aviso de atualização inteligente**: só aparece quando há de fato uma versão nova.
 - **Contraste conferido por teste**, não por gosto: cada par cor/fundo é medido nos três temas e reprovado abaixo de 4,5:1 — nos dois sentidos, texto sobre painel e rótulo branco sobre botão colorido.
@@ -376,20 +376,24 @@ enquanto não houver seleção — assim se vê, sem ler, que falta selecionar.
 Questões já escritas dentro do resumo (`?> enunciado` / `>> gabarito`) são
 detectadas e viram respondíveis com o gabarito oculto.
 
-**Responder.** A rodada sobrevive a fechar a janela. Dá para pular, embaralhar
-o que falta, e ligar **"só as que errei"** no meio da resolução — que não
-recorta a fila, só muda o que o "próxima" pula, então desligar devolve a rodada
-inteira com o placar intacto. Antes de responder, o histórico daquela questão
-aparece como placar, nunca como letra: dizer *qual* alternativa foi marcada da
-última vez, numa questão de certo/errado, é contar a resposta.
+**Responder.** A rodada sobrevive a fechar a janela, e também a fechar a
+pergunta "continuar de onde parou ou recomeçar?": só "recomeçar do zero",
+confirmado, descarta a rodada. Dá para pular, embaralhar o que falta, e ligar
+**"só as que errei"** no meio da resolução — que não recorta a fila, só muda o
+que o "próxima" pula, então desligar devolve a rodada inteira com o placar
+intacto. Antes de responder, o histórico daquela questão aparece como placar,
+nunca como letra: dizer *qual* alternativa foi marcada da última vez, numa
+questão de certo/errado, é contar a resposta.
 
 **Rascunho.** Um papel de lado, recolhido por padrão, com quatro canetas
 (preta, azul, vermelha, verde), borracha e desfazer. Funciona a dedo, mouse ou
 caneta pelo mesmo caminho de código. O desenho é guardado como **traços**, não
 como imagem: um PNG por questão estoura o armazenamento do navegador em poucas
 dezenas de rascunhos — sem aviso, derrubando outros dados junto. Cada questão
-tem o seu papel, e nada é salvo sem você mandar (mas sair com rabisco na tela
-pergunta antes).
+tem o seu papel, e nada é salvo sem você mandar: sair da questão com rabisco na
+tela pergunta antes, por qualquer caminho (próxima, anterior, "ir para",
+embaralhar, encerrar, Esc). O que você não guardou ainda espera naquela questão
+enquanto o app estiver aberto.
 
 **Encerrar agora (2/5 · 40%).** Fecha a rodada com o placar que estiver e leva
 ao registro de estudo. Duas confirmações, porque o gesto é irreversível para a
