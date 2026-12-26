@@ -207,9 +207,11 @@ function estPropor(comando, tipo, plano0, extras) {
       pedido: String(x.pedido || ""),     /* (19.325.0) o pedido da fila de onde veio (pedidos.js) */
       estado: "pendente", itens: plano.itens.map((it) => Object.assign({ avisos: [], marcado: !(it.avisos || []).length }, it)),
     };
+    const con = rclConLimpo(x.conector);
+    if (con) p.con = con;     /* (19.339.0) por qual conector do Claude chegou (registro-ia.js) */
     if (CNF_TIPOS[tipo]) p.confB = cnfBiblioteca();     /* com qual biblioteca foi conferida (conferir-material.js) */
     lista.push(p);
-    try { reg("ESTEIRA", "proposta recebida: " + comando, p.titulo + " · " + p.itens.length + " item(ns)" + (p.trabalho ? " · " + p.trabalho : "") + (p.autor ? " · de " + estAutorRot(p) : "")); } catch (e) {}
+    try { reg("ESTEIRA", "proposta recebida: " + comando, p.titulo + " · " + p.itens.length + " item(ns)" + (p.trabalho ? " · " + p.trabalho : "") + (p.autor ? " · de " + estAutorRot(p) : "") + (con ? " · conector " + con.v : "")); } catch (e) {}
     return { id: p.id, recusados: fora };
   });
 }
@@ -510,7 +512,7 @@ function estTextoDecisoes(lista, inteiro) {
     if (!inteiro) return;
     if (p.motivo) L.push("   " + t("est_motivo", { m: p.motivo }));
     if (p.fonte) L.push("   " + t("est_fonte", { f: p.fonte }));
-    if (p.autor) L.push("   " + t("est_autor_rel", { a: estAutorRot(p) }));
+    if (p.autor) L.push("   " + t("est_autor_rel", { a: [estAutorRot(p), rclConTxt(p)].filter(Boolean).join(" · ") }));
     if (estDesenhos[p.tipo]) return;
     /* (19.315.0) OS COM ALERTA PRIMEIRO, cada um com o motivo e as cópias que iriam para a lixeira: são eles que
        precisam de opinião. Os sem alerta completam até 12. */
@@ -894,7 +896,7 @@ function estPropostaEl(p) {
   const l1 = estEl("div", "esr-prop-l1"); l1.append(cab, ac);
   el.append(l1);
   if (aberta) {
-    const meta = [lixQuando(p.q), p.trabalho && !estDoApp(p) ? t("est_trab", { t: p.trabalho }) : "", p.fonte ? t("est_fonte", { f: p.fonte }) : ""].filter(Boolean).join(" · ");
+    const meta = [lixQuando(p.q), p.trabalho && !estDoApp(p) ? t("est_trab", { t: p.trabalho }) : "", p.fonte ? t("est_fonte", { f: p.fonte }) : "", rclConTxt(p)].filter(Boolean).join(" · ");
     el.append(estEl("div", "esr-sutil esr-meta", meta));
     const pq = estPorQueApareceu(p);
     if (pq) el.append(estEl("div", "esr-motivo", pq));

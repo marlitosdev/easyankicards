@@ -42,6 +42,7 @@ const PM_MIN = "19.326.0";                               /* abaixo desta, a pess
 const PM_JEITO = "19.331.0";                             /* desta em diante, o programa que atende repassa o jeito de cada conversa */
 const PM_ESPERA_PRESSA = 3000;                           /* a pessoa está instalando ou acabou de abrir o Claude: procura mais vezes */
 let pmPressaAte = 0;
+let pmViuPerm = false;                                    /* já olhou, nesta abertura, se o navegador bloqueia a conexão */
 let pmSkill = null;                                       /* o /easyankicards deste computador: null (o programa não diz) · "" (não há) · "nossa" · "outra" */
 let pmConversas = [];                                    /* { id, nome, pasta, versao, jeito, leituras, propostas } */
 
@@ -71,12 +72,13 @@ function pmConectar() {
   if (typeof WebSocket !== "function") { try { reg("ERRO", "MCP: este navegador não tem WebSocket", ""); } catch (e) {} pmMudarEstado("procurando"); return; }
   if (pmWs) return;
   pmMudarEstado(pmEstado === "desligado" ? "procurando" : pmEstado);
-  let ws;
+  let ws, abriu = false;
   try { ws = new WebSocket(pmEndereco()); }
   catch (e) { try { reg("ERRO", "MCP: não abri a conexão", (e && e.message) || String(e)); } catch (x) {} pmTentarDeNovo(); return; }
   pmWs = ws;
   ws.onopen = () => {
     if (pmWs !== ws) return;
+    abriu = true;
     pmTentativa = 0;
     pmMudarEstado(pmAgente ? "conectado" : "programa");
     let comandos = [];
@@ -88,6 +90,10 @@ function pmConectar() {
     if (pmWs !== ws) return;
     pmWs = null;
     const era = pmEstado;
+    try { rclSaiu(pmConversas, "fechou"); } catch (e) {}
+    /* (19.339.0) nem abriu: pode ser o navegador bloqueando. Olha uma vez por abertura do app, para o bloqueio ir para o registro
+     * mesmo sem a janela Preparar o Claude aberta. Só consulta: não faz o navegador perguntar nada */
+    if (!abriu && !pmViuPerm) { pmViuPerm = true; try { cncVerPermissao().then(() => cncPintar()); } catch (e) {} }
     pmAgente = ""; pmConversas = [];
     if (!pmLigado()) { pmMudarEstado("desligado"); return; }
     if (era === "conectado" || era === "programa") { try { toastMsg(t("pm_caiu"), 4000); } catch (e) {} }
@@ -113,6 +119,7 @@ function pmPressa(ms) {
 function pmFechar() {
   clearTimeout(pmTimer); pmTimer = null;
   const ws = pmWs;
+  try { rclSaiu(pmConversas, "desligou"); } catch (e) {}
   pmWs = null; pmAgente = ""; pmConversas = [];
   if (ws) { try { ws.close(); } catch (e) {} }
 }
@@ -155,7 +162,7 @@ function pmConversasNovas(lista) {
   const idas = antes.filter((c) => !pmConversas.some((x) => x.id === c.id));
   pmAgente = pmConversas.length ? pmConversas[0].nome : "";
   /* a versão de cada uma fica nos registros da IA (registro-ia.js): antes do reg, que é de onde o histórico nasce na primeira vez */
-  try { rclAnotar(novas.concat(idas)); } catch (e) { try { reg("ERRO", "não anotei a versão da conexão", (e && e.message) || String(e)); } catch (x) {} }
+  try { rclAnotar(novas.concat(idas)); rclSaiu(idas.concat(antes.filter((x) => novas.some((c) => c.id === x.id))), "saiu"); rclEntrou(novas); } catch (e) { try { reg("ERRO", "não anotei a versão da conexão", (e && e.message) || String(e)); } catch (x) {} }
   try { novas.forEach((c) => reg("AGENTES", "MCP: agente conectado", dito(c))); idas.forEach((c) => reg("AGENTES", "MCP: conversa saiu", dito(c))); } catch (e) {}
   if (novas.length) { try { toastMsg(t("pm_conectou", { a: pmRotulos()[pmConversas.indexOf(novas[novas.length - 1])] }), 3500); } catch (e) {} }
   pmMudarEstado(pmConversas.length ? "conectado" : "programa");
@@ -187,13 +194,14 @@ async function pmExecutar(m) {
   let r;
   try {
     try { pdSinal({ autor: { nome: quem }, conversa }); } catch (e) {}
-    r = await eacExecutar(nome, args, { autor: { tipo: "agente", nome: quem }, conversa, simular: !!m.simular });
+    r = await eacExecutar(nome, args, { autor: { tipo: "agente", nome: quem }, conversa, conector: rclCon(conv), simular: !!m.simular });
   } catch (e) {
     r = { ok: false, comando: nome, erro: "falhou", mensagem: (e && e.message) || String(e) };
   }
   const def = typeof EAC_COMANDOS !== "undefined" ? EAC_COMANDOS[nome] : null;
   const conta = m.simular ? "simulacoes" : def && def.altera ? (r && r.ok ? "propostas" : "recusas") : "leituras";
   if (conv && conv[conta] !== undefined) conv[conta]++;
+  try { rclUsou(conv, conta, r); } catch (e) {}
   pmContar(conta);
   try { reg("AGENTES", "MCP: " + nome + (m.simular ? " (simulação)" : ""), (rotulo || t("ag_sem_nome")) + " · " + (r && r.ok ? "ok" : (r && r.erro) || "erro")); } catch (e) {}
   pmEnviar({ t: "resposta", id: m.id, resposta: r });
