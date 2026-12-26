@@ -133,7 +133,7 @@ São mais de cem arquivos `.js` em `docs/`. O nome diz o assunto, e o par `x.js`
 | leis e jurisprudência | `lei-*.js`, `leis-*.js`, `juris*.js` |
 | questões e discursivas | `questoes*.js`, `rascunho.js`, `discursiva*.js` |
 | IA e agentes | `comandos.js`, `*-comandos.js`, `esteira*.js`, `pedir-*.js`, `pedidos.js`, `conectar-claude.js`, `ponte-mcp.js` |
-| dados e segurança | `backup*.js`, `idb-*.js`, `lixeira.js`, `integridade.js`, `registro-tudo.js` |
+| dados e segurança | `backup*.js`, `idb-*.js`, `lixeira.js`, `integridade.js`, `registro-tudo.js`, `registro-ia.js` |
 
 Cada módulo tem um cabeçalho "MAPA DO ARQUIVO" e "regras de ouro" de manutenção. Regra principal: **texto do editor é a fonte única**; lógica de negócio em `parser.js`/`anki.js`; tela só em `app.js`; textos visíveis em `i18n.js` (Português e English, com teste de paridade de chaves).
 
@@ -659,6 +659,9 @@ Quem clicava não via o que estava levando, e a diferença entre "Diagnóstico" 
 painel: explica cada bloco, **mostra** o relatório com as divisórias e os erros
 destacados, e daí você copia ou baixa `.txt`. Uma caixa deixa tirar o texto dos
 cartões do relatório, para quem não quer enviar o próprio material.
+
+O quadro **"Registros da IA"** guarda a versão da conexão do Claude com o app: a que está em uso, se há uma mais nova, e
+as anteriores, com o jeito de instalar e de quando até quando. O relatório leva o mesmo, em "IA E CONEXÃO DO CLAUDE".
 
 O botão saiu do menu de Configurações e foi para o **cabeçalho**, ao lado do
 selo da base e do número da versão — junto do resto do que só interessa
