@@ -1,6 +1,6 @@
 # Plano — revisão, resumos, sincronização e a identidade do plano
 
-> **Situação em 26/12/2026, conferida no código da 19.334.0.** Tudo no ar; falta juntar os dados de dois aparelhos.
+> **Situação em 26/12/2026, conferida no código da 19.334.0 (a F6, no da 19.335.0).** Tudo no ar, inclusive juntar os dados de dois aparelhos.
 >
 > | parte | situação | onde, ou o que falta |
 > |---|---|---|
@@ -9,7 +9,7 @@
 > | F3 planos com nome e edital em cada registro | **feito** | `editais.js` |
 > | F4 escada de revisão | feito de outro jeito | passos de 3 a 90 dias, em vez de 1-7-21-60 |
 > | F5 resumos por tópico | **feito** | modo Material de estudo |
-> | F6 pasta conectada | **feito** | `backup-auto.js`; é espelho: restaurar troca tudo, não junta |
+> | F6 pasta conectada | **feito** | `backup-auto.js`; cada arquivo é o retrato de um aparelho, e **Juntar os dois** soma dois deles (`backup-juntar.js`, 19.335.0) |
 >
 > O texto abaixo é o desenho original e fica como histórico: onde ele diz "hoje", leia "quando o plano foi escrito".
 

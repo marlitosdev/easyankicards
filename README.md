@@ -221,8 +221,10 @@ mudou nos dois lados e não dá para guardar as duas mudanças. As proteções:
 - **o backup do outro aparelho não é tocado**: ele recebe o que é daqui quando você abrir
   o app lá e tocar em **Trazer as novidades**.
 
-O que você apagou aqui não volta, e o que está escondido da agenda não se soma: é uma
-escolha, e vale a lista de quem a mudou (a daqui, se os dois mudaram).
+O que você apagou aqui não volta, desde que o app ache uma cópia antiga deste aparelho
+para comparar; sem ela, o que foi apagado pode voltar, e a janela avisa. O que está
+escondido da agenda não se soma: é uma escolha, e vale a lista de quem a mudou (a
+daqui, se os dois mudaram).
 
 "Salvar na nuvem" não usa credencial nenhuma: no celular abre a folha de
 compartilhamento do sistema (Drive, OneDrive, Dropbox); no computador deixa
@@ -231,10 +233,12 @@ escolher uma pasta — se for a do Drive, a cópia sobe sozinha. O selo, no
 antes ficava dentro de Configurações), mostra de quando é a sua base: verde
 até 7 dias, âmbar até 21, vermelho depois disso.
 
-**Backup automático numa pasta.** No Chrome e no Edge do computador, escolha a
-pasta uma vez e o app grava sozinho quando há mudança: uma cópia por dia, das
-últimas sete, mais algumas semanais e mensais. É um espelho, não uma junção:
-**restaurar troca tudo** o que está no aparelho pelo que está no arquivo.
+**Backup automático numa pasta.** No Chrome e no Edge do computador (e no celular,
+quando o navegador deixa escolher uma pasta), escolha a pasta uma vez e o app grava
+sozinho quando há mudança: uma cópia por dia, das últimas sete, mais algumas semanais
+e mensais. Cada arquivo é o retrato de um aparelho: **restaurar troca tudo** o que
+está aqui pelo que está nele. Para somar o trabalho de dois aparelhos, use **Juntar os
+dois**, explicado acima.
 
 ## Material de estudo
 

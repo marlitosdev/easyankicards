@@ -1,10 +1,10 @@
 # Plano — botão "Salvar backup na nuvem"
 
-> **Situação em 26/12/2026, conferida no código da 19.334.0.** Falta só a conta conectada (C3), que é opcional.
+> **Situação em 26/12/2026, conferida no código da 19.334.0 (a F1, no da 19.335.0).** Falta só a conta conectada (C3), que é opcional.
 >
 > | parte | situação | onde, ou o que falta |
 > |---|---|---|
-> | F1 backup completo, com conferência | **feito** | `backup.js`; restaurar ainda **troca** tudo, não junta os dados de dois aparelhos |
+> | F1 backup completo, com conferência | **feito** | `backup.js`; restaurar troca tudo, e **Juntar os dois** soma o trabalho de dois aparelhos (`backup-juntar.js`, 19.335.0) |
 > | C1 salvar na nuvem pela folha de compartilhar ou pela pasta | **feito** | `backup-ui.js` |
 > | C2 gravação automática na pasta | **feito** | `backup-auto.js` (19.17.0): 7 cópias diárias, mais semanais e mensais (19.129.0); a comparação é pelo conteúdo (19.333.0) |
 > | C3 conta do Drive ou OneDrive conectada | não feito | nada no código; a pasta sincronizada cobre a necessidade no computador |
