@@ -292,13 +292,32 @@ doc }`. Ele **não** roda a inicialização do `index.html`: chame o que precisa
    Claude). Nenhuma chave vai para o registro.
    A comparação entre backups (`backup-comparar.js`) trata toda chave nova como trabalho da pessoa. Se ela muda sozinha, ponha em
    `BKC_SOZINHAS`, ou dois aparelhos iguais vão parecer diferentes; se é uma lista de itens sem `id`, diga em `BKC_QUEM` os campos
-   que identificam cada um.
+   que identificam cada um; se é uma escolha que vale inteira, e não itens para somar (o que está escondido da agenda), ponha em
+   `BKC_ESCOLHAS`.
+   Quem regrava o app inteiro usa `bkGravarConferido`, que confere e desfaz. Gaveta nova no IndexedDB abre por `idbGuardaComecar`,
+   avisa a gravação recusada com `idbGuardaRecusou` e entra em `bkAguardarGravacoes`: sem isso, o app não sabe que não salvou.
 5. **Nada se perde em silêncio**: correção que apagaria cartão, "Saiba mais" ou etiqueta é cancelada (invariantes
    I1–I6). Antes de uma mudança grande nos dados, o app guarda uma cópia (`bkGuardarAntes`).
 6. **A extensão do Claude em dia**: mudou `docs/mcp/eac-mcp.js`, `docs/icon-512.png` ou a definição de um comando (nome, título,
    descrição, esquema)? Rode `node scripts/extensao.js` e inclua `docs/mcp/easyankicards.mcpb` no commit.
    `tests/extensao.js` reprova enquanto ela estiver velha. A versão do programa e o `PM_PROG` de `docs/ponte-mcp.js` andam
    juntos; `PM_MIN` só sobe quando o programa antigo deixa de servir, porque aí a pessoa é avisada para instalar de novo.
+
+7. **Juntar dois backups** (`backup-juntar.js`; as garantias e o modo de juntar cada coisa estão no cabeçalho). O resultado parte do
+   que o app tem e só ganha; antes de gravar, `bkjConferir` relê tudo, item por item, e recusa se algo daqui sumiu ou mudou sem a
+   janela dizer. Não afrouxe a prova para um caso passar: conserte a junção.
+   - Chave nova: o que é estado de um dia vai em `BKJ_POR_DATA` (vale o mais novo, inteiro); o que soma, em `BKJ_SOMAM`; o texto que
+     a pessoa deve escolher, em `BKJ_PERGUNTA`.
+   - O backup leva, fora de `dados`: `aparelho`; `linhagem`, os arquivos de onde este app já veio; `descartados`, o que já foi visto e
+     não ficou igual aqui; `desfeitos`, o que um restauro desfez. A cópia de partida (`bkcBase`) nunca é mais nova que o arquivo do
+     outro nem uma cópia desfeita: com a base errada, o que o outro fez pareceria apagado aqui.
+   - A hora do arquivo (`gerado`) vem de `bkaRelogio()`. Nos backups de antes da 19.335.0 a origem só existe no registro ("chaves, de
+     <hora> · <nome>", que `bkcRestaurosDoRegistro` lê). Hoje o registro de um restauro diz "do arquivo de", de propósito: a origem
+     já vai na `linhagem`, e o texto não pode ser lido como uma segunda.
+   - No edital, `planoEm` é quando o plano mudou, e `tocado` é o último uso (abrir já conta). Para saber qual plano é o mais novo, use
+     `planoEm`.
+   - Mexeu aqui? Rode também `node tests/juntar-sorteio.js 5000 [semente]`: dois aparelhos trabalham ao acaso e se juntam, e a
+     conferência não usa o motor.
 
 ### Adicionar um comando
 

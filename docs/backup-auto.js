@@ -39,6 +39,7 @@ const BKA_SEMANAS = 4;
 const BKA_MESES = 6;
 const BKA_INTERVALO = 30 * 60 * 1000;
 const BKA_PRIMEIRA = 5 * 60 * 1000;
+const BKA_DEPOIS_DE_JUNTAR = 8000;
 const BKA_PAUSA_SAIR = 2 * 60 * 1000;
 
 let bkaPasta = null;          /* a pasta (FileSystemDirectoryHandle) */
@@ -324,6 +325,8 @@ function bkaOutrosLinhas(est) {
   const q = (ms) => (typeof diagQuando === "function" ? diagQuando(ms) : new Date(ms).toLocaleString());
   const L = Object.keys(v).sort((a, b) => v[b].q - v[a].q).slice(0, 4).map((n) => "outro aparelho: " + ((bkaLerNome(n) || {}).aparelho || "?") + " · " + q(v[n].q) + " · "
     + (v[n].n ? "tem " + bkcFrase(v[n].novos) + " que nunca passaram por aqui" + (e.ignorado && e.ignorado.nome === n ? " (você preferiu ficar com o daqui)" : "") : "nada que falte aqui"));
+  const p = (e.linhagem || [])[0];
+  if (p) L.push("veio de: " + (p.nome || "?") + " · gerado " + (p.de ? q(Date.parse(p.de)) : "?") + " · " + Object.keys(e.descartados || {}).length + " versão(ões) já vista(s) e não usada(s)");
   if (e.travado) L.push("guardando à parte até você escolher: " + (e.separado ? e.separado.nome + " · " + q(Date.parse(e.separado.quando)) : "ainda sem arquivo") + " · por causa de " + (e.travado.aparelho || "?"));
   return L;
 }
@@ -721,17 +724,20 @@ async function bkaProcurarMaisNovo() {
   bkaPintarTudo();
   return melhor;
 }
-/* abre a conferência com o arquivo do outro aparelho — restaurar continua sendo decisão da pessoa */
-async function bkaVerMaisNovo() {
-  if (!bkaMaisNovo) return false;
-  await bkcVer({ nome: bkaMaisNovo.nome, h: bkaMaisNovo.handle });
-  return true;
-}
 /* restaurar muda a referência: a próxima cópia compara com o que veio do arquivo, e esse arquivo não é "mais novo" */
-function bkaDepoisDeRestaurar(bk) {
+function bkaDepoisDeRestaurar(bk, nome) {
   const est = bkaEstado();
   est.base = new Date(bkaRelogio()).toISOString();
   est.ultimo = Object.assign({}, est.ultimo || {}, { hash: null, resumo: resumirBackup((bk && bk.dados) || {}), trab: bkcTrabalho((bk && bk.dados) || {}) });
+  /* (19.335.0) de onde este app veio, e as versões que lá já tinham sido recusadas: é do que a junção precisa (backup-juntar.js). O que já
+   * tinha vindo para cá continua tendo passado por aqui, menos o que este restauro desfez */
+  const desfez = { de: (bk || {}).gerado || "", ate: est.base };
+  est.vieram = (est.linhagem || []).concat(est.vieram || []).filter((x) => !(x.quando >= desfez.de && x.quando <= desfez.ate)).slice(0, 3 * BKJ_LINHAGEM_MAX);
+  est.linhagem = bkjLinhagem(bk || {}, nome, bkcPartiuDe(bk));
+  /* voltar a uma cópia daqui traz também o que ela sabia dos restauros de antes; o arquivo do outro não sabe dos daqui */
+  const meu = ((bk || {}).aparelho || (bkaLerNome(nome) || {}).aparelho || "") === bkaSlug(bkaAparelho());
+  est.desfeitos = [desfez].concat((meu ? (bk || {}).desfeitos : est.desfeitos) || []).slice(0, BKJ_LINHAGEM_MAX);
+  est.descartados = (bk || {}).descartados || {};
   delete est.pausado; delete est.travado; delete est.separado; delete est.vistos;
   bkaEstadoGravar(est);
   bkaMaisNovo = null;
@@ -1359,8 +1365,10 @@ async function bkaIniciar() {
   /* (19.206.0) OS BACKUPS SÃO AGENDADOS ANTES de perguntar pela pasta: se ela não responder, a abertura não fica presa
    * e o automático continua tentando (cada tentativa com o seu prazo).
    * A primeira gravação espera uns minutos de uso: o app acabou de abrir, e o que abriu estragado não deve ir para a
-   * pasta antes de alguém olhar (a proteção do "encolheu" vale de todo jeito) */
-  setTimeout(() => bkaGravarAgora("ao abrir"), BKA_PRIMEIRA);
+   * pasta antes de alguém olhar (a proteção do "encolheu" vale de todo jeito).
+   * (19.335.0) Depois de juntar, ela sai em segundos: é desse arquivo que o outro aparelho traz o que é daqui */
+  const juntou = bkjAcabou();
+  setTimeout(() => bkaGravarAgora(juntou ? "depois de juntar" : "ao abrir"), juntou ? BKA_DEPOIS_DE_JUNTAR : BKA_PRIMEIRA);
   setInterval(() => { if (document.visibilityState !== "hidden") bkaGravarAgora("periódico"); }, BKA_INTERVALO);
   /* ao sair (aba escondida): tentativa de boa vontade — o navegador pode cortá-la; a periódica cobre o resto */
   document.addEventListener("visibilitychange", () => {

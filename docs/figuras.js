@@ -31,7 +31,7 @@ function figSuportado() {
   if (_figsLoja) return true;
   try { return typeof indexedDB !== "undefined" && indexedDB !== null; } catch (e) { return false; }
 }
-/* a loja: { lerTudo(), por([figs]), apagar([ids]), limpar() } — trocável nos testes (figLojaDefinir) */
+/* a loja: { lerTudo(), por([figs]), apagar([ids]), trocar([figs]) } — trocável nos testes (figLojaDefinir) */
 function figLoja() {
   if (_figsLoja) return _figsLoja;
   const abrir = () => new Promise((resolve, reject) => {
@@ -59,12 +59,14 @@ function figLoja() {
     }),
     por: (lista) => tx("readwrite", (l) => { (lista || []).forEach((f) => { if (f && f.id) l.put(f, f.id); }); return true; }),
     apagar: (ids) => tx("readwrite", (l) => { (ids || []).forEach((id) => l.delete(id)); return true; }),
-    limpar: () => tx("readwrite", (l) => { l.clear(); return true; }),
+    /* (19.335.0) numa transação só, como os fatos: recusada no meio, nada sai do lugar */
+    trocar: (lista) => tx("readwrite", (l) => { l.clear(); (lista || []).forEach((f) => { if (f && f.id) l.put(f, f.id); }); return true; }),
   };
   return _figsLoja;
 }
 function figLojaDefinir(l) { _figsLoja = l; }
 function figFalha(e) {
+  idbGuardaRecusou("figuras", e);
   try { reg("ERRO", "figuras: gravação não feita", (e && e.message) || "?"); } catch (x) {}
   if (_figsAvisou) return;
   _figsAvisou = true;
@@ -117,7 +119,7 @@ function figsDefinirTudo(lista) {
   _figsCarregou = true;
   if (figSuportado()) {
     const tudo = [...m.values()];
-    figNaFila(() => figLoja().limpar().then(() => figLoja().por(tudo)));
+    figNaFila(() => figLoja().trocar(tudo));
   }
   return true;
 }

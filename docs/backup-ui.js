@@ -353,32 +353,49 @@ function bkMostrarConferencia(nomeArq) {
   av.textContent = t(({ perde: "bk_conf_perde", ganha: "bk_conf_seguro", troca: "bk_conf_troca", igual: mud && !mud.igual ? "bk_conf_igual_aj" : "bk_conf_igual" })[sit]);
   bkConfPintarMuda(sit === "igual" ? null : mud, avanco);
   bkConfPintarIguais(cmp, false);
+  /* (19.335.0) cada lado tem algo que falta no outro: trocar perderia o daqui, então a tela oferece juntar. Menos ao voltar a uma
+   * cópia de antes (exata): ali a pessoa quer o estado de lá, e só ele */
+  const juntar = !!(avanco && avanco.n && avanco.nFalta && !bkPendenteExato), bj = $("btnBkConfJuntar");
+  if (bj) { bj.hidden = !juntar; bj.onclick = () => bkConfJuntar(nomeArq, avanco); }
   const bt = $("btnBkConfAplicar");
   if (bt) {
-    bt.textContent = t(sit === "igual" ? "bk_conf_aplicar_igual" : "bk_conf_aplicar");
-    bt.className = "btn " + (sit === "igual" ? "btn-cinza" : "btn-verde");
+    bt.textContent = t(sit === "igual" ? "bk_conf_aplicar_igual" : juntar ? "bkw_trocar" : "bk_conf_aplicar");
+    bt.className = "btn " + (sit === "igual" || juntar ? "btn-cinza" : "btn-verde");
   }
   bkPendenteInfo = { origem, situacao: sit, aberto: mud && mud.aberto ? mud.aberto.depois : "", gerado: bkPendente.gerado || "" };
   try { reg("BACKUP", "conferência aberta", sit + " · " + origem + (mud ? " · " + mud.editais.length + " edital(is) mudam, " + mud.partes.length + " parte(s), " + mud.ajustes + " ajuste(s)" : "")); } catch (e) {}
   abrirModal("dlgBkConf");
 }
 
+/* (19.335.0) da conferência para a junção, com o mesmo arquivo */
+function bkConfJuntar(nomeArq, avanco) {
+  const bk = bkPendente;
+  if (!bk) return null;
+  bkPendente = null; bkPendenteExato = null;
+  $("dlgBkConf").close();
+  return bkjAbrir({ nome: nomeArq || "", bk, meu: !!avanco.meu });
+}
 /* (19.333.0) o arquivo contra o app, item por item (backup-comparar.js); null se não deu para comparar */
 function bkConfAvanco(nomeArq) {
   try {
-    const cache = {}, app = bkcItens(montarBackup().dados, cache), itens = bkcItens(bkPendente.dados, cache);
-    const a = bkcArquivo(nomeArq || "", null, Date.parse(bkPendente.gerado || "") || 0), v = (bkaEstado().vistos || {})[nomeArq];
+    const cache = {}, O = bkjApelidar(bkPendente), app = bkcItens(bkcComLapis(montarBackup().dados, O.dados), cache), itens = bkcItens(O.dados, cache);
+    const a = bkcDono(bkcArquivo(nomeArq || "", null, Date.parse(bkPendente.gerado || "") || 0), bkPendente), v = (bkaEstado().vistos || {})[nomeArq];
     /* o automático já conferiu este arquivo com as cópias daqui e não achou novidade: o que ele tem a mais saiu do app depois */
-    const j = bkcJulgar(itens, app, a.meu, a.quando, !a.meu && v && !v.n ? [itens] : []);
-    return Object.assign(j, { doArquivo: bkcUltimoTrabalho(itens), doApp: bkcUltimoTrabalho(app) });
+    const j = bkcJulgar(itens, app, a.meu, a.meu && bkcDesfeita(O.gerado), !a.meu && ((v && !v.n) || bkcJaVeio(bkcPassaram(), a.aparelho, O.gerado)) ? [itens] : [], O);
+    return Object.assign(j, { meu: a.meu, doArquivo: bkcUltimoTrabalho(itens), doApp: bkcUltimoTrabalho(app) });
   } catch (e) { try { reg("BACKUP", "conferência: não deu para comparar item por item", (e && e.message) || ""); } catch (x) {} return null; }
 }
 /* (19.283.0) "📱 Backup automático do aparelho «celular-1d3»" — a hora vai ao lado, na tela (bkConfPintarDeOnde) */
 function bkConfOrigemTexto(nomeArq) {
   const o = bkOrigemDoArquivo(nomeArq);
   let txt = o.tipo === "auto" ? t("bk_conf_or_auto", { i: o.celular ? "📱" : "💻", a: o.aparelho, e: o.deste ? t("bk_conf_or_este") : "" })
-    : o.tipo === "antes" ? t("bk_conf_or_antes") : t("bk_conf_or_manual");
+    : o.tipo === "antes" ? t("bk_conf_or_antes") : t("bk_conf_or_manual") + bkConfDono();
   return txt;
+}
+/* (19.335.0) o arquivo salvo à mão diz de qual aparelho saiu */
+function bkConfDono() {
+  const a = (bkPendente || {}).aparelho;
+  return a ? " · " + a + (a === bkaSlug(bkaAparelho()) ? t("bk_conf_or_este") : "") : "";
 }
 function bkConfPintarDeOnde(origem, mud, avanco) {
   if ($("bkConfOrigem")) $("bkConfOrigem").textContent = origem
@@ -473,7 +490,9 @@ function bkPintarRestauro() {
   cx.className = "bk-restauro " + (o.ok ? "ok" : "falhou");
   const txt = document.createElement("span");
   txt.className = "bk-restauro-txt";
-  txt.textContent = o.ok
+  txt.textContent = o.juntou
+    ? t(o.ok ? "bkj_rest_ok" : "bkj_rest_falhou", { q: bkQuandoCurto(o.quando), o: o.origem || o.arquivo || "?", l: o.entrou || t("bkj_nada_entrou"), m: o.motivo || "?" })
+    : o.ok
     ? t("bk_rest_ok", { q: bkQuandoCurto(o.quando), o: o.origem || o.arquivo || "?", g: o.gerado ? bkQuandoCurto(o.gerado) : "?", e: o.aberto ? t("bk_rest_ok_aberto", { e: o.aberto }) : "" })
     : t("bk_rest_falhou", { q: bkQuandoCurto(o.quando), m: o.motivo || "?" });
   cx.append(txt);
@@ -507,7 +526,7 @@ function bkRestauroAoAbrir() {
   if (!o || !o.ok || o.avisado) return false;
   if (Date.now() - new Date(o.quando).getTime() > 10 * 60 * 1000) return false;
   bkRestauroGravar(Object.assign({}, o, { avisado: true, quando: o.quando }));
-  try { toastMsg(t("bk_rest_toast", { o: o.origem || o.arquivo || "?", g: o.gerado ? bkQuandoCurto(o.gerado) : "?" }), 6000); } catch (e) {}
+  try { toastMsg(o.juntou ? t("bkj_rest_toast", { l: o.entrou || t("bkj_nada_entrou") }) : t("bk_rest_toast", { o: o.origem || o.arquivo || "?", g: o.gerado ? bkQuandoCurto(o.gerado) : "?" }), 6000); } catch (e) {}
   return true;
 }
 
@@ -525,9 +544,9 @@ async function bkConfirmarRestauro() {
   try { guardarVersao("antes de restaurar backup"); } catch (e) {}
   try {
     const gerado = bkPendente.gerado;
-    const n = restaurarBackup(bkPendente, bkPendenteExato ? { exato: bkPendenteExato } : null);
+    const n = await bkGravarConferido(bkPendente, { exato: bkPendenteExato });
     /* (v19.17.0) o automático passa a comparar com o que veio do arquivo */
-    try { if (typeof bkaDepoisDeRestaurar === "function") bkaDepoisDeRestaurar(bkPendente); } catch (x) {}
+    try { if (typeof bkaDepoisDeRestaurar === "function") bkaDepoisDeRestaurar(bkPendente, bkPendenteNome); } catch (x) {}
     /* A DATA DA BASE VEM DO ARQUIVO.
      * "eac_backup_em" só era escrito ao SALVAR. Quem restaurava uma base
      * num aparelho novo via "sem base" logo depois de carregar uma — e o
@@ -538,15 +557,13 @@ async function bkConfirmarRestauro() {
       localStorage.setItem("eac_backup_em", gerado || new Date().toISOString());
       localStorage.setItem("eac_backup_onde", "arquivo");
     } catch (x) {}
-    reg("BACKUP", "restaurado", n + " chaves, de " + (gerado || "?"));
+    /* "do arquivo de": a origem vai no estado (bkaDepoisDeRestaurar); "chaves, de …" é o jeito de antes da 19.335.0, que a comparação lê */
+    reg("BACKUP", "restaurado", n + " chaves, do arquivo de " + (gerado || "?") + (bkPendenteNome ? " · " + bkPendenteNome : ""));
     bkRestauroGravar({ ok: true, arquivo: bkPendenteNome, origem: (bkPendenteInfo && bkPendenteInfo.origem) || "", gerado: gerado || "",
       aberto: (bkPendenteInfo && bkPendenteInfo.aberto) || "" });
     bkPendente = null;
     bkPendenteExato = null;
     $("dlgBkConf").close();
-    /* leis, decisões e julgados vão para o IndexedDB em segundo plano: recarregar antes de terminar perderia o que veio do
-     * arquivo — espera (é rápido) */
-    try { await bkAguardarGravacoes(); } catch (x) {}
     await uiAlert(t("bk_restaurado"));
     location.reload();     /* recarregar é o jeito honesto: tudo relê do zero */
   } catch (e) {
@@ -850,6 +867,7 @@ function bkIniciar() {
   if ($("btnBkRegravar")) $("btnBkRegravar").onclick = bkRegravar;
   $("btnBkCarregar").onclick = bkRestaurarPedido;
   bkwIniciar();
+  bkjIniciar();
   $("btnBkFechar").onclick = () => $("dlgBackup").close();
   if ($("btnBkX")) $("btnBkX").onclick = () => $("dlgBackup").close();
   /* um arquivo vai direto para a conferência; vários entram na comparação */

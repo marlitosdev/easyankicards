@@ -375,7 +375,7 @@ async function testes() {
       lerTudo: () => Promise.resolve([...disco.values()]),
       por: (l) => { l.forEach((f) => disco.set(f.id, JSON.parse(JSON.stringify(f)))); return Promise.resolve(true); },
       apagar: (ids) => { ids.forEach((id) => disco.delete(id)); return Promise.resolve(true); },
-      limpar: () => { disco.clear(); return Promise.resolve(true); },
+      trocar: (l) => { disco.clear(); l.forEach((f) => disco.set(f.id, JSON.parse(JSON.stringify(f)))); return Promise.resolve(true); },
     };
     api.fatosLojaDefinir(loja);
     api.matIniciar(); api.qsUiIniciar();
@@ -824,7 +824,7 @@ async function testes() {
       lerTudo: () => Promise.resolve([...disco.values()]),
       por: (l) => { l.forEach((f) => disco.set(f.id, JSON.parse(JSON.stringify(f)))); return Promise.resolve(true); },
       apagar: (ids) => { ids.forEach((id) => disco.delete(id)); return Promise.resolve(true); },
-      limpar: () => { disco.clear(); return Promise.resolve(true); },
+      trocar: (l) => { disco.clear(); l.forEach((f) => disco.set(f.id, JSON.parse(JSON.stringify(f)))); return Promise.resolve(true); },
     };
     const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
     disco.set("fvelha", { id: "fvelha", d: PNG, w: 300, h: 200, t: "2026-11-01T10:00:00.000Z", nome: "aula.pdf", pag: 7 });

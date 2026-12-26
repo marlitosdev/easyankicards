@@ -31,6 +31,8 @@ async function testes() {
   const PROG = { "português alfa›crase alfa": { e: "feito", d: dia(-3) } };
   const { api, janela } = rodar({ lojaInicial: {
     eac_editais: JSON.stringify([{ id: "a", nome: "Alfa", texto: A, progresso: PROG }, { id: "b", nome: "Beta", texto: B, progresso: {} }]),
+    /* estudo nos sete dias: com os cinco de sempre, no fim de semana é folga, "Hoje" some da tela e o teste reprovava */
+    eac_estudo_dias: "7",
     eac_edital_atual: "a", eac_edital_texto: A, eac_edital_progresso: JSON.stringify(PROG),
     eac_edital_diario: JSON.stringify([{ d: dia(-3), c: "português alfa›crase alfa", n: "Crase Alfa", disc: "Português Alfa", m: 50, a: "estudo" }]),
   } });

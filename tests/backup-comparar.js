@@ -22,35 +22,35 @@
 const zlib = require("zlib");
 const { rodar } = require("./fumaca.js");
 
-async function testes() {
-  const falhas = [];
-  const ok = (c, m) => { if (!c) falhas.push(m); };
-  let agora = new Date(2026, 11, 25, 10, 0).getTime();
-  const HORA = 3600000;
+const QS = (n) => JSON.stringify(Array.from({ length: n }, (_, i) => ({ id: "q" + i, enunciado: "Questão " + i, criado: "2026-12-01T10:00:00.000Z" })));
+const RES = (o) => JSON.stringify(o);
+const copia = (x) => JSON.parse(JSON.stringify(x));
+const CEL = "easyankicards-auto-celular-1d3-20261224.json.gz", PC24 = "easyankicards-auto-pc-gc2-20261224.json.gz", PC25 = "easyankicards-auto-pc-gc2-20261225.json.gz", SEP = "easyankicards-auto-pc-gc2-20261225-separado.json.gz";
+/* a pasta de mentira, o app com ela ligada, e quem responde às janelas do caminho ("hora" diz que horas são). backup-juntar.js também usa */
+function ajudantes(hora) {
   const pasta = () => {
     const arqs = new Map(), P = { kind: "directory", name: "Backups", arqs, escritas: 0 };
     const fh = (nm) => ({ kind: "file", name: nm,
-      createWritable: async () => { let buf = null; return { write: async (d) => { buf = d; }, close: async () => { arqs.set(nm, { dados: buf, mod: agora }); P.escritas++; }, abort: async () => {} }; },
-      getFile: async () => { const a = arqs.get(nm), b = typeof a.dados === "string" ? new TextEncoder().encode(a.dados) : a.dados;
+      createWritable: async () => { let buf = null; return { write: async (d) => { buf = d; }, close: async () => { arqs.set(nm, { dados: buf, mod: hora() }); P.escritas++; }, abort: async () => {} }; },
+      getFile: async () => { if (!arqs.has(nm)) throw Object.assign(new Error("a cópia saiu da pasta"), { name: "NotFoundError" });
+        const a = arqs.get(nm), b = typeof a.dados === "string" ? new TextEncoder().encode(a.dados) : a.dados;
         return { name: nm, lastModified: a.mod, size: b.length, arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength), text: async () => new TextDecoder().decode(b) }; } });
     P.queryPermission = async () => "granted"; P.requestPermission = async () => "granted";
     P.getFileHandle = async (nm) => fh(nm);
     P.removeEntry = async (nm) => { arqs.delete(nm); };
     P.entries = async function* () { for (const nm of [...arqs.keys()]) yield [nm, fh(nm)]; };
-    P.por = (nm, bk, mod) => arqs.set(nm, { dados: new Uint8Array(zlib.gzipSync(typeof bk === "string" ? bk : JSON.stringify(bk))), mod: mod || agora });
+    P.por = (nm, bk, mod) => arqs.set(nm, { dados: new Uint8Array(zlib.gzipSync(typeof bk === "string" ? bk : JSON.stringify(bk))), mod: mod || hora() });
     P.ler = (nm) => JSON.parse(zlib.gunzipSync(Buffer.from(arqs.get(nm).dados)).toString("utf8"));
     P.nomes = () => [...arqs.keys()].sort();
     return P;
   };
-  const QS = (n) => JSON.stringify(Array.from({ length: n }, (_, i) => ({ id: "q" + i, enunciado: "Questão " + i, criado: "2026-12-01T10:00:00.000Z" })));
-  const RES = (o) => JSON.stringify(o);
   const preparar = (P, est) => {
     const r = rodar(), L = r.api.loja, guarda = { h: null };
     L.setItem("eac_questoes", QS(30));
     L.setItem("eac_texto", "A bancada :: um cartão");
     L.setItem("eac_aparelho", "pc-gc2");
     if (est) L.setItem("eac_bk_auto", JSON.stringify(est));
-    r.api.bkaRelogioDefinir(() => agora);
+    r.api.bkaRelogioDefinir(hora);
     r.api.bkAntesLojaDefinir({ ler: async () => [], gravar: async () => {} });
     r.api.bkaPastaLojaDefinir({ ler: async () => guarda.h, gravar: async (h) => { guarda.h = h; } });
     r.janela.showDirectoryPicker = async () => P;
@@ -64,8 +64,15 @@ async function testes() {
     while (!pronto && Date.now() < ate) { await new Promise((r) => setImmediate(r)); const m = api.$("uiModalMsg") ? api.$("uiModalMsg").textContent : ""; if (m && msgs[msgs.length - 1] !== m) msgs.push(m); try { api._uiFechar(true); } catch (e) {} }
     return { r: await promessa, msgs };
   };
-  const copia = (x) => JSON.parse(JSON.stringify(x));
-  const CEL = "easyankicards-auto-celular-1d3-20261224.json.gz", PC24 = "easyankicards-auto-pc-gc2-20261224.json.gz", PC25 = "easyankicards-auto-pc-gc2-20261225.json.gz", SEP = "easyankicards-auto-pc-gc2-20261225-separado.json.gz";
+  return { pasta, preparar, conduzir };
+}
+
+async function testes() {
+  const falhas = [];
+  const ok = (c, m) => { if (!c) falhas.push(m); };
+  let agora = new Date(2026, 11, 25, 10, 0).getTime();
+  const HORA = 3600000;
+  const { pasta, preparar, conduzir } = ajudantes(() => agora);
 
   /* ---- B1, B2, B3: a conta, pura ---- */
   {
@@ -98,7 +105,13 @@ async function testes() {
     const tt = api.bkcTotais(rep, api.bkcItens(rep));
     ok(tt.cartoes === 3 && tt.resumos === 2 && tt.cartoes === api.resumirBackup(rep).cartoesTopicos && tt.resumos === api.resumirBackup(rep).resumos, "B2j os totais não batem com os das outras telas: " + JSON.stringify(tt));
     ok(api.bkcFrase({ cartoes: 1, respostas: 34 }) === "34 respostas e revisões e 1 cartão" && api.bkcFrase({}) === "" && /mais 9 itens$/.test(api.bkcFrase({ respostas: 1, diario: 1, resumos: 1, leis: 2, outros: 7 })), "B2g a frase: " + api.bkcFrase({ respostas: 1, diario: 1, resumos: 1, leis: 2, outros: 7 }));
-    ok(api.bkcBaseDe({ registro: { eventos: [{ d: "2026-12-20", h: "10:00:00", tipo: "BACKUP", msg: "restaurado", extra: "70 chaves, de 2026-12-19T01:02:03.456Z" }, { d: "2026-12-24", h: "10:00:00", tipo: "BACKUP", msg: "restaurado", extra: "70 chaves, de 2026-12-24T04:23:20.944Z" }] } }) === "2026-12-24T04:23:20.944Z" && api.bkcBaseDe({}) === "", "B2h a cópia de onde o outro partiu");
+    /* de onde o outro partiu: a linhagem; antes dela, o último restauro que está no registro (um de antes dele não vale mais) */
+    const ev = (d, de, nome) => ({ d, h: "10:00:00", tipo: "BACKUP", msg: "restaurado", extra: "70 chaves, de " + de + (nome ? " · " + nome : "") });
+    const eventos = [ev("2026-12-20", "2026-12-19T01:02:03.456Z"), ev("2026-12-24", "2026-12-24T04:23:20.944Z", PC24), ev("2026-12-22", "2026-12-21T01:00:00.000Z")];
+    const sem = api.bkcPartiuDe({ registro: { eventos } }), com = api.bkcPartiuDe({ registro: { eventos }, linhagem: [{ de: "2026-12-25T01:00:00.000Z", nome: CEL, desde: "" }, { de: "2026-12-23T01:00:00.000Z", nome: PC24 }] });
+    ok(sem.length === 1 && sem[0].de === "2026-12-24T04:23:20.944Z" && sem[0].nome === PC24 && sem[0].aparelho === "pc-gc2" && sem[0].desde === undefined && !api.bkcPartiuDe({}).length, "B2h o último restauro do registro: " + JSON.stringify(sem));
+    ok(com.map((x) => x.de.slice(0, 10)).join() === "2026-12-25,2026-12-23" && com[0].aparelho === "celular-1d3" && com[0].desde === "", "B2h2 a linhagem, do último para trás: " + JSON.stringify(com));
+    ok(api.bkcDesde({ registro: { eventos } }) === "2026-12-24T10:00:00Z" && api.bkcDesde({ registro: { eventos }, desfeitos: [{ de: "a", ate: "2026-12-25T03:00:00.000Z" }] }) === "2026-12-25T03:00:00.000Z" && api.bkcDesde({}) === "", "B2h3 desde quando a história de um aparelho corre sem restauro");
   }
 
   /* ---- B4: o caso real — o do celular é igual, e o computador estava parado pela versão antiga ---- */
@@ -209,12 +222,12 @@ async function testes() {
     ok(ls[0].n === 5 && ls[1].n === 2 && ls[2].igual && ls[3].n === 0 && ls[3].nFalta === 2 && ls[3].nSaiu === 1 && ls[4].nFalta === 20 && ls[5].erro, "B6b os vereditos: " + JSON.stringify(ls.map((l) => [l.n, l.nFalta, l.nSaiu, !!l.igual, !!l.erro])));
     ok(/^O backup de celular-1d3, de .*: acrescenta 5 respostas e revisões\. E nada do que está aqui falta nele\.$/.test(api.$("bkwResp").textContent), "B6c a resposta: " + api.$("bkwResp").textContent);
     const li = Array.from(api.$("bkwLista").children), tx = (i) => li[i].textContent;
-    const botoes = li.map((x) => Array.from(x.children).filter((y) => /btn/.test(y.className)));
+    const botoes = li.map((x) => [].concat(...Array.from(x.children).filter((y) => /bkw-bts/.test(y.className)).map((y) => Array.from(y.children))));
     ok(li.length === 7 && /O app aberto agora/.test(tx(0)) && /30 questões/.test(tx(0)) && /Acrescenta: 5 respostas/.test(tx(1)) && /igual ao app/.test(tx(3)) && /versão antiga do que você mudou ou tirou depois: 1 questão/.test(tx(4)) && /Não tem o que entrou ou mudou aqui: 2 questões/.test(tx(4)) && /2 cópias iguais entre si/.test(tx(3)) && /não pôde ser lido/.test(tx(6)), "B6d as linhas: " + li.map((x) => x.textContent).join(" ## "));
-    ok(botoes.map((b) => b.map((y) => (/btn-azul/.test(y.className) ? "A" : "c")).join("")).join("|") === "|A|c||c|c|", "B6e um azul só, e nada a restaurar no igual: " + botoes.map((b) => b.map((y) => y.className).join()).join("|"));
+    ok(botoes.map((b) => b.map((y) => (/btn-azul/.test(y.className) ? "A" : "c")).join("")).join("|") === "|Ac|cc||c|c|" && botoes[1].map((y) => y.textContent).join("|") === "Juntar com o app|Trocar tudo por este" && /^Juntar com o app: 📱 celular-1d3/.test(botoes[1][0].getAttribute("aria-label")), "B6e um azul só (juntar, no que mais acrescenta), trocar ao lado, e nada a restaurar no igual: " + botoes.map((b) => b.map((y) => y.className).join()).join("|"));
     ok(log().some((x) => /^backups comparados \| 7 de 7 · easyankicards-auto-celular-1d3-20261225/.test(x)), "B6f o registro: " + log().slice(-2).join(" // "));
-    await botoes[1][0].onclick();
-    ok(api.$("dlgBkConf").open && /celular-1d3/.test(api.$("bkConfOrigem").textContent) && /▲ Entra no app: 5 respostas e revisões/.test(api.$("bkConfMuda").textContent) && !/▼/.test(api.$("bkConfMuda").textContent), "B6g ver e restaurar abre a conferência daquele arquivo: " + api.$("bkConfMuda").textContent);
+    await botoes[1][1].onclick();
+    ok(api.$("dlgBkConf").open && api.$("btnBkConfJuntar").hidden && /celular-1d3/.test(api.$("bkConfOrigem").textContent) && /▲ Entra no app: 5 respostas e revisões/.test(api.$("bkConfMuda").textContent) && !/▼/.test(api.$("bkConfMuda").textContent), "B6g trocar tudo abre a conferência daquele arquivo: " + api.$("bkConfMuda").textContent);
     api.$("dlgBkConf").close(); api.bkwFechar();
     /* fechada no meio, a comparação para */
     const p = api.bkwAbrir(); api.bkwFechar();
@@ -319,5 +332,5 @@ async function testes() {
   }
   return falhas;
 }
-module.exports = { testes };
+module.exports = { testes, ajudantes, QS, RES, copia, CEL, PC24, PC25, SEP };
 if (require.main === module) testes().then((f) => { console.log(f.length ? f.join("\n") : "ok"); process.exit(f.length ? 1 : 0); });

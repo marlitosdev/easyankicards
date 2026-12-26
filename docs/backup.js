@@ -171,6 +171,7 @@ function bkAguardarGravacoes() {
   try { if (typeof _rsGravando !== "undefined" && _rsGravando) p.push(_rsGravando); } catch (e) {}
   try { if (typeof _estGravando !== "undefined" && _estGravando) p.push(_estGravando); } catch (e) {}
   try { if (typeof _fatosGravando !== "undefined" && _fatosGravando) p.push(_fatosGravando); } catch (e) {}
+  try { if (typeof _figsGravando !== "undefined" && _figsGravando) p.push(_figsGravando); } catch (e) {}
   return Promise.all(p).then(() => p.length, () => p.length);
 }
 
@@ -194,7 +195,7 @@ function montarBackup() {
   return {
     app: "EasyAnkiCards",
     formato: BK_FORMATO,
-    gerado: new Date().toISOString(),
+    gerado: new Date(bkaRelogio()).toISOString(),
     versao_app: typeof VERSAO === "string" ? VERSAO : "?",
     resumo: resumirBackup(dados),
     dados,
@@ -292,7 +293,8 @@ function bkComRegistro(bk) {
     if (bk && typeof registro !== "undefined" && Array.isArray(registro))
       bk.registro = { ate: new Date().toISOString(), n: registro.length, eventos: registro.slice() };
   } catch (e) {}
-  return bk;
+  /* (19.335.0) de qual aparelho é, e de onde veio: também fora de "dados" (backup-juntar.js) */
+  return bkjMarcar(bk);
 }
 
 /* Compara o backup com o que está no app AGORA. É o que a tela mostra antes
@@ -410,7 +412,9 @@ function bkTopicosDoTexto(s) { return (String(s || "").match(/^\s*\+/gm) || []).
  * { igual, partes:[{chave, rotulo}], ajustes:n, editais:[{id, nome, tipo, ...}], aberto:{agora, depois, muda} } */
 function bkMudancasDeConteudo(bk, atual) {
   const dele = (bk && bk.dados) || {};
-  const meu = (atual && atual.dados) || (typeof montarBackup === "function" ? montarBackup().dados : {}) || {};
+  let meu = (atual && atual.dados) || (typeof montarBackup === "function" ? montarBackup().dados : {}) || {};
+  /* as marcas do lápis ficam fora do backup com a opção desligada; se o arquivo as traz (a cópia de antes sempre traz), compara com as daqui */
+  if (!atual && typeof bkcComLapis === "function") meu = bkcComLapis(meu, dele);
   const partes = [];
   let ajustes = 0, difEdital = false;
   Object.keys(BK_CHAVES).forEach((g) => {
@@ -556,7 +560,6 @@ function restaurarBackup(bk, opc) {
       if (Object.prototype.hasOwnProperty.call(g, k)) aplicar.push([k, g[k]]);
     });
   });
-  if (!aplicar.length) throw new Error("backup vazio");
   const exato = opc && Array.isArray(opc.exato) ? opc.exato : null;
   if (exato) {
     const tem = {};
@@ -565,6 +568,7 @@ function restaurarBackup(bk, opc) {
       if (!tem[k] && exato.indexOf(k) >= 0) aplicar.push([k, undefined]);
     }));
   }
+  if (!aplicar.length) throw new Error("backup vazio");
 
   /* 1. ler e conferir — nada gravado ainda */
   const loc = [], esp = [];
@@ -643,6 +647,35 @@ function restaurarBackup(bk, opc) {
   /* (19.227.0) um backup de antes guarda números de artigo como "8O-A": passam ao número de hoje ("8-A") */
   try { if (typeof leisMigrarNumOrdinal === "function") leisMigrarNumOrdinal(); } catch (e) {}
   return aplicar.length;
+}
+
+/* (19.335.0) GRAVAR, ESPERAR O BANCO, E SÓ ENTÃO DIZER QUE DEU CERTO. restaurarBackup confere a memória e o localStorage; as gavetas grandes
+ * vão para o banco do navegador em segundo plano, e ele pode recusar (sem espaço) quando a tela já disse "restaurado". Aqui, se o banco
+ * recusou, ou se não passa a prova de quem chama (opc.prova(antes, agora) → a lista do que está errado), tudo volta ao que era e o erro é
+ * o de sempre (e.desfeito). opc.exato: o de restaurarBackup. Devolve quantas chaves gravou */
+async function bkGravarConferido(bk, opc) {
+  const o = opc || {}, antes = bkCopiaCompleta().dados, volta = {}, chaves = [];
+  idbGuardaRecusas();
+  const n = restaurarBackup(bk, o.exato ? { exato: o.exato } : null);
+  await bkAguardarGravacoes();
+  const rec = idbGuardaRecusas(), agora = bkCopiaCompleta().dados, prob = rec.length || !o.prova ? [] : o.prova(antes, agora);
+  if (!rec.length && !prob.length) return n;
+  /* volta o que ficou diferente, também a chave que o arquivo não trazia e outra função regravou */
+  Object.keys(BK_CHAVES).forEach((g) => BK_CHAVES[g].forEach((k) => {
+    const era = (antes[g] || {})[k], ficou = (agora[g] || {})[k];
+    if (era === ficou) return;
+    chaves.push(k);
+    volta[g] = volta[g] || {};
+    if (era != null) volta[g][k] = era;
+  }));
+  let ok = true;
+  try {
+    if (chaves.length) restaurarBackup({ app: "EasyAnkiCards", dados: volta }, { exato: chaves });
+    await bkAguardarGravacoes();
+    /* a gaveta que recusou nas duas vezes continua com o que tinha */
+    ok = !idbGuardaRecusas().some((x) => !rec.some((y) => y.nome === x.nome));
+  } catch (e) { ok = false; }
+  throw rec.length ? bkErro("banco", idbGuardaRotulo(rec[0].nome), ok) : bkErro("prova", prob[0], ok);
 }
 
 /* (19.281.0) A MARCA DO DONO DA BANCADA DEPOIS DO RESTAURO.
@@ -733,7 +766,7 @@ function bkCopiaCompleta() {
   const b = montarBackup();
   const tinta = bkLerTintaToda();
   if (tinta && b.dados.material && !b.dados.material.eac_tinta) b.dados.material.eac_tinta = tinta;
-  return b;
+  return bkjMarcar(b);
 }
 function bkAntesLer() { return bkAntesLoja().ler().catch(() => []); }
 /* (v19.18.0) QUEM LÊ O APP INTEIRO ESPERA AS QUESTÕES. Moram no IndexedDB e chegam alguns milissegundos depois de a
@@ -753,9 +786,18 @@ async function bkEsperarDados() {
     if (e.noIdb && (e.esperando || e.falhou)) throw new Error(typeof t === "function" ? t("bk_err_qs_nao_chegou") : "as questões não carregaram");
   }
 }
+/* (19.335.0) as gavetas que o app não conseguiu ler nesta abertura, com o nome da tela ([] = leu tudo). Delas a memória diz "vazio" sem
+ * estarem. O recibo do desfazer fica de fora: ninguém o junta, e a falta dele não apaga nada */
+function bkNaoLidas() {
+  const L = idbGuardaFalhas().filter((k) => k !== "recibo");
+  if (!estLida) L.push("esteira");
+  return L.map(idbGuardaRotulo);
+}
 /* guarda a cópia; devolve a cópia guardada (ou a que já era igual). Rejeita se não conseguiu — quem chama decide. */
 async function bkGuardarAntes(motivo) {
   await bkEsperarDados();
+  const cegas = bkNaoLidas();
+  if (cegas.length) throw new Error(t("bk_err_gaveta_nao_chegou", { g: cegas.join(", ") }));
   const bk = bkCopiaCompleta();
   const lista = await bkAntesLoja().ler();
   const ult = lista[0];

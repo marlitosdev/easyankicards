@@ -866,6 +866,7 @@ function tnIdbLerTudo() {
 function tnFila(fn) {
   if (!tnIdbSuportado()) return Promise.resolve(false);
   _tnGravando = (_tnGravando || Promise.resolve()).then(fn).catch((e) => {
+    idbGuardaRecusou("lapis", e);
     try { reg("ERRO", "lápis: gravação no indexedDB falhou", String((e && e.message) || e)); } catch (x) {}
   });
   return _tnGravando;
@@ -958,14 +959,14 @@ function tnTrazerGuardados(qid) {
 }
 function tnCarregarSalvos() {
   if (!tnIdbSuportado()) return Promise.resolve(0);
-  return tnIdbLerTudo().then((o) => {
+  /* (19.335.0) pela guarda das gavetas: o backup espera as marcas chegarem, e a leitura que falha fica anotada */
+  return idbGuardaComecar("lapis", () => tnIdbLerTudo().then((o) => {
     tnSalvos = Object.assign({}, o || {}, tnSalvos);
     const venc = tnVencidos(tnSalvos, Date.now(), TN_VENCE_DIAS);
     venc.forEach((k) => tnApagarRec(k));
     if (venc.length) { try { reg("QUESTOES", "lápis: marcas vencidas apagadas (90 dias sem abrir)", String(venc.length)); } catch (e) {} }
     if (tnTrazerGuardados(tnQid)) { tnPintar(); tnPintarBarra(); }
-    return Object.keys(tnSalvos).length;
-  }).catch(() => 0);
+  }), false).then(() => Object.keys(tnSalvos).length);
 }
 function tnEspaco() {
   const ks = Object.keys(tnSalvos);

@@ -89,6 +89,7 @@ function matIdbGravar(txt) {
     _matTextoPendente = null;
     return t0 === null ? null : matIdbLoja().gravar(t0);
   }).catch((e) => {
+    idbGuardaRecusou("resumos", e);
     try { reg("ERRO", "resumos: o IndexedDB recusou gravar", (e && e.message) || "?"); } catch (x) {}
     try { uiAlert(t("mat_sem_espaco")); } catch (x) {}
   });

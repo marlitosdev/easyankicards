@@ -70,16 +70,27 @@ function edCarregarLista() {
  *  · quem apaga de propósito (apagar o edital da bancada, desmarcar em lote) avisa antes com edPermitirQueda().
  * Desmarcar um tópico por vez nunca cai aqui: a queda é de 1.
  * ===================================================================== */
-let edProgGravado = {};        /* id do edital -> { n, json } do progresso na última gravação */
+let edProgGravado = {};        /* id do edital -> { n, json } do progresso na última gravação, e o "plano" de então (abaixo) */
 let edQuedaPermitida = false;
 let edBloqueiosDeProgresso = [];   /* desta sessão: [{ quando, edital, de, origem }] — o diagnóstico mostra */
 function edPermitirQueda() { edQuedaPermitida = true; }
+/* (19.335.0) QUANDO O PLANO MUDOU. "tocado" é o último uso: só abrir o edital já conta. "planoEm" é a última vez em que o texto do
+ * plano mudou de verdade. Quem precisa é a junção de dois aparelhos (backup-juntar.js), para marcar a versão mais nova do plano.
+ * Edital de antes da 19.335.0 não tem a data, e ela não se inventa: aparece na próxima mudança do plano. */
+function edPlanoLimpo(s) { return String(s || "").replace(/[ \t\r]+$/gm, "").trim(); }
+function edDatarPlanos() {
+  (editais || []).forEach((e) => {
+    if (!e || !e.id) return;
+    const ant = edProgGravado[e.id];
+    if (ant ? ant.plano !== edPlanoLimpo(e.texto) : !e.planoEm && !e.migrado) e.planoEm = new Date().toISOString();
+  });
+}
 function edProgFotografar() {
   edProgGravado = {};
   (editais || []).forEach((e) => {
     if (!e || !e.id) return;
     const p = e.progresso || {};
-    try { edProgGravado[e.id] = { n: Object.keys(p).length, json: JSON.stringify(p) }; } catch (x) {}
+    try { edProgGravado[e.id] = { n: Object.keys(p).length, json: JSON.stringify(p), plano: edPlanoLimpo(e.texto) }; } catch (x) {}
   });
 }
 /* quem chamou a gravação: os nomes das funções na pilha, de dentro para fora */
@@ -114,6 +125,7 @@ function edSalvarLista() {
     }
   });
   edQuedaPermitida = false;
+  edDatarPlanos();
   guardar("eac_editais", JSON.stringify(editais));
   edProgFotografar();
 }

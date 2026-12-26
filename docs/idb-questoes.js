@@ -96,6 +96,7 @@ function qsIdbGravar(txt) {
     _qsTextoPendente = null;
     return t0 === null ? null : qsIdbLoja().gravar(t0);
   }).catch((e) => {
+    idbGuardaRecusou("questoes", e);
     try { reg("ERRO", "questões: o IndexedDB recusou gravar", (e && e.message) || "?"); } catch (x) {}
     try { uiAlert(t("qs_sem_espaco")); } catch (x) {}
   });

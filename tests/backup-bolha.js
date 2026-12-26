@@ -142,7 +142,7 @@ async function testes() {
     api.bkaBolhaPintar("");
     ok(bolha(api).hidden === false && /bb-aviso/.test(bolha(api).className) && /notebook/.test(bolha(api).title), "T3 o balao avisa (amarelo: nada em risco) que o outro tem novidades: " + bolha(api).title);
     await api.bkAbrirPainel();
-    ok(api.$("btnBkaManterDeste") && api.$("btnBkaVerMaisNovo") && /continua sendo salvo, num arquivo à parte/.test(api.$("bkaAvancado").textContent), "T4 o painel explica e oferece ver o outro ou ficar com o daqui: " + api.$("bkaAvancado").textContent);
+    ok(api.$("btnBkaManterDeste") && api.$("btnBkaJuntar") && /continua sendo salvo, num arquivo à parte/.test(api.$("bkaAvancado").textContent), "T4 o painel explica e oferece ver o outro ou ficar com o daqui: " + api.$("bkaAvancado").textContent);
     const r2 = await conduzir(api, api.bkaManterDesteAparelho());
     ok(r2.ok && !r2.separado && P.escritas === n0 + 2 && P.arqs.has(outro), "T5 'manter os deste aparelho' volta a gravar, sem apagar o do outro: " + JSON.stringify(r2));
     agora += 3600000;

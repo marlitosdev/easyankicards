@@ -82,9 +82,14 @@ async function testes() {
     const n = await api.bkAguardarGravacoes();
     ok(n >= 1, "D6 bkAguardarGravacoes acompanha a gravação dos julgados: " + n);
     api.jurCacheForcarTeste(null);
-    const ui = fs.readFileSync(path.join(__dirname, "..", "docs", "backup-ui.js"), "utf8");
-    const corpo = ui.slice(ui.indexOf("async function bkConfirmarRestauro"), ui.indexOf("function bkPintarPainel"));
-    ok(corpo.indexOf("await bkAguardarGravacoes()") > 0 && corpo.indexOf("await bkAguardarGravacoes()") < corpo.indexOf("location.reload()"), "D6a a restauração espera as gravações ANTES de recarregar");
+    /* quem espera é bkGravarConferido (backup.js), que também vê se o banco recusou; o restauro e a junção só recarregam depois dele */
+    const doc = (n) => fs.readFileSync(path.join(__dirname, "..", "docs", n), "utf8"), entre = (s, a, b) => s.slice(s.indexOf(a), s.indexOf(b, s.indexOf(a)));
+    const grava = entre(doc("backup.js"), "async function bkGravarConferido", "\n}"), escreve = grava.indexOf("restaurarBackup("), espera = grava.indexOf("await bkAguardarGravacoes()");
+    ok(escreve > 0 && espera > escreve && grava.indexOf("return n;") > espera, "D6a a gravação conferida espera o banco ANTES de dizer que deu certo");
+    [["backup-ui.js", "async function bkConfirmarRestauro"], ["backup-juntar.js", "async function bkjConfirmar"]].forEach(([arq, f]) => {
+      const corpo = entre(doc(arq), f, "\n}"), a = corpo.indexOf("await bkGravarConferido(");
+      ok(a > 0 && a < corpo.indexOf("location.reload()"), "D6b " + arq + ": recarrega sem esperar as gravações");
+    });
   }
 
   /* D5: carregamento: o módulo vem antes de juris.js (no HTML, no service worker e nos testes) */

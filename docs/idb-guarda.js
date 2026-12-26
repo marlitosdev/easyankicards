@@ -17,10 +17,10 @@ let idbGuardaAvisou = false;
 /* começa a vigiar uma leitura: "carregar" é a promessa que traz a gaveta do IndexedDB. bloquearSeFalhar: a marca diz
  * que os dados moram lá (sem a marca, uma leitura que falha não tem o que proteger — fica como sempre). */
 function idbGuardaComecar(nome, carregar, bloquearSeFalhar) {
-  const g = IDB_GUARDA[nome] = { esperando: true, falhou: "", pronto: null };
+  const g = IDB_GUARDA[nome] = { esperando: true, falhou: "", erro: "", pronto: null };
   g.pronto = Promise.resolve().then(carregar).then(() => { g.esperando = false; }, (e) => {
     g.esperando = false;
-    const msg = (e && e.message) || "?";
+    const msg = g.erro = (e && e.message) || "?";
     try { reg("ERRO", nome + ": não consegui ler do IndexedDB", msg); } catch (x) {}
     if (bloquearSeFalhar) {
       g.falhou = msg;
@@ -53,6 +53,15 @@ function idbGuardaPronto() {
 function idbGuardaPendencias() {
   return Object.keys(IDB_GUARDA).filter((k) => IDB_GUARDA[k].esperando || IDB_GUARDA[k].falhou);
 }
+/* (19.335.0) as gavetas cuja leitura falhou nesta abertura, também as que não bloqueiam a gravação: nelas a memória está vazia sem a
+ * gaveta estar, e quem grava tudo por cima (restaurar, juntar) apagaria o que não viu */
+function idbGuardaFalhas() { return Object.keys(IDB_GUARDA).filter((k) => !!IDB_GUARDA[k].erro); }
+/* (19.335.0) AS GRAVAÇÕES QUE O BANCO RECUSOU. A gaveta muda na memória na hora e vai para o banco em segundo plano; quando ele recusa (sem
+ * espaço), a tela já disse "feito". Restaurar e juntar perguntam aqui antes de recarregar a página (bkGravarConferido, backup.js) */
+let idbRecusas = [];
+function idbGuardaRecusou(nome, e) { idbRecusas.push({ nome, msg: (e && e.message) || "?" }); }
+/* as recusas desde a última pergunta */
+function idbGuardaRecusas() { const L = idbRecusas; idbRecusas = []; return L; }
 /* a marca de onde a gaveta mora ("eac_leis_onde" = "idb") */
 function idbMarcaTem(chave) { try { return localStorage.getItem(chave + "_onde") === "idb"; } catch (e) { return false; } }
 function idbMarcaPor(chave) { try { localStorage.setItem(chave + "_onde", "idb"); return true; } catch (e) { return false; } }

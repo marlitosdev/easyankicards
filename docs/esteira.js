@@ -160,7 +160,7 @@ function estRestaurar(doArquivo) {
   estLista = trocar(estLista); estLida = true; estMarc = {};
   estBotao();
   _estGravando = estMudar((lista) => { const nova = trocar(lista); lista.length = 0; nova.forEach((p) => lista.push(p)); })
-    .catch((e) => { try { reg("ERRO", "esteira: não gravei as propostas do backup", (e && e.message) || String(e)); } catch (x) {} });
+    .catch((e) => { idbGuardaRecusou("esteira", e); try { reg("ERRO", "esteira: não gravei as propostas do backup", (e && e.message) || String(e)); } catch (x) {} });
   try { reg("ESTEIRA", "propostas trazidas do backup", boas.length + " pendente(s)" + (fora > 0 ? " · " + fora + " não reconhecida(s) ficaram de fora" : "")); } catch (e) {}
 }
 

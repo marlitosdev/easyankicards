@@ -1156,7 +1156,6 @@ dialog.qs-bizu-dlg{width:min(820px,96vw);max-height:88vh}
 .bkw-lista{list-style:none;margin:var(--esp-3) 0;padding:0;display:flex;flex-direction:column;gap:var(--esp-2)}
 .bkw-li{padding:var(--esp-3);border:1px solid var(--borda);border-radius:var(--r-m);font-size:var(--fs-2)}
 .bkw-li p{margin:var(--esp-1) 0 0}
-.bkw-li>button{margin-top:var(--esp-2)}
 .bkw-app{background:var(--campo)}
 .bkw-mais{border-color:var(--ok)}
 .bkw-cab{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--esp-1) var(--esp-2)}
@@ -1167,6 +1166,25 @@ dialog.qs-bizu-dlg{width:min(820px,96vw);max-height:88vh}
 .bkw-d-mais{color:var(--ok)}
 .bkw-d-menos,.bkw-tot{color:var(--sutil)}
 .bkw-tot{font-size:var(--fs-1)}
+.bkw-bts{display:flex;flex-wrap:wrap;align-items:center;gap:var(--esp-2);margin-top:var(--esp-2)}
+/* (19.335.0) JUNTAR OS DOIS LADOS (backup-juntar.js): o que entra, o que fica, e as duas versões do que mudou nos dois aparelhos
+ * (tocar numa a escolhe) */
+.bkj-res{list-style:none;margin:var(--esp-3) 0;padding:0;display:flex;flex-direction:column;gap:var(--esp-1);font-size:var(--fs-3);line-height:1.45}
+.bkj-mais{color:var(--ok)}
+#bkjCorpo .nota{margin:var(--esp-2) 0;font-size:var(--fs-2);line-height:1.45;color:var(--sutil)}
+.bkj-perg{margin-top:var(--esp-3)}
+.bkj-perg-nome{margin:0 0 var(--esp-1);font-size:var(--fs-2);font-weight:var(--peso-m);overflow-wrap:anywhere}
+.bkj-lados{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--esp-2)}
+.bkj-lado{display:flex;flex-direction:column;gap:var(--esp-1);min-width:0;padding:var(--esp-2) var(--esp-3);border:1px solid var(--borda);border-radius:var(--r-m);background:var(--campo);color:var(--texto);font:inherit;font-size:var(--fs-2);text-align:left;cursor:pointer}
+.bkj-lado[aria-checked="true"]{border-color:var(--acao);background:color-mix(in srgb,var(--acao) 10%,var(--campo))}
+.bkj-lado-t,.bkj-marca{font-size:var(--fs-1);color:var(--sutil)}
+.bkj-tx{flex:1 1 auto;overflow-wrap:anywhere}
+.bkj-lado[aria-checked="true"]>.bkj-marca{color:var(--acao);font-weight:var(--peso-m)}
+.bkj-det{margin:var(--esp-3) 0;font-size:var(--fs-2)}
+.bkj-det>summary{cursor:pointer;color:var(--acao)}
+.bkj-det>ul{margin:var(--esp-2) 0 0;padding-left:var(--esp-4)}
+.bkj-det li{margin:var(--esp-1) 0;overflow-wrap:anywhere}
+@media (max-width:560px){.bkj-lados{grid-template-columns:minmax(0,1fr)}}
 /* (19.284.0) "como as citações chamam esta lei": etiquetas inteiras, as sugeridas tracejadas */
 .lei-cham{display:flex;flex-direction:column;gap:var(--esp-2);margin:0 0 var(--esp-2)}
 .lei-cham-auto{margin:0;font-size:var(--fs-2);color:var(--sutil)}
@@ -10458,7 +10476,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.334.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.335.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>
@@ -16380,6 +16398,23 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
   </div>
 </dialog>
 
+<!-- (19.335.0) JUNTAR OS DOIS LADOS (bkjPintar, backup-juntar.js): o que entra, o que fica, e a escolha do que mudou nos dois
+     aparelhos. Nada é gravado até o toque em "Juntar". -->
+<dialog id="dlgBkJuntar" class="ui-modal diag-modal pd-dlg">
+  <div class="vka-cab">
+    <h3 id="bkjTit"></h3>
+    <button type="button" class="dlg-x" id="btnBkjX" data-i18n-title="help_close" aria-label="Fechar">✖</button>
+  </div>
+  <div class="pd-corpo">
+    <p class="bkc-resp" id="bkjResp" role="status" aria-live="polite"></p>
+    <div id="bkjCorpo"></div>
+  </div>
+  <div class="dlg-rodape">
+    <button type="button" class="btn btn-azul" id="btnBkjJuntar" hidden></button>
+    <button type="button" class="btn btn-cinza" id="btnBkjCancelar"></button>
+  </div>
+</dialog>
+
 <dialog id="dlgBkConf" class="ui-modal diag-modal">
   <h3 data-i18n="bk_conf_tit"></h3>
   <p class="nota" data-i18n="bk_conf_ajuda"></p>
@@ -16404,6 +16439,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
   <button type="button" class="btn-link bk-conf-iguais" id="btnBkConfIguais" hidden></button>
   <p class="nota bk-conf-copia" id="bkConfCopia" data-i18n="bk_conf_copia"></p>
   <div class="dlg-rodape">
+    <button type="button" class="btn btn-azul" id="btnBkConfJuntar" data-i18n="bkw_juntar" hidden></button>
     <button class="btn btn-verde" id="btnBkConfAplicar" data-i18n="bk_conf_aplicar"></button>
     <button class="btn btn-cinza" id="btnBkConfCancelar" data-i18n="bk_conf_cancelar"></button>
   </div>
@@ -16761,6 +16797,7 @@ window.__sqlPromise = initSqlJs({
 <script src="backup-ui.js"></script>
 <script src="backup-auto.js"></script>
 <script src="backup-comparar.js"></script>
+<script src="backup-juntar.js"></script>
 <script src="idb-resumos.js"></script>
 <script src="idb-recibo.js"></script>
 <script src="material.js"></script>

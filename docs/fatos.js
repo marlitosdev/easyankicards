@@ -32,7 +32,7 @@ function fatosSuportado() {
   try { return typeof indexedDB !== "undefined" && indexedDB !== null; } catch (e) { return false; }
 }
 
-/* a loja: { lerTudo() -> [fatos], por([fatos]), apagar([ids]), limpar() } — trocável nos testes (fatosLojaDefinir) */
+/* a loja: { lerTudo() -> [fatos], por([fatos]), apagar([ids]), trocar([fatos]) } — trocável nos testes (fatosLojaDefinir) */
 function fatosLoja() {
   if (_fatosLoja) return _fatosLoja;
   const abrir = () => new Promise((resolve, reject) => {
@@ -60,13 +60,15 @@ function fatosLoja() {
     }),
     por: (lista) => tx("readwrite", (l) => { (lista || []).forEach((f) => { if (f && f.id) l.put(f, f.id); }); return true; }),
     apagar: (ids) => tx("readwrite", (l) => { (ids || []).forEach((id) => l.delete(id)); return true; }),
-    limpar: () => tx("readwrite", (l) => { l.clear(); return true; }),
+    /* (19.335.0) tirar tudo e pôr de novo numa transação só: em duas, a segunda recusada (sem espaço) deixava o livro vazio */
+    trocar: (lista) => tx("readwrite", (l) => { l.clear(); (lista || []).forEach((f) => { if (f && f.id) l.put(f, f.id); }); return true; }),
   };
   return _fatosLoja;
 }
 function fatosLojaDefinir(l) { _fatosLoja = l; }
 
 function fatosFalha(e) {
+  idbGuardaRecusou("fatos", e);
   try { reg("ERRO", "livro de fatos: gravação não feita", (e && e.message) || "?"); } catch (x) {}
   if (_fatosAvisou) return;
   _fatosAvisou = true;
@@ -200,7 +202,7 @@ function fatosDefinirTudo(lista) {
   _fatosCarregou = true;
   if (fatosSuportado()) {
     const tudo = [...m.values()];
-    fatosNaFila(() => fatosLoja().limpar().then(() => fatosLoja().por(tudo)));
+    fatosNaFila(() => fatosLoja().trocar(tudo));
   }
   return true;
 }

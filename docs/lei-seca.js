@@ -6703,7 +6703,8 @@ function leisGravarTudo(o) {
   if (typeof idbGuardaPodeGravar === "function" && !idbGuardaPodeGravar("leis")) return false;
   if (_leisCache) {
     _leisCache = o || {};
-    _leisGravando = leisIdbGravarTudo(_leisCache).catch(() => {
+    _leisGravando = leisIdbGravarTudo(_leisCache).catch((e) => {
+      idbGuardaRecusou("leis", e);
       try { uiAlert(t("leis_sem_espaco")); } catch (e2) {}
     });
     return true;

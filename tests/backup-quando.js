@@ -469,7 +469,7 @@ async function testes() {
   };
   const envelhecer = (bk, iso) => {
     const L = JSON.parse(bk.dados.edital.eac_editais);
-    L.forEach((e) => { e.tocado = iso; e.criado = iso; });
+    L.forEach((e) => { e.tocado = iso; e.criado = iso; e.planoEm = iso; });
     bk.dados.edital.eac_editais = JSON.stringify(L);
     return bk;
   };

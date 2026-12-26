@@ -818,6 +818,25 @@ function testes() {
     ok(rev(IGUAIS).every((x) => "id" in x && "grave" in x && "quem" in x && "fix" in x && "linha" in x && "chave" in x && "params" in x && "msg" in x), "Y1p todo achado tem os mesmos campos (a tela pode confiar neles)");
   }
 
+  /* ---- P1: a data do plano (19.335.0). Abrir, marcar um tópico ou gravar sem mudar o texto não é mudar o plano ---- */
+  {
+    const { api, loja } = carregar(), LONGE = "2026-01-01T00:00:00.000Z", gravado = () => JSON.parse(loja["eac_editais"]);
+    const texto = CAB("A", "2027-01-10") + CORPO;
+    /* edital de antes da 19.335.0: não tem a data, e ela não se inventa ao abrir */
+    loja["eac_editais"] = JSON.stringify([{ id: "e1", nome: "A", texto, progresso: {}, criado: LONGE, tocado: LONGE }]);
+    api.edCarregarLista();
+    const e = api.edAbrir("e1");
+    e.progresso["financeiro›receita"] = { e: "feito" }; api.edSalvarLista();
+    e.texto = texto.replace(/\n/g, "\r\n") + "  \n"; api.edSalvarLista();
+    ok(gravado()[0].planoEm === undefined && gravado()[0].tocado > LONGE, "P1a abrir, marcar ou trocar só o fim das linhas contou como mudança do plano: " + JSON.stringify(gravado()[0].planoEm));
+    e.texto = texto + "\n+ Novo :: 2"; api.edSalvarLista();
+    ok(gravado()[0].planoEm > LONGE, "P1b mudar o plano não gravou a data");
+    e.planoEm = LONGE; api.edSalvarLista(); api.edAbrir("e1"); api.edCarregarLista(); api.edAbrir("e1");
+    ok(gravado()[0].planoEm === LONGE, "P1c a data andou sem o plano mudar: " + gravado()[0].planoEm);
+    const n = api.edCriar("B", CAB("B", "2027-02-10") + CORPO), d = n.planoEm;
+    ok(d > LONGE && gravado()[1].planoEm === d && gravado()[0].planoEm === LONGE, "P1d o edital novo nasce com a data, e não mexe na dos outros");
+  }
+
   return falhas;
 }
 
@@ -828,7 +847,7 @@ if (require.main === module) {
   comVigia(Promise.resolve(testes()), "editais", 60000).then((f) => {
   f.forEach((x) => console.log("  FALHA  " + x));
   console.log(f.length ? `\neditais: ${f.length} FALHA(S)\n`
-    : "\neditais: migracao, grupos, isolamento e agenda multi-edital ok (83 verificacoes)\n");
+    : "\neditais: migracao, grupos, isolamento e agenda multi-edital ok (87 verificacoes)\n");
   process.exit(f.length ? 1 : 0);
   }).catch((e) => { console.log("  FALHA  " + e.message); process.exit(1); });
 }

@@ -186,6 +186,23 @@ pelo conteúdo, e não pela data do arquivo: hora de abrir e retrato do dia não
 Com dois aparelhos na mesma pasta, se o outro tem algo que nunca passou por este, o
 daqui continua sendo salvo num arquivo à parte até você escolher.
 
+**Juntar os dois lados.** Quando cada aparelho tem algo que falta no outro, restaurar
+trocaria um pelo outro e perderia o trabalho de um deles. **Juntar os dois** fica com
+tudo. A janela diz antes o que entra, item por item, e só pergunta quando o mesmo texto
+mudou nos dois lados e não dá para guardar as duas mudanças. As proteções:
+
+- **nada do que está aqui some**: antes de gravar, o app relê o resultado item por item;
+  se algo daqui fosse sumir, ele recusa a junção e não muda nada;
+- **tem volta**: uma cópia completa de antes fica no aparelho, e **voltar ao estado de
+  antes** desfaz tudo;
+- **tudo-ou-nada**: se o navegador recusar a gravação (sem espaço, por exemplo), tudo
+  volta ao que era e a tela diz isso;
+- **o backup do outro aparelho não é tocado**: ele recebe o que é daqui quando você abrir
+  o app lá e tocar em **Trazer as novidades**.
+
+O que você apagou aqui não volta, e o que está escondido da agenda não se soma: é uma
+escolha, e vale a lista de quem a mudou (a daqui, se os dois mudaram).
+
 "Salvar na nuvem" não usa credencial nenhuma: no celular abre a folha de
 compartilhamento do sistema (Drive, OneDrive, Dropbox); no computador deixa
 escolher uma pasta — se for a do Drive, a cópia sobe sozinha. O selo, no

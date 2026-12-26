@@ -376,9 +376,9 @@ async function testes() {
     const m = await api.bkaProcurarMaisNovo();
     ok(m && m.aparelho === "notebook" && m.n === 1 && m.nFalta === 30, "S-F a novidade do notebook (1 cartão que nunca passou por aqui; os 30 daqui faltam nele): " + JSON.stringify(m && { a: m.aparelho, n: m.n, f: m.nFalta }));
     await api.bkAbrirPainel();
-    ok(/Só no backup de notebook .*1 cartão na bancada\. Só aqui: 30 cartões na bancada/.test(api.$("bkaAvancado").textContent) && api.$("btnBkaVerMaisNovo") && /notebook/.test(api.$("seloBase").textContent), "S-F2 aviso no painel e no selo: " + api.$("bkaAvancado").textContent);
+    ok(/Só no backup de notebook .*1 cartão na bancada\. Só aqui: 30 cartões na bancada/.test(api.$("bkaAvancado").textContent) && api.$("btnBkaJuntar") && !api.$("btnBkaVerMaisNovo") && /notebook/.test(api.$("seloBase").textContent), "S-F2 aviso no painel e no selo: " + api.$("bkaAvancado").textContent);
     ok(L.getItem("eac_texto") !== "Do notebook :: x", "S-F3 nada foi restaurado sozinho");
-    await api.bkaVerMaisNovo();
+    await api.bkcVer({ nome: api.bkaMaisNovoAtual().nome, h: api.bkaMaisNovoAtual().handle });
     ok(api.$("dlgBkConf").open && /notebook/.test(api.$("bkConfArquivo").textContent), "S-F4 'Ver e restaurar' abre a conferência de sempre");
     await conduzir(api, api.bkConfirmarRestauro());
     ok(L.getItem("eac_texto") === "Do notebook :: x" && !api.bkaMaisNovoAtual(), "S-F5 confirmado: restaurou, e o aviso some");
@@ -388,6 +388,7 @@ async function testes() {
     L.setItem("eac_texto", "mexi aqui :: x");
     outro.dados.cartoes.eac_texto = "Do notebook :: x\nMais uma :: y";
     agora += 3600000;
+    outro.gerado = new Date(agora).toISOString();      /* cada arquivo leva a hora em que foi gerado: é por ela que se sabe que já veio para cá */
     P.arqs.set("easyankicards-auto-notebook-20261025.json.gz", { dados: new Uint8Array(zlib.gzipSync(JSON.stringify(outro))), mod: agora });
     const m3 = await api.bkaProcurarMaisNovo();
     await api.bkAbrirPainel();

@@ -233,7 +233,7 @@ function rsGravarTudo(o) {
     const s = JSON.stringify(o || {});
     if (rsNoIdb()) {
       _rsCache = s;
-      _rsGravando = rsIdbGravarTudo(JSON.parse(s)).catch(() => { try { uiAlert(t("rs_sem_espaco")); } catch (e2) {} });
+      _rsGravando = rsIdbGravarTudo(JSON.parse(s)).catch((e) => { idbGuardaRecusou("rascunhos", e); try { uiAlert(t("rs_sem_espaco")); } catch (e2) {} });
       return true;
     }
     localStorage.setItem(RS_CHAVE, s);
