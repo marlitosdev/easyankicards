@@ -1651,6 +1651,26 @@ dialog.esr-dlg .btn-min{min-height:var(--h-p)}
   .esr-barra-bts{flex:1 1 100%}.esr-barra-bts>.btn-azul{flex:1 1 100%}.esr-barra-bts>.btn-min{flex:1 1 0}
   .esr-decidindo>.esr-resumo,.esr-decidindo>.esr-chips,.esr-decidindo .esr-lista>.esr-gr-exp{display:none}}
 .esr-gr-bt b{font-size:var(--fs-4)}
+/* (19.340.0) APRENDER A USAR (esteira-aprender.js): a faixa do exemplo, as dicas encostadas no que explicam e o "?" */
+.apr-exemplo .esr-resumo{padding:var(--esp-2) var(--esp-3);border:1px dashed var(--info);border-radius:var(--r-m);background:color-mix(in srgb,var(--info) 12%,transparent);color:var(--texto);font-weight:var(--peso-m)}
+.apr-exemplo .esr-filtros{flex-wrap:wrap}
+.apr-dlg .nota{font-size:var(--fs-3)}
+.apr-cab{cursor:default}
+.apr-barra{padding-top:var(--esp-2);border-top:1px solid var(--borda)}
+.apr-dica{flex:1 1 100%;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--esp-2) var(--esp-3);box-sizing:border-box;margin:var(--esp-2) 0;padding:var(--esp-2) var(--esp-3);border:1px solid var(--info);border-radius:var(--r-m);background:color-mix(in srgb,var(--info) 14%,var(--panel));font-size:var(--fs-3)}
+.apr-dica p{flex:1 1 260px;margin:0}
+.apr-bts{display:flex;flex-wrap:wrap;align-items:center;gap:var(--esp-2)}
+.esr-nada .apr-bts{justify-content:center}
+dialog.apr-dlg{max-width:min(680px,94vw)}
+.apr-dlg h4{margin:var(--esp-4) 0 var(--esp-2);font-size:var(--fs-4);font-weight:var(--peso-m)}
+.apr-cols{display:grid;grid-template-columns:1fr 1fr;gap:var(--esp-3)}
+.apr-cols>section{min-width:0;padding:var(--esp-3);border:1px solid var(--borda);border-radius:var(--r-m);background:var(--campo)}
+.apr-cols h5{margin:0 0 var(--esp-2);font-size:var(--fs-3);font-weight:var(--peso-m)}
+.apr-cols ul{list-style:none;margin:0;padding:0;display:grid;gap:var(--esp-2);font-size:var(--fs-3)}
+.apr-cols li{display:grid;grid-template-columns:1.6em 1fr;align-items:baseline}
+.apr-ag{margin-top:var(--esp-2)}
+.apr-ag .nota{flex:1 1 260px;margin:0}
+@media (max-width:640px){.apr-cols{grid-template-columns:1fr}.esr-dlg>.vka-cab h3{font-size:var(--fs-4)}.esr-cab-bts{gap:0}.apr-dlg .btn-min,.apr-dlg .btn{min-height:var(--h-m)}}
 .esr-ic{display:inline-flex;align-items:center;justify-content:center;flex:none;line-height:1}
 .esr-ic-gr{width:var(--h-p);height:var(--h-p);border-radius:var(--r-p);background:color-mix(in srgb,var(--texto) 10%,var(--panel));font-size:var(--fs-4)}
 .esr-ic-prop{font-size:var(--fs-4)}
@@ -10486,7 +10506,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.338.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.340.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>
@@ -14656,6 +14676,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
         <button type="button" class="btn-min" role="menuitem" id="btnEstRelatar" data-i18n="rel_menu" data-i18n-title="rel_menu_aj"></button>
       </div>
     </div>
+      <button type="button" class="dlg-x" id="btnEstAjuda" data-i18n-title="apr_ajuda_aj" aria-haspopup="dialog" aria-label="Como funciona">?</button>
       <button type="button" class="dlg-x esr-cheia-bt" id="btnEstCheia" aria-pressed="false" data-i18n-title="est_cheia" aria-label="Tela cheia">⛶</button>
       <button type="button" class="dlg-x" id="btnEsteiraX" data-i18n-title="help_close" aria-label="Fechar">✖</button>
     </span>
@@ -14670,6 +14691,27 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
     <div class="esr-barra" id="estBarra" hidden></div>
     <button type="button" class="btn btn-azul" id="btnEstTudo" hidden></button>
   </div>
+</dialog>
+
+<!-- (19.340.0) O "?" DE PARA CONFERIR (esteira-aprender.js): os três passos, o exemplo, as dicas e o que a IA pode fazer -->
+<dialog id="dlgEstAjuda" class="ui-modal diag-modal apr-dlg" aria-labelledby="aprTit">
+  <div class="vka-cab">
+    <h3 id="aprTit" data-i18n="apr_tit"></h3>
+    <button type="button" class="dlg-x" id="btnAprX" data-i18n-title="help_close" aria-label="Fechar">✖</button>
+  </div>
+  <div id="aprPassos"></div>
+  <p class="nota" data-i18n="apr_intro"></p>
+  <div class="apr-bts">
+    <button type="button" class="btn btn-azul" id="btnAprExemplo" data-i18n="apr_ver"></button>
+    <button type="button" class="btn-min" id="btnAprDicas" data-i18n="apr_ver_dicas"></button>
+  </div>
+  <h4 data-i18n="apr_oque"></h4>
+  <div class="apr-cols">
+    <section><h5 data-i18n="apr_pode"></h5><ul id="aprPodeL"></ul></section>
+    <section><h5 data-i18n="apr_nao"></h5><ul id="aprNaoL"></ul></section>
+  </div>
+  <p class="nota" data-i18n="apr_le"></p>
+  <div class="apr-bts apr-ag"><span class="nota" data-i18n="apr_escolhe"></span><button type="button" class="btn-min" id="btnAprAgentes" data-i18n="est_agentes" data-i18n-title="est_agentes_aj"></button></div>
 </dialog>
 
 <!-- (19.317.0) REPORTAR ESTA TELA (relatar-tela.js): a tela em texto, para uma IA avaliar. Nada sai sozinho. -->
@@ -16911,6 +16953,7 @@ window.__sqlPromise = initSqlJs({
 <script src="conferir-material.js"></script>
 <script src="esteira.js"></script>
 <script src="esteira-decidir.js"></script>
+<script src="esteira-aprender.js"></script>
 <script src="recusas.js"></script>
 <script src="agentes.js"></script>
 <script src="ponte-mcp.js"></script>
@@ -16984,6 +17027,7 @@ try { abasIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao
 try { jcfIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao iniciar a conferência de julgados: " + (e && e.message)); } catch (x) {} }
 try { ledIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao iniciar as leis do edital: " + (e && e.message)); } catch (x) {} }
 try { estIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao iniciar a esteira: " + (e && e.message), ""); } catch (x) {} }
+try { aprIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao iniciar a ajuda de Para conferir: " + (e && e.message), ""); } catch (x) {} }
 try { pmIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao iniciar a ponte MCP: " + (e && e.message), ""); } catch (x) {} }
 try { cncIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao iniciar cncIniciar", String(e && e.message)); } catch (x) {} }
 try { masIniciar(); } catch (e) { console.error(e); try { reg("ERRO", "falha ao iniciar masIniciar", String(e && e.message)); } catch (x) {} }
