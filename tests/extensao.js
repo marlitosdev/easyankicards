@@ -19,6 +19,7 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const E = require("../scripts/extensao.js");
+const { portaLivre } = require("./porta-livre.js");
 const { rodar } = require("./fumaca.js");
 const src = (a) => fs.readFileSync(path.join(__dirname, "..", "docs", a), "utf8");
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -86,7 +87,7 @@ async function abrirApp(porta, comandos) {
 async function testes() {
   const falhas = [], vivos = [], pasta = fs.mkdtempSync(path.join(os.tmpdir(), "eac-ext-"));
   const ok = (c, m) => { if (!c) falhas.push(m); };
-  const porta = 48000 + Math.floor(Math.random() * 900);
+  const porta = await portaLivre([0, 1000, 2000, 3000]);
   try {
     const { janela } = rodar(), comandos = JSON.parse(JSON.stringify(janela.eac.comandos())), nome = (c) => c.nome.replace(/\./g, "_");
     const PG = /const VERSAO = "([^"]+)"/.exec(src("mcp/eac-mcp.js"))[1];

@@ -21,6 +21,7 @@ const http = require("http");
 const net = require("net");
 const os = require("os");
 const path = require("path");
+const { portaLivre } = require("./porta-livre.js");
 const PROG = path.join(__dirname, "..", "docs", "mcp", "eac-mcp.js");
 const ORIGEM = "https://marlitosdev.github.io";
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -76,7 +77,7 @@ async function testes() {
   const falhas = [], vivos = [];
   const ok = (c, m) => { if (!c) falhas.push(m); };
   const nova = (...a) => { const c = conversa(...a); vivos.push(c); return c; };
-  const porta = 48000 + Math.floor(Math.random() * 900);
+  const porta = await portaLivre([0, 1, 2]);
   try {
     /* ---- V1, V2 ---- */
     const A = nova(porta, "Claude Code", "C:/proj/easyankicards");

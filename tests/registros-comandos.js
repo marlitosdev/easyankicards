@@ -136,7 +136,8 @@ async function testes() {
     "& Especiais | minimo: 50%", "@ Contabilix :: 30p", "+ Pcaspx :: 5", "+ Balancox :: 4"].join("\n");
   const TX2 = ["# Gama | prova: " + dia(90) + " | horas: 10", "@ Direitox :: 5", "+ Atosx :: 5"].join("\n");
   const prog = { "portuga›crasex": { e: "feito", d: dia(-1) } };
-  const loja = () => ({ eac_editais: JSON.stringify([{ id: "e1", nome: "Zeta", texto: TXT, progresso: prog }, { id: "e2", nome: "Gama", texto: TX2, progresso: {} }]), eac_edital_atual: "e1", eac_edital_texto_de: "e1", eac_edital_texto: TXT, eac_edital_progresso: JSON.stringify(prog) });
+  /* estudo nos sete dias: com os cinco de sempre, no fim de semana é folga, nada entra em "Hoje" e o teste reprovava */
+  const loja = () => ({ eac_estudo_dias: "7", eac_editais: JSON.stringify([{ id: "e1", nome: "Zeta", texto: TXT, progresso: prog }, { id: "e2", nome: "Gama", texto: TX2, progresso: {} }]), eac_edital_atual: "e1", eac_edital_texto_de: "e1", eac_edital_texto: TXT, eac_edital_progresso: JSON.stringify(prog) });
   {
     const { api, janela } = rodar({ lojaInicial: loja() });
     api.matIniciar(); api.edIniciar(); api.hubIniciar(); api.edRender(); api.hubPintarAgenda();

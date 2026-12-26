@@ -25,6 +25,7 @@
 const fs = require("fs");
 const { spawn, execFileSync } = require("child_process");
 const path = require("path");
+const { portaLivre } = require("./porta-livre.js");
 
 const PROG = path.join(__dirname, "..", "docs", "mcp", "eac-mcp.js");
 const ORIGEM = "https://marlitosdev.github.io";
@@ -72,7 +73,7 @@ async function ateQue(f, ms) { const fim = Date.now() + (ms || 3000); while (Dat
 async function testes() {
   const falhas = [];
   const ok = (c, m) => { if (!c) falhas.push(m); };
-  const porta = 47000 + Math.floor(Math.random() * 900);
+  const porta = await portaLivre([0, 1]);
   const s = iniciar(porta);
   try {
     await ateQue(() => /esperando o app/.test(s.err), 4000);
