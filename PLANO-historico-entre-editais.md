@@ -1,5 +1,17 @@
 # Plano — "eu já estudei isso?"
 
+> **Situação em 26/12/2026, conferida no código da 19.334.0.** O histórico aparece na agenda; faltam o resumo, o filtro e o "revisar em vez de estudar".
+>
+> | parte | situação | onde, ou o que falta |
+> |---|---|---|
+> | H1 histórico do tópico | **feito** | `vkHistorico` em `vinculos.js` |
+> | H2 marca na agenda e na lista | **feito** | `edMarcaHistorico` em `edital-ui.js` |
+> | H3 resumo por disciplina | não feito |  |
+> | H4 filtro de recência | não feito | o mais próximo é dispensar ou adiar o tópico com o motivo |
+> | H5 alerta ao cadastrar edital novo | feito de outro jeito | vínculos sugeridos (19.87.0) e "São o mesmo assunto?" (19.323.0) |
+> | H6 revisar em vez de estudar | não feito |  |
+>
+> O texto abaixo é o desenho original e fica como histórico: onde ele diz "hoje", leia "quando o plano foi escrito".
 
 > **Superado em parte.** O mecanismo de comparação descrito aqui (duas
 > rodadas: disciplinas e depois tópicos) foi substituído pelo botão
@@ -10,8 +22,6 @@
 Pedido: ao começar um edital novo, não reestudar o que já foi estudado em outro
 concurso. Marcas de histórico em cada tópico, alerta de assunto similar recente,
 e um filtro para esconder o que foi visto há pouco tempo.
-
-Documento de planejamento. Nada aqui foi implementado.
 
 ---
 

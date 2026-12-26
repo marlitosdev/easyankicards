@@ -1,6 +1,17 @@
 # Plano — barra lateral de modos e Edital verticalizado
 
-Documento de planejamento. Nada aqui foi implementado ainda.
+> **Situação em 26/12/2026, conferida no código da 19.334.0.** O modo Edital está pronto. O formato usa `@` para disciplina e `+` para tópico.
+>
+> | parte | situação | onde, ou o que falta |
+> |---|---|---|
+> | F1 barra lateral e roteador | **feito** | `modos.js`, hoje com cinco modos |
+> | F2 leitura e análise do edital | **feito** | `edital.js` e `edital-ui.js` |
+> | F3 tabela e ordem priorizada | **feito** | a tabela virou o painel do edital |
+> | F4 pesos, horas e progresso | **feito** |  |
+> | F5 prompts de peso e colagem conferida | feito de outro jeito | a IA devolve o plano no formato do app e `edCompararColagem` mostra o que muda; o mapa `T1 :: 3` não existe |
+> | F6 exportar `.csv`, `.txt` e copiar | em parte | há `.csv`, copiar e impressão do edital verticalizado; não achei botão de `.txt` |
+>
+> O texto abaixo é o desenho original e fica como histórico: onde ele diz "hoje", leia "quando o plano foi escrito".
 
 Decisões tomadas: o painel direito entrega **tabela exportável, ordem priorizada,
 distribuição de horas e marcação de progresso**; o peso do tópico **herda da

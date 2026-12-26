@@ -1,5 +1,16 @@
 # Plano — vincular tópicos entre editais
 
+> **Situação em 26/12/2026, conferida no código da 19.334.0.** Os vínculos estão prontos; a cobertura conta de outro jeito.
+>
+> | parte | situação | onde, ou o que falta |
+> |---|---|---|
+> | V1 comparar e conferir | **feito** | por "O que eu já estudei disto?" e pelos pares de assuntos (19.323.0) |
+> | V2 cobertura com parcelas separadas | feito de outro jeito | a pessoa escolhe em "Também vale para:" e a marca vai para o outro edital, com desfazer |
+> | V3 selo com "de onde veio" | **feito** |  |
+> | V4 tela de vínculos | **feito** | Revisar os vínculos: listar, arquivar e apagar em lote |
+> | V5 sugestão transitiva | não feito | o vínculo vale um salto só, de propósito (`VK_SALTOS_MAX`) |
+>
+> O texto abaixo é o desenho original e fica como histórico: onde ele diz "hoje", leia "quando o plano foi escrito".
 
 > **Superado em parte.** O mecanismo de comparação descrito aqui (duas
 > rodadas: disciplinas e depois tópicos) foi substituído pelo botão
@@ -10,8 +21,6 @@
 Pedido: comparar dois editais e ligar os tópicos equivalentes, de modo que
 estudar num conte no outro. A ligação é proposta por uma IA, via prompt, e só
 para tópicos **iguais ou muito próximos**.
-
-Documento de planejamento. Nada aqui foi implementado.
 
 ---
 

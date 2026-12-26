@@ -1,6 +1,18 @@
 # Plano — painel do edital
 
-Documento de planejamento. Nada aqui foi implementado.
+> **Situação em 26/12/2026, conferida no código da 19.334.0.** Tudo no ar; D4 mudou de forma e D6 está em parte.
+>
+> | parte | situação | onde, ou o que falta |
+> |---|---|---|
+> | D1 fila por semanas, cabe ou não cabe | **feito** | `montarPlano` em `edital.js` |
+> | D2 detector de pesos iguais | **feito** | `temPesosIguais` em `edital.js` |
+> | D3 esta semana | **feito** | desde a 19.305.0 separada em Hoje e Depois |
+> | D4 cartões por disciplina, com peso editável | feito de outro jeito | os cartões viraram uma tabela; o peso se edita na janela da disciplina |
+> | D5 vários planos, com nome | **feito** | `editais.js` |
+> | D5b backup e aviso | **feito** | é o backup geral do app, com o selo da base no topo |
+> | D6 filtros e busca | em parte | filtro de disciplinas com busca na agenda, e filtros no painel |
+>
+> O texto abaixo é o desenho original e fica como histórico: onde ele diz "hoje", leia "quando o plano foi escrito".
 
 Escrito depois de ler o `edital-priorizado.csv` real (TCE-PE, 231 tópicos, 17
 disciplinas). Os números abaixo são desse arquivo, não hipóteses.

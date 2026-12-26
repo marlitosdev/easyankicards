@@ -1,5 +1,15 @@
 # Questões que já estão escritas no resumo
 
+> **Situação em 26/12/2026, conferida no código da 19.334.0.** O modo prova está pronto; falta o botão de importar.
+>
+> | parte | situação | onde, ou o que falta |
+> |---|---|---|
+> | D1 detector | **feito** | `qsNoTexto` em `questoes.js` |
+> | D2 modo prova | **feito** | `material.js` |
+> | D3 importar para o banco | em parte | os textos existem em `i18n.js`, mas nenhum botão os usa; hoje só dá para colar as questões na janela de criar questões |
+>
+> O texto abaixo é o desenho original e fica como histórico: onde ele diz "hoje", leia "quando o plano foi escrito".
+
 ## O problema
 
 Boa parte do material já vem em forma de questão:

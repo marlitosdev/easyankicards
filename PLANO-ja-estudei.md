@@ -1,5 +1,16 @@
 # Plano — "O que eu já estudei disto?"
 
+> **Situação em 26/12/2026, conferida no código da 19.334.0.** J1 a J3 prontos; J4 a J6 não.
+>
+> | parte | situação | onde, ou o que falta |
+> |---|---|---|
+> | J1 a J3 triagem, prompt e marca na agenda | **feito** | v8.74 |
+> | J4 filtro de recência | não feito |  |
+> | J5 resumo por disciplina | não feito |  |
+> | J6 revisar em vez de estudar | não feito |  |
+>
+> O texto abaixo é o desenho original e fica como histórico: onde ele diz "hoje", leia "quando o plano foi escrito".
+
 Este documento **substitui** o desenho em duas rodadas de
 `PLANO-vinculo-editais.md` (seções 3 e 6) e o mecanismo de
 `PLANO-historico-entre-editais.md` (seção 5). As decisões sobre risco,

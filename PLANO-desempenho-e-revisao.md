@@ -1,5 +1,20 @@
 # Plano — questões, revisão espaçada e o resto do acompanhamento
 
+> **Situação em 26/12/2026, conferida no código da 19.334.0.** O registro e a revisão existem; faltam os motivos do erro e o cronômetro na agenda.
+>
+> | parte | situação | onde, ou o que falta |
+> |---|---|---|
+> | Q1 questões no registro e acerto por tópico | **feito** | `edAcertosPorTopico` em `edital.js` |
+> | Q2 caderno de erros com quatro motivos | em parte | há o caderno de erros e chutes (19.172.0); os quatro motivos não |
+> | R1 revisão agendada, com teto diário | em parte | passos fixos de 3, 7, 15, 30, 60 e 90 dias (`REV_PASSOS`); não há teto diário |
+> | R2 nível sobe e desce por desempenho | feito de outro jeito | a dificuldade e o acerto adiantam ou atrasam um passo |
+> | U1 cronômetro na linha da agenda | não feito | só a rodada de questões mede o tempo |
+> | U2 edição rápida e em lote no diário | em parte | dá para corrigir o tempo na linha, apagar e desfazer o último; em lote, não |
+> | M1 mídia da sessão no acompanhamento | **feito** | Análise do estudo (19.149.0) |
+> | P1 barra por disciplina, por peso | **feito** |  |
+>
+> O texto abaixo é o desenho original e fica como histórico: onde ele diz "hoje", leia "quando o plano foi escrito".
+
 Roteiro do que você listou. Já implementado nesta versão (8.91): horas em
 destaque no diário, filtros de período, busca e paginação, e a barra
 por tópico na agenda. O que segue é o restante.
