@@ -13,6 +13,7 @@
  *  C6. No celular não há passos: só a explicação. C7. O pedido pronto cita ferramentas que existem.
  *  C9. Várias conversas: a lista no passo 3. Programa velho demais pede troca pelo caminho certo (extensão: baixar a nova;
  *      PowerShell: o comando); velho que ainda serve não incomoda ninguém.
+ *  C14. Um jeito só de instalar: o app diz qual já viu, avisa antes de oferecer o outro, e não afirma o que não sabe.
  *  C10. A ajuda do PowerShell diz no fim o que cada comando mostra.
  *  C11. O /easyankicards: oferecido só ao Claude Code em dia que ainda não o tem; quem tem é avisado de como usar.
  *  C12. Onde o Claude abre: no chat ou no Claude Code, conforme quem conecta; o pedido vai inteiro no endereço.
@@ -310,6 +311,33 @@ async function testes() {
     ok(v.el("cncQuadros").hidden === true, "C13i abriu a janela de novo já com os quadros");
   }
 
+  /* ---- C14 (19.334.0): não instalar duas vezes ---- */
+  {
+    const abre = (loja) => { const x = cria(Object.assign({ eac_mcp_ligado: "1" }, loja)); x.nav.permissions = undefined; x.api.pmIniciar(); x.api.cncIniciar(); x.api.cncAbrir(); return x; };
+    const entra = (x, l, prog) => { x.ws[0].onopen(); x.ws[0].onmessage({ data: JSON.stringify({ t: "ola", versao: prog || PG, conversas: l }) }); };
+    const zero = abre();
+    ok(/ainda não apareceu/.test(zero.el("cncJaExt").textContent) && /ainda não apareceu/.test(zero.el("cncJaCmd").textContent) && zero.el("cncPwJa").hidden && zero.el("cncAviso").hidden, "C14a sem nada visto, o app afirmou algo");
+    const e = abre(); entra(e, [EXT()]);
+    ok(/pela extensão\. Não instale também por comando/.test(e.el("cncT1").textContent) && /✓ instalado/.test(e.el("cncJaExt").textContent) && e.el("cncPwJa").hidden === false && e.el("cncAviso").hidden, "C14b com a extensão: " + e.el("cncT1").textContent);
+    e.ws[0].onclose();
+    ok(/pela extensão/.test(e.el("cncT1").textContent) && e.el("cncPwJa").hidden === false, "C14c o Claude fechou e o app esqueceu o que viu");
+    const c = abre(); entra(c, [COD()]);
+    ok(/por comando.*Não baixe também a extensão/.test(c.el("cncT1").textContent) && c.el("cncPwJa").hidden && /✓ instalado/.test(c.el("cncJaCmd").textContent), "C14d por comando: " + c.el("cncT1").textContent);
+    c.lista([COD(), EXT()]);
+    ok(!c.el("cncAviso").hidden && /duas vezes/.test(c.el("cncAvTit").textContent) && c.el("btnCncAviso").hidden && /cnc-av-info/.test(c.el("cncAviso").className) && azuis(c.el) === "btnCncPedir" && c.el("cncPwJa").hidden, "C14e os dois jeitos: " + c.el("cncAvTit").textContent + " " + azuis(c.el));
+    ok(c.log().filter((x) => /conector instalado/.test(x)).length === 2, "C14f o registro: " + c.log().join(" | "));
+    /* quem atende é o programa antigo: ele não repassa o jeito, e a conversa nova pode ser a extensão */
+    const g = abre(); entra(g, [{ id: "z", nome: "claude-ai", pasta: "", versao: PG }], "19.326.0");
+    ok(!g.loja("eac_mcp_jeitos") && /já está preparado/.test(g.el("cncT1").textContent), "C14g o app afirmou o jeito sem saber: " + g.loja("eac_mcp_jeitos"));
+    g.lista([COD("19.326.0")]);
+    ok(/"cmd"/.test(g.loja("eac_mcp_jeitos")), "C14h antes da 19.331.0 só havia o comando");
+    /* tirou um deles há mais de uma semana: o aviso some */
+    const dia = (n) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10), j = (a, b) => ({ eac_mcp_visto: "1", eac_mcp_jeitos: JSON.stringify({ ext: { v: PG, d: dia(a) }, cmd: { v: PG, d: dia(b) } }) });
+    ok(!abre(j(1, 3)).el("cncAviso").hidden && abre(j(1, 20)).el("cncAviso").hidden, "C14i o aviso de dois jeitos não acompanha o que a pessoa fez");
+    ok(abre({ eac_mcp_jeitos: "quebrado" }).el("dlgClaude").open, "C14j anotação quebrada derrubou a janela");
+    ok((await e.el("btnCncJaCop").onclick()) === true && e.janela.__area === "claude mcp list" && e.el("cncJaCod").textContent === "claude mcp list", "C14k o comando de conferir não foi copiado");
+  }
+
   /* ---- C8 ---- */
   const h = src("index.html"), m = src("conectar-claude.js"), i = src("i18n.js"), ag = h.slice(h.indexOf('<dialog id="dlgAgentes"')), dag = ag.slice(0, ag.indexOf("</dialog>"));
   ok(/<script src="conectar-claude\.js">/.test(h) && /cncIniciar\(\)/.test(h) && /"conectar-claude\.js"/.test(src("sw.js")) && h.indexOf('src="ponte-mcp.js"') < h.indexOf('src="conectar-claude.js"'), "C8a falta ligar");
@@ -320,7 +348,8 @@ async function testes() {
   Array.from(m.matchAll(/["']((?:cnc|btnCnc)[A-Z][A-Za-z0-9]*)["']/g), (x) => x[1]).forEach((id) => ok(/^cnc(P|N|T|Q|PsI)$/.test(id) || naJanela.has(id), "C8e o código procura uma peça que a janela não tem: " + id));
   ["cncP", "cncN", "cncT", "cncQ", "cncPsI"].forEach((p) => [1, 2, 3].concat(p === "cncQ" ? 4 : []).forEach((n) => ok(naJanela.has(p + n), "C8f falta " + p + n)));
   const usadas = new Set(Array.from((m + h).matchAll(/["'](cnc_[a-z0-9_]+)["']/g), (x) => x[1]));
-  ["cnc_av_off", "cnc_av_bloq", "cnc_av_perg", "cnc_av_velho"].forEach((k) => { usadas.add(k); usadas.add(k + "_tit"); });
+  ["cnc_av_off", "cnc_av_bloq", "cnc_av_perg", "cnc_av_velho", "cnc_av_dois"].forEach((k) => { usadas.add(k); usadas.add(k + "_tit"); });
+  usadas.add("cnc_p1_inst_ext"); usadas.add("cnc_p1_inst_cmd");
   [1, 2, 3, 4].forEach((n) => usadas.add("cnc_img" + n)); ["code", "desktop", "atualizar", "skill"].forEach((j) => usadas.add("cnc_cmd_" + j));
   usadas.delete("cnc_img");      /* só o começo: o número vem do código */
   usadas.forEach((k) => { if (!/_$/.test(k)) ok(i.split('"' + k + '":').length === 3, "C8g texto fora dos dois idiomas: " + k); });
@@ -343,7 +372,7 @@ async function testes() {
     ok(b.length < 60000 && src("sw.js").includes('"' + a + '"'), "C8r " + a + ": pesada (" + b.length + ") ou fora do sw.js");
   });
   ok(!/Aplicativo de desktop/.test(i), "C8s no programa Claude o nome é “Aplicativo para desktop”");
-  ok(!/eac_mcp_(baixou|onde|visto)/.test(src("backup.js") + src("backup-ui.js") + src("backup-auto.js")), "C8m o que vale só para este computador foi para o backup");
+  ok(!/eac_mcp_(baixou|onde|visto|jeitos)/.test(src("backup.js") + src("backup-ui.js") + src("backup-auto.js")), "C8m o que vale só para este computador foi para o backup");
   return falhas;
 }
 module.exports = { testes };

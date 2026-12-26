@@ -54,7 +54,7 @@ const os = require("os");
 const path = require("path");
 const fs = require("fs");
 
-const VERSAO = "19.331.0";
+const VERSAO = "19.334.0";
 const PORTA = Number(process.env.EAC_PORTA) || 47321;
 const PRAZO_MS = Number(process.env.EAC_PRAZO_MS) || 120000;
 const ORIGENS = ["https://marlitosdev.github.io"].concat(String(process.env.EAC_ORIGENS || "").split(",").map((x) => x.trim()).filter(Boolean));
@@ -318,7 +318,7 @@ process.stdin.on("end", () => { aviso("o agente fechou; saindo"); sair(); });
 function origemBoa(o) { return !!o && (ORIGENS.indexOf(o) >= 0 || ORIGEM_LOCAL.test(o)); }
 
 function wsEnviar(sock, obj) {
-  if (!sock || sock.destroyed) return;
+  if (!sock || !sock.writable) return;
   const dados = Buffer.from(JSON.stringify(obj), "utf8");
   const n = dados.length;
   let cab;
@@ -329,7 +329,7 @@ function wsEnviar(sock, obj) {
 }
 function wsControle(sock, op, corpo) {
   const c = corpo || Buffer.alloc(0);
-  if (!sock.destroyed) sock.write(Buffer.concat([Buffer.from([0x80 | op, c.length]), c]));
+  if (sock.writable) sock.write(Buffer.concat([Buffer.from([0x80 | op, c.length]), c]));
 }
 
 /* lê os quadros que chegaram; devolve o que sobrou no buffer */
@@ -355,10 +355,14 @@ function wsLer(sock, buf, aoTexto) {
   return buf;
 }
 
+/* O outro lado foi embora: fecha o nosso também. As conexões do servidor HTTP ficam abertas pela metade quando o outro só manda o
+ * fim, e o "close" não vem. No Windows o fim de um programa derruba a conexão inteira; no Linux e no Mac, chega só o fim. */
+function fecharNoFim(sock) { sock.on("end", () => sock.destroy()); }
+
 function mudouFerramentas() { enviar({ jsonrpc: "2.0", method: "notifications/tools/list_changed" }); }
 
 /* ---------------- as conversas ---------------- */
-function linha(sock, obj) { if (sock && !sock.destroyed) sock.write(JSON.stringify(obj) + "\n"); }
+function linha(sock, obj) { if (sock && sock.writable) sock.write(JSON.stringify(obj) + "\n"); }
 function lerLinhas(sock, inicio, aoObjeto) {
   let r = "";
   const dec = new (require("string_decoder").StringDecoder)("utf8");
@@ -407,6 +411,7 @@ function entrouRamo(sock, inicio) {
     }
   });
   const fim = () => { if (conv.id && conversas.get(conv.id) === conv) { conversas.delete(conv.id); aviso("uma conversa saiu"); avisarConversas(); } };
+  fecharNoFim(sock);
   sock.on("close", fim);
   sock.on("error", fim);
 }
@@ -524,13 +529,14 @@ servidor.on("upgrade", (req, sock, inicio) => {
     buf = wsLer(sock, buf, doApp);
   });
   const fim = () => {
-    if (app !== sock) return;
+    if (app !== sock || saindo) return;      /* saindo: quem conta aos ramos é a própria saída (sair) */
     app = null; appComandos = []; appVersao = "";
     aviso("o app desconectou");
     soltarPendentes("O app fechou ou desligou a conexão antes de responder.");
     mudouFerramentas();
     contarAosRamos();
   };
+  fecharNoFim(sock);
   sock.on("close", fim);
   sock.on("error", fim);
   wsEnviar(sock, { t: "ola", agente: cliente, versao: VERSAO, conversas: listaConversas(), skill: skillEstado() });
@@ -546,8 +552,12 @@ servidor.on("listening", () => {
   aviso("esperando o app em ws://127.0.0.1:" + PORTA);
 });
 function abrirPorta() { if (papel === "buscando" && !saindo) servidor.listen(PORTA, "127.0.0.1"); }
+/* Os ramos primeiro: eles precisam ver que a PRINCIPAL saiu, para assumir a porta. Se o app fechasse antes, eles ouviriam "o app
+ * fechou", perderiam as ferramentas e o pedido do meio voltaria sem o aviso de conferir antes de repetir. */
 function sair() {
+  if (saindo) return;
   saindo = true;
+  conversas.forEach((c) => { if (c.sock) c.sock.end(); });
   try { if (app) { wsControle(app, 0x8); app.end(); } } catch (e) {}
   try { servidor.close(); } catch (e) {}
   setTimeout(() => process.exit(0), 50);

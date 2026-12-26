@@ -37,7 +37,7 @@ const PM_USO = "eac_mcp_uso";
 const PM_PORTA = 47321;
 const PM_ESPERAS = [2000, 5000, 10000, 20000, 30000];    /* procurando o programa: espera crescente, até 30 s */
 let pmWs = null, pmEstado = "desligado", pmAgente = "", pmTentativa = 0, pmTimer = null, pmVersaoProg = "";
-const PM_PROG = "19.331.0";                              /* a versão do docs/mcp/eac-mcp.js que acompanha este app */
+const PM_PROG = "19.334.0";                              /* a versão do docs/mcp/eac-mcp.js que acompanha este app */
 const PM_MIN = "19.326.0";                               /* abaixo desta, a pessoa é avisada de que precisa trocar o programa */
 const PM_JEITO = "19.331.0";                             /* desta em diante, o programa que atende repassa o jeito de cada conversa */
 const PM_ESPERA_PRESSA = 3000;                           /* a pessoa está instalando ou acabou de abrir o Claude: procura mais vezes */

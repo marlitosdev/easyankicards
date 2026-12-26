@@ -10458,7 +10458,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.333.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.334.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>
@@ -14727,8 +14727,18 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
           <a class="btn btn-azul cja-pag" id="btnCncAbrir3" data-i18n="cnc_abrir" hidden></a>
           <button type="button" class="btn-min" id="btnCncDesligar" data-i18n="cnc_desligar" hidden></button></div></div></li>
     </ol>
+    <!-- (19.334.0) a extensão e o comando são o mesmo conector: o que o app já viu de cada um, e onde olhar no Claude -->
+    <details class="cps" id="cncJa"><summary data-i18n="cnc_ja_tit"></summary>
+      <ul class="cnc-lista"><li class="cnc-conv"><b class="cnc-conv-nome" data-i18n="cnc_ja_ext"></b><span class="cnc-conv-uso" id="cncJaExt"></span></li>
+        <li class="cnc-conv"><b class="cnc-conv-nome" data-i18n="cnc_ja_cmd"></b><span class="cnc-conv-uso" id="cncJaCmd"></span></li></ul>
+      <p class="cnc-t" data-i18n="cnc_ja_so"></p>
+      <ul class="cnc-aj"><li><b data-i18n="cnc_ja_ext"></b>: <span data-i18n="cnc_ja_ext_t"></span></li>
+        <li><b data-i18n="cnc_ja_cmd"></b>: <span data-i18n="cnc_ja_cmd_t"></span>
+          <code class="cnc-cmd" id="cncJaCod"></code><div class="pm-bts"><button type="button" class="btn-min" id="btnCncJaCop" data-i18n="cnc_inst"></button></div></li></ul>
+    </details>
     <!-- por comando: quem usa o Claude Code no terminal -->
     <details class="cps" id="cncAv"><summary data-i18n="cnc_pw_tit"></summary>
+      <p class="cnc-celular" id="cncPwJa" role="status" data-i18n="cnc_pw_ja" hidden></p>
       <p class="cnc-t" data-i18n="cnc_pw"></p>
       <div class="pm-bts"><button type="button" class="btn-min" id="btnCncInstalar" data-i18n="cnc_inst"></button>
         <button type="button" class="btn-min" id="btnCncDesktop" data-i18n="cnc_inst_desktop"></button>

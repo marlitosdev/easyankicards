@@ -11,6 +11,8 @@
  *  V6. O app fechou: todas as conversas perdem as ferramentas; voltou, todas ganham.
  *  V7. O programa antigo (que não divide) na porta: a nova explica e assume sozinha quando ele fecha.
  *  V8. Página de navegador não entra como conversa (Origin presente é recusado); a pasta pessoal não é dita.
+ *  V10. O agente fechou a principal do jeito normal (fim do stdin, em qualquer sistema): vale o mesmo que em V5.
+ *  V11. O app sumiu sem se despedir (o navegador caiu: só o fim da conexão): as conversas ficam sabendo.
  *  V9. Um app de antes da 19.322.0 (só entende um nome) ainda recebe o nome do agente.
  * ===================================================================== */
 const { spawn } = require("child_process");
@@ -139,6 +141,33 @@ async function testes() {
     app = await abrirApp(porta);
     await ateQue(() => B.mudancas() > bAntes + 1 && D.mudancas() > dAntes + 1);
     ok((await B.ferramentas()).length === 3 && (await D.ferramentas()).length === 3, "V6b o app voltou e faltou ferramenta");
+
+    /* ---- V10: a principal agora é B ou D; quem ficou com a porta é quem está "esperando o app" ---- */
+    const dona = /esperando o app/.test(B.err) ? B : D, outra = dona === B ? D : B;
+    app.segurar = true;
+    const meio2 = outra.chamar("editais_listar", { q: "meio2" });
+    await ateQue(() => app.presos.length === 1);
+    dona.p.stdin.end();
+    const rm2 = await meio2;
+    ok(rm2.isError && /confira .*antes de repetir/.test(rm2.content[0].text), "V10a o pedido do meio: " + rm2.content[0].text);
+    const durante2 = outra.chamar("editais_listar", { q: "durante2" });
+    ok((await outra.ferramentas()).length === 3, "V10b as ferramentas sumiram na troca");
+    app = await insistir(porta);
+    const rd2 = await durante2;
+    ok(!!app && !rd2.isError && j(rd2).resultado.eco === "durante2", "V10c quem chamou durante a troca não esperou: " + rd2.content[0].text);
+
+    /* ---- V11 ---- */
+    app.ws.close();
+    await ateQue(() => /o app desconectou/.test(outra.err));
+    const cru = net.connect({ port: porta, host: "127.0.0.1", allowHalfOpen: true });      /* manda o fim e não fecha o outro lado */
+    cru.on("error", () => {}); cru.resume();
+    cru.write("GET / HTTP/1.1\r\nHost: x\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Key: eA==\r\nOrigin: " + ORIGEM + "\r\n\r\n");
+    const conectados = () => (outra.err.match(/o app desconectou/g) || []).length, cAntes = conectados();
+    await espera(150);
+    cru.end();
+    ok(await ateQue(() => conectados() > cAntes, 2000), "V11 o app sumiu sem se despedir e a conexão ficou presa");
+    cru.destroy();
+    app = await abrirApp(porta);
 
     /* ---- V8 ---- */
     const comOrigem = await new Promise((r) => {

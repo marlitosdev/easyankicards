@@ -596,7 +596,9 @@ remova-a na mesma página Extensões do Claude, ou desligue a conexão em **IA �
 Claude**. No celular não funciona.
 
 Quem usa o Claude Code no terminal encontra o caminho por comando em "Avançado", na
-mesma janela.
+mesma janela. **Instale por um jeito só**: com os dois, cada ferramenta aparece duas
+vezes no Claude. A janela diz por qual jeito você já instalou, avisa antes de oferecer
+o outro e, em "Como saber se já está instalado", mostra onde conferir no Claude.
 
 ## Diagnóstico e registro
 
