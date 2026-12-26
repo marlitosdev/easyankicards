@@ -7237,17 +7237,24 @@ function ndOferecerRedistribuicao(mud, incluida) {
   aplicar.type = "button"; aplicar.className = "btn-min";
   aplicar.textContent = t("nd_redis_aplicar");
   aplicar.onclick = () => {
-    guardarVersao("antes de redistribuir pesos", $("editalTexto").value);
-    let txt2 = $("editalTexto").value;
-    mud.forEach((m) => {
-      txt2 = txt2.replace(new RegExp("^(\\\\s*@\\\\s*" + m.nome.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\\\$&")
-        + "\\\\s*::\\\\s*)\\\\d+", "m"), "$1" + m.para);
-    });
-    $("editalTexto").value = txt2;
-    reg("EDITAL-PESO", "redistribuídos " + mud.length + " pesos",
-        mud.map((m) => m.nome + " " + m.de + "→" + m.para).join(", "));
+    const antes = $("editalTexto").value;
+    const r = edAplicarPesos(antes, mud);
     painel.remove();
-    edRender();
+    if (!r.mudou.length) return;
+    const trocar = (texto) => {
+      $("editalTexto").value = texto;
+      edRender();
+      if (typeof hubPintarAgenda === "function") hubPintarAgenda();
+    };
+    const lista = r.mudou.map((m) => m.nome + " " + m.de + " → " + m.para).join("; ");
+    guardarVersao("antes de redistribuir pesos", antes);
+    reg("EDITAL-PESO", "redistribuídos " + r.mudou.length + " pesos", lista);
+    trocar(r.texto);
+    toastDesfazer(t("nd_redis_ok", { l: lista }), () => {
+      if ($("editalTexto").value !== r.texto) return;      /* outro edital, ou já mexido: devolver o texto antigo apagaria isso */
+      reg("EDITAL-PESO", "redistribuição desfeita", lista);
+      trocar(antes);
+    });
   };
   ops.append(manter, aplicar);
   painel.append(txt, expl, ops);

@@ -28,7 +28,7 @@ function carregar() {
   const api = new Function("localStorage", "reg", "guardar", src + `
     return { edCarregarLista, edSalvarLista, edCriar, edApagar, edDuplicar,
              edAbrir, edAberto, edAgrupados, edSituacao, edUrgencia,
-             edTopicosAtivos, lerEdital, montarPlano, agendar, edQualidadeLeitura, edOptativas, edEscolhasPendentes, edDefinirEscolha, edLerEscolhas, edEscolhasTexto, edParaTexto, diagnosticoPlano, edAchadosDeRevisao, edAchadosParaIA, edResumoAchados, edFixDe, edUnirRepetidas, edTirarPrompt, tirarNumeracaoEdital, normalizarMarcadores, edMapaDeCalor, edNivelDeCalor, edNivelHoras, edMetasDasSemanas, edMapaLeitura, edSemanaDeEstudo, edCotasDaSemana, edCabemHoje, edDiasDeEstudo, edPrevistoPorDia, edCompararColagem, acompanhamento, projetarCobertura, comparativoEditais, edIncluirDisciplina, edExcluirDisciplina, edRedistribuir,
+             edTopicosAtivos, lerEdital, montarPlano, agendar, edQualidadeLeitura, edOptativas, edEscolhasPendentes, edDefinirEscolha, edLerEscolhas, edEscolhasTexto, edParaTexto, diagnosticoPlano, edAchadosDeRevisao, edAchadosParaIA, edResumoAchados, edFixDe, edUnirRepetidas, edTirarPrompt, tirarNumeracaoEdital, normalizarMarcadores, edMapaDeCalor, edNivelDeCalor, edNivelHoras, edMetasDasSemanas, edMapaLeitura, edSemanaDeEstudo, edCotasDaSemana, edCabemHoje, edDiasDeEstudo, edPrevistoPorDia, edCompararColagem, acompanhamento, projetarCobertura, comparativoEditais, edIncluirDisciplina, edExcluirDisciplina, edRedistribuir, edAplicarPesos,
              get editais(){ return editais; },
              get gravou(){ return gravou; } };`)(localStorage, () => {}, guardar);
   return { api, loja };
@@ -743,6 +743,26 @@ function testes() {
     /* nada muda quando nada e incluido */
     ok(api.edRedistribuir(antes, antes).length === 0,
        "L17d sugeriu redistribuir sem nenhuma mudanca");
+    /* aplicar muda o peso de quem foi sugerido, e nada mais no texto */
+    const ap = api.edAplicarPesos(dep.texto, mud);
+    ok(ap.mudou.length === mud.length && mud.every((m) => api.lerEdital(ap.texto).disciplinas.find((d) => d.nome === m.nome).peso === m.para),
+       "L17e aplicar a redistribuicao nao mudou os pesos: " + ap.texto);
+    ok(ap.texto === dep.texto.replace("@ A :: 3", "@ A :: " + mud[0].para).replace("@ B :: 3", "@ B :: " + mud[1].para),
+       "L17f aplicar mexeu em mais do que os pesos: " + ap.texto);
+    /* o que vem depois do peso fica; nome com sinais; linha sem peso escrito; fim de linha do Windows */
+    const linhas = ["@ Espanhol (básico) :: 2 | escolha: Língua", "@ C++ :: 3 :: provavel", "@ Ética | minimo: 10", "  @ Sigla/UF :: 2,5"];
+    const tx = linhas.join("\r\n");
+    const de = api.lerEdital(tx).disciplinas.map((d) => ({ nome: d.nome, de: d.peso, para: 5 }));
+    ok(api.edAplicarPesos(tx, de).texto === ["@ Espanhol (básico) :: 5 | escolha: Língua", "@ C++ :: 5 :: provavel", "@ Ética :: 5 | minimo: 10", "  @ Sigla/UF :: 5"].join("\r\n"),
+       "L17g o resto da linha se perdeu: " + JSON.stringify(api.edAplicarPesos(tx, de).texto));
+    /* numero de questoes ou pontos e dado do edital: nao vira sugestao nem e reescrito */
+    const q = antes.replace("@ A :: 3", "@ A :: 10q");
+    const depQ = api.edIncluirDisciplina(q, "C", 5, "c1 :: 5\nc2 :: 5\nc3 :: 5").texto;
+    ok(api.edRedistribuir(q, depQ).map((m) => m.nome).join() === "B",
+       "L17h sugeriu trocar o numero de questoes por um peso: " + JSON.stringify(api.edRedistribuir(q, depQ)));
+    ok(api.edAplicarPesos(depQ, [{ nome: "A", de: 3, para: 4 }]).texto === depQ, "L17i reescreveu o 10q do edital");
+    ok(api.edAplicarPesos(dep.texto, [{ nome: "A", de: 2, para: 4 }]).mudou.length === 0,
+       "L17j passou por cima de um peso mudado depois da sugestao");
   }
 
   /* ---- Y1: os achados da revisão — uma fonte só, cada um com QUEM resolve ---- */

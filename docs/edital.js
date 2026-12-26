@@ -4352,7 +4352,8 @@ function edRedistribuir(textoAntes, textoDepois) {
   };
   const fa = fatia(A), fd = fatia(D);
   return D.disciplinas
-    .filter((d) => fa[d.nome.toLowerCase()] !== undefined)
+    /* "10q" e "45p" são o número do edital: não entram nem como sugestão */
+    .filter((d) => !d.abs && fa[d.nome.toLowerCase()] !== undefined)
     .map((d) => {
       const k = d.nome.toLowerCase();
       const alvoPeso = d.peso * (fa[k] / (fd[k] || 1));
@@ -4364,4 +4365,24 @@ function edRedistribuir(textoAntes, textoDepois) {
       };
     })
     .filter((x) => x.de !== x.para);
+}
+
+/* (19.336.0) ESCREVE OS PESOS ACEITOS, e só eles: o resto da linha ("| escolha:", "| minimo:", ":: provavel") fica como
+ * está. Acha a disciplina pela LEITURA, não por busca no texto: a expressão montada com o nome dela nunca casava, e o botão
+ * "redistribuir" não mudava nada. Quem já não está no peso de quando a sugestão foi feita é pulado.
+ * Devolve { texto, mudou: [os que mudaram] }. */
+function edAplicarPesos(texto, mud) {
+  const L = String(texto || "").split("\n"), mudou = [];
+  const ds = lerEdital(texto || "").disciplinas;
+  (mud || []).forEach((m) => {
+    const d = ds.find((x) => x.nome.toLowerCase() === String(m.nome).toLowerCase());
+    if (!d || d.abs || d.peso !== m.de) return;
+    const l = L[d.linha - 1], corte = l.search(/\s*(?:\||$)/);
+    const campos = l.slice(0, corte).split("::");
+    campos[1] = " " + m.para + (campos.length > 2 ? " " : "");
+    campos[0] = campos[0].replace(/\s*$/, " ");
+    L[d.linha - 1] = campos.join("::") + l.slice(corte);
+    mudou.push(m);
+  });
+  return { texto: L.join("\n"), mudou };
 }

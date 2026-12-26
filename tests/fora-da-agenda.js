@@ -368,6 +368,40 @@ async function testes() {
        "F7k colar vazio apagou os campos que ja estavam preenchidos");
   }
 
+  /* ---- F7r (19.336.0): "redistribuir proporcionalmente" muda os pesos, avisa e deixa desfazer. O botão não fazia nada: a
+   * busca pela linha da disciplina nunca casava, e nenhum teste apertava o botão ---- */
+  {
+    const { api } = rodar();
+    api.matIniciar(); api.edIniciar();
+    const base = "# X | horas: 10\n@ Português (básico) :: 3 | escolha: L\n+ a1 :: 3\n@ Contas :: 10q\n+ b1 :: 3\n";
+    const abrirOferta = async () => {
+      api.$("editalTexto").value = base;
+      api.edRender();
+      api.ndAbrir();
+      api.$("ndNome").value = "Nova"; api.$("ndTopicos").value = "c1 :: 5\nc2 :: 5\nc3 :: 5";
+      let fim = false;
+      const p = api.ndIncluir().then(() => { fim = true; });
+      for (let i = 0; i < 200 && !fim; i++) { try { api.uiModalResponder(true); } catch (e) {} await new Promise((r) => setTimeout(r, 5)); }
+      await p;
+      return api.$("edPainel").querySelectorAll("button").filter((b) => /^(manter assim|redistribuir proporcionalmente)$/.test(b.textContent));
+    };
+    let bts = await abrirOferta();
+    const incluido = api.$("editalTexto").value;
+    ok(bts.length === 2, "F7r a oferta de redistribuir nao apareceu: " + bts.map((b) => b.textContent));
+    if (bts.length === 2) {
+      bts[1].onclick();
+      const pesos = () => api.lerEdital(api.$("editalTexto").value).disciplinas.map((d) => d.abs ? d.abs + d.unidade : d.peso).join();
+      ok(pesos() === "5,10q,3", "F7s redistribuir nao mudou os pesos, ou mexeu no numero de questoes: " + pesos());
+      ok(/@ Português \(básico\) :: 5 \| escolha: L/.test(api.$("editalTexto").value), "F7t o resto da linha se perdeu: " + api.$("editalTexto").value);
+      ok(/3 → 5/.test(api.$("toast").textContent), "F7u o aviso nao diz o que mudou: " + api.$("toast").textContent);
+      Array.from(api.$("toast").children).filter((x) => /toast-acao/.test(x.className || ""))[0].onclick();
+      ok(api.$("editalTexto").value === incluido, "F7v desfazer nao devolveu o texto de antes");
+      bts = await abrirOferta();
+      bts[0].onclick();
+      ok(api.$("editalTexto").value === incluido, "F7w 'manter assim' mexeu no texto");
+    }
+  }
+
   /* ---- F8: a linha da agenda tem poucos alvos, e com palavras ----
    * Eram seis por linha, quatro deles icones. Dez linhas na semana =
    * sessenta alvos, nenhum legivel para quem chega. */

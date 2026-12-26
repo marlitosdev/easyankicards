@@ -270,6 +270,9 @@ doc }`. Ele **não** roda a inicialização do `index.html`: chame o que precisa
 `api.edIniciar()`, `api.hubIniciar()`…). Se o teste tirar cópia de backup, injete uma loja em memória com
 `api.bkAntesLojaDefinir(...)`.
 
+O programa de desktop tem teste próprio, com a janela de verdade (`python tests/desktop.py`; no GitHub, roda no Windows). O navegador
+guarda os dados por endereço: não mude `PORTA_LOCAL` nem volte ao modo privado em `src/easyankicards/app.py`.
+
 ### Como o app é montado
 
 - PWA estática em `docs/`, publicada pelo GitHub Pages. Sem bundler: o `index.html` carrega ~100 `<script>` clássicos,

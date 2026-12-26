@@ -139,7 +139,7 @@ Cada módulo tem um cabeçalho "MAPA DO ARQUIVO" e "regras de ouro" de manutenç
 
 ### Uma base de código para tudo
 
-Desde a v6.4 o aplicativo de desktop é uma **janela nativa com a mesma interface** (via pywebview). Com internet, ela abre o site publicado, e por isso está sempre na última versão; sem internet, usa a cópia local de `docs/`. O que ela tem a mais é importar PDF, Word e Excel. O `core.py`/`cli.py` em Python seguem para automação por linha de comando.
+Desde a v6.4 o aplicativo de desktop é uma **janela nativa com a mesma interface** (via pywebview). Com internet, ela abre o site publicado, e por isso está sempre na última versão; sem internet, abre a cópia que ficou guardada do site ou, se o site nunca abriu ali, a cópia local de `docs/`. O que ela tem a mais é importar PDF, Word e Excel. O `core.py`/`cli.py` em Python seguem para automação por linha de comando.
 
 ## O bug que sobreviveu a duas correções
 
@@ -850,7 +850,7 @@ O **esperado.json** congela os números de cada caso conhecido e pega a regress�
 ## Como usar
 
 - **Web/celular (recomendado)**: abra o link, cole o resultado do prompt de IA (ou digite) e exporte. No celular, use "Adicionar à tela inicial" para instalar.
-- **Desktop**: `pip install -r requirements.txt` e dois cliques em `iniciar_app.bat`. Executável: `scripts\build_exe.bat` → `release\EasyAnkiCards.exe`. **Cuidado:** a janela do desktop abre em modo privado, que não guarda os dados quando é fechada. Para estudar todo dia, use o navegador; no desktop, exporte ou salve um backup antes de fechar.
+- **Desktop**: `pip install -r requirements.txt` e dois cliques em `iniciar_app.bat`. Executável: `scripts\build_exe.bat` → `release\EasyAnkiCards.exe`. Desde a 19.336.0 os dados ficam guardados ao fechar, em `%LOCALAPPDATA%\EasyAnkiCards` no Windows; antes, a janela abria em modo privado e perdia tudo. São dados separados dos do navegador: para levar de um para o outro, use o backup. Se o título disser "sem internet", o site ainda não abriu ali e o que você fizer fica separado do que verá com internet.
 - **Linha de comando**: `python src/easyankicards/cli.py examples/exemplo.txt --deck "Meu Baralho"`.
 
 ## Publicação (GitHub Pages)

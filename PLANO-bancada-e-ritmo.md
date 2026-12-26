@@ -1,12 +1,12 @@
 # Plano — o que ficou de fora da v8.68
 
-> **Situação em 26/12/2026, conferida no código da 19.334.0.** Tudo tem uma versão no app, com um defeito aberto em G3.
+> **Situação em 26/12/2026, conferida no código da 19.334.0 (a G3, no da 19.336.0).** Tudo tem uma versão no app.
 >
 > | parte | situação | onde, ou o que falta |
 > |---|---|---|
 > | G1 ritmo priorizado × tudo | feito de outro jeito | uma barra só, a projeção e o aviso de quantos tópicos não cabem no prazo |
 > | G2 incluir disciplina comparando pesos | **feito** | `edital-ui.js`, janela "Incluir disciplina à mão" |
-> | G3 redistribuir pesos ao salvar | feito, **com defeito** | o botão "redistribuir proporcionalmente" não muda o texto: a expressão de busca em `ndOferecerRedistribuicao` tem barras a mais e nunca encontra a linha da disciplina |
+> | G3 redistribuir pesos ao salvar | **feito** | `edAplicarPesos` em `edital.js`; peso em questões ou pontos ("10q", "45p") é dado do edital e não muda |
 > | G4 mapa recolhido, linha única | **feito** |  |
 >
 > O texto abaixo é o desenho original e fica como histórico: onde ele diz "hoje", leia "quando o plano foi escrito".

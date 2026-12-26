@@ -42,3 +42,18 @@ jobs:
         with:
           node-version: 22
       - run: node tests/um.js mcp-conversas mcp-servidor extensao
+
+  # a janela de verdade, no sistema em que a pessoa usa: grava, fecha, abre de novo e confere se os dados ficaram
+  desktop:
+    name: Programa de desktop (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 15
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - run: python -m pip install pywebview
+      - run: python tests/desktop.py
