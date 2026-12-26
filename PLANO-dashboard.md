@@ -1,5 +1,8 @@
 # Plano — o painel de acompanhamento
 
+> **Situação em 26/12/2026, conferida no código da 19.334.0.** H1 a H5 foram feitas na v8.71 e na v8.72 (tabela da seção 7).
+> Depois disso a busca de tópicos passou para dentro das listas do painel do edital e de Horas por assunto.
+
 Avaliação pedida sobre a tela de "Ritmo semanal" + o painel de progresso.
 Os números abaixo saíram de uma simulação do seu edital real (17 disciplinas,
 232 tópicos, prova em 30/08, 60 h/semana), não de suposição.

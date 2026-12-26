@@ -1,5 +1,17 @@
 # Plano — Agentes de IA que trabalham no app
 
+> **Situação em 26/12/2026, conferida no código da 19.334.0.** Etapas 1 e 3 prontas; 2 e 4 em parte; a 5 é futuro.
+>
+> | parte | situação | onde, ou o que falta |
+> |---|---|---|
+> | Etapa 1 a esteira | **feito** | 19.295.0 |
+> | Etapa 2 cartões | feito de outro jeito | os quatro comandos desenhados não existem; o trabalho é feito por `pedidos.*`, `plano.diagnostico`, `cobertura.edital` e os comandos que propõem |
+> | Etapa 3 leis por etapas | **feito** | 19.297.0 |
+> | Etapa 4 organizar o resto | em parte | feitos os dados do edital (19.301.0) e os assuntos repetidos (19.324.0); faltam pastas, ramos, tópicos do edital e a virada |
+> | Etapa 5 agente sem a tela, num servidor | futuro |  |
+>
+> O texto abaixo é o desenho original e fica como histórico: onde ele diz "hoje", leia "quando o plano foi escrito".
+
 Objetivo: um agente cria os cartões, inclui as leis que faltam no edital e organiza o material. **Nenhuma tela, botão
 ou fluxo atual sai do app.** O agente passa a usar as mesmas funções que os botões já usam.
 
@@ -276,7 +288,7 @@ você. Não se constrói agora. O que se faz agora é não criar nada que precis
 | Proposta guarda a marca do original e confere antes de gravar | Duas pontas mexendo no mesmo cartão não se atropelam | Feito |
 | Decidir duas vezes o mesmo item não faz nada na segunda | Rede falha e repete pedidos | Feito |
 | Quem aceita é a pessoa, nunca o agente | No servidor, isso vira permissão de conta | Feito como regra do app |
-| Todo item diz quem criou, quem decidiu, em que aparelho e quando | Auditoria, e mais de um agente | Aparelho e hora: feito. Qual agente propôs: falta, precisa de login |
+| Todo item diz quem criou, quem decidiu, em que aparelho e quando | Auditoria, e mais de um agente | Aparelho e hora: feito. Qual agente propôs: feito na 19.313.0, pelo nome que ele declara; a garantia de quem é só vem com login |
 | Trabalho guarda a etapa e pode ser retomado por outro | O agente cai ou troca, e nada recomeça | Feito (`trabalhos.listar`, `ajuda.ler`) |
 
 O que o servidor traz e hoje não existe: agente trabalhando com o app fechado, o mesmo material em todos os aparelhos e

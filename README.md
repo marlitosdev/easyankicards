@@ -1,4 +1,4 @@
-# EasyAnkiCards (v19.74.0) · by MarlitosDev
+# EasyAnkiCards · by MarlitosDev
 
 **Use agora, sem instalar nada:** https://marlitosdev.github.io/easyankicards/
 
@@ -43,7 +43,7 @@ O **texto é a única fonte de verdade**: o que você edita na tela é reescrito
 - **Cobertura de conteúdo**: ao colar, o app compara os termos do trecho original com os do trecho devolvido e avisa quando a IA "melhorou" resumindo ("voltou com apenas 41% do conteúdo original. Sumiram: …"). Contagem de cartões não pega isso. Um link mostra quais termos não voltaram, mesmo quando a cobertura está boa — quem sabe se o termo importava é você.
 - O aviso de cartão longo **escala com o tamanho**: um cartão de 2.000 caracteres pede ~10 cartões, não dois de 1.000.
 - A colagem é **conferida antes de aplicar**: âncora ausente, âncora inventada, trecho vazio, trecho que não forma cartão e trecho que voltou com menos cartões são recusados um a um, com aviso. Dividir um cartão longo em dois é permitido (era o pedido) e a confirmação mostra o saldo antes/depois.
-- No rodapé, discretos, dois recursos para relatar problemas: **"Diagnóstico"** (versão, ambiente, o que a última correção fez, o texto da tela) e **"Registro"** (as últimas 200 ações, os erros de JavaScript). Ficam só no navegador do usuário; nada é enviado a lugar nenhum.
+- No cabeçalho, o botão **"Diagnóstico e registro"** serve para relatar problemas: versão, ambiente, o que a última correção fez, o texto da tela, as últimas ações e os erros de JavaScript. Fica tudo só no navegador do usuário; nada é enviado a lugar nenhum.
 
 **Tipos de cartão**
 - Básico, **Cloze** (`{{c1::resposta}}`, com marcação de lacuna por seleção), **múltipla escolha em lista** (`[MC]`) e **múltipla escolha na frase** (`{{c1::correta::opção / opção}}`, opções curtas).
@@ -82,43 +82,64 @@ O **texto é a única fonte de verdade**: o que você edita na tela é reescrito
 - **Contraste conferido por teste**, não por gosto: cada par cor/fundo é medido nos três temas e reprovado abaixo de 4,5:1 — nos dois sentidos, texto sobre painel e rótulo branco sobre botão colorido.
 - **Uma cor de ação** (azul) e três papéis de botão: primário, secundário e destrutivo. O verde significa só resultado — gabarito certo, progresso, acerto.
 
-**Estudo (modos Edital, Resumos e Questões)**
-- **Plano do edital** com peso da disciplina × peso do tópico, agenda da semana, diário e acompanhamento. Vários editais ao mesmo tempo, com filtro.
+**Estudo (modos Edital, Discursivas, Questões e Material de estudo)**
+- **Plano do edital** com peso da disciplina × peso do tópico, agenda da semana (Hoje e Depois), diário e acompanhamento. Vários editais ao mesmo tempo, com filtro, e **editais previstos**, que viram o edital de verdade sem perder o progresso.
 - **Agenda** com filtro de disciplinas em linha fechada e busca, status do tópico em palavras, um botão "estudar" e um `⋮` com os destinos por extenso.
+- **Revisão espaçada** em passos de 3, 7, 15, 30, 60 e 90 dias, que adiantam ou atrasam conforme a dificuldade e o acerto; modos avançar, equilibrado e consolidar; **Revisão 360°** para a reta final.
 - **Adiar ou dispensar** um tópico pelo motivo: adiado volta sozinho e continua devendo; dispensado sai da conta e ganha faixa própria no medidor.
-- **Resumos** com seis marcas coloridas gravadas no texto, dicas, lei seca, cartões e questões — todos indexados pela mesma chave do progresso.
-- **Questões**: banco próprio, criação por prompt (do trecho selecionado ou do resumo inteiro), rodada que sobrevive a fechar a janela, filtro "só as que errei", rascunho a dedo ou mouse, encerrar com o placar parcial e **correção da questão por prompt**, preservando id e histórico.
+- **Vínculos entre editais**: o que foi estudado para um concurso aparece no outro, e tópicos repetidos viram uma linha só na agenda, sempre com o seu aceite.
+- **Onde estou**: painel do edital, diagnóstico do plano, domínio por assunto, análise do estudo, horas por assunto, edital verticalizado para imprimir e guia do concurso.
+- **Material de estudo** com seis marcas coloridas gravadas no texto, dicas, figuras, mapa mental, lei seca, jurisprudência, cartões e questões, todos indexados pela mesma chave do progresso.
+- **Cartões estudados no próprio app**, com agendamento, além da exportação para o Anki.
+- **Questões**: banco próprio, criação por prompt (do trecho selecionado ou do resumo inteiro) ou a partir de um PDF, rodada que sobrevive a fechar a janela, filtro "só as que errei", caderno de erros e chutes, rascunho a dedo ou mouse, encerrar com o placar parcial e **correção da questão por prompt**, preservando id e histórico.
+- **Discursivas**: temas, redação, correção e ritmo da semana.
+- **Leis do edital**: o que ele cobra e ainda falta na biblioteca, com o endereço oficial das normas federais mais comuns.
 - **Registro de estudo** com tempo, forma, humor e placar de questões — ou só o percentual, para quem não lembra a contagem exata.
+- **Lixeira** e desfazer para o que foi apagado ou trocado.
+
+**Pedir à IA**
+- Três jeitos: copiar e colar em qualquer IA, o Gemini dentro do app (com a sua chave) ou o Claude do computador, ligado por uma extensão.
+- Nos três, a resposta vira proposta em **Para conferir**: você vê como era e como fica, ajusta, aceita ou recusa. Nada entra no material sozinho.
 
 ## Estrutura do projeto
 
 ```
-easy-anki-cards/
-├── docs/                  # PWA (web/celular) — servida pelo GitHub Pages
+easyankicards/
+├── docs/                  # o app inteiro (PWA) — servido pelo GitHub Pages
 │   ├── index.html · app.js · parser.js · anki.js · i18n.js · modos.js
-│   ├── edital.js · editais.js · edital-ui.js · edital-hub.js · pre-edital.js
-│   ├── material.js · cartoes-material.js · vinculos.js · vizinhos.js · grifo.js
-│   ├── lei-seca.js · lei-ui.js · juris.js · juris-ui.js
-│   ├── questoes.js · questoes-ui.js · questoes-hist.js · copiar-questao.js
-│   ├── rascunho.js · fora-da-agenda.js · dificuldade.js
-│   ├── cartao-melhorar.js · backup.js · backup-ui.js
-│   ├── registro-tudo.js · decisoes.js · lixeira.js · plano-log.js · geracao-log.js
-│   ├── conectar-claude.js · ponte-mcp.js · pedidos.js · jeito-ia.js · comandos.js
-│   ├── mcp/eac-mcp.js · mcp/easyankicards.mcpb   # o programa e a extensão do Claude
-│   └── manifest.webmanifest · sw.js · icon-192/512.png · .nojekyll
-├── src/easyankicards/     # desktop (janela nativa que carrega docs/) + CLI
-├── scripts/build_exe.bat  # gera release\EasyAnkiCards.exe
-├── scripts/extensao.js    # monta docs/mcp/easyankicards.mcpb
+│   ├── manifest.webmanifest · sw.js · icon-192/512.png · .nojekyll
+│   ├── mcp/               # o programa e a extensão que ligam o Claude ao app
+│   └── img/ · dados/      # imagens da ajuda e catálogos
+├── src/easyankicards/     # desktop (janela nativa) + CLI
+├── scripts/               # build_exe.bat · extensao.js · catalogo-juris.js
 ├── tests/                 # casos reais + invariantes (node tests/rodar.js)
+├── .github/workflows/     # os mesmos testes, a cada push na main e em cada pull request
 ├── examples/exemplo.txt
-├── iniciar_app.bat · requirements.txt · README.md · LICENSE · .gitignore
+├── AGENTS.md              # guia para agentes de IA e para quem mexe no código
+├── DESIGN.md              # regras de aparência
+├── PLANO-*.md             # os planos, cada um com a situação no topo
+└── iniciar_app.bat · requirements.txt · README.md · LICENSE
 ```
+
+São mais de cem arquivos `.js` em `docs/`. O nome diz o assunto, e o par `x.js` / `x-ui.js` separa a conta da tela:
+
+| assunto | arquivos |
+|---|---|
+| cartões | `parser.js`, `anki.js`, `app.js`, `cartao-*.js`, `cartoes-*.js`, `estudo-cartoes.js`, `agendador-cartoes.js`, `revisar-cartoes.js` |
+| edital e agenda | `edital*.js`, `editais.js`, `pre-edital.js`, `painel-edital.js`, `foco-do-dia.js`, `fora-da-agenda.js`, `revisao-360.js` |
+| acompanhamento | `dominio-*.js`, `analise-estudo.js`, `horas-assunto.js`, `dificuldade.js` |
+| vínculos entre editais | `vinculos.js`, `vizinhos.js`, `mesmo-assunto.js` |
+| material de estudo | `material.js`, `resumo-*.js`, `grifo.js`, `figuras.js`, `mapa-*.js`, `preparar.js` |
+| leis e jurisprudência | `lei-*.js`, `leis-*.js`, `juris*.js` |
+| questões e discursivas | `questoes*.js`, `rascunho.js`, `discursiva*.js` |
+| IA e agentes | `comandos.js`, `*-comandos.js`, `esteira*.js`, `pedir-*.js`, `pedidos.js`, `conectar-claude.js`, `ponte-mcp.js` |
+| dados e segurança | `backup*.js`, `idb-*.js`, `lixeira.js`, `integridade.js`, `registro-tudo.js` |
 
 Cada módulo tem um cabeçalho "MAPA DO ARQUIVO" e "regras de ouro" de manutenção. Regra principal: **texto do editor é a fonte única**; lógica de negócio em `parser.js`/`anki.js`; tela só em `app.js`; textos visíveis em `i18n.js` (Português e English, com teste de paridade de chaves).
 
 ### Uma base de código para tudo
 
-Desde a v6.4 o aplicativo de desktop é uma **janela nativa que carrega os mesmos arquivos de `docs/`** (via pywebview): mesma interface, mesmos recursos, offline e local. Cada melhoria da versão web chega ao desktop automaticamente. O `core.py`/`cli.py` em Python seguem para automação por linha de comando.
+Desde a v6.4 o aplicativo de desktop é uma **janela nativa com a mesma interface** (via pywebview). Com internet, ela abre o site publicado, e por isso está sempre na última versão; sem internet, usa a cópia local de `docs/`. O que ela tem a mais é importar PDF, Word e Excel. O `core.py`/`cli.py` em Python seguem para automação por linha de comando.
 
 ## O bug que sobreviveu a duas correções
 
@@ -154,7 +175,7 @@ Duas leituras de peso convivem e é fácil confundi-las:
 - o **peso total na prova** — `Σ (peso da disciplina × peso do tópico)` de
   todos os seus tópicos.
 
-Os cartões são ordenados pelo segundo, e cada um mostra a sua fatia
+As disciplinas são ordenadas pelo segundo, e cada uma mostra a sua fatia
 (`71% da prova`). Direito Constitucional com 26 tópicos e Noções de Direito
 Penal com 3 podem ambos estar em "peso 3" e mesmo assim representar fatias
 completamente diferentes do que a prova cobra — ordenar pelo 1 a 5 colocaria
@@ -207,8 +228,13 @@ escolha, e vale a lista de quem a mudou (a daqui, se os dois mudaram).
 compartilhamento do sistema (Drive, OneDrive, Dropbox); no computador deixa
 escolher uma pasta — se for a do Drive, a cópia sobe sozinha. O selo, no
 **cabeçalho do app, ao lado do número da versão** (fase de desenvolvimento —
-antes ficava dentro de Configurações), mostra de quando é a sua base, verde
-até 7 dias, vermelho depois de 21.
+antes ficava dentro de Configurações), mostra de quando é a sua base: verde
+até 7 dias, âmbar até 21, vermelho depois disso.
+
+**Backup automático numa pasta.** No Chrome e no Edge do computador, escolha a
+pasta uma vez e o app grava sozinho quando há mudança: uma cópia por dia, das
+últimas sete, mais algumas semanais e mensais. É um espelho, não uma junção:
+**restaurar troca tudo** o que está no aparelho pelo que está no arquivo.
 
 ## Material de estudo
 
@@ -428,9 +454,9 @@ o `⋮` guarda o resto, e é lá dentro que cabe a palavra escrita por extenso �
 "ver os 4 cartões", "responder as 12 questões". Trocar os ícones por rótulos na
 própria linha teria piorado: cada linha ficaria três vezes mais alta.
 
-**O card da disciplina responde uma pergunta só: e agora?** Fechado, tem nome,
-uma barra e o **próximo tópico** — o de maior peso ainda não estudado, ignorando
-o que foi adiado. Os seis números de antes (estudados, revisados, porcentagem,
+**A disciplina responde uma pergunta só: e agora?** A janela dela traz o
+**próximo tópico** — o de maior peso ainda não estudado, ignorando o que foi
+adiado. Os seis números de antes (estudados, revisados, porcentagem,
 fatia da prova, bolinhas das faixas) não sumiram: foram para "números e
 tópicos", que é onde se vai quando a pergunta deixa de ser "e agora?" e passa a
 ser "como estou nesta matéria?".
@@ -483,34 +509,20 @@ silenciosa, feita na leitura, para ninguém perder o que já marcou.
 ## Mapa das disciplinas
 
 Um cartão por disciplina, sempre abertos, competia por altura com a agenda da
-semana logo acima — em dezessete disciplinas, a rolagem até "e agora?" ficava
-longa antes mesmo de chegar lá. O painel virou um **mapa recolhível**: fechado
-por padrão, mostra só um resumo por extenso (`8 disciplinas · 231 tópicos ·
-64% feito`) e uma seta; abrir revela os cartões de cada disciplina, com um
-seletor de **ordem** — por lacuna (o que falta, padrão do panorama já
-existente em `edital.js`), por fatia da prova, ou pela ordem do próprio
-edital.
-
-Nem o estado aberto/fechado nem a ordem escolhida são lembrados entre sessões
-(ao contrário de outras gavetas do app, como `edAbertas`): é estado de leitura
-da tela agora, não preferência — abrir o mapa toda vez que a página carrega
-seria pior do que fechado por padrão, mas lembrar uma ordem antiga na sessão
-seguinte também confundiria mais do que ajudaria.
+semana logo acima. O mapa virou **uma tabela só**: peso, quanto já foi feito,
+quanto vale na prova, quanto falta e qual atacar primeiro. Mostra as oito
+primeiras, com "ver todas", e três **ordens**: por lacuna (o que falta), por
+fatia da prova ou pela ordem do próprio edital.
 
 ## O painel do edital
 
-Duas vistas, e a que abre por padrão é a do dia a dia. A **tabela** de 231
-linhas responde "qual é a ordem?", pergunta que se faz uma vez. O **painel**
-responde "e agora?", que se faz toda manhã:
+Três abas: **Agenda**, que responde "e agora?" e é a do dia a dia; **Plano**,
+com horas, prazo e pesos; e **Diagnóstico**, que diz onde está o risco. De lá
+saem os pontos fracos, o panorama da prova e a análise do estudo.
 
-- topo com barra de progresso, contagem regressiva e o tamanho da semana;
-- **Esta semana** — 8 linhas com caixa de marcar, não 231;
-- um **cartão por disciplina** com barra de progresso, contadores por faixa
-  (`● 12 alta · ● 9 média · ● 5 baixa`) e o **peso editável ali mesmo**.
-
-Mudar o peso no cartão **reescreve o texto**, nunca um estado paralelo:
-enquanto tela e texto puderem divergir, uma das duas está mentindo e o usuário
-não tem como saber qual. O teste O6 existe só para isso.
+Mudar o peso, na janela da disciplina, **reescreve o texto**, nunca um estado
+paralelo: enquanto tela e texto puderem divergir, uma das duas está mentindo e
+o usuário não tem como saber qual. O teste O6 existe só para isso.
 
 Sobre o registro: não há um log separado do edital, e não deve haver. É um
 registro só, com os eventos marcados por prefixo (`EDITAL-TEXTO`,
@@ -549,13 +561,14 @@ válido, priorização inexistente.
 ## Onde cada botão mora
 
 A regra que resolveu a confusão da barra da bancada: **o que é do dia a dia
-fica junto do trabalho; o que é rede de segurança fica em Ferramentas.**
+fica junto do trabalho; o que é rede de segurança fica em ⚙ Configurações.**
+(Até a 19.135 ficava num modo Ferramentas, que foi extinto.)
 
 | botão | onde | por quê |
 |---|---|---|
 | ⤢ Ampliar | ao lado do editor | usado o tempo todo enquanto se cola texto grande |
-| ⟲ Versões do texto | Ferramentas | rede de segurança, usada em acidente — não é tarefa diária |
-| Importar PDF/Word/Excel | Ferramentas | uso ocasional que ocupava o topo da bancada todo dia |
+| ⟲ Abrir versões guardadas | ⚙ Configurações | rede de segurança, usada em acidente — não é tarefa diária |
+| Importar PDF/Word/Excel | ⚙ Configurações, só no desktop | uso ocasional que ocupava o topo da bancada todo dia |
 | Aviso de encolhimento | na bancada, quando acontece | é contextual: aparece no instante do acidente e some depois |
 
 E duas regras de linguagem que valem para os três:
@@ -673,12 +686,12 @@ junto com o defeito é pior do que nenhum**.
 
 ```js
 const MODOS = [
-  { id: "cartoes",     secao: "secCartoes",     icone: "🗂", rotulo: "modo_cartoes", pronto: true },
-  { id: "edital",      secao: "secEdital",      icone: "📋", rotulo: "modo_edital",  pronto: true },
+  { id: "edital",      secao: "secEdital",      icone: "📋", rotulo: "modo_edital",      pronto: true },
+  { id: "cartoes",     secao: "secCartoes",     icone: "🗂", rotulo: "modo_cartoes",     pronto: true },
+  { id: "discursivas", secao: "secDiscursivas", icone: "✍", rotulo: "modo_discursivas", pronto: true },
+  { id: "questoes",    secao: "secQuestoes",    icone: "❓", rotulo: "modo_questoes",    pronto: true },
   { id: "material",    secao: "secResumos",     icone: "📚", rotulo: "modo_material",
     rotuloCurto: "modo_material_curto", pronto: true },
-  { id: "questoes",    secao: "secQuestoes",    icone: "❓", rotulo: "modo_questoes", pronto: true },
-  { id: "ferramentas", secao: "secFerramentas", icone: "🧰", rotulo: "modo_ferramentas", pronto: true },
 ];
 ```
 
@@ -693,7 +706,7 @@ cheio, e é o CSS, não o JS, que decide qual dos dois mostrar.
 Todos os cinco modos deixaram de ser esqueleto: o edital tem plano, agenda,
 diário e acompanhamento; o material tem marcas, dicas, lei seca, jurisprudência
 e cartões; as questões têm banco, sessão que sobrevive a fechar a janela,
-rascunho e correção por prompt. A regra que o teste K5 protege desde a época do
+rascunho e correção por prompt; as discursivas têm temas, redação e correção. A regra que o teste K5 protege desde a época do
 esqueleto continua valendo: trocar de modo **não encosta no texto do editor**.
 Um modo que apagasse o trabalho do outro repetiria o acidente que custou 137
 cartões.
@@ -710,7 +723,7 @@ as duas coisas de uma vez.
 
 ## Onde estudar: a barra que sumia ao rolar
 
-A faixa de modos (Cartões/Edital/Material/Questões/Ferramentas) tinha dois
+A faixa de modos (Edital/Cartões/Discursivas/Questões/Material) tinha dois
 problemas juntos: no computador ela usava `float`, e ao rolar a tela ela
 **desaparecia** — `position:sticky` só funciona quando o próprio contentor do
 elemento tem altura no fluxo normal, e um pai flutuante colapsa sem
@@ -763,7 +776,7 @@ justamente as únicas que não geravam evento no registro. Um usuário perdeu 13
 cartões assim, e o registro não sabia dizer o que tinha acontecido.
 
 Agora o app guarda uma cópia antes de cada mudança grande (até 12 versões,
-teto de ~1,2 MB), o botão **⟲ Histórico** lista e restaura, e um encolhimento
+teto de ~1,2 MB), o botão **⟲ Abrir versões guardadas**, em ⚙ Configurações, lista e restaura, e um encolhimento
 brusco do texto — metade ou menos, em texto de trabalho — levanta uma barra
 vermelha oferecendo a versão anterior de volta. `[TEXTO]`, `[APAGAR]` e
 `[RESTAURAR]` passaram a aparecer no registro.
@@ -775,9 +788,12 @@ O artefato durável continua sendo o `.apkg` exportado e importado no Anki.
 
 ```
 node tests/rodar.js            roda tudo
+node tests/um.js edital apkg   roda só os testes citados
 node tests/rodar.js --gravar   congela os números atuais em esperado.json
 ```
 (no Windows, dois cliques em `tests\rodar.bat`)
+
+O GitHub roda a suíte inteira a cada push na `main` e em cada pull request, e os testes do conector também no Windows e no Mac (`.github/workflows/testes.yml`).
 
 **Para adicionar um caso**: salve o texto problemático como `tests/casos/NN-nome.txt`. Só isso — as invariantes já passam a valer para ele; rode `--gravar` para congelar os números.
 
@@ -817,7 +833,7 @@ Há também um detector para o pior acidente do fluxo: **o prompt colado de volt
 
 E9 e E10 pegam a mesma classe de defeito: **o que falha sem dar sintoma**. Um botão que não existe não dá erro no console; uma cor ilegível não quebra nada. Os dois só aparecem quando alguém tenta usar — e reclama.
 
-Rodam junto os testes de interface, num DOM mínimo escrito à mão (sem dependência): `fumaca.js` verifica que o app carrega sem erro, `tela.js` exercita revisão, prompt de correção, bandeja e foco, e mais `material-marcas.js`, `material-dicas-questoes.js`, `questoes.js`, `questoes-ui.js`, `rascunho.js`, `fora-da-agenda.js`, `registro.js`, `edital.js`, `editais.js`, `vinculos.js`, `pre-edital.js`, `cartoes-material.js`, `apkg.js` e `colagem.js`.
+Rodam junto os testes de interface, num DOM mínimo escrito à mão (sem dependência): `fumaca.js` verifica que o app carrega sem erro, `tela.js` exercita revisão, prompt de correção, bandeja e foco, e mais `material-marcas.js`, `material-dicas-questoes.js`, `questoes.js`, `questoes-ui.js`, `rascunho.js`, `fora-da-agenda.js`, `registro.js`, `edital.js`, `editais.js`, `vinculos.js`, `pre-edital.js`, `cartoes-material.js`, `apkg.js` e `colagem.js`. A lista completa está em `tests/rodar.js`.
 
 **Cada melhoria do DOM simulado revelou um defeito real.** Enquanto `textContent` devolvia só o texto do próprio nó, qualquer painel montado por partes era medido como string vazia. Enquanto `classList` era um no-op, todo comportamento baseado em classe passava sem ser exercido. Enquanto os atributos do HTML eram ignorados, "nasce escondido" era indemonstrável. E enquanto `getContext("2d")` não existia, "desenhei e apareceu" não tinha como ser afirmado. Simulador que mente faz teste que aprova.
 
@@ -830,7 +846,7 @@ O **esperado.json** congela os números de cada caso conhecido e pega a regress�
 ## Como usar
 
 - **Web/celular (recomendado)**: abra o link, cole o resultado do prompt de IA (ou digite) e exporte. No celular, use "Adicionar à tela inicial" para instalar.
-- **Desktop**: `pip install -r requirements.txt` e dois cliques em `iniciar_app.bat`. Executável: `scripts\build_exe.bat` → `release\EasyAnkiCards.exe`.
+- **Desktop**: `pip install -r requirements.txt` e dois cliques em `iniciar_app.bat`. Executável: `scripts\build_exe.bat` → `release\EasyAnkiCards.exe`. **Cuidado:** a janela do desktop abre em modo privado, que não guarda os dados quando é fechada. Para estudar todo dia, use o navegador; no desktop, exporte ou salve um backup antes de fechar.
 - **Linha de comando**: `python src/easyankicards/cli.py examples/exemplo.txt --deck "Meu Baralho"`.
 
 ## Publicação (GitHub Pages)

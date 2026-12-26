@@ -1,5 +1,19 @@
 # Plano — intervalo crescente de revisão
 
+> **Situação em 26/12/2026, conferida no código da 19.334.0.** A revisão existe com passos fixos, e não com o multiplicador deste desenho.
+>
+> | parte | situação | onde, ou o que falta |
+> |---|---|---|
+> | S1 agendar com multiplicador | feito de outro jeito | passos de 3, 7, 15, 30, 60 e 90 dias (`edIntervaloRevisao` em `edital.js`) |
+> | S2 comprimir pelo prazo da prova | feito de outro jeito | modos avançar, equilibrado e consolidar (19.48.0) e Revisão 360° na reta final (19.172.0) |
+> | S3 nível pelo acerto | em parte | o acerto e a dificuldade deslocam um passo |
+> | S4 teto em tempo | não feito |  |
+> | S5 projeção de "2× antes da prova" | não feito |  |
+> | S6 score de prioridade | não feito | a ordem é por peso e modo; revisão muito atrasada passa à frente |
+> | S7 formato sugerido por nível | não feito |  |
+>
+> O texto abaixo é o desenho original e fica como histórico: onde ele diz "hoje", leia "quando o plano foi escrito".
+
 A ideia: quanto melhor o histórico de acertos de um tópico, maior o intervalo
 até a próxima revisão (1 → 3 → 7 → 16 → 35 dias). Isso impede o acúmulo de
 revisões no dia a dia.

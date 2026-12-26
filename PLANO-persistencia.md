@@ -1,7 +1,19 @@
 # Plano — onde os dados moram
 
+> **Situação em 26/12/2026, conferida no código da 19.334.0.** Pronto no navegador; no programa de desktop, não.
+>
+> | parte | situação | onde, ou o que falta |
+> |---|---|---|
+> | P1 pedir armazenamento persistente | **feito** | `navigator.storage.persist()` em `app.js` |
+> | P2 baixar e restaurar backup | **feito** | `backup.js` |
+> | P3 aviso de backup velho | **feito** | selo no topo: verde até 7 dias, âmbar até 21, vermelho depois |
+> | P4 pasta com gravação automática | **feito** | `backup-auto.js` |
+> | P5 desktop com pasta de dados fixa | não feito | `app.py` abre a janela no modo privado, que é o padrão do pywebview e não guarda os dados ao fechar (lido no código, não testado no Windows) |
+>
+> O texto abaixo é o desenho original e fica como histórico: onde ele diz "hoje", leia "quando o plano foi escrito".
+
 Documento de planejamento. Vale para o que já existe (flashcards) e para o que
-vem (edital). Nada aqui foi implementado.
+vem (edital).
 
 ---
 

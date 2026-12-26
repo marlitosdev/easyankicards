@@ -1,6 +1,14 @@
 # Plano — formato de exportação e painel de estudos no celular
 
-Documento de planejamento. Nada aqui foi implementado.
+> **Situação em 26/12/2026, conferida no código da 19.334.0.** Só a exportação em `.csv` foi feita. Acompanhar pelo celular ficou por conta do próprio app, que se instala no aparelho.
+>
+> | parte | situação | onde, ou o que falta |
+> |---|---|---|
+> | X1 `plano.json` | não feito | `exemplo-plano.json`, na raiz, é só o exemplo deste plano |
+> | X2 `.csv` e `.md` | em parte | só o `.csv` |
+> | X3 a X6 `painel.html` e a volta do progresso | não feito |  |
+>
+> O texto abaixo é o desenho original e fica como histórico: onde ele diz "hoje", leia "quando o plano foi escrito".
 
 Inspirado no `painel_estudos_TCE-PE.html` que você mandou. Uma observação sobre
 ele, antes de tudo: aquele arquivo salva o progresso em `window.storage`, que é

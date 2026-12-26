@@ -1,5 +1,16 @@
 # Plano — Mostrar ao usuário como a IA trabalha no app
 
+> **Situação em 26/12/2026, conferida no código da 19.334.0.** Falta a Etapa 2, que ensina a usar.
+>
+> | parte | situação | onde, ou o que falta |
+> |---|---|---|
+> | Etapa 1 pedir e colar | **feito** | 19.296.0 |
+> | Etapa 2 o exemplo, as três dicas e "o que a IA pode fazer aqui" | não feito |  |
+> | Etapa 3 um toque | em parte | Gemini direto (`pedir-gemini.js`, 19.330.0) e revisão de cartões (19.329.0); não achei os atalhos da seção 4.5 |
+> | Etapa 4 agente no navegador | feito de outro jeito | o Claude se liga ao app pela extensão (19.331.0), com `/easyankicards` (19.326.0) |
+>
+> O texto abaixo é o desenho original e fica como histórico: onde ele diz "hoje", leia "quando o plano foi escrito".
+
 Objetivo: quem nunca ouviu falar em "comando" ou "agente" consegue pedir algo à IA, conferir e aceitar, sem manual.
 
 Escrito em 18/12/2026, sobre a versão 19.295.0 (a esteira). **A Etapa 1 está feita na 19.296.0.**
@@ -44,8 +55,8 @@ O usuário nunca vê o nome de um comando. Ele vê o que quer fazer:
 | Jeito | Para quem | Como funciona | Situação |
 |---|---|---|---|
 | **Copiar e colar** | Qualquer IA, sem chave e sem instalar nada | O app monta o pedido; a pessoa cola na IA e traz a resposta de volta | Feito (19.296.0) |
-| **Gemini no app** | Quem já guardou a chave | Um toque: o app pede e a resposta cai na esteira | O app já consulta o Gemini na análise do estudo; falta ligar à esteira |
-| **Agente no navegador** | Quem usa uma IA que controla o navegador | A pessoa copia uma instrução pronta, e o agente usa os comandos | Os comandos existem; falta a instrução e o teste com um agente real |
+| **Gemini no app** | Quem já guardou a chave | Um toque: o app pede e a resposta cai na esteira | Feito (19.330.0) |
+| **Agente no navegador** | Quem usa uma IA que controla o navegador | A pessoa copia uma instrução pronta, e o agente usa os comandos | Feito de outro jeito: o Claude se liga pela extensão (19.331.0) |
 
 Nos três, a resposta passa pela mesma conferência e para na esteira. Nada entra direto.
 

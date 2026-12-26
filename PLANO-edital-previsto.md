@@ -1,5 +1,17 @@
 # Plano — editais previstos e a inclusão de disciplina
 
+> **Situação em 26/12/2026, conferida no código da 19.334.0.** A Parte 1 está pronta; da Parte 2, só o prompt.
+>
+> | parte | situação | onde, ou o que falta |
+> |---|---|---|
+> | Parte 1: P1 a P5 | **feito** | v8.81 e v8.82; a virada ganhou três passos na 19.294.0 e conferência em grupos na 19.300.0 |
+> | D1 peso escolhido pela consequência | não feito | a tela mostra as disciplinas de cada peso, sem a fatia ao vivo |
+> | D2 prompt de inclusão de uma disciplina | **feito** | `ndMontarPrompt` em `edital-ui.js`; a resposta preenche os campos da janela |
+> | D3 as três orientações, junto do campo | não feito | segue a frase única sob os tópicos |
+> | D4 tirar o mapa de pesos | não feito | depende de D1 |
+>
+> O texto abaixo é o desenho original e fica como histórico: onde ele diz "hoje", leia "quando o plano foi escrito".
+
 Duas coisas neste documento:
 
 1. **Editais previstos** — concurso planejado, com disciplinas esperadas e
@@ -7,8 +19,6 @@ Duas coisas neste documento:
    ou tópico quando o edital sair de verdade.
 2. **Incluir disciplina à mão** — a tela atual não explica o que o peso
    significa, e você não gostou dela. Com razão.
-
-Documento de planejamento. Nada aqui foi implementado.
 
 ---
 
