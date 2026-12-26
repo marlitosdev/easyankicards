@@ -29,7 +29,7 @@
  *     automática de que todo $("id") existe no index.html.
  */
 
-const VERSAO = "19.337.0";
+const VERSAO = "19.338.0";
 const $ = (id) => document.getElementById(id);
 let ultimoResult = null;
 let previewTimer = null;
@@ -877,11 +877,42 @@ document.getElementById("uiModal").addEventListener("click", (e) => {
 document.getElementById("uiModal").addEventListener("cancel", (e) => {
   e.preventDefault(); _uiFechar(false);
 });
-document.addEventListener("keydown", (e) => {
-  if (!_uiResolve) return;
-  if (e.key === "Escape") _uiFechar(false);
-  else if (e.key === "Enter") _uiFechar(true);
-});
+/* (19.338.0) O TECLADO NOS AVISOS.
+ * Eram três linhas: Enter respondia "true" e Esc respondia "false", estivesse o foco onde estivesse, e a tecla seguia
+ * viagem. No clique nada disso aparecia, e custava caro:
+ *   · numa pergunta de escolha, "true" não é opção nenhuma: Enter em "continuar de onde parei" DESCARTAVA a rodada;
+ *   · Enter em "Cancelar" respondia OK;
+ *   · fechado o aviso, o foco volta a quem o abriu, e a mesma tecla o apertava: o aviso reabria;
+ *   · Esc fechava o aviso e, na mesma tecla, a janela de baixo, com o que estava escrito nela.
+ * As regras:
+ *   1. Enter é do que está em foco: um dos botões, ou o que houver no texto do aviso (um botão, um "ver mais");
+ *   2. a tecla que respondeu acaba aqui, ninguém mais a recebe;
+ *   3. tecla SEGURADA não responde nem aperta nada: nem o aviso que ela abriu, nem quem recebe o foco de volta;
+ *   4. só o aviso responde por aqui. "Julgado parecido" e "separação da lei" usam o mesmo _uiResolve, mas têm campo e
+ *      botões próprios: ali a tecla é do navegador, que já a entrega ao lugar certo. */
+let _uiTeclaGasta = "";     // a tecla que já serviu a um aviso, até ser apertada de novo
+
+function _uiTecla(e) {
+  const k = e && e.key;
+  if (k !== "Enter" && k !== "Escape") return;
+  const m = document.getElementById("uiModal"), alvo = e.target;
+  const semFoco = !alvo || alvo === document || alvo === document.body || alvo === document.documentElement;
+  const doAviso = m.contains(alvo) || (m.open && semFoco);
+  const gastar = () => {
+    if (e.preventDefault) e.preventDefault();
+    if (e.stopImmediatePropagation) e.stopImmediatePropagation();
+  };
+  if (e.repeat) { if (doAviso || _uiTeclaGasta === k) gastar(); return; }
+  _uiTeclaGasta = doAviso ? k : "";
+  if (!doAviso || !m.open || !_uiResolve || e.defaultPrevented) return;
+  if (k === "Escape") { gastar(); _uiFechar(false); return; }
+  const ok = document.getElementById("uiModalOk");
+  const dosTres = [ok, document.getElementById("uiModalCancel"), document.getElementById("uiModalTerceiro")].indexOf(alvo) >= 0;
+  if (!dosTres && /^(BUTTON|A|SUMMARY|SELECT|TEXTAREA)$/i.test(String((alvo && alvo.tagName) || ""))) return;
+  gastar();
+  (dosTres ? alvo : ok).onclick();
+}
+document.addEventListener("keydown", _uiTecla);
 
 /* --------------- aviso curto de confirmação (toast) ----------------- */
 
@@ -2553,7 +2584,7 @@ function aplicarTituloCirurgico(linhaCartao, novoTitulo) {
 /* (19.209.0) A PERGUNTA QUE NÃO APARECIA. O uiModal virou <dialog> (aberto com showModal, na camada de topo), mas esta
  * função ainda o abria do jeito antigo (classList "on"): a pergunta ficava invisível — atrás de qualquer janela aberta,
  * como o painel do backup — e "Nome deste computador" (e "tempo do registro" no diário) pareciam não fazer nada.
- * Agora abre como os outros avisos (showModal, botões religados), Enter confirma e o texto vem selecionado. */
+ * Agora abre como os outros avisos (showModal, botões religados), Enter confirma (em _uiTecla) e o texto vem selecionado. */
 function uiPrompt(rotulo, valorInicial) {
   return new Promise((resolve) => {
     if (_uiResolve) { const rr = _uiResolve; _uiResolve = null; rr(false); }
@@ -2579,7 +2610,6 @@ function uiPrompt(rotulo, valorInicial) {
     const cancel = document.getElementById("uiModalCancel");
     cancel.className = "btn btn-cinza";
     cancel.textContent = t("cancel_btn"); cancel.style.display = "";
-    inp.onkeydown = (ev) => { if (ev && ev.key === "Enter") { try { ev.preventDefault(); } catch (e) {} _uiFechar(true); } };
     _uiResolve = (ok) => { inp.style.display = "none"; resolve(ok ? inp.value : null); };
     if (!m.open) m.showModal();
     setTimeout(() => { try { inp.focus(); if (inp.select) inp.select(); } catch (e) {} }, 60);

@@ -1123,7 +1123,7 @@ function rodar(opc) {
     jurLerTudo, jurLista, jurDoTopico, jurContarDoTopico, jurTem,
     jurIdentificar, jurTitulo, jurGravar, jurDe, jurApagar,
     jurLigar, jurDesligar, jurTexto, jurChaveComparavel,
-    jurAbrir, jurColar, jurSalvar, jurEditar, jurTirar,
+    jurAbrir, jurColar, jurSalvar, jurConfirmarParecidos, jurEditar, jurTirar,
     jurPintarLista, jurIniciarTela, jurDaSelecao, jurLimparForm,
     dicaMostrar, dicaFechar, dicaAberta, dicaTexto, dicaLigar,
     vinculosAtual: () => vinculos,

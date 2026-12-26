@@ -107,6 +107,9 @@ let rsCaneta = "preta";
 let rsBorracha = false;
 let rsDesenhando = false;
 let rsSalvo = false;     // reflete o que está no armazenamento
+/* (19.338.0) O QUE NÃO FOI GUARDADO ESPERA AQUI a pessoa voltar à questão, enquanto o app estiver aberto (como os traços do
+ * lápis). "◀ anterior", "Ir para" e fechar a rodada trocam de questão sem perguntar, e o desenho sumia calado. */
+let rsEmEspera = {};     // id da questão → {tracos, texto, notas}
 let rsLixo = [];         // pilha para desfazer (traços apagados/limpos)
 let rsIniciado = false;
 let rsBotoes = {};       // canetas e borracha, por referência
@@ -268,8 +271,11 @@ function rsPrepararPara(id) {
   const cx = $("rsCaixa");
   if (!cx) return;
   if (!rsIniciado) rsIniciar();
+  if (rsPrecisaPerguntar()) rsEmEspera[rsQid] = { tracos: rsTracos, texto: rsTextoAtual(), notas: rsNotas };
   rsQid = id == null ? null : String(id);
-  const guardado = rsQid ? rsDaQuestao(rsQid) : null;
+  const espera = rsQid ? rsEmEspera[rsQid] : null;
+  if (espera) delete rsEmEspera[rsQid];
+  const guardado = espera || (rsQid ? rsDaQuestao(rsQid) : null);
   rsTracos = guardado && guardado.tracos ? guardado.tracos.map((tr) => ({
     cor: tr.cor, larg: tr.larg, pontos: tr.pontos.map((p) => p.slice()),
   })) : [];
@@ -284,7 +290,7 @@ function rsPrepararPara(id) {
   /* volta no modo em que há conteúdo: guardado só texto, abrir na
    * caneta mostraria uma folha em branco sobre um rascunho que existe */
   rsModoTrocar("caneta");
-  rsSalvo = !!guardado;
+  rsSalvo = !!guardado && !espera;
   rsLixo = [];
   rsBorracha = false;
   /* TROCAR DE QUESTÃO SAI DA FOLHA INTEIRA: ela é um estado de trabalho
@@ -871,9 +877,21 @@ function rsPrecisaPerguntar() {
   return !!(rsQid && rsTemAlgo() && !rsSalvo);
 }
 
+/* a questão tem desenho, guardado ou ainda por guardar? (o ponto no ✏️) */
+function rsTemDaQuestao(id) {
+  const k = String(id);
+  return !!(rsDaQuestao(k) || rsEmEspera[k] || (k === rsQid && rsTemAlgo()));
+}
+
+/* Responde se pode sair da questão. Fechar a pergunta sem escolher é ficar, e guardar sem caber no aparelho também. */
 async function rsGuardarSeSair() {
-  if (!rsQid || !rsTemAlgo() || rsSalvo) return;
-  if (await uiConfirm(t("rs_sair_conf"))) rsSalvarNaQuestao();
+  if (!rsPrecisaPerguntar()) return true;
+  const r = await uiEscolha(t("rs_sair_conf"), [
+    { valor: "guardar", rot: t("rs_sair_guardar"), classe: "btn-verde" },
+    { valor: "seguir", rot: t("rs_sair_seguir"), classe: "btn-cinza" },
+    { valor: "ficar", rot: t("rs_sair_ficar"), classe: "btn-cinza" },
+  ]);
+  return r === "guardar" ? rsSalvarNaQuestao() : r === "seguir";
 }
 
 /* =====================================================================

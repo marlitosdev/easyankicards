@@ -1067,7 +1067,8 @@ async function qsUiResponderAbrir(lista, deOnde, escopo) {
       { valor: "ignorar", rot: t("qs_recup_nao") },
       { valor: "sair", rot: t("cancel_btn") },
     ]);
-    if (r === "sair" || r === null) return;
+    /* (19.338.0) Esc, toque fora e o voltar do celular respondem "false": sem uma escolha, nada muda */
+    if (r !== "juntar" && r !== "ignorar") return;
     if (r === "juntar") {
       if (!(retomavel && qsSessaoRetomar(esc, undefined, undefined, ids))) {
         qsSessaoIniciar(lista, { embaralhar: true, escopo: esc });
@@ -1122,7 +1123,9 @@ async function qsUiResponderAbrir(lista, deOnde, escopo) {
         ]);
         if (r !== "recomecar" || await confirmarDescarte()) break;
       }
-      if (r === "sair" || r === null) return;
+      /* (19.338.0) A RODADA SÓ SOME QUANDO A PESSOA ESCOLHE "RECOMEÇAR". Aqui só "sair" era desistir, e todo o resto
+       * descia até o apagar: quem fechava a pergunta com Esc, tocando fora ou no voltar do celular perdia a rodada */
+      if (r !== "registrar" && r !== "recomecar") return;
       if (r === "registrar") {
         if (qsSessaoRetomar(esc, undefined, undefined, ids)) {
           abrirModal("dlgQsResponder");
@@ -1130,6 +1133,9 @@ async function qsUiResponderAbrir(lista, deOnde, escopo) {
           qsUiRegistrarEstudo();
           return;
         }
+        try { reg("ERRO", "rodada terminada não abriu para registrar", dados.f + "/" + dados.n); } catch (e) {}
+        uiAlert(t("qs_terminada_nao_abriu"));
+        return;
       }
       /* recomeçar: a rodada velha some, e some SEM ser registrada —
        * foi escolha explícita de quem estava olhando o placar dela */
@@ -1152,7 +1158,7 @@ async function qsUiResponderAbrir(lista, deOnde, escopo) {
         ]);
         if (r !== "recomecar" || await confirmarDescarte()) break;
       }
-      if (r === "sair" || r === null) return;
+      if (r !== "continuar" && r !== "recomecar") return;      /* (19.338.0) o mesmo cuidado da rodada terminada */
       if (r === "continuar") retomou = !!qsSessaoRetomar(esc, undefined, undefined, ids);
       /* recomeçar de propósito: o bloco da rodada descartada não volta a ser oferecido para recuperar */
       else { try { const b = qhDaRodada(retomavel.comecou); if (b) qhMarcar(b.id, "descartada"); } catch (e) {} }
@@ -6177,7 +6183,7 @@ function qsUiIniciar() {
     let perguntar = false;
     try { perguntar = rsPrecisaPerguntar(); } catch (e) { perguntar = false; }
     if (!perguntar) { segue(); return; }
-    return rsGuardarSeSair().then(segue, segue);
+    return rsGuardarSeSair().then((pode) => { if (pode) segue(); }, segue);
   };
   if ($("btnQsProxima")) {
     $("btnQsProxima").onclick = () => {

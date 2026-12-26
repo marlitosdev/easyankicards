@@ -674,6 +674,76 @@ async function testes() {
     api._uiFechar("sair");
   }
 
+  /* ==============================================================
+   * R16: FECHAR A PERGUNTA NÃO É ESCOLHER (19.338.0)
+   *
+   * MEDIDO NO NAVEGADOR: "continuar de onde parou ou recomeçar?",
+   * fechada com Esc ou tocando fora, apagava a rodada — a terminada e
+   * ainda não registrada também. O aviso responde "false" nesses casos,
+   * e só "sair" era tratado como desistência: o resto descia até o
+   * apagar. A rodada só some quando a pessoa escolhe recomeçar E
+   * confirma.
+   * ============================================================== */
+  const tique = async () => { for (let i = 0; i < 3; i++) await new Promise((r) => setImmediate(r)); };
+  const semEscolher = {
+    "Esc": (api) => api.docDisparar("keydown", { key: "Escape", target: api.$("uiModalOk") }),
+    "toque fora": (api) => api.$("uiModal")._ouv.click.forEach((f) => f({ target: api.$("uiModal") })),
+    "voltar do celular": (api) => api.$("uiModal")._ouv.cancel.forEach((f) => f({ preventDefault() {} })),
+    "Cancelar": (api) => api.$("uiModalTerceiro").onclick(),
+  };
+  const comRodada = async (feitas) => {
+    const { api, janela } = rodar();
+    montar(api);
+    api.qsUiResponderAbrir(api.qsBancoAtual(), "aba", "teste");
+    await tique();
+    for (let k = 0; k < feitas; k++) { api.qsResponder("C"); api.qsAndar(1); }
+    api.$("dlgQsResponder").close();
+    const abrir = async () => { const x = { p: api.qsUiResponderAbrir(api.qsBancoAtual(), "aba", "teste") }; await tique(); return x; };
+    const estado = () => { const r = api.qsSessaoRetomavel("teste"); return r ? r.feitas + (r.terminada ? " terminada" : " pela metade") : "sumiu"; };
+    const descartadas = () => api.qhLerGravado().filter((x) => x.descartada).length;
+    return { api, janela, abrir, estado, descartadas };
+  };
+  for (const c of [{ feitas: 2, nome: "2 pela metade" }, { feitas: 3, nome: "3 terminada" }]) {
+    for (const jeito of Object.keys(semEscolher)) {
+      const r = await comRodada(c.feitas);
+      const x = await r.abrir();
+      ok(r.api.$("uiModal").open === true && r.estado() === c.nome, "R16-pre (" + c.nome + ") a pergunta não abriu: " + r.estado());
+      semEscolher[jeito](r.api);
+      await x.p;
+      ok(r.estado() === c.nome && r.descartadas() === 0,
+         "R16 rodada de " + c.nome + ", pergunta fechada por " + jeito + ": a rodada ficou '" + r.estado() + "', com " + r.descartadas() + " descarte(s) no histórico");
+      ok(!r.api.$("dlgQsResponder").open && !r.api.$("uiModal").open,
+         "R16a (" + c.nome + ", " + jeito + ") sem escolha, nenhuma rodada se abre");
+    }
+    /* recomeçar continua existindo, e só depois de confirmar */
+    const r = await comRodada(c.feitas);
+    const x = await r.abrir();
+    r.api.$("uiModalCancel").onclick();              /* o segundo botão: recomeçar */
+    await tique();
+    semEscolher["Esc"](r.api);                       /* desiste na confirmação: volta à pergunta */
+    await tique();
+    ok(r.estado() === c.nome && r.api.$("uiModal").open === true, "R16b (" + c.nome + ") desistir na confirmação volta à pergunta, com a rodada inteira: " + r.estado());
+    r.api.$("uiModalCancel").onclick();
+    await tique();
+    r.api.$("uiModalOk").onclick();                  /* confirma o descarte */
+    await x.p;
+    ok(r.api.$("dlgQsResponder").open === true && r.api.qsPlacar().feitas === 0 && r.descartadas() === 1,
+       "R16c (" + c.nome + ") recomeçar e confirmar: a rodada nova começa do zero e a velha fica marcada como descartada: " + r.api.qsPlacar().feitas + " / " + r.descartadas());
+  }
+  {
+    /* com a pergunta na tela, outra aba começou OUTRA rodada: "registrar" não acha mais a sua, e não pode apagar a que está lá */
+    const r = await comRodada(3);
+    const x = await r.abrir();
+    const s = JSON.parse(r.janela.localStorage.getItem("eac_qs_sessao"));
+    r.janela.localStorage.setItem("eac_qs_sessao", JSON.stringify(Object.assign({}, s, { escopo: "outro", ids: ["z1", "z2"], respondidas: [] })));
+    r.api.$("uiModalOk").onclick();
+    await x.p;
+    const la = JSON.parse(r.janela.localStorage.getItem("eac_qs_sessao") || "null");
+    ok(la && la.escopo === "outro" && /Nada foi apagado/.test(r.api.$("uiModalMsg").textContent) && r.api.$("uiModal").open === true,
+       "R16d a rodada não abriu para registrar: o app diz, e não apaga a que está guardada: " + JSON.stringify([la && la.escopo, r.api.$("uiModalMsg").textContent]));
+    r.api._uiFechar(true);
+  }
+
   return Object.assign(falhas, { quantas: n });
 }
 

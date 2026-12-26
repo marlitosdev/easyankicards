@@ -1089,7 +1089,7 @@ function tnPintarBarra() {
     g.classList.toggle("btn-min-ok", tnAberta); g.setAttribute("aria-pressed", tnAberta ? "true" : "false");
     /* a questão tem marcas (desta sessão ou guardadas): um ponto no ✏️, para lembrar que há algo ali */
     let temQuadro = false;
-    try { temQuadro = !!(tnQid && typeof rsDaQuestao === "function" && rsDaQuestao(tnQid)); } catch (e) {}
+    try { temQuadro = !!(tnQid && typeof rsTemDaQuestao === "function" && rsTemDaQuestao(tnQid)); } catch (e) {}
     g.classList.toggle("tn-tem", tnContar() > 0 || temQuadro);
   }
   const dlg = $("dlgQsResponder");

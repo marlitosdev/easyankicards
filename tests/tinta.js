@@ -238,6 +238,8 @@ async function testes() {
       api.tnComecar(ev(40, 120));
       ok(api.rsAberto() === true && api.rsNotasAtual().length === 2, "U8 T sobre a questao abre o quadro com uma caixa nova: " + api.rsNotasAtual().length);
       api.rsQuadroAlternar(false);
+      /* o desenho por guardar espera a questão voltar (tests/rascunho.js, R7): quem quer o quadro limpo limpa */
+      const limpo = api.rsLimpar(); api.$("uiModalOk").onclick(); await limpo;
       api.rsPrepararPara(null);
       api.tnFerramenta("lapis");
     }

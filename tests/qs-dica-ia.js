@@ -200,6 +200,13 @@ async function testes() {
     api.qsTodas().forEach((q) => (q.tentativas || []).forEach((t) => { t.q = iso(ag - 2 * 3600000); }));
     const rec = api.qsSessaoRecuperavel(lista.map((q) => q.id), null);
     ok(rec && rec.feitas === 3 && rec.bloco === velho.id, "S2 as respostas da rodada substituída são refeitas pelo histórico: " + JSON.stringify(rec && [rec.feitas, rec.certas]));
+    /* (19.338.0) fechar a oferta sem escolher (Esc, toque fora) não a recusa: nada muda, e ela volta na próxima vez */
+    const p2a = api.qsUiResponderAbrir(lista, "aba", A);
+    await tique();
+    api._uiFechar(false);
+    await p2a;
+    ok(!JSON.parse(jan.localStorage.getItem("eac_qs_hist")).some((x) => x.descartada) && api.$("dlgQsResponder").open !== true,
+      "S2a fechar a oferta de recuperar não descarta as respostas nem começa outra rodada");
     const p2 = api.qsUiResponderAbrir(lista, "aba", A);
     await tique();
     ok(/Achei 3 resposta/.test(api.$("uiModalMsg").textContent || ""), "S3 ao abrir, a recuperação é oferecida: " + String(api.$("uiModalMsg").textContent).slice(0, 90));

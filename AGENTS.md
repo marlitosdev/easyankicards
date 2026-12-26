@@ -325,6 +325,12 @@ app abriu, não pergunte pela capa da abertura: ela some 0,4 s depois.
    - Mexeu aqui? Rode também `node tests/juntar-sorteio.js 5000 [semente]`: dois aparelhos trabalham ao acaso e se juntam, e a
      conferência não usa o motor.
 
+8. **Fechar uma pergunta não é escolher.** Esc, toque fora e o voltar do celular respondem `false` em `uiEscolha` e `uiConfirm`.
+   Compare a resposta com os valores que você ofereceu (`if (r !== "continuar" && r !== "recomecar") return;`) e nunca deixe o
+   resto cair na opção que apaga: era assim que a rodada de questões sumia. As teclas dos avisos ficam num lugar só, `_uiTecla`
+   (`app.js`); não ligue outro Enter ou Esc para eles. Quem cobra: `tests/avisos-teclado.js`, `tests/rodada-nao-some.js` e
+   `tests/rascunho.js` (o desenho por guardar).
+
 ### Adicionar um comando
 
 1. Se a lógica só existe dentro de um clique, tire-a de lá primeiro para uma função de negócio (foi o que aconteceu com

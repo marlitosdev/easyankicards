@@ -22,6 +22,14 @@ async function testes() {
     const m = av.match(/^(\d+)/);
     return m ? Number(m[1]) : 0;
   };
+  /* aperta um botão da pergunta que está na tela, pelo que está ESCRITO nele */
+  const apertar = (api, escrito) => {
+    const b = ["uiModalOk", "uiModalCancel", "uiModalTerceiro"].map((id) => api.$(id))
+      .filter((x) => x && !x.hidden && escrito.test(x.textContent || ""))[0];
+    if (!b) { falhas.push("a pergunta não tem o botão " + escrito); api.uiModalResponder(false); return; }
+    b.onclick();
+  };
+  const respirar = () => new Promise((r) => setTimeout(r, 0));
 
   /* ---- R1: nasce fechado e vinculado à questão ---- */
   {
@@ -211,7 +219,7 @@ async function testes() {
        "R4e3 o desenho novo sairia sem ninguem perguntar nada");
     const sv = api.rsGuardarSeSair();
     const pv = api.uiPerguntando();
-    if (pv) api.uiModalResponder(true);
+    if (pv) apertar(api, /^Guardar/);
     await sv;
     api.uiModalResponder(true);
     ok(pv === true, "R4e4 sair depois de desenhar de novo nao perguntou");
@@ -250,19 +258,37 @@ async function testes() {
 
   /* ---- R5: sair com rabisco na tela pergunta antes ---- */
   {
-    const { api } = rodar();
+    const { api, janela } = rodar();
     api.rsIniciar(); api.rsPrepararPara("q1"); api.rsRecolher(false);
     traco(api, [[10, 10], [40, 40]]);
     const s1 = api.rsGuardarSeSair();
     ok(api.uiPerguntando() === true,
        "R5 sair com desenho na tela nao perguntou nada — perder calado tambem e decidir por mim");
+    /* Esc, toque fora e o voltar do celular respondem false: FECHAR A PERGUNTA NÃO É ESCOLHER */
     api.uiModalResponder(false);
-    await s1;
+    ok((await s1) === false, "R5a fechei a pergunta sem responder e a questao trocou mesmo assim");
+    ok(api.rsQuantosSalvos() === 0 && riscos(api) === 1, "R5a2 fechar a pergunta mexeu no desenho");
+    const s1b = api.rsGuardarSeSair();
+    apertar(api, /^Ficar/);
+    ok((await s1b) === false && riscos(api) === 1, "R5a3 escolhi ficar nesta questao e ela trocou");
+    const s1c = api.rsGuardarSeSair();
+    apertar(api, /^Seguir sem/);
+    ok((await s1c) === true, "R5b0 escolhi seguir sem guardar e fiquei preso na questao");
     ok(api.rsQuantosSalvos() === 0, "R5b disse para nao guardar e guardou");
 
+    /* sem espaço no aparelho: fica, com o desenho na tela */
+    const L = janela.localStorage, por = L.setItem;
+    L.setItem = function (k) { if (/rascunho/.test(k)) { const e = new Error("cota"); e.name = "QuotaExceededError"; throw e; } return por.apply(L, arguments); };
+    const sf = api.rsGuardarSeSair();
+    apertar(api, /^Guardar/);
+    ok((await sf) === false, "R5c0 nao coube no aparelho e a questao trocou assim mesmo, com o desenho por guardar");
+    L.setItem = por;
+    api.uiModalResponder(true);   /* aviso de falta de espaço */
+    ok(riscos(api) === 1, "R5c1 a gravacao recusada levou o desenho da tela");
+
     const s2 = api.rsGuardarSeSair();
-    api.uiModalResponder(true);
-    await s2;
+    apertar(api, /^Guardar/);
+    ok((await s2) === true, "R5c2 guardei e mesmo assim nao sai da questao");
     api.uiModalResponder(true);   /* aviso de guardado */
     ok(api.rsQuantosSalvos() === 1, "R5c disse para guardar e nao guardou");
 
@@ -273,16 +299,14 @@ async function testes() {
     const s3 = api.rsGuardarSeSair();
     const p3 = api.uiPerguntando();
     if (p3) api.uiModalResponder(false);
-    await s3;
-    ok(p3 === false, "R5d perguntou de novo mesmo estando tudo guardado");
+    ok((await s3) === true && p3 === false, "R5d perguntou de novo (ou prendeu na questao) mesmo estando tudo guardado");
 
     /* quadro em branco tambem nao pergunta nada */
     api.rsPrepararPara("q9");
     const s4 = api.rsGuardarSeSair();
     const p4 = api.uiPerguntando();
     if (p4) api.uiModalResponder(false);
-    await s4;
-    ok(p4 === false, "R5e perguntou sobre um quadro vazio");
+    ok((await s4) === true && p4 === false, "R5e perguntou sobre um quadro vazio (ou prendeu na questao)");
   }
 
   /* ---- R6: dentro da sessao de questoes ---- */
@@ -318,17 +342,85 @@ async function testes() {
     ok(riscos(api) === 1,
        "R6e responder apagou o rascunho que serviu para resolver a questao");
 
+    /* fechar a pergunta sem responder: continua na mesma questão, com o desenho */
+    const aqui = api.qsAtual().id;
+    const p0 = api.$("btnQsProxima").onclick();
+    api.uiModalResponder(false);
+    await p0;
+    await respirar();
+    ok(api.qsAtual().id === aqui && riscos(api) === 1,
+       "R6e2 fechei a pergunta (Esc, toque fora) e perdi o desenho: a questao trocou");
+
     /* passar para a proxima pergunta sobre guardar, e depois zera */
     const pr = api.$("btnQsProxima").onclick();
     ok(api.uiPerguntando() === true,
        "R6f virei a questao com rabisco na tela e ninguem me perguntou nada");
-    api.uiModalResponder(true);
+    apertar(api, /^Guardar/);
     await pr;
-    await new Promise((r) => setTimeout(r, 0));
+    await respirar();
     api.uiModalResponder(true);
     ok(api.rsQuantosSalvos() === 1,
        "R6f2 mandei guardar ao virar a questao e nao guardou");
     ok(riscos(api) === 0, "R6g o desenho da questao 1 seguiu para a questao 2");
+  }
+
+  /* ---- R7: O QUE NÃO FOI GUARDADO ESPERA A PESSOA VOLTAR ----
+   * "◀ anterior", "Ir para", o filtro de erradas e fechar a rodada trocam de questão sem perguntar nada (e devem continuar
+   * assim). O desenho sumia calado. Agora ele volta com a questão, ainda por guardar, enquanto o app estiver aberto. */
+  {
+    const { api } = rodar();
+    api.matIniciar(); api.qsUiIniciar();
+    const banco = [1, 2, 3].map((k) => ({ id: "w" + k, enunciado: "Afirmação de teste " + k, tipo: "ce", gabarito: "C",
+      opcoes: null, disciplina: "D", topico: "T", chave: api.matChave("D", "T") }));
+    api.qsUiResponderAbrir(banco, "aba", "r7");
+    await respirar();
+    const seguinte = () => { api.qsAndar(1); api.qsUiPintarSessao(); };
+    const marcada = () => /(^| )tn-tem( |$)/.test(api.$("btnQsTinta").className || "");
+    seguinte();
+    const meio = api.qsAtual().id;
+    ok(!marcada(), "R7 a questao sem desenho apareceu marcada no lapis");
+    api.rsRecolher(false);
+    api.rsNotaNova(30, 30, "conta: 2 + 2", false);
+    traco(api, [[10, 10], [40, 40]]);
+    ok(riscos(api) === 2, "R7a o traco e a caixa de texto nao entraram no quadro: " + riscos(api));
+
+    api.$("btnQsVoltar").onclick();
+    ok(api.uiPerguntando() === false, "R7b voltar uma questao passou a perguntar");
+    ok(api.qsAtual().id !== meio && riscos(api) === 0, "R7c o desenho foi parar na questao anterior");
+    seguinte();
+    ok(api.qsAtual().id === meio && riscos(api) === 2,
+       "R7d voltei a questao e o desenho que eu nao tinha guardado sumiu: " + riscos(api));
+    ok(/ainda n/i.test(api.$("rsAviso").textContent || "") && api.rsQuantosSalvos() === 0,
+       "R7e o desenho voltou como se estivesse guardado");
+    ok(api.rsPrecisaPerguntar() === true, "R7f o desenho que voltou sairia sem pergunta na proxima");
+    ok(marcada(), "R7g nada na tela diz que a questao tem desenho");
+    ok(api.rsTextoAtual() === "conta: 2 + 2", "R7h a caixa de texto nao voltou inteira: " + api.rsTextoAtual());
+
+    /* seguir sem guardar também não apaga: é não guardar */
+    const pl = api.$("btnQsPular").onclick();
+    apertar(api, /^Seguir sem/);
+    await pl;
+    await respirar();
+    ok(api.qsAtual().id !== meio && riscos(api) === 0, "R7i pular sem guardar nao saiu da questao");
+
+    /* fechar esta rodada e fazer outra no meio */
+    api.$("dlgQsResponder").close();
+    api.qsUiResponderAbrir(banco.map((q) => Object.assign({}, q, { id: "z" + q.id })), "aba", "outra");
+    await respirar();
+    ok(riscos(api) === 0, "R7j o desenho de uma rodada apareceu na outra");
+    api.rsPrepararPara(meio);
+    ok(riscos(api) === 2, "R7k outra rodada no meio apagou o desenho por guardar");
+
+    /* guardado, deixa de esperar: volta como guardado, e o desenho feito por cima dele volta inteiro */
+    api.rsSalvarNaQuestao(); api.uiModalResponder(true);
+    api.rsPrepararPara("zw1"); api.rsPrepararPara(meio);
+    ok(riscos(api) === 2 && api.rsPrecisaPerguntar() === false, "R7l o guardado voltou como se faltasse guardar");
+    api.rsRecolher(false);
+    traco(api, [[100, 100], [140, 140]]);
+    api.rsPrepararPara("zw1"); api.rsPrepararPara(meio);
+    ok(riscos(api) === 3 && api.rsPrecisaPerguntar() === true,
+       "R7m o risco feito por cima do guardado nao voltou: " + riscos(api));
+    ok((api.rsDaQuestao(meio) || { tracos: [] }).tracos.length === 1, "R7n o guardado mudou sem ninguem mandar guardar");
   }
 
   falhas.quantas = n;
