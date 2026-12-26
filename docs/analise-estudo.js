@@ -82,7 +82,7 @@ function aeFontes(opc) {
     if (!regs) { try { regs = JSON.parse(localStorage.getItem("eac_cartao_estudo") || "{}") || {}; } catch (e) { regs = {}; } }
   }
   let metaMin = o.metaMin;
-  if (metaMin == null) { try { metaMin = typeof hubMetaMin === "function" ? hubMetaMin() : 0; } catch (e) { metaMin = 0; } }
+  if (metaMin == null) { try { metaMin = typeof hubMinEmUso === "function" ? hrTotalMin() || hubMetaMin() : 0; } catch (e) { metaMin = 0; } }
   return { diario, banco, regs, metaMin };
 }
 

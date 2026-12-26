@@ -29,7 +29,7 @@
  *     automática de que todo $("id") existe no index.html.
  */
 
-const VERSAO = "19.338.0";
+const VERSAO = "19.341.0";
 const $ = (id) => document.getElementById(id);
 let ultimoResult = null;
 let previewTimer = null;
@@ -5106,7 +5106,8 @@ function diagEditais(L) {
     L.push("agenda: horas em uso: " + (meta ? horasTexto(meta) + "/sem (meta própria)" : real ? horasTexto(real) + "/sem (ritmo real)" : "as do edital")
       + " · ritmo real medido: " + (rr && rr.min ? horasTexto(rr.min) + "/sem (" + rr.semanas + " sem.)" : "—")
       + " · modo: " + (mv.geral || "auto") + " · com modo próprio: " + Object.keys(mv.disc || {}).length
-      + " · dias/sem: " + (typeof hubPref === "function" ? hubPref("dias", 5) : "?"));
+      + " · dias/sem: " + (typeof hubPref === "function" ? hubPref("dias", 5) : "?")
+      + " · horários por dia: " + (hrGrade() ? horasTexto(hrGrade().total) + "/sem · " + hrResumoLog(hrLer().dias) : hrLer() ? "guardados, desligados" : "não"));
   } catch (e) {}
 }
 function diagErros(L) {

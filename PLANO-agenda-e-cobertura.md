@@ -1,13 +1,17 @@
 # Plano — horários disponíveis, cobertura e o mapa das disciplinas
 
-> **Situação em 26/12/2026, conferida no código da 19.334.0.** Falta a grade de horários por dia (E3 e E4).
+> **Situação em 26/12/2026, conferida no código da 19.334.0.** A grade de horários por dia (E3 e E4) entrou na 19.341.0.
 >
 > | parte | situação | onde, ou o que falta |
 > |---|---|---|
 > | E1 cobertura junto do ritmo, com projeção | **feito** | `projetarCobertura` em `edital.js`, `edPintarRitmo` em `edital-ui.js` |
 > | E2 mapa das disciplinas | **feito** | desde a 19.69.0 é uma tabela só, com a ordem por lacuna, fatia da prova ou edital |
-> | E3 grade de horários com perfis | não feito | o plano só tem horas por semana e dias por semana |
-> | E4 faixa curta não recebe tópico longo | não feito | depende de E3 |
+> | E3 grade de horários com perfis | **feito** (19.341.0) | `horarios.js` e `horarios-ui.js`: janela "Meus horários", opcional; sem ela valem as horas e os dias por semana |
+> | E4 faixa curta não recebe tópico longo | **feito** (19.341.0) | `edEncaixarSemana` em `edital.js`; o tópico só se divide em ramos, quando já começou, quando passa de toda faixa, ou quando ficaria de fora com faixas vazias |
+
+> **Diferença do desenho:** a grade não mora no texto do edital, e sim numa preferência só (`eac_estudo_grade`), porque a semana é uma
+> para todos os editais da agenda; o campo `horas:` de cada edital fica no texto e divide a semana entre eles. Nada do que a pessoa
+> tinha (horas, dias, meta, ritmo real) é apagado: desligar os horários devolve tudo.
 >
 > O texto abaixo é o desenho original e fica como histórico: onde ele diz "hoje", leia "quando o plano foi escrito".
 

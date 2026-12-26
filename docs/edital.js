@@ -2856,12 +2856,24 @@ const DIAS_SEMANA = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
 /* OS DIAS DA AGENDA, numa fonte só: segunda a sexta por padrão; sábado e domingo entram só quando a pessoa pede mais de
  * cinco dias. Devolve os índices de Date.getDay() (0 = domingo) na ordem em que a agenda os preenche. */
 function edOrdemDiasEstudo(n) {
+  /* (19.341.0) com os horários por dia, os dias de estudo são os que têm horário (n é a grade: ver horarios.js) */
+  if (edEhGrade(n)) return [1, 2, 3, 4, 5, 6, 0].filter((k) => n.min[DIAS_SEMANA[k]] > 0);
   const dias = Math.max(1, Math.min(7, Number(n) || 5));
   return [1, 2, 3, 4, 5, 6, 0].slice(0, dias);
 }
 /* os mesmos dias, pelo nome ("seg", "ter"…), como cada linha da agenda traz em i.dia */
 function edDiasDeEstudo(n) {
   return edOrdemDiasEstudo(n).map((k) => DIAS_SEMANA[k]);
+}
+
+/* (19.341.0) A GRADE: { min: { seg: 180, … }, faixas: { seg: [{ ini, fim, min }], … }, total }. Quem recebe "dias de estudo"
+ * aceita o número de dias (dias iguais, como sempre foi) ou a grade (cada dia com o tempo que ele tem). */
+function edEhGrade(x) { return !!(x && typeof x === "object" && x.min && x.total > 0); }
+/* a parte da meta da semana que é de um dia, em minutos */
+function edMetaDoDia(metaMin, dias, cod) {
+  if (edEhGrade(dias)) return (metaMin * (dias.min[cod] || 0)) / dias.total;
+  const l = edDiasDeEstudo(dias);
+  return l.indexOf(cod) >= 0 ? metaMin / l.length : 0;
 }
 
 /* (v18.92.0) A PARTE DE UM TÓPICO COM RAMOS QUE CABE NO QUE SOBRA DA SEMANA: os ramos pendentes, na ordem, enquanto
@@ -2925,6 +2937,16 @@ function edCotasDaSemana(hoje, diasDeEstudo, diario, metaMin) {
   const estudo = S.dias.filter((d) => d.estudo);
   const out = {};
   if (!estudo.length || !S.metaMin) return out;
+  /* (19.341.0) com horários por dia: cada dia leva pelo tempo que tem, e o que falta nunca passa do que ainda cabe neles */
+  if (S.grade) {
+    const antes = S.dias.filter((d) => d.iso < hoje).reduce((a, d) => a + d.feitoMin, 0);
+    const cabe = estudo.filter((d) => d.iso >= hoje).reduce((a, d) => a + d.cabeMin, 0);
+    const f = cabe ? Math.min(1, Math.max(0, S.metaMin - antes) / cabe) : 0;
+    estudo.forEach((d) => {
+      out[d.cod] = d.iso < hoje ? Math.round(edMetaDoDia(S.metaMin, S.grade, d.cod)) : Math.min(d.cabeMin, Math.ceil(d.cabeMin * f));
+    });
+    return out;
+  }
   const parte = Math.round(S.metaMin / estudo.length);
   const feitoAntes = S.dias.filter((d) => d.iso < hoje).reduce((a, d) => a + d.feitoMin, 0);
   const restam = estudo.filter((d) => d.iso >= hoje);
@@ -2966,7 +2988,89 @@ function edRepartirSemana(linhas, dias, nHoje, cotaHoje) {
   });
   return { dias: out, sobraIni: k, sobra: L.length - k, sobraMin: minDe(L.slice(k)) };
 }
+/* (19.341.0) O DIA PELAS FAIXAS: com horários por dia, o tópico só entra numa faixa em que cabe.
+ * dias: os de edSemanaDeEstudo com a grade (faixas, previstoMin, feitoMin). Para cada dia que resta, cada faixa recebe, na ordem
+ * de prioridade, o primeiro tópico que cabe no que sobra dela, até completar a cota do dia (a mesma folga de edCabemHoje). O que
+ * não cabe espera uma faixa maior, e o próximo passa na frente. Só se divide em mais de uma faixa:
+ *   · o tópico com ramos, no fim de um ramo;
+ *   · o já começado (em andamento);
+ *   · o que é maior que todas as faixas que restam: senão ele nunca entraria;
+ *   · o que ficaria para a outra semana com faixas inteiras vazias nesta, se couber todo nelas (40 min na quarta, 20 na quinta).
+ * Devolve o mesmo que edRepartirSemana e a lista na ordem dos dias (linhas), com i.partes = [{ iso, min }] em quem foi dividido;
+ * d.continua diz o que veio de um dia anterior. */
+const ED_PARTE_MIN = 15;     /* menos que isto não vale começar */
+function edEncaixarSemana(linhas, dias) {
+  const L = (linhas || []).map((i) => {
+    const min = Number(edMinSemana(i)) || 0;
+    const so = i.ramosSemana ? new Set(i.ramosSemana) : null;
+    const pend = (i.ramos || []).filter((r) => !r.feito && !r.pulado && (!so || so.has(r.id))).map((r) => Number(r.minutos) || 0);
+    return { i, resta: min, ramos: pend.length > 1 && pend.reduce((a, m) => a + m, 0) === min ? pend : null, onde: [] };
+  });
+  const resto = (dias || []).filter((d) => d && d.estado !== "passado").map((d) => {
+    /* o que já se estudou hoje gastou as primeiras faixas */
+    let gasto = d.estado === "hoje" ? Number(d.feitoMin) || 0 : 0;
+    const faixas = (d.faixas || []).map((f) => { const g = Math.min(gasto, f.min); gasto -= g; return f.min - g; }).filter((m) => m > 0);
+    return { d, faixas, cota: Math.max(0, (Number(d.previstoMin) || 0) - (d.estado === "hoje" ? Number(d.feitoMin) || 0 : 0)), linhas: [], continua: [], min: 0 };
+  });
+  const vazias = [];
+  const por = (dia, x, m) => {
+    const ult = x.onde[x.onde.length - 1];
+    if (ult && ult.iso === dia.d.iso) ult.min += m;
+    else {
+      (x.onde.length ? dia.continua : dia.linhas).push(x);
+      x.onde.push({ iso: dia.d.iso, min: m });
+    }
+    x.resta -= m; dia.min += m;
+  };
+  resto.forEach((dia, n) => dia.faixas.forEach((faixa, j) => {
+    let livre = faixa;
+    const maior = Math.max(...dia.faixas.slice(j), ...resto.slice(n + 1).map((x) => Math.max(0, ...x.faixas)));
+    /* quanto deste tópico entra agora (0 = espera outra faixa) */
+    const entra = (x) => {
+      if (x.resta <= livre) return x.resta;
+      if (x.ramos) {
+        let m = 0;
+        for (const r of x.ramos) { if (m + r > livre) break; m += r; }
+        if (m) return m;
+      }
+      if (x.i.andamento || (x.onde.length && !x.ramos)) return livre >= Math.min(ED_PARTE_MIN, faixa) ? livre : 0;
+      return livre === faixa && (x.ramos ? x.ramos[0] : x.resta) > maior ? livre : 0;
+    };
+    while (livre > 0 && dia.min < dia.cota) {
+      const x = L.filter((y) => y.resta > 0 && y.onde.length).concat(L.filter((y) => !y.onde.length)).find((y) => entra(y) > 0);
+      if (!x) break;
+      const m = entra(x);
+      if (dia.min && dia.min + m > dia.cota + 10 && dia.min >= dia.cota * 0.7) break;
+      if (x.ramos) {
+        let g = m;
+        while (g > 0 && x.ramos.length) { if (x.ramos[0] <= g) g -= x.ramos.shift(); else { x.ramos[0] -= g; g = 0; } }
+      }
+      por(dia, x, m); livre -= m;
+    }
+    if (livre === faixa && faixa >= ED_PARTE_MIN) vazias.push({ dia, livre });
+  }));
+  L.filter((x) => x.resta > 0 && !x.onde.length).forEach((x) => {
+    const v = vazias.filter((f) => f.livre && f.dia.min < f.dia.cota);
+    if (v.reduce((a, f) => a + f.livre, 0) < x.resta) return;
+    v.forEach((f) => { if (x.resta > 0) { por(f.dia, x, Math.min(x.resta, f.livre)); f.livre = 0; } });
+  });
+  const ordem = [], out = [];
+  resto.forEach((dia) => {
+    const ini = ordem.length, d = dia.d;
+    dia.linhas.forEach((x) => ordem.push(x));
+    out.push({ iso: d.iso, cod: d.cod, estado: d.estado, estudo: !!d.estudo, cotaMin: dia.cota, ini, fim: ordem.length, n: ordem.length - ini, min: dia.min,
+      faixas: d.faixas || [], continua: dia.continua.map((x) => ({ i: x.i, min: x.onde.find((o) => o.iso === d.iso).min })) });
+  });
+  const sobraIni = ordem.length;
+  L.forEach((x) => {
+    if (!x.onde.length) ordem.push(x);
+    /* quem coube inteiro num dia só não leva marca nenhuma */
+    if (x.onde.length > 1 || (x.onde.length && x.resta > 0)) x.i.partes = x.onde; else delete x.i.partes;
+  });
+  return { dias: out, linhas: ordem.map((x) => x.i), sobraIni, sobra: ordem.length - sobraIni, sobraMin: L.reduce((a, x) => a + x.resta, 0) };
+}
 function edSemanaDeEstudo(hoje, diasDeEstudo, diario, previstoPorDia, metaMin) {
+  const grade = edEhGrade(diasDeEstudo) ? diasDeEstudo : null;
   const sem = edSemanaCalendario(hoje);
   const estudo = edDiasDeEstudo(diasDeEstudo);
   const prev = previstoPorDia || {};
@@ -2989,13 +3093,17 @@ function edSemanaDeEstudo(hoje, diasDeEstudo, diario, previstoPorDia, metaMin) {
       previstoMin: e ? (prev[cod] || 0) : 0,
       feitoMin: (porDia[dt] || { m: 0 }).m, registros: (porDia[dt] || { n: 0 }).n,
     });
+    if (grade) Object.assign(dias[k], { cabeMin: grade.min[cod] || 0, faixas: grade.faixas[cod] || [] });
   }
   const previstoTotal = dias.reduce((a, d) => a + d.previstoMin, 0);
   const meta = metaMin === undefined || metaMin === null ? previstoTotal : Math.max(0, Number(metaMin) || 0);
   const feito = dias.reduce((a, d) => a + d.feitoMin, 0);
   const falta = Math.max(0, meta - feito);
   const restantes = dias.filter((d) => d.estudo && d.iso >= hoje).map((d) => d.cod);
+  /* (19.341.0) o tempo que os horários ainda têm até domingo */
+  const livreMin = grade ? dias.filter((d) => d.iso >= hoje).reduce((a, d) => a + Math.max(0, d.cabeMin - (d.iso === hoje ? d.feitoMin : 0)), 0) : null;
   return {
+    grade, livreMin, naoCabeMin: grade ? Math.max(0, falta - livreMin) : 0,
     semana: sem, dias, diasDeEstudo: estudo, metaMin: meta, feitoMin: feito,
     pct: meta ? Math.round((feito / meta) * 100) : null,
     faltaMin: falta,
@@ -3047,6 +3155,7 @@ function edMapaDeCalor(hoje, diasDeEstudo, diario, opc) {
   const metaMin = Math.max(0, Number(o.metaMin) || 0);
   const metas = o.metasSemana || {};
   const metaDia = estudo.length ? metaMin / estudo.length : 0;
+  const grade = edEhGrade(diasDeEstudo) ? diasDeEstudo : null;
   const relativa = !!o.relativa || !metaDia;
   const ini0 = new Date(edSemanaCalendario(hoje).ini + "T00:00:00");
   const iso = (x) => x.getFullYear() + "-" + String(x.getMonth() + 1).padStart(2, "0") + "-" + String(x.getDate()).padStart(2, "0");
@@ -3072,10 +3181,10 @@ function edMapaDeCalor(hoje, diasDeEstudo, diario, opc) {
     const daEpoca = metas[s.ini];
     s.metaMin = o.relativa ? null : (daEpoca != null ? daEpoca : metaMin) || null;
     s.metaAprox = !!(s.metaMin && k > 0 && daEpoca == null);
-    const mD = s.metaMin && estudo.length ? s.metaMin / estudo.length : 0;
     s.dias.forEach((d) => {
+      const mD = d.metaMin = edMetaDoDia(s.metaMin || 0, diasDeEstudo, d.cod);
       d.nivel = d.futuro ? 0 : edNivelHoras(d.feitoMin);
-      d.nivelMeta = d.futuro ? 0 : edNivelDeCalor(d.feitoMin, ref, relativa);
+      d.nivelMeta = d.futuro ? 0 : edNivelDeCalor(d.feitoMin, grade && !relativa ? edMetaDoDia(metaMin, grade, d.cod) : ref, relativa);
       d.bateu = !d.futuro && d.estudo && mD > 0 && d.feitoMin >= mD;
       d.falta = !d.futuro && d.estudo && !d.feitoMin;
     });

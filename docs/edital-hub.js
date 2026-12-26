@@ -35,12 +35,12 @@ let hubUltimaAgenda = null;
  * agenda. Sem agenda desenhada ainda, tenta desenhá-la; sem meta nenhuma, devolve só o feito. */
 function hubSemanaDeEstudo(hoje) {
   if (!hubUltimaAgenda && typeof hubPintarAgenda === "function") { try { hubPintarAgenda(); } catch (e) {} }
-  const a = hubUltimaAgenda || { previsto: {}, metaMin: 0, dias: hubPref("dias", 5) };
+  const a = hubUltimaAgenda || { previsto: {}, metaMin: 0 };
   const diario = (typeof edDiario !== "undefined" && edDiario) || [];
   const h = hoje || (typeof hojeISO === "function" ? hojeISO() : new Date().toISOString().slice(0, 10));
   /* (19.119.0) a cota de cada dia é calculada NA HORA, com o diário de agora: guardada do desenho da agenda, ela não
    * acompanhava um registro novo (o que se estuda hoje muda o que falta para os dias que restam) */
-  const dias = hubPref("dias", a.dias);
+  const dias = hrDias();
   return edSemanaDeEstudo(h, dias, diario, a.metaMin ? edCotasDaSemana(h, dias, diario, a.metaMin) : a.previsto, a.metaMin);
 }
 
@@ -274,10 +274,11 @@ function hubPintarAgenda() {
    * do que "cabe até a prova" era otimista e nada dizia isso. Com duas semanas ou mais de registro e o ritmo abaixo de
    * 75% do planejado, a agenda avisa e oferece planejar com o ritmo real (a escolha fica guardada; volta num toque). */
   const ritmo = hubRitmoReal();
-  const usarReal = hubRitmoRealLigado() && ritmo.ref > 0;
   /* (19.51.0) a meta escolhida à mão ("outra meta…") vence o ritmo real; os dois saem com "voltar às horas do edital" */
-  const meta = hubMetaMin();
-  const minUsado = meta || (usarReal ? ritmo.ref : 0);
+  const minUsado = hubMinEmUso();
+  const meta = minUsado ? hubMetaMin() : 0;
+  /* (19.341.0) com horários por dia, a semana é a soma deles (ou a meta, se menor), dividida entre os editais da agenda */
+  const grade = hrGrade(), totalGrade = hrTotalMin();
   hubRitmoCtx = null;
   const equilibrios = [];
   const confs = [];             /* (19.54.0) os editais com conferência pendente (corte, pesos) */
@@ -295,7 +296,7 @@ function hubPintarAgenda() {
     /* (19.152.0) A DISCURSIVA RESERVA O SEU TEMPO ANTES: a semana dela (calendário próprio, discursiva-agenda.js) sai das
      * horas do plano das objetivas — às claras, na faixa e no medidor. Sem isso a agenda prometeria horas que não existem. */
     const reservaDisc = typeof dagReservaMin === "function" ? dagReservaMin(e) : 0;
-    const horasBase = minUsado ? minUsado / 60 : edHorasDaFase(cfg);
+    const horasBase = grade ? hrParteMin(e, totalGrade) / 60 : minUsado ? minUsado / 60 : edHorasDaFase(cfg);
     const plano = montarPlano(r, {
       horas: Math.max(0.5, horasBase - reservaDisc / 60), horasFase: true, prova: s.prova, feitos: e.progresso || {},
       modos: hubModosLer(),
@@ -320,7 +321,7 @@ function hubPintarAgenda() {
     if (plano.recente && plano.recente.total >= ED_RECENTE_MIN) equilibrios.push({ nome: e.nome || cfg.concurso || "", eq: plano.equilibrio || [] });
     /* (19.52.0) o aviso usa o ritmo de REFERÊNCIA: com tendência clara (subindo ou caindo), o das 2 últimas semanas — a média
      * de 4 escondia que 0h35 → 2h15 → 11h35 → 16h11 já é outro ritmo */
-    if (!minUsado && ritmo.semanas >= 2 && ritmo.ref > 0 && edHorasDaFase(cfg) * 60 * 0.75 > ritmo.ref && !hubRitmoRecusado(ritmo.ref) && (!hubRitmoAvisar || (hubRitmoCtx && hubRitmoCtx.e === e))) hubRitmoAvisar = { real: ritmo.ref, plano: edHorasDaFase(cfg) * 60 };
+    if (!minUsado && ritmo.semanas >= 2 && ritmo.ref > 0 && (grade ? grade.total : edHorasDaFase(cfg) * 60) * 0.75 > ritmo.ref && !hubRitmoRecusado(ritmo.ref) && (!hubRitmoAvisar || (hubRitmoCtx && hubRitmoCtx.e === e))) hubRitmoAvisar = { real: ritmo.ref, plano: grade ? grade.total : edHorasDaFase(cfg) * 60 };
     const sem = semanaAtual(plano) || [];
     const sd = semanaDe[String(e.id)] = {};
     (plano.fila || []).forEach((i) => { if (i && i.chave && i.semana && !sd[i.chave]) sd[i.chave] = i.semana; });
@@ -339,7 +340,7 @@ function hubPintarAgenda() {
 
   if (!linhas.length) {
     /* (19.215.0) semana vazia: o Domínio não pode ler a lista da pintura anterior */
-    hubUltimaAgenda = hubUltimaAgenda || { previsto: {}, metaMin: 0, dias: hubPref("dias", 5) };
+    hubUltimaAgenda = hubUltimaAgenda || { previsto: {}, metaMin: 0 };
     Object.assign(hubUltimaAgenda, { itens: [], linhas: [], cotaHoje: 0, dia: hubHoje(), nHoje: 0, minHoje: 0, atraso: null, semanaDe, editais: ativos.map((e) => String(e.id)) });
     hubPortasPintar();
     const p = document.createElement("div");
@@ -695,7 +696,7 @@ function hubPintarAgenda() {
   /* (19.119.0) SEM DIA FIXO POR TÓPICO: cada dia tem uma COTA (a meta da semana repartida pelos dias de estudo; o que
    * falta se redistribui pelos dias que restam) e a lista, na ordem de prioridade, diz o que cabe HOJE. */
   const hojeHub = typeof hojeISO === "function" ? hojeISO() : new Date().toISOString().slice(0, 10);
-  hubUltimaAgenda = { previsto: {}, metaMin: planejadoMin, dias: hubPref("dias", 5) };
+  hubUltimaAgenda = { previsto: {}, metaMin: planejadoMin };
   const SS = hubSemanaDeEstudo(hojeHub);
   if (typeof edSemanaCelulas === "function") {
     celsSemana.append(edSemanaCelulas(SS, (d) => diarioIrParaDia(d.iso)));
@@ -712,16 +713,21 @@ function hubPintarAgenda() {
    * cota de hoje já cumprida, a lista é uma só — e o cabeçalho diz por quê. */
   const diaHoje = SS.dias.filter((d) => d.estado === "hoje")[0] || null;
   const cotaHoje = diaHoje && diaHoje.estudo ? Math.max(0, diaHoje.previstoMin - diaHoje.feitoMin) : 0;
-  const nHoje = edCabemHoje(linhas, cotaHoje);
+  /* (19.341.0) com horários por dia, cada tópico vai para uma faixa em que cabe, e a lista fica na ordem dos dias */
+  const encaixe = grade ? edEncaixarSemana(linhas, SS.dias) : null;
+  if (encaixe) linhas.splice(0, linhas.length, ...encaixe.linhas);
+  const encHoje = encaixe ? encaixe.dias.find((d) => d.estado === "hoje") : null;
+  const nHoje = encaixe ? (encHoje ? encHoje.n : 0) : edCabemHoje(linhas, cotaHoje);
   /* (19.311.0) a lista posta nos dias que restam (a visão Semana e o dia sugerido do plano.agenda usam a mesma conta) */
-  const reparte = edRepartirSemana(linhas, SS.dias, nHoje, cotaHoje);
+  const reparte = encaixe || edRepartirSemana(linhas, SS.dias, nHoje, cotaHoje);
   const vistaSemana = hubPref("vista", "lista") === "semana";
   /* (19.215.0) a lista desta semana, na ordem em que aparece, e quantas são de hoje: o Domínio diz "3º de 12 nesta
    * semana" com o mesmo número que a pessoa vê aqui (domAgendaDoEdital), sem montar outro plano */
   const itemAg = (i) => ({ edital: String(i.edital), chave: i.chave || "", disciplina: i.disciplina || "", nome: i.nome || i.titulo || "" });
   hubUltimaAgenda.itens = linhas.map((i) => Object.assign(itemAg(i), { tambem: (i.tambem || []).map(itemAg) }));
   hubUltimaAgenda.nHoje = nHoje;
-  hubUltimaAgenda.minHoje = linhas.slice(0, nHoje).reduce((s2, i) => s2 + (Number(edMinSemana(i)) || 0), 0);
+  const minHoje = encHoje ? encHoje.min : linhas.slice(0, nHoje).reduce((s2, i) => s2 + (Number(edMinSemana(i)) || 0), 0);
+  hubUltimaAgenda.minHoje = minHoje;
   hubUltimaAgenda.semanaDe = semanaDe;
   /* (19.309.0) as linhas inteiras e a cota de hoje: o comando plano.agenda devolve a MESMA lista, com o porquê de cada item */
   hubUltimaAgenda.linhas = linhas;
@@ -782,15 +788,21 @@ function hubPintarAgenda() {
   const curta = Math.max(HUB_AGENDA_CURTA, nHoje);
   const mostrar = vistaSemana ? linhas.slice(0, nCartoes) : hubAgendaAberta ? linhas : linhas.slice(0, curta);
   /* hoje sem vaga na cota: por quê */
-  const semCota = t(!diaHoje || !diaHoje.estudo ? "hub_grupo_folga" : SS.faltaMin <= 0 ? "hub_grupo_meta_ok" : "hub_grupo_cota_ok");
+  const semCota = t(!diaHoje || !diaHoje.estudo ? "hub_grupo_folga" : SS.faltaMin <= 0 ? "hub_grupo_meta_ok" : grade && cotaHoje > 0 ? "hr_hoje_nao_cabe" : "hub_grupo_cota_ok");
   /* a data que aperta: a da prova escrita da tarefa de hoje, ou a da prova mais próxima */
   const diasP = discHoje && discHoje.sit && discHoje.sit.dias != null ? discHoje.sit.dias : diasProx;
   const quandoP = diasP == null ? "" : " · " + t(diasP <= 0 ? "fd_prova_hoje" : discHoje ? "fd_escrita_em" : "fd_prova_em", { n: diasP });
   const g1 = nHoje || discHoje
-    ? grupo(t("hub_grupo_hoje"), t("fd_hoje_res", { n: nHoje + (discHoje ? 1 : 0), h: horasTexto(somaDe(linhas.slice(0, nHoje)) + minDisc) }) + quandoP, "ed-ag-grupo-hoje")
+    ? grupo(t("hub_grupo_hoje"), t("fd_hoje_res", { n: nHoje + (discHoje ? 1 : 0), h: horasTexto(minHoje + minDisc) }) + quandoP, "ed-ag-grupo-hoje")
     : grupo(t("hub_grupo_semana"), semCota);
   if (nHoje && diaHoje) g1.title = t(diaHoje.feitoMin ? "hub_grupo_hoje_falta" : "hub_grupo_hoje_res",
-    { n: nHoje, h: horasTexto(somaDe(linhas.slice(0, nHoje))), c: horasTexto(cotaHoje) }) + "\n" + g1.title;
+    { n: nHoje, h: horasTexto(minHoje), c: horasTexto(cotaHoje) }) + "\n" + g1.title;
+  /* (19.341.0) os horários de hoje, numa linha só deles: no celular o resumo já ocupa a largura */
+  if (grade && diaHoje && diaHoje.estudo) {
+    const hh = document.createElement("span");
+    hh.className = "hr-hoje"; hh.textContent = t("hr_cel_tip", { h: hrFaixasTexto(diaHoje.faixas) });
+    g1.append(hh);
+  }
   if (de) g1.append(de);
   g1.append(hubBotaoPorque());
   if (linhas.length) g1.append(hubVistaChave(vistaSemana));
@@ -803,7 +815,7 @@ function hubPintarAgenda() {
   const depois = () => {
     if (lista) return lista;
     const g = grupo(t("hub_grupo_depois"), nDepois > 0
-      ? (!nHoje && discHoje ? semCota + " · " : "") + t("hub_grupo_depois_res", { n: nDepois, h: horasTexto(somaDe(linhas.slice(nCartoes))) }) : "");
+      ? (!nHoje && discHoje ? semCota + " · " : "") + t("hub_grupo_depois_res", { n: nDepois, h: horasTexto(encaixe && nHoje ? somaDe(linhas) - minHoje : somaDe(linhas.slice(nCartoes))) }) : "");
     if (linhas.length > curta) {
       const b = document.createElement("button");
       b.type = "button"; b.className = "btn-min ed-abrir";
@@ -889,7 +901,7 @@ function hubPintarAgenda() {
       hubSelosDe(li, alvo).append(q);
     }
     try { if (!alvo.children.length && alvo.parentNode) alvo.parentNode.removeChild(alvo); } catch (e) {}
-    fdVestir(li, i, { hoje: hojeK, pri: hojeK && k === 0 && !discHoje,
+    fdVestir(li, i, { hoje: hojeK, pri: hojeK && k === 0 && !discHoje, parte: hrParteTexto(i, hojeHub),
       edital: comNome ? [i.editalNome].concat((i.tambem || []).map((o) => o.editalNome)).map(nomeCurto).join(" + ") : "" });
     if (hojeK) cx.append(li); else depois().append(li);
   });
@@ -960,10 +972,23 @@ function hubSemanaVista(linhas, rep, comNome, discDepois) {
       }
       bl.setAttribute("aria-label", nm.textContent);
       bl.append(cab);
-      if (!d.n) {
+      /* (19.341.0) os horários do dia, e o que continua de um dia anterior */
+      if (d.faixas && d.faixas.length) {
+        const fx = document.createElement("div");
+        fx.className = "ed-sv-faixas";
+        fx.textContent = hrFaixasTexto(d.faixas);
+        bl.append(fx);
+      }
+      (d.continua || []).forEach((c) => {
+        const ct = document.createElement("div");
+        ct.className = "ed-sv-cont";
+        ct.textContent = t("hr_continua_sv", { t: (c.i.disciplina ? c.i.disciplina + " › " : "") + (c.i.nome || c.i.titulo || ""), h: horasTexto(c.min) });
+        bl.append(ct);
+      });
+      if (!d.n && !(d.continua || []).length) {
         const v = document.createElement("p");
         v.className = "ed-sv-vazio";
-        v.textContent = t(!d.estudo ? "hub_sv_folga" : d.cotaMin <= 0 ? "hub_sv_sem_cota" : "hub_sv_acabou");
+        v.textContent = t(!d.estudo ? "hub_sv_folga" : d.cotaMin <= 0 ? "hub_sv_sem_cota" : rep.sobra && d.faixas ? "hr_sv_nao_cabe" : "hub_sv_acabou");
         bl.append(v);
       } else {
         const ul = document.createElement("ul");
@@ -983,7 +1008,8 @@ function hubSemanaVista(linhas, rep, comNome, discDepois) {
           tx.title = nmT + (comNome && i.editalNome ? " · " + i.editalNome : "");
           const mn = document.createElement("span");
           mn.className = "ed-sv-min";
-          mn.textContent = horasTexto(Number(edMinSemana(i)) || 0);
+          mn.textContent = horasTexto(i.partes ? i.partes[0].min : Number(edMinSemana(i)) || 0);
+          if (i.partes) mn.title = hrParteTexto(i, d.iso);
           li.append(tp, tx);
           if (i.trava) {
             const rf = document.createElement("span");
@@ -1204,6 +1230,20 @@ const HUB_RITMO_RECUSA = "eac_ag_ritmo_recusa";
 const HUB_RECUSA_DIAS = 14;
 function hubHoje() { return typeof hojeISO === "function" ? hojeISO() : new Date().toISOString().slice(0, 10); }
 function hubMetaMin() { try { const v = Number(localStorage.getItem(HUB_META)); return v > 0 ? Math.round(v) : 0; } catch (e) { return 0; } }
+/* (19.341.0) os minutos por semana escolhidos por cima do plano: a meta, ou o ritmo real ligado; 0 = nenhum. Com horários por dia,
+ * o que não cabe neles não vale: quem manda é a soma dos horários. */
+function hubMinEmUso() {
+  let min = 0, g = null;
+  try { min = hubMetaMin() || (hubRitmoRealLigado() ? hubRitmoReal().ref || 0 : 0); g = hrGrade(); } catch (e) { return 0; }
+  return g && min >= g.total ? 0 : min;
+}
+/* a meta escolhida não cabe nos horários: dizer, em vez de aceitar e não mudar nada */
+function hubMetaNaoCabe(min) {
+  const g = hrGrade();
+  if (!g || !(min > g.total)) return false;
+  try { toastMsg(t("hr_meta_maior", { m: horasTexto(min), h: horasTexto(g.total) }), 7000); } catch (e) {}
+  return true;
+}
 function hubMetaDefinir(min) {
   try { if (min > 0) localStorage.setItem(HUB_META, String(Math.round(min))); else localStorage.removeItem(HUB_META); } catch (e) {}
   try { reg("EDITAL", min > 0 ? "agenda planejada com meta própria" : "meta própria desfeita", min > 0 ? horasTexto(min) + "/semana" : ""); } catch (e) {}
@@ -1231,11 +1271,13 @@ function hubLerHoras(txt) {
   return 0;
 }
 /* o que cabe até a prova com `min` minutos por semana: {pend, cabem, pesoPct} — tópicos ainda por estudar */
-function hubCenario(min, ctx) {
+function hubCenario(min, ctx, dividir) {
   const c = ctx || hubRitmoCtx;
   if (!c || !min) return null;
   let p;
-  try { p = montarPlano(c.r, { horas: min / 60, horasFase: true, prova: c.s.prova, feitos: c.e.progresso || {}, modos: hubModosLer() }); } catch (e) { return null; }
+  /* min é da semana inteira (os horários, ou o rascunho deles): só a parte deste edital */
+  const parte = dividir || hrGrade() ? hrParteMin(c.e, min) : null;
+  try { p = montarPlano(c.r, { horas: (parte === null ? min : parte) / 60, horasFase: true, prova: c.s.prova, feitos: c.e.progresso || {}, modos: hubModosLer() }); } catch (e) { return null; }
   const pend = p.itens.filter((i) => !i.feito);
   const dentro = new Set(p.fila.filter((i) => !i.ehRevisao).map((i) => i.chave));
   const cabem = pend.filter((i) => dentro.has(i.chave));
@@ -1268,7 +1310,7 @@ function hubRitmoCaixa(ritmo, minUsado, meta) {
     const c = hubCenario(minUsado);
     tx.textContent = t(meta ? "hub_meta_usando" : "hub_ritmo_usando", { r: horasTexto(minUsado) })
       + (c ? " " + t("hub_ritmo_cabem", { c: c.cabem, n: c.pend, p: c.pesoPct }) : "");
-    bts.append(bt("btnHubRitmo", t("hub_ritmo_voltar"), t("hub_ritmo_tip"), () => { hubMetaDefinir(0); hubRitmoRealDefinir(false); hubPintarAgenda(); }));
+    bts.append(bt("btnHubRitmo", t(hrGrade() ? "hr_ritmo_voltar" : "hub_ritmo_voltar"), t(hrGrade() ? "hr_ritmo_voltar_tip" : "hub_ritmo_tip"), () => { hubMetaDefinir(0); hubRitmoRealDefinir(false); hubPintarAgenda(); }));
     bts.append(bt("btnHubRitmoMeta", t("hub_ritmo_outra"), t("hub_ritmo_outra_tip"), () => hubRitmoMetaInline(av, minUsado)));
   } else {
     const real = hubRitmoAvisar.real, plano = hubRitmoAvisar.plano;
@@ -1351,7 +1393,9 @@ function hubRitmoMetaInline(av, inicial) {
     const c = hubCenario(min);
     res.textContent = c ? t("hub_meta_res", { c: c.cabem, n: c.pend, p: c.pesoPct }) : "";
   };
-  const mudar = (d) => { min = Math.max(60, Math.min(100 * 60, min + d)); pintar(); };
+  const teto = hrGrade() ? Math.max(60, hrGrade().total) : 100 * 60;
+  min = Math.min(min, teto);
+  const mudar = (d) => { min = Math.max(60, Math.min(teto, min + d)); pintar(); };
   bts.append(b("btnHubMetaMenos", "−", () => mudar(-HUB_META_PASSO)), val, b("btnHubMetaMais", "+", () => mudar(HUB_META_PASSO)), res,
     b("btnHubMetaAplicar", t("hub_meta_aplicar"), () => { hubMetaDefinir(min); hubPintarAgenda(); }, "btn-min-ok"),
     b("btnHubMetaCancelar", t("cancel_btn"), () => hubPintarAgenda()));
@@ -1360,6 +1404,8 @@ function hubRitmoMetaInline(av, inicial) {
 }
 /* o que está decidido sobre o ritmo, numa frase — para o raio-X explicar as horas do plano */
 function hubRitmoDecisaoTexto() {
+  const uso = hubMinEmUso(), g = hrGrade();
+  if (g && !uso) return t("hr_dec", { h: horasTexto(g.total), d: hrDiasTexto(g) });
   const meta = hubMetaMin();
   if (meta) return t("hub_dec_meta", { h: horasTexto(meta) });
   if (hubRitmoRealLigado()) return t("hub_dec_real", { h: horasTexto(hubRitmoReal().ref) });
@@ -1380,6 +1426,7 @@ async function hubRitmoOutraMeta() {
   if (!ok) return false;
   hubMetaDefinir(min);
   hubPintarAgenda();
+  hubMetaNaoCabe(min);
   return true;
 }
 /* o pedido à IA: o contexto inteiro e a pergunta fechada, num texto para colar.
@@ -1392,7 +1439,7 @@ function hubRitmoPromptIA(ctx) {
   const L = [];
   const ritmo = hubRitmoReal();
   const plano = c.plano;
-  const planoMin = edHorasDaFase(c.cfg) * 60;
+  const g = hrGrade(), planoMin = g ? g.total : edHorasDaFase(c.cfg) * 60;
   const dm = (iso) => iso.split("-").reverse().slice(0, 2).join("/");
   const fimSem = (iso) => { const d = new Date(iso + "T00:00:00"); d.setDate(d.getDate() + 6); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
   L.push(t("hub_ia_cab"));
@@ -1400,6 +1447,7 @@ function hubRitmoPromptIA(ctx) {
   L.push("== " + t("hub_ia_contexto") + " ==");
   L.push(t("hub_ia_concurso2", { c: c.e.nome || c.cfg.concurso || "?", p: c.s.prova ? c.s.prova.split("-").reverse().join("/") : "?", d: c.s.dias == null ? "?" : c.s.dias, w: c.s.dias == null ? "?" : Math.floor(c.s.dias / 7) }));
   L.push(t("hub_ia_horas_plano", { p: horasTexto(planoMin) }));
+  if (g) L.push(t("hr_ia", { l: edDiasDeEstudo(g).map((d) => d + " " + hrFaixasTexto(g.faixas[d])).join("; ") }));
   L.push(t("hub_ia_semanas2"));
   hubRitmoSemanas(6).forEach((x) => L.push("  - " + dm(x.ini) + "–" + dm(fimSem(x.ini)) + ": " + horasTexto(x.min)));
   L.push("  " + t("hub_ia_medias", { m: horasTexto(ritmo.min), u: ritmo.ult2 ? horasTexto(ritmo.ult2) : "-", tend: t("hub_tend_" + ritmo.tendencia) }));
@@ -1688,9 +1736,10 @@ function hubIaSimular(res, c) {
   const modos = hubModosLer();
   const novos = { geral: modos.geral, disc: Object.assign({}, modos.disc) };
   res.divisao.forEach((x) => { novos.disc[x.disc] = x.modo; });
-  const minAtual = hubMetaMin() || (hubRitmoRealLigado() ? hubRitmoReal().ref : 0) || edHorasDaFase(c.cfg) * 60;
+  const g = hrGrade(), minAtual = hubMinEmUso() || (g ? g.total : edHorasDaFase(c.cfg) * 60);
   let dep;
-  try { dep = montarPlano(c.r, { horas: (res.min || minAtual) / 60, horasFase: true, prova: c.s.prova, feitos: c.e.progresso || {}, modos: novos }); } catch (e) { return null; }
+  const minDep = g ? hrParteMin(c.e, Math.min(res.min || minAtual, g.total)) : null;
+  try { dep = montarPlano(c.r, { horas: (minDep === null ? res.min || minAtual : minDep) / 60, horasFase: true, prova: c.s.prova, feitos: c.e.progresso || {}, modos: novos }); } catch (e) { return null; }
   const fora = new Set();
   res.fora.forEach((f) => f.itens.forEach((i) => fora.add(i.chave)));
   const depois = new Set(dep.fila.filter((i) => !i.ehRevisao && !i.feito && !fora.has(i.chave)).map((i) => i.chave));
@@ -1768,6 +1817,7 @@ function hubIaAplicar() {
   try { if ($("dlgHubIA").open) $("dlgHubIA").close(); } catch (e) {}
   try { toastMsg(t("hub_ia_aplicado", { h: feito.meta ? horasTexto(feito.meta) : "-", m: feito.modos, f: feito.fora }), 6000); } catch (e) {}
   hubPintarAgenda();
+  hubMetaNaoCabe(feito.meta);
   return feito;
 }
 
@@ -2210,6 +2260,16 @@ function hubControlesAgenda() {
    * de quantos editais está falando quando é mais de um. */
   /* (19.190.0) com mais de um edital em andamento, diz "2 de 5 editais · 49 h/semana". (19.305.0) só informa: quais
    * entram na agenda se escolhe no menu do edital, no topo. */
+  /* (19.341.0) com horários por dia, a linha é a deles: a semana, os dias e o botão que abre a janela */
+  const gr = hrGrade();
+  if (gr) {
+    const uso = hubMinEmUso();
+    const lg = fdLinhaPainel(t("hr_tit"), (uso ? t("hr_linha_uso", { u: horasTexto(uso), h: horasTexto(gr.total) }) : t("hr_linha", { h: horasTexto(gr.total) })) + " · " + hrDiasTexto(gr),
+      t("fd_mudar"), () => hrAbrir(), "btnHubHorarios");
+    lg.className += " ed-agenda-horas";
+    cx.append(lg);
+    return cx;
+  }
   const lh = { textContent: "", title: "" };
   const usados = hubEditaisNaVista();
   const totalH = usados.reduce(
@@ -2225,10 +2285,8 @@ function hubControlesAgenda() {
    * continuava ali depois de "planejar com 13h19/semana", e a agenda já era de 13h19 */
   let usadoMin = 0, usadoMeta = false;
   try {
-    const mt = hubMetaMin();
-    const rr = hubRitmoReal();
-    usadoMeta = mt > 0;
-    usadoMin = mt || (hubRitmoRealLigado() && rr.ref > 0 ? rr.ref : 0);
+    usadoMeta = hubMetaMin() > 0;
+    usadoMin = hubMinEmUso();
   } catch (e) { usadoMin = 0; }
   if (usadoMin) {
     lh.textContent = t("hub_cfg_horas_usando", { r: horasTexto(usadoMin), q: t(usadoMeta ? "hub_cfg_q_meta" : "hub_cfg_q_ritmo"), h: totalH });
@@ -2246,6 +2304,9 @@ function hubControlesAgenda() {
   ln.title = lh.title;
   ln.children[1].title = t("fd_horas_tip");
   cx.append(ln);
+  /* (19.341.0) quem tem dias diferentes monta os horários de cada um; os que já montou e desligou estão guardados */
+  const temHr = hrLer();
+  cx.append(fdLinhaPainel(t("hr_tit"), t(temHr ? "hr_linha_desligada" : "hr_linha_sem"), t(temHr ? "hr_ver" : "hr_montar"), () => hrAbrir(), "btnHubHorarios"));
   return cx;
 }
 
@@ -3668,7 +3729,9 @@ function hubTrilhaAtraso(S, diario, hoje, desde) {
   const estudo = S.dias.filter((d) => d.estudo);
   const passados = estudo.filter((d) => d.iso < hoje && (!desde || d.iso >= desde)).length;
   if (!estudo.length || !passados) return null;
-  const esperado = Math.round((S.metaMin / estudo.length) * passados);
+  /* (19.341.0) com horários por dia, o esperado é a cota de cada dia que passou, e não uma média */
+  const esperado = S.grade ? estudo.filter((d) => d.iso < hoje && (!desde || d.iso >= desde)).reduce((a, d) => a + d.previstoMin, 0)
+    : Math.round((S.metaMin / estudo.length) * passados);
   const feitoAntes = S.dias.filter((d) => d.iso < hoje).reduce((a, d) => a + (Number(d.feitoMin) || 0), 0);
   const ini = S.semana && S.semana.ini ? S.semana.ini : "";
   const fora = (diario || []).reduce((a, x) => (x && x.ft && x.a !== "pendente" && x.d && x.d >= ini && x.d < hoje) ? a + (Number(x.m) || 0) : a, 0);

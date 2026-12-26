@@ -193,10 +193,11 @@ function horPiorNivel(a, b) { return HOR_NIVEL_ORDEM.indexOf(a) <= HOR_NIVEL_ORD
 /* o edital ABERTO na tela do edital: plano do texto de agora + o diário deste concurso */
 function horDoAberto() {
   const r = lerEdital($("editalTexto").value);
-  const plano = montarPlano(r, { horas: Number($("edHoras").value) || r.cfg.horas, prova: $("edProva").value, feitos: edProgresso });
+  const h = edHorasEmUso(r);
+  const plano = montarPlano(r, { horas: h, horasFase: !!hrGrade(), prova: $("edProva").value, feitos: edProgresso });
   const nome = (r.cfg && r.cfg.concurso) || "";
   const diario = (edDiario || []).filter((x) => !x.cc || !nome || x.cc === nome);
-  return { r, plano, diario, minSemana: (Number($("edHoras").value) || r.cfg.horas || 0) * 60 };
+  return { r, plano, diario, minSemana: (h || 0) * 60 };
 }
 
 /* o mapa de confiança (Domínio) do MESMO edital e fase, indexado por disciplina e tópico — nada é medido de novo */

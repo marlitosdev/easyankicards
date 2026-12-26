@@ -70,7 +70,8 @@ eacComando("plano.agenda", {
     const rep = a.reparte || edRepartirSemana(a.linhas, S.dias, a.nHoje || 0, a.cotaHoje || 0);
     const diaDe = {};
     (rep.dias || []).forEach((d) => { for (let k = d.ini; k < d.fim; k++) diaDe[k] = d.iso; });
-    const comDia = (x) => Object.assign(pnItem(x.i), { diaSugerido: diaDe[x.k] || null });
+    const comDia = (x) => Object.assign(pnItem(x.i), { diaSugerido: diaDe[x.k] || null },
+      x.i.partes ? { partes: x.i.partes.map((p) => ({ data: p.iso, minutos: p.min })) } : {});
     const itens = a.linhas.map((i, k) => ({ i, k, hoje: k < (a.nHoje || 0) })).filter((x) => !edital || String(x.i.edital) === String(edital));
     const hoje = itens.filter((x) => x.hoje).map(comDia);
     const depois = periodo === "hoje" ? undefined : itens.filter((x) => !x.hoje).map(comDia);
@@ -78,7 +79,8 @@ eacComando("plano.agenda", {
       dia,
       editais: naAgenda.map((id) => { const e = pnEditais().find((x) => String(x.id) === id); let res = 0; try { res = e && typeof dagReservaMin === "function" ? dagReservaMin(e) || 0 : 0; } catch (x) {} return { id, nome: pnNomeEd(e), reservaDiscursivaMin: res }; }),
       semana: { inicio: S.semana.ini, fim: S.semana.fim, metaMin: S.metaMin, feitoMin: S.feitoMin, faltaMin: S.faltaMin, porDiaNecessarioMin: S.porDiaNecessario,
-        dias: S.dias.map((d) => ({ data: d.iso, dia: d.cod, estudo: d.estudo, estado: d.estado, previstoMin: d.previstoMin, feitoMin: d.feitoMin })) },
+        dias: S.dias.map((d) => ({ data: d.iso, dia: d.cod, estudo: d.estudo, estado: d.estado, previstoMin: d.previstoMin, feitoMin: d.feitoMin,
+          horarios: d.faixas ? d.faixas.map((f) => f.ini + "-" + f.fim) : undefined })) },
       cotaHojeMin: a.cotaHoje || 0,
       atraso: a.atraso ? { min: a.atraso.min, foraDaTrilhaMin: a.atraso.fora } : null,
       hoje, depois, total: hoje.length + (depois ? depois.length : 0),

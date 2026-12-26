@@ -689,7 +689,7 @@ function dsPintarTreino(card, e) {
     const minPct = dc.minimo && dc.minimo.tipo === "pct" ? dc.minimo.valor : null;
     const porDia = {};
     dsRedacoes(e.id).forEach((x) => { (porDia[x.d] || (porDia[x.d] = [])).push(x); });
-    const M = edMapaDeCalor(dsHoje(), typeof hubPref === "function" ? hubPref("dias", 5) : 5, [], { semanas: 8 });
+    const M = edMapaDeCalor(dsHoje(), typeof hrDias === "function" ? hrDias() : 5, [], { semanas: 8 });
     tr.append(mpMini(M, {
       celula: (d) => {
         const rs = porDia[d.iso];

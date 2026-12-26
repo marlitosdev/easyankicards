@@ -107,6 +107,8 @@ const BK_CHAVES = {
    * achar o arquivo certo. Uma lista que aponta para o nada é pior do
    * que nenhuma. */
   preferencias: ["eac_estudo_dias", "eac_estudo_inicio",
+                 /* (19.341.0) os horários de estudo de cada dia da semana (horarios.js) */
+                 "eac_estudo_grade",
                  "eac_deck", "eac_titulo", "eac_lang", "eac_theme", "eac_cor",
     "eac_style", "eac_alinha", "eac_2col", "eac_destaque", "eac_gaveta",
     "eac_maisCampos", "eac_modo", "eac_ampliar", "eac_edital_vista",
