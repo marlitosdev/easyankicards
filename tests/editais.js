@@ -28,7 +28,7 @@ function carregar() {
   const api = new Function("localStorage", "reg", "guardar", src + `
     return { edCarregarLista, edSalvarLista, edCriar, edApagar, edDuplicar,
              edAbrir, edAberto, edAgrupados, edSituacao, edUrgencia,
-             edTopicosAtivos, lerEdital, montarPlano, agendar, edQualidadeLeitura, edOptativas, edEscolhasPendentes, edDefinirEscolha, edLerEscolhas, edEscolhasTexto, edParaTexto, diagnosticoPlano, edAchadosDeRevisao, edAchadosParaIA, edResumoAchados, edFixDe, edUnirRepetidas, edTirarPrompt, tirarNumeracaoEdital, normalizarMarcadores, edMapaDeCalor, edNivelDeCalor, edNivelHoras, edMetasDasSemanas, edMapaLeitura, edSemanaDeEstudo, edCotasDaSemana, edCabemHoje, edDiasDeEstudo, edPrevistoPorDia, edCompararColagem, acompanhamento, projetarCobertura, comparativoEditais, edIncluirDisciplina, edExcluirDisciplina, edRedistribuir,
+             edTopicosAtivos, lerEdital, montarPlano, agendar, edQualidadeLeitura, edOptativas, edEscolhasPendentes, edDefinirEscolha, edLerEscolhas, edEscolhasTexto, edParaTexto, diagnosticoPlano, edAchadosDeRevisao, edAchadosParaIA, edResumoAchados, edFixDe, edUnirRepetidas, edTirarPrompt, tirarNumeracaoEdital, normalizarMarcadores, edMapaDeCalor, edNivelDeCalor, edNivelHoras, edMetasDasSemanas, edMapaLeitura, edSemanaDeEstudo, edCotasDaSemana, edCabemHoje, edDiasDeEstudo, edPrevistoPorDia, edCompararColagem, acompanhamento, projetarCobertura, comparativoEditais, edIncluirDisciplina, edExcluirDisciplina, edRedistribuir, edLinhaTrocarPeso, edTrocarPeso,
              get editais(){ return editais; },
              get gravou(){ return gravou; } };`)(localStorage, () => {}, guardar);
   return { api, loja };
@@ -728,21 +728,59 @@ function testes() {
        "L16f excluiu uma disciplina que nao existe");
   }
 
-  /* ---- L17: redistribuir sugere, nao aplica ---- */
+  /* ---- L17: o peso menor para quem acabou de entrar: compara e sugere, nao aplica ---- */
   {
     const { api } = carregar();
-    const antes = ["# X | horas: 10", "@ A :: 3", "+ a1 :: 3", "@ B :: 3", "+ b1 :: 3"].join("\n");
-    const dep = api.edIncluirDisciplina(antes, "C", 5, "c1 :: 5\nc2 :: 5\nc3 :: 5");
-    const mud = api.edRedistribuir(antes, dep.texto);
-    ok(mud.length > 0, "L17 incluir uma disciplina pesada nao deslocou ninguem");
-    ok(mud.every((m) => m.para >= 1 && m.para <= 5),
-       "L17b a sugestao de peso saiu da faixa 1-5");
-    /* a sugestao nao pode ter mexido no texto: quem aplica e a pessoa */
-    ok(api.lerEdital(dep.texto).disciplinas.find((d) => d.nome === "A").peso === 3,
-       "L17c edRedistribuir alterou o texto sozinho");
-    /* nada muda quando nada e incluido */
-    ok(api.edRedistribuir(antes, antes).length === 0,
-       "L17d sugeriu redistribuir sem nenhuma mudanca");
+    const base = ["# X | horas: 10", "@ Auditoria :: 5", "+ a1 :: 4", "+ a2 :: 4", "@ Português :: 4", "+ p1 :: 4", "+ p2 :: 4",
+      "@ Ética :: 2", "+ e1 :: 3"].join("\n");
+    const dep = api.edIncluirDisciplina(base, "Tributário", 5, "t1 :: 5\nt2 :: 5");
+    const rd = api.edRedistribuir(base, dep.texto, "tributário");
+    ok(!!rd && rd.nome === "Tributário" && rd.de === 5 && rd.para === 3,
+       "L17 a disciplina que passa a valer 39% da prova devia ter um peso menor a oferecer: " + JSON.stringify(rd));
+    if (rd) {
+      ok(Math.round(rd.fatia) === 39 && Math.round(rd.fatiaNova) === 28, `L17b as fatias: ${rd.fatia} e ${rd.fatiaNova}`);
+      /* os numeros da oferta sao os que as telas mostram, nao uma conta paralela */
+      const plano = (tx) => api.montarPlano(api.lerEdital(tx), {}).fatiaFina;
+      ok(rd.fatia === plano(dep.texto)["Tributário"]
+         && rd.fatiaNova === plano(dep.texto.replace("@ Tributário :: 5", "@ Tributário :: 3"))["Tributário"],
+         "L17c a oferta promete uma fatia e o plano mostra outra");
+      ok(rd.outras.map((o) => o.nome).join() === "Auditoria,Português,Ética", "L17d a que mais encolhe vem primeiro");
+      ok(rd.outras.every((o) => o.antes > o.novo && o.novo > o.agora), "L17e com o peso menor, TODAS recuperam parte do espaço");
+      /* o defeito da conta antiga: subir as outras empatava a de peso 4 com a de peso 5 */
+      const razao = (k) => rd.outras[0][k] / rd.outras[1][k];
+      ok(Math.abs(razao("antes") - razao("novo")) < 1e-9, "L17f a proporção entre as outras mudou");
+    }
+    /* quem aplica e a pessoa */
+    ok(api.lerEdital(dep.texto).disciplinas.find((d) => d.nome === "Tributário").peso === 5,
+       "L17g edRedistribuir alterou o texto sozinho");
+
+    const nada = (antes, nome, peso, tops) => api.edRedistribuir(antes, api.edIncluirDisciplina(antes, nome, peso, tops).texto, nome);
+    ok(nada(base, "Inglês", 1, "v :: 1") === null, "L17h ofereceu baixar um peso que ja e o menor");
+    ok(nada(base, "Inglês", 5, "v :: 1") === null, "L17i ofereceu trocar o peso de quem quase nao pesa");
+    ok(nada("# X | horas: 10", "Tributário", 5, "t1 :: 5") === null, "L17j ofereceu sem ter com quem comparar");
+    ok(nada("# X | horas: 10\n@ A :: 20q\n+ a1 :: 3\n@ B :: 10q\n+ b1 :: 3", "Tributário", 5, "t1 :: 5\nt2 :: 5") === null,
+       "L17k com o numero de questoes no edital, a diferença nao e do peso");
+    ok(api.edRedistribuir(base, base, "Não existe") === null, "L17l nome que nao esta no plano");
+  }
+
+  /* ---- L18: trocar o peso mexe no peso, e so nele ---- */
+  {
+    const { api } = carregar();
+    [["@ Auditoria :: 5", "@ Auditoria :: 3"],
+     ["@Auditoria::5", "@ Auditoria :: 3"],
+     ["@ Auditoria", "@ Auditoria :: 3"],
+     ["@ Auditoria :: 10q | minimo: 10", "@ Auditoria :: 3 | minimo: 10"],
+     ["@ Auditoria | mínimo: 50%", "@ Auditoria :: 3 | mínimo: 50%"],
+     ["@ Auditoria :: 2,5 | minimo: 50% | escolha: Grupo A", "@ Auditoria :: 3 | minimo: 50% | escolha: Grupo A"],
+     ["@ Auditoria :: 5 :: provavel — caiu em 2024 · na agenda", "@ Auditoria :: 3 :: provavel — caiu em 2024 · na agenda"],
+     ["+ Topico :: 5", "+ Topico :: 5"],
+     ["& Bloco | minimo: 10", "& Bloco | minimo: 10"]].forEach(([de, para]) => {
+      ok(api.edLinhaTrocarPeso(de, 3) === para, `L18 "${de}" virou "${api.edLinhaTrocarPeso(de, 3)}"`);
+    });
+    ok(api.edLinhaTrocarPeso("@ A :: 5 :: provavel", 4, "boato") === "@ A :: 4 :: boato", "L18b a confiança nova devia entrar no lugar da velha");
+    const tx = "# X\n@ A :: 5\n+ a :: 3\n@ B :: 2\n+ b :: 1";
+    ok(api.edTrocarPeso(tx, 4, 5) === tx.replace("@ B :: 2", "@ B :: 5"), "L18c trocou a linha errada");
+    ok(api.edTrocarPeso(tx, 3, 5) === tx && api.edTrocarPeso(tx, 99, 5) === tx, "L18d mexeu em linha que nao e de disciplina");
   }
 
   /* ---- Y1: os achados da revisão — uma fonte só, cada um com QUEM resolve ---- */

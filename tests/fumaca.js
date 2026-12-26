@@ -228,7 +228,8 @@ function novoEl(id, tag, registro) {
       ns.forEach((n) => { if (!n) return; n.parentNode = pai; if (pai && pai.children) { const i = pai.children.indexOf(el); pai.children.splice(i + 1, 0, n); } });
     },
     appendChild(n) { if (n) n.parentNode = el; el.children.push(n); return n; },
-    prepend() {},
+    /* era no-op: o painel "redistribuir pesos" nunca aparecia nos testes, e o botao dele nao fazia nada sem ninguem notar */
+    prepend(...ns) { ns.filter(Boolean).reverse().forEach((n) => { n.parentNode = el; el.children.unshift(n); }); },
     /* como no navegador: sai da lista de filhos do pai */
     remove() { const pai = el.parentNode; if (pai && pai.children) { const i = pai.children.indexOf(el); if (i >= 0) pai.children.splice(i, 1); } el.parentNode = null; },
     /* DE VERDADE, E NA POSIÇÃO CERTA. Era no-op — qualquer código que
@@ -972,7 +973,7 @@ function rodar(opc) {
     regDeLeitura, regSugerir, matRegistrarLeitura,
     regQuestoesDoFormulario, regPintarQuestoes, edItemDoPlano, edChave,
     regSomarTopico, regTrocarPrincipal, regPartilha, regQListaAtiva, regDifSugerida, regTrocaPintar,
-    ndAbrir, ndAplicarIA, ndLerRespostaIA, ndMontarPrompt, edExplicarCor,
+    ndAbrir, ndIncluir, ndAplicarIA, ndLerRespostaIA, ndMontarPrompt, edExplicarCor, edLinhaTrocarPeso, edTrocarPeso, edRedistribuir,
     hubViradaDePagina, edSituacao, edCarregarLista, edCriar,
     edPintarBlocos, edCumprimentoBlocos, hubEdAlternar, hubEdVisivel,
     edProximoDa, faTirar, faVoltar, faDe, faEstaFora, faDispensados, faAdiados,

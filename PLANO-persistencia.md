@@ -1,6 +1,6 @@
 # Plano — onde os dados moram
 
-> **Situação em 26/12/2026, conferida no código da 19.334.0.** Pronto no navegador; no programa de desktop, não.
+> **Situação em 26/12/2026, conferida no código da 19.334.0 (a P5, no da 19.336.0).** Pronto no navegador; no programa de desktop, falta só gravar o backup direto em disco.
 >
 > | parte | situação | onde, ou o que falta |
 > |---|---|---|
@@ -8,7 +8,7 @@
 > | P2 baixar e restaurar backup | **feito** | `backup.js` |
 > | P3 aviso de backup velho | **feito** | selo no topo: verde até 7 dias, âmbar até 21, vermelho depois |
 > | P4 pasta com gravação automática | **feito** | `backup-auto.js` |
-> | P5 desktop com pasta de dados fixa | não feito | `app.py` abre a janela no modo privado, que é o padrão do pywebview e não guarda os dados ao fechar (lido no código, não testado no Windows) |
+> | P5 desktop com pasta de dados fixa | **feito** (a gravação direta em disco, não) | `pasta_dados()` em `app.py`; `tests/desktop.py` abre, fecha e abre de novo a janela |
 >
 > O texto abaixo é o desenho original e fica como histórico: onde ele diz "hoje", leia "quando o plano foi escrito".
 

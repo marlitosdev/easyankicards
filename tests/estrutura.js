@@ -1186,7 +1186,23 @@ function testePadraoDeDesign() {
   return falhas;
 }
 
-module.exports = { testes: () => [...testes(), ...testeSW(), ...testeDialogos(), ...testePadraoDeDesign(),
+/* EXPRESSÃO DE BUSCA COM A BARRA DOBRADA (19.336.0).
+ * O defeito real: o botão "redistribuir proporcionalmente" montava a busca com new RegExp("...") e, no texto, a barra
+ * saiu escrita quatro vezes. A expressão ficou "uma barra e a letra s" em vez de "espaço": não casava com nenhuma linha
+ * do edital, o replace devolvia o texto intacto, e o registro dizia que o peso tinha mudado. Nada quebra, nada avisa.
+ * Dentro de um texto, "\\\\s" é \\s, que é a barra de verdade seguida de um s. Quem quer "espaço" escreve "\\s". */
+function testeBarraDobrada() {
+  const falhas = [];
+  const dir = path.join(__dirname, "..", "docs");
+  fs.readdirSync(dir).filter((f) => /\.(js|html)$/.test(f)).forEach((f) => {
+    fs.readFileSync(path.join(dir, f), "utf8").split("\n").forEach((l, i) => {
+      if (/\\\\\\\\[sdwbSDWB]/.test(l)) falhas.push(`${f}:${i + 1}: barra dobrada numa busca ("${l.trim().slice(0, 90)}"): ela não casa com nada`);
+    });
+  });
+  return falhas;
+}
+
+module.exports = { testes: () => [...testes(), ...testeSW(), ...testeBarraDobrada(), ...testeDialogos(), ...testePadraoDeDesign(),
                                   ...testeHidden(), ...testeCliquesOrfaos(),
                                   ...testeContraste(), ...testeI18n(),
                                   ...testeI18nRepetidas(), ...testeI18nGerenciadorPacote(),

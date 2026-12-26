@@ -5261,7 +5261,7 @@ function edPintarModalDisciplina(nome) {
         if (n === discRaw.peso) o.selected = true;
         sel.append(o);
       });
-      sel.onchange = () => { edMudarPeso(discRaw, Number(sel.value)); edPintarModalDisciplina(nome); };
+      sel.onchange = async () => { await edMudarPeso(discRaw, Number(sel.value)); edPintarModalDisciplina(nome); };
       acoes.append(sel);
     }
   }
@@ -6076,17 +6076,32 @@ function edMudarProva(valor, fase) {
   return true;
 }
 
-function edMudarPeso(disc, peso) {
-  const L = $("editalTexto").value.split(/\r?\n/);
-  const i = disc.linha - 1;
-  if (!L[i]) return;
-  const partes = L[i].replace(/^@\s*/, "").split("::").map((s) => s.trim());
-  /* o "| escolha: Grupo" da optativa fica (era apagado ao mudar o peso) */
-  const mesc = L[i].match(/\|\s*escolha\s*:\s*[^|]*$/i);
-  L[i] = "@ " + partes[0] + " :: " + peso + (mesc ? " " + mesc[0].trim() : "");
-  $("editalTexto").value = L.join("\n");
-  reg("EDITAL-PESO", disc.nome, disc.peso + " → " + peso);
+/* Troca o peso no texto. (19.336.0) só o peso: o mínimo que elimina, a confiança do pré-edital e o grupo da optativa,
+ * escritos na mesma linha, ficam. E o número de questões do edital ("10q") só sai com o seu "sim": é dado, não palpite,
+ * e basta uma disciplina ficar sem ele para a fatia da prova virar estimativa. */
+async function edMudarPeso(disc, peso) {
+  if (disc.abs > 0) {
+    const q = estN(disc.unidade === "p" ? "ed_peso_p" : "ed_peso_q", disc.abs);
+    /* só avisa que a conta deixa de ser exata quando hoje ela É exata */
+    const exata = !!(montarPlano(lerEdital($("editalTexto").value), {}) || {}).fatiaExata;
+    if (!(await uiConfirm(t("ed_peso_num_conf", { n: disc.nome, q, p: peso }) + (exata ? " " + t("ed_peso_num_exata") : ""),
+      { ok: t("ed_peso_num_usar", { p: peso }), cancelar: t("ed_peso_num_manter", { q }) }))) {
+      reg("EDITAL-PESO", disc.nome, "mantido em " + disc.abs + (disc.unidade || "q"));
+      return false;
+    }
+  }
+  const antes = $("editalTexto").value;
+  /* a pergunta pode ter ficado aberta enquanto o texto mudava por outro caminho: acha a linha de novo, pelo nome */
+  const d = disc.abs > 0 ? lerEdital(antes).disciplinas.find((x) => x.nome === disc.nome) : disc;
+  if (!d) { await uiAlert(t("nd_nao_achou", { n: disc.nome })); return false; }
+  const novo = edTrocarPeso(antes, d.linha, peso);
+  if (novo === antes) return false;
+  if (disc.abs > 0) guardarVersao("antes de trocar o número de questões por um peso", antes);
+  $("editalTexto").value = novo;
+  reg("EDITAL-PESO", disc.nome, (disc.abs > 0 ? disc.abs + (disc.unidade || "q") : disc.peso) + " → " + peso);
   edRender();
+  toastMsg(t("ed_peso_trocado", { n: disc.nome, p: peso }), 3000);
+  return true;
 }
 
 async function edLoteAplicar(marcar) {
@@ -7146,7 +7161,6 @@ function ndAbrir() {
   if ($("ndPromptCx")) $("ndPromptCx").hidden = true;
   if ($("btnNdPrompt")) $("btnNdPrompt").textContent = t("nd_prompt_btn");
   ndPintarPrompt();
-  $("ndRedistrib").hidden = true;
   ndPintarPesos();
   abrirModal("dlgNovaDisc");
   reg("EDITAL", "formulário de disciplina aberto");
@@ -7202,57 +7216,85 @@ async function ndIncluir() {
   edRender();
   if (typeof hubPintarAgenda === "function") hubPintarAgenda();
   $("dlgNovaDisc").close();
-  await uiAlert(t("nd_ok", { n: r.nome, t: r.topicos }));
-
-  /* só DEPOIS de incluir faz sentido perguntar sobre redistribuir: agora
-   * dá para mostrar de quanto foi o deslocamento real */
-  const mud = edRedistribuir(antes, r.texto);
-  if (mud.length) ndOferecerRedistribuicao(mud, r);
+  /* só DEPOIS de incluir faz sentido falar do peso: agora dá para mostrar de quanto foi o deslocamento real */
+  let rd = null;
+  try { rd = edRedistribuir(antes, r.texto, r.nome); }
+  catch (e) { reg("ERRO", "conta da fatia ao incluir disciplina", (e && e.message) || String(e)); }
+  if (rd) await ndOferecerPeso(rd, r);
+  else await uiAlert(t(r.topicos === 1 ? "nd_ok1" : "nd_ok", { n: r.nome, t: r.topicos }));
 }
 
-function ndOferecerRedistribuicao(mud, incluida) {
-  const cx = $("edColarAviso");
-  const alvo = cx && !cx.hidden ? cx : null;
-  const painel = document.createElement("div");
-  painel.className = "nd-redistrib";
-  const txt = document.createElement("div");
-  txt.textContent = t("nd_desloca", {
-    n: incluida.nome, p: incluida.peso,
-    l: mud.slice(0, 4).map((m) => m.nome + " " + m.fatiaAntes + "% → " + m.fatiaDepois + "%").join("; "),
-  });
-  const expl = document.createElement("div");
-  expl.className = "nota";
-  expl.textContent = t("nd_redis_expl");
-  const ops = document.createElement("div");
-  ops.className = "nd-opcoes";
-
-  /* "manter assim" PRIMEIRO, de propósito: peso vindo do número de
-   * questões do edital é dado, e o app não reescreve dado sem pedido. */
-  const manter = document.createElement("button");
-  manter.type = "button"; manter.className = "btn-min";
-  manter.textContent = t("nd_redis_manter");
-  manter.onclick = () => { painel.remove(); reg("EDITAL-PESO", "redistribuição recusada"); };
-
-  const aplicar = document.createElement("button");
-  aplicar.type = "button"; aplicar.className = "btn-min";
-  aplicar.textContent = t("nd_redis_aplicar");
-  aplicar.onclick = () => {
-    guardarVersao("antes de redistribuir pesos", $("editalTexto").value);
-    let txt2 = $("editalTexto").value;
-    mud.forEach((m) => {
-      txt2 = txt2.replace(new RegExp("^(\\\\s*@\\\\s*" + m.nome.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\\\$&")
-        + "\\\\s*::\\\\s*)\\\\d+", "m"), "$1" + m.para);
-    });
-    $("editalTexto").value = txt2;
-    reg("EDITAL-PESO", "redistribuídos " + mud.length + " pesos",
-        mud.map((m) => m.nome + " " + m.de + "→" + m.para).join(", "));
-    painel.remove();
-    edRender();
+/* (19.336.0) A DISCIPLINA ENTROU: quanto ela vale, quanto as outras encolheram e como ficaria com um peso menor.
+ *
+ * O CASO: a oferta de "redistribuir proporcionalmente" era desenhada na aba Diagnóstico, e a inclusão acontece na aba
+ * Plano; o redesenho seguinte a apagava. Quem a achava e tocava no botão não mudava peso nenhum (a busca no texto tinha
+ * barras a mais e nunca achava a linha), a tela não dizia nada, e o registro dizia "redistribuídos".
+ *
+ * Agora é uma janela só, no lugar do "incluída com N tópicos", com os números das duas escolhas. Manter vem primeiro, e
+ * fechar sem escolher também mantém: o peso foi você quem deu. A conta está em edRedistribuir (edital.js). */
+const ND_FATIAS_MAX = 5;
+function ndTabelaFatias(rd) {
+  const pc = (x) => Math.round(x) + "%";
+  const tab = document.createElement("table");
+  tab.className = "nd-fat";
+  const linha = (cels, tag, cls) => {
+    const tr = document.createElement("tr");
+    if (cls) tr.className = cls;
+    cels.forEach((x) => { const c = document.createElement(tag); c.textContent = x; tr.append(c); });
+    return tr;
   };
-  ops.append(manter, aplicar);
-  painel.append(txt, expl, ops);
-  const destino = $("edPainel");
-  if (destino) destino.prepend(painel);
+  const cab = document.createElement("thead"), corpo = document.createElement("tbody");
+  cab.append(linha([t("nd_fat_disc"), t("nd_fat_antes"), t("ed_peso_n", { n: rd.de }), t("ed_peso_n", { n: rd.para })], "th"));
+  corpo.append(linha([rd.nome, t("nd_fat_nova"), pc(rd.fatia), pc(rd.fatiaNova)], "td", "nd-fat-nova"));
+  rd.outras.slice(0, ND_FATIAS_MAX).forEach((o) => corpo.append(linha([o.nome, pc(o.antes), pc(o.agora), pc(o.novo)], "td")));
+  tab.append(cab, corpo);
+  const cx = document.createElement("div");
+  cx.className = "nd-fat-cx";
+  cx.append(tab);
+  const mais = rd.outras.length - ND_FATIAS_MAX;
+  const nota = document.createElement("p");
+  nota.className = "nota";
+  nota.textContent = (mais > 0 ? estN("nd_fat_mais", mais) + " " : "") + t("nd_fat_nota");
+  cx.append(nota);
+  return cx;
+}
+
+/* troca o peso pelo NOME, no texto de agora: entre a pergunta e a resposta o texto pode ter mudado por outro caminho */
+function ndPorPeso(nome, peso, motivo) {
+  const antes = $("editalTexto").value;
+  const d = lerEdital(antes).disciplinas.find((x) => x.nome === nome);
+  const novo = d ? edTrocarPeso(antes, d.linha, peso) : antes;
+  if (novo === antes) return false;
+  guardarVersao(motivo, antes);
+  $("editalTexto").value = novo;
+  edRender();
+  if (typeof hubPintarAgenda === "function") hubPintarAgenda();
+  return true;
+}
+
+async function ndOferecerPeso(rd, r) {
+  const f = Math.round(rd.fatia), g = Math.round(rd.fatiaNova);
+  const v = await uiEscolha(t(r.topicos === 1 ? "nd_redis_txt1" : "nd_redis_txt",
+    { n: rd.nome, t: r.topicos, p: rd.de, f, q: rd.para, g }), [
+    { valor: "manter", rot: t("nd_redis_manter", { p: rd.de }), classe: "btn-verde" },
+    { valor: "usar", rot: t("nd_redis_usar", { p: rd.para }), classe: "btn-cinza" },
+  ], { corpo: ndTabelaFatias(rd) });
+  if (v !== "usar") {
+    reg("EDITAL-PESO", "peso mantido ao incluir", rd.nome + " " + rd.de + " · " + f + "% da prova");
+    toastMsg(t("nd_redis_mantido", { n: rd.nome, p: rd.de }), 3000);
+    return;
+  }
+  if (!ndPorPeso(rd.nome, rd.para, "antes de baixar o peso da disciplina incluída")) {
+    reg("ERRO", "peso não trocado ao incluir", rd.nome + ": a linha não foi achada no texto");
+    await uiAlert(t("nd_nao_achou", { n: rd.nome }));
+    return;
+  }
+  reg("EDITAL-PESO", "peso baixado ao incluir", rd.nome + " " + rd.de + " → " + rd.para + " · " + f + "% → " + g + "% da prova");
+  toastDesfazer(t("nd_redis_ok", { n: rd.nome, p: rd.para, g }), () => {
+    const voltou = ndPorPeso(rd.nome, rd.de, "antes de desfazer o peso baixado");
+    reg("EDITAL-PESO", voltou ? "peso de volta" : "peso não voltou", rd.nome + " → " + rd.de);
+    toastMsg(voltou ? t("nd_redis_desfeito", { n: rd.nome, p: rd.de }) : t("nd_nao_achou", { n: rd.nome }), 3000);
+  });
 }
 
 async function ndExcluir(nome) {

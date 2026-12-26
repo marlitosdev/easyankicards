@@ -772,7 +772,8 @@ function abrirModal(id) {
   return d;
 }
 
-function uiEscolha(texto, opcoes) {
+/* (19.336.0) extra.corpo: um elemento montado depois do texto (uma tabela), como no uiDialog */
+function uiEscolha(texto, opcoes, extra) {
   return new Promise((resolve) => {
     /* USA O MESMO _uiResolve do uiDialog. Na primeira versão eu resolvia
      * por fora, e aí Esc, clique fora e o arranjo de testes não tinham como
@@ -781,6 +782,9 @@ function uiEscolha(texto, opcoes) {
     _uiResolve = resolve;
     const m = document.getElementById("uiModal");
     document.getElementById("uiModalMsg").textContent = texto;
+    const corpo = extra && extra.corpo && extra.corpo.nodeType ? extra.corpo : null;
+    if (corpo) document.getElementById("uiModalMsg").append(corpo);
+    try { m.classList.toggle("ui-modal-largo", !!corpo); } catch (e) {}
     const bts = [document.getElementById("uiModalOk"),
                  document.getElementById("uiModalCancel"),
                  document.getElementById("uiModalTerceiro")];

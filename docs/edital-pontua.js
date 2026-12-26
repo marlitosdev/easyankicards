@@ -795,15 +795,14 @@ function epNovoTexto(texto, c) {
   /* o peso: "10q"/"20p" quando o edital diz; senão, o que já estava */
   blocos.forEach((b) => {
     if (!b.d) return;
-    const m = b.linhas[0].match(/^(\s*@\s*.+?\s*::\s*)([^|]*?)(\s*\|.*)?$/);
+    const m = b.linhas[0].match(/^\s*@\s*.+?\s*::\s*([^|]*?)(?:\s*::[^|]*)?(?:\s*\|.*)?$/);
     let novo = null;
     if (b.d.abs > 0) novo = String(b.d.abs) + (b.d.unidade === "p" ? "p" : "q");
     /* o número foi tirado nesta janela: volta ao peso de 1 a 5 */
-    else if (/^\s*\d+(?:[.,]\d+)?\s*[qp]\s*$/i.test(m ? m[2] : "")) novo = String(b.d.peso || 3);
+    else if (/^\s*\d+(?:[.,]\d+)?\s*[qp]\s*$/i.test(m ? m[1] : "")) novo = String(b.d.peso || 3);
     /* (19.59.0) o peso de 1 a 5 mudado na janela */
     else if (b.d.peso0 !== undefined && b.d.peso !== b.d.peso0) novo = String(b.d.peso);
-    if (m && novo !== null) b.linhas[0] = m[1] + novo + (m[3] || "");
-    else if (!m && novo !== null) b.linhas[0] = b.linhas[0].replace(/\s*$/, "") + " :: " + novo;
+    if (novo !== null) b.linhas[0] = edLinhaTrocarPeso(b.linhas[0], novo);
   });
   /* a ordem: primeiro as disciplinas sem mínimo; depois cada grupo (juntas) e cada disciplina com mínimo próprio */
   const comMin = (b) => b.d && (b.d.grupo || b.d.min);
@@ -961,19 +960,20 @@ function edMesclarPesos(atual, resp) {
     const m = l.match(RE);
     if (!m) return;
     const suf = String(m[3] || "").replace(/\s*\|\s*m[íi]nimo\s*:\s*[^|]*/i, "").trim();
-    daResp[k(m[1])] = { nome: m[1].trim(), peso: m[2].trim(), escolha: /escolha\s*:/i.test(suf) ? suf : "" };
+    const [peso, ...conf] = m[2].split("::").map((x) => x.trim());
+    daResp[k(m[1])] = { nome: m[1].trim(), peso, conf: conf.filter(Boolean).join(" :: "), escolha: /escolha\s*:/i.test(suf) ? suf : "" };
   });
   const usadas = new Set();
   const meio = String(atual || "").split(/\r?\n/).map((l) => {
-    const m = l.match(RE) || l.match(/^\s*@\s*(.+?)\s*$/);
+    const m = l.match(RE) || l.replace(ED_SUFIXO_RE, "").match(/^\s*@\s*(.+?)\s*$/);
     if (!m || !/^\s*@/.test(l)) return l;
     const nome = m[1].trim(), x = daResp[k(nome)];
     if (!x || !x.peso) { out.faltaram.push(nome); return l; }
     usadas.add(k(nome));
     out.casadas++;
-    const escAtual = m[3] && /escolha\s*:/i.test(m[3]) ? m[3].trim() : "";
-    const esc = x.escolha || escAtual;
-    return "@ " + nome + " :: " + x.peso + (esc ? " " + esc : "");
+    /* (19.336.0) só o peso muda: o mínimo e a confiança escritos na linha ficam (saíam sem aviso) */
+    const semEsc = x.escolha ? l.replace(/\s*\|\s*escolha\s*:[^|]*/i, "") : l;
+    return edLinhaTrocarPeso(semEsc, x.peso, x.conf) + (x.escolha ? " " + x.escolha : "");
   }).join("\n");
   Object.keys(daResp).forEach((kk) => { if (!usadas.has(kk)) out.semPar.push(daResp[kk].nome); });
   /* blocos, mínimos e discursiva: os da resposta, quando ela traz; senão ficam os do plano */
