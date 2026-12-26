@@ -271,7 +271,8 @@ doc }`. Ele **não** roda a inicialização do `index.html`: chame o que precisa
 `api.bkAntesLojaDefinir(...)`.
 
 O programa de desktop tem teste próprio, com a janela de verdade (`python tests/desktop.py`; no GitHub, roda no Windows). O navegador
-guarda os dados por endereço: não mude `PORTA_LOCAL` nem volte ao modo privado em `src/easyankicards/app.py`.
+guarda os dados por endereço: não mude `PORTA_LOCAL` nem volte ao modo privado em `src/easyankicards/app.py`. Para saber se o
+app abriu, não pergunte pela capa da abertura: ela some 0,4 s depois.
 
 ### Como o app é montado
 

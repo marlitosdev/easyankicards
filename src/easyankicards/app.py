@@ -30,6 +30,7 @@ Executável: scripts\\build_exe.bat  (gera release\\EasyAnkiCards.exe)
 import os
 import sys
 import threading
+import time
 
 URL_SITE = "https://marlitosdev.github.io/easyankicards/"
 # mudar esta porta é mudar de endereço: os dados feitos na cópia local ficariam para trás
@@ -157,6 +158,21 @@ class Api:
             return {"nome": os.path.basename(caminho), "erro": str(e)}
 
 
+# o que existe na página do app do começo ao fim. A capa da abertura não serve: o app a apaga 0,4 s depois de iniciar, e a
+# pergunta que chegasse depois (muitos dados, computador ocupado) diria "não abriu" com o app aberto
+JS_APP_NA_JANELA = "!!document.getElementById('editalTexto')"
+
+
+def _app_na_janela(janela):
+    """O app está na janela? Só diz "não" depois de perguntar de novo: a página que está recarregando não responde."""
+    for i in range(4):
+        if i:
+            time.sleep(1)
+        if janela.evaluate_js(JS_APP_NA_JANELA):
+            return True
+    return False
+
+
 def _vigiar_site(janela, pasta, local):
     """Quando o site abre, anota que ele já tem cópia para usar sem internet; quando não abre, troca pela cópia local."""
     estado = {"trocou": False}
@@ -165,7 +181,7 @@ def _vigiar_site(janela, pasta, local):
         if estado["trocou"]:
             return
         try:
-            abriu = janela.evaluate_js("!!document.getElementById('aberturaVersao')")
+            abriu = _app_na_janela(janela)
         except Exception:
             return
         if abriu:

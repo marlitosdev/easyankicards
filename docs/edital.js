@@ -36,6 +36,33 @@ function edPartes(linha) {
 }
 
 /* =====================================================================
+ * (19.336.0) TROCAR O PESO DE UMA DISCIPLINA — e só o peso.
+ *
+ * A linha "@" leva mais do que o peso: a confiança do pré-edital ("@ Auditoria :: 5 :: provavel"), a nota que elimina
+ * ("| minimo: 10") e o grupo da optativa ("| escolha: Língua"). Quatro lugares trocavam o peso, cada um remontando a
+ * linha do seu jeito, e três perdiam alguma coisa: mudar 5 para 4 na janela da disciplina tirava do plano a nota de
+ * corte dela, sem avisar. Quem troca peso passa por aqui.
+ * `conf` só vem quando quem chama tem uma confiança nova; sem ela, fica a que está escrita.
+ * ===================================================================== */
+const ED_SUFIXO_RE = /\s*\|\s*(?:m[íi]nimo|escolha)\s*:.*$/i;
+function edLinhaTrocarPeso(linha, peso, conf) {
+  const l = String(linha || "");
+  if (!/^\s*@/.test(l)) return l;
+  const suf = (l.match(ED_SUFIXO_RE) || [""])[0].trim();
+  const p = edPartes(l.replace(ED_SUFIXO_RE, "").replace(/^\s*@\s*/, ""));
+  p[1] = String(peso);
+  if (conf) p.splice(2, p.length, conf);
+  return "@ " + p.join(" :: ") + (suf ? " " + suf : "");
+}
+/* o mesmo no texto inteiro; `linha` é a do lerEdital (1 = a primeira). Linha que não é de disciplina: nada muda */
+function edTrocarPeso(texto, linha, peso) {
+  const L = String(texto || "").split(/\r?\n/);
+  if (!/^\s*@/.test(L[linha - 1] || "")) return String(texto || "");
+  L[linha - 1] = edLinhaTrocarPeso(L[linha - 1], peso);
+  return L.join("\n");
+}
+
+/* =====================================================================
  * SEGUNDA FASE
  *
  * Alguns concursos têm duas datas na mesma inscrição: a SEFAZ-AL faz a
@@ -4335,54 +4362,38 @@ function edExcluirDisciplina(texto, nome, progresso) {
   };
 }
 
-/* Redistribuir: devolve os pesos que fariam a fatia das OUTRAS disciplinas
- * voltar ao que era antes da inclusão. Não aplica nada — quem aplica é a
- * pessoa, e "manter assim" é a primeira opção de propósito, porque peso
- * vindo do número de questões do edital é dado, não palpite do app. */
-function edRedistribuir(textoAntes, textoDepois) {
-  const A = lerEdital(textoAntes || ""), D = lerEdital(textoDepois || "");
-  const fatia = (r) => {
-    const tot = r.disciplinas.reduce((a, d) =>
-      a + d.peso * d.topicos.reduce((b, tp) => b + tp.peso, 0), 0) || 1;
-    const m = {};
-    r.disciplinas.forEach((d) => {
-      m[d.nome.toLowerCase()] = (d.peso * d.topicos.reduce((b, tp) => b + tp.peso, 0)) / tot;
-    });
-    return m;
+/* (19.336.0) O PESO DE QUEM ACABOU DE ENTRAR.
+ *
+ * Incluir uma disciplina encolhe a fatia de todas as outras. A conta de antes subia o peso das OUTRAS para devolver a
+ * fatia, mas a escala vai só até 5: a de peso 4 virava 5 e empatava com a mais importante, a de peso 5 não tinha para
+ * onde subir, e a proporção entre elas se perdia. O que vale é a RAZÃO entre os pesos: baixar só o da que entrou dá o
+ * mesmo efeito, com a proporção das outras intacta e sem tocar em peso que pode ter vindo do edital.
+ *
+ * Só compara e sugere; quem aplica é a pessoa. As fatias são as do plano (montarPlano), as mesmas que as telas mostram.
+ * Devolve { nome, de, para, fatia, fatiaNova, outras: [{nome, antes, agora, novo}] } — as que mais encolhem primeiro —,
+ * ou null quando não há o que oferecer:
+ *  · o peso menor seria o mesmo (a disciplina é pequena) ou não mudaria a fatia;
+ *  · não havia outra disciplina;
+ *  · o edital traz o número de questões de TODAS: com uma sem número, a conta inteira vira estimativa, e comparar o antes
+ *    com o depois culparia o peso por uma diferença que não é dele. */
+function edRedistribuir(textoAntes, textoDepois, nome) {
+  const k = (x) => String(x || "").trim().toLowerCase();
+  const ler = (tx) => {
+    const r = lerEdital(tx || ""), pl = montarPlano(r, {}) || {};
+    return { r, f: pl.fatiaFina || {}, exata: !!pl.fatiaExata };
   };
-  const fa = fatia(A), fd = fatia(D);
-  return D.disciplinas
-    /* "10q" e "45p" são o número do edital: não entram nem como sugestão */
-    .filter((d) => !d.abs && fa[d.nome.toLowerCase()] !== undefined)
-    .map((d) => {
-      const k = d.nome.toLowerCase();
-      const alvoPeso = d.peso * (fa[k] / (fd[k] || 1));
-      return {
-        nome: d.nome, de: d.peso,
-        para: Math.max(1, Math.min(5, Math.round(alvoPeso))),
-        fatiaAntes: Math.round(fa[k] * 100),
-        fatiaDepois: Math.round(fd[k] * 100),
-      };
-    })
-    .filter((x) => x.de !== x.para);
-}
-
-/* (19.336.0) ESCREVE OS PESOS ACEITOS, e só eles: o resto da linha ("| escolha:", "| minimo:", ":: provavel") fica como
- * está. Acha a disciplina pela LEITURA, não por busca no texto: a expressão montada com o nome dela nunca casava, e o botão
- * "redistribuir" não mudava nada. Quem já não está no peso de quando a sugestão foi feita é pulado.
- * Devolve { texto, mudou: [os que mudaram] }. */
-function edAplicarPesos(texto, mud) {
-  const L = String(texto || "").split("\n"), mudou = [];
-  const ds = lerEdital(texto || "").disciplinas;
-  (mud || []).forEach((m) => {
-    const d = ds.find((x) => x.nome.toLowerCase() === String(m.nome).toLowerCase());
-    if (!d || d.abs || d.peso !== m.de) return;
-    const l = L[d.linha - 1], corte = l.search(/\s*(?:\||$)/);
-    const campos = l.slice(0, corte).split("::");
-    campos[1] = " " + m.para + (campos.length > 2 ? " " : "");
-    campos[0] = campos[0].replace(/\s*$/, " ");
-    L[d.linha - 1] = campos.join("::") + l.slice(corte);
-    mudou.push(m);
-  });
-  return { texto: L.join("\n"), mudou };
+  const A = ler(textoAntes), D = ler(textoDepois);
+  const nova = D.r.disciplinas.find((d) => k(d.nome) === k(nome));
+  if (!nova || nova.inativa || nova.abs > 0 || A.exata) return null;
+  const fatia = D.f[nova.nome] || 0;
+  const para = Math.max(1, Math.round(nova.peso * (1 - fatia / 100)));
+  if (!(para < nova.peso)) return null;
+  const N = ler(edTrocarPeso(textoDepois, nova.linha, para));
+  const fatiaNova = N.f[nova.nome] || 0;
+  if (!(fatiaNova < fatia - 0.5)) return null;
+  const outras = Object.keys(A.f).filter((x) => k(x) !== k(nome))
+    .map((x) => ({ nome: x, antes: A.f[x], agora: D.f[x] || 0, novo: N.f[x] || 0 }))
+    .sort((a, b) => (b.antes - b.agora) - (a.antes - a.agora));
+  if (!outras.length) return null;
+  return { nome: nova.nome, de: nova.peso, para, fatia, fatiaNova, outras };
 }

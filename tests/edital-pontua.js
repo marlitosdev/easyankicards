@@ -479,6 +479,17 @@ async function testes() {
     /* resposta parcial e misturada */
     const m2 = api.edMesclarPesos(A, ["@ Tributário :: 20q", "@ Português :: 4"].join("\n"));
     ok(!m2.erro && m2.faltaram.join() === "Administrativo,Inglês,Espanhol" && m2.misto && /Português/.test(m2.semNumero.join()), "S12 o que faltou fica como estava; mistura avisada: " + JSON.stringify(m2.faltaram));
+    /* (19.336.0) o que está na mesma linha do peso não sai junto com ele */
+    const P = ["# Y | previsto: 2027-03", "@ Português :: 10q | minimo: 5", "+ a :: 3", "@ Auditoria :: 5 :: provavel", "+ b :: 3", "@ Contábil :: 3 :: boato · na agenda", "+ c :: 3"].join("\n");
+    const m3 = api.edMesclarPesos(P, ["@ Português :: 12q", "@ Auditoria :: 4", "@ Contábil :: 2 :: confirmada"].join("\n"));
+    const r3p = api.lerEdital(m3.texto), D3 = (n) => r3p.disciplinas.find((d) => d.nome === n);
+    ok(!m3.erro && D3("Português").abs === 12 && (r3p.blocos || []).some((b) => b.nome === "Português" && b.minimo && b.minimo.valor === 5),
+       "S12b colar só os pesos apagou a nota mínima escrita na linha:\n" + m3.texto);
+    ok(/^@ Auditoria :: 4 :: provavel$/m.test(m3.texto), "S12c colar só os pesos apagou a confiança do pré-edital:\n" + m3.texto);
+    ok(/^@ Contábil :: 2 :: confirmada$/m.test(m3.texto), "S12d a confiança que veio na resposta devia entrar no lugar da velha:\n" + m3.texto);
+    const cP = api.epEstado(P);
+    cP.ds.find((d) => d.nome === "Auditoria").peso = 2;
+    ok(/^@ Auditoria :: 2 :: provavel$/m.test(api.epNovoTexto(P, cP)), "S12e trocar o peso na janela de Pontuação apagou a confiança:\n" + api.epNovoTexto(P, cP));
     /* na janela: conferir e aplicar pelo painel */
     api.$("edColarTexto").value = R1;
     const c = api.edConferirColagem();

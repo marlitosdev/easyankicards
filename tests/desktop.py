@@ -133,13 +133,19 @@ def abrir(url_site, pasta, gravar=""):
 class Site:
     """docs/ servida como se fosse o site, sem depender da rede (as bibliotecas de fora saem da lista do sw.js)."""
 
-    def __init__(self, pasta):
+    def __init__(self, pasta, no_fim=""):
         shutil.copytree(os.path.join(RAIZ, "docs"), pasta)
         sw = os.path.join(pasta, "sw.js")
         with open(sw, encoding="utf-8") as f:
             texto = f.read()
         with open(sw, "w", encoding="utf-8") as f:
             f.write(re.sub(r',?\s*"https://[^"]+"', "", texto))
+        if no_fim:
+            ix = os.path.join(pasta, "index.html")
+            with open(ix, encoding="utf-8") as f:
+                texto = f.read()
+            with open(ix, "w", encoding="utf-8") as f:
+                f.write(texto.replace("</body>", no_fim + "\n</body>"))
         self.pasta, self.porta, self.srv = pasta, 0, None
         self.ligar()
 
@@ -166,8 +172,8 @@ def testes(tmp):
         if not cond:
             falhas.append(msg)
 
-    # as duas filas não dependem uma da outra: rodam ao mesmo tempo
-    filas = [threading.Thread(target=f, args=(tmp, ok)) for f in (com_site, sem_site)]
+    # as filas não dependem uma da outra: rodam ao mesmo tempo
+    filas = [threading.Thread(target=f, args=(tmp, ok)) for f in (com_site, sem_site, site_demorado)]
     for f in filas:
         f.start()
     for f in filas:
@@ -218,6 +224,21 @@ def sem_site(tmp, ok):
         f.write(site.url)
     r = abrir(site.url, c)
     ok(r.get("versao") and "sem internet" in r.get("titulo", ""), "D9 ficou na página de erro do navegador: %s" % r)
+
+
+def site_demorado(tmp, ok):
+    """Com muitos dados, ou o computador ocupado, o app ainda trabalha depois de abrir. A capa da abertura some em 0,4 s: quem
+    procurasse por ela concluiria que o site não abriu e mostraria a cópia vazia, com internet e com os dados lá."""
+    site = Site(os.path.join(tmp, "site-c"),
+                "<script>setTimeout(function () { var t = performance.now(); while (performance.now() - t < 900); }, 0);</script>")
+    d = os.path.join(tmp, "dados-d")
+    print("6. com internet, e o app demora depois de abrir: continua no site")
+    for vez in ("primeira", "segunda"):
+        r = abrir(site.url, d, "quatro" if vez == "primeira" else "")
+        ok(r.get("origem") == site.url.rstrip("/") and "sem internet" not in r.get("titulo", ""),
+           "D11 com internet, o programa trocou o site pela cópia vazia (%s abertura): %s" % (vez, r))
+    ok(r.get("local") == "quatro", "D12 os dados não estavam lá na segunda abertura: %s" % r)
+    site.desligar()
 
 
 if __name__ == "__main__":

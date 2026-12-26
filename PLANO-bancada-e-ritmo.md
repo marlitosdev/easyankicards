@@ -6,7 +6,7 @@
 > |---|---|---|
 > | G1 ritmo priorizado × tudo | feito de outro jeito | uma barra só, a projeção e o aviso de quantos tópicos não cabem no prazo |
 > | G2 incluir disciplina comparando pesos | **feito** | `edital-ui.js`, janela "Incluir disciplina à mão" |
-> | G3 redistribuir pesos ao salvar | **feito** | `edAplicarPesos` em `edital.js`; peso em questões ou pontos ("10q", "45p") é dado do edital e não muda |
+> | G3 redistribuir pesos ao salvar | **feito, de outro jeito** | ao incluir, uma janela compara a fatia de cada disciplina e oferece baixar só o peso da que entrou (`edRedistribuir` em `edital.js`); subir as outras empatava pesos diferentes no 5. "10q" e "45p" são dado do edital e não mudam |
 > | G4 mapa recolhido, linha única | **feito** |  |
 >
 > O texto abaixo é o desenho original e fica como histórico: onde ele diz "hoje", leia "quando o plano foi escrito".

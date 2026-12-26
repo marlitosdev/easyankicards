@@ -973,7 +973,7 @@ function rodar(opc) {
     regDeLeitura, regSugerir, matRegistrarLeitura,
     regQuestoesDoFormulario, regPintarQuestoes, edItemDoPlano, edChave,
     regSomarTopico, regTrocarPrincipal, regPartilha, regQListaAtiva, regDifSugerida, regTrocaPintar,
-    ndAbrir, ndIncluir, ndAplicarIA, ndLerRespostaIA, ndMontarPrompt, edExplicarCor,
+    ndAbrir, ndIncluir, ndAplicarIA, ndLerRespostaIA, ndMontarPrompt, edExplicarCor, edLinhaTrocarPeso, edTrocarPeso, edRedistribuir,
     hubViradaDePagina, edSituacao, edCarregarLista, edCriar,
     edPintarBlocos, edCumprimentoBlocos, hubEdAlternar, hubEdVisivel,
     edProximoDa, faTirar, faVoltar, faDe, faEstaFora, faDispensados, faAdiados,
