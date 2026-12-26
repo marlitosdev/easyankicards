@@ -1,7 +1,7 @@
 /* RODA SÓ ALGUNS TESTES, pelo nome do arquivo:  node tests/um.js mcp-conversas extensao
  * Serve para conferir uma correção sem esperar a suíte inteira (tests/rodar.js), que continua sendo a palavra final. */
 const path = require("path");
-const { comVigia } = require("./vigia.js");
+const { comVigia, anunciar } = require("./vigia.js");
 const nomes = process.argv.slice(2);
 let terminou = false;
 process.on("exit", (c) => { if (!terminou && !c) { console.log("NÃO TERMINOU: um teste ficou esperando para sempre."); process.exitCode = 1; } });
@@ -14,6 +14,7 @@ process.on("exit", (c) => { if (!terminou && !c) { console.log("NÃO TERMINOU: u
     catch (e) { falhas = [(e && e.stack) || String(e)]; }
     console.log((falhas.length ? "  FALHOU  " : "  ok      ") + n);
     falhas.forEach((f) => console.log("            " + f));
+    anunciar(n, falhas);
     if (falhas.length) ruins++;
   }
   terminou = true;

@@ -445,6 +445,8 @@ async function testes() {
   const estuda = (a, L, f) => { const R = JSON.parse(L.getItem("eac_resumos") || "{}"); f(R); L.setItem("eac_resumos", J(R)); a.matCarregar(); };
   const res = (n, texto) => (R) => { R["d›" + n] = { topico: n, texto, cartoes: "", tocado: new Date(agora).toISOString() }; };
   const linhaDe = (a, re) => Array.from(a.$("bkwLista").children).map((x) => x.textContent).filter((x) => re.test(x));
+  /* os dias de dezembro como ESTE computador os escreve: "24/12" em português, "12/24" em inglês (o do GitHub) */
+  const noDia = (...ds) => new RegExp(ds.map((d) => new Date(2026, 11, d).toLocaleDateString([], { day: "2-digit", month: "2-digit" }).replace(/\D/g, "\\$&")).join("|"));
   for (const comOrigem of [true, false]) {
     const m = " (" + (comOrigem ? "com" : "sem") + " cópia de partida)";
     agora = new Date(2026, 11, 24, 10, 0).getTime();
@@ -487,7 +489,7 @@ async function testes() {
     const frase = (meu) => a.bkcResposta([{ n: 1, nFalta: 0, novos: { resumos: 1 }, arqs: [{ aparelho: "pc-gc2", meu, quando: agora }] }]).txt;
     ok(/^O backup de pc-gc2 \(este aparelho\), de /.test(frase(true)) && /^O backup de pc-gc2, de /.test(frase(false)), "J18f2 a cópia deste aparelho parece ser de outro: " + frase(true));
     await a.bkwAbrir();
-    const l24 = linhaDe(a, /24\/12/);
+    const l24 = linhaDe(a, noDia(24));
     ok(l24.length === 1 && /2 cópias iguais entre si/.test(l24[0]) && /Acrescenta: 1 resumo/.test(l24[0]) && l24[0].indexOf("celular-1d3") < l24[0].indexOf("pc-gc2"), "J18g a lista: a cópia daqui que foi desfeita não prova que já passou por aqui" + m + ": " + l24.join(" || "));
     ok(linhaDe(a, /Acrescenta: 2 resumos/).length === 1, "J18h a lista, no arquivo de hoje" + m);
     a.bkwFechar();
@@ -566,7 +568,7 @@ async function testes() {
     /* os de 23 e 24 são passos antigos do que já está aqui; o do dia 22 é de antes do restauro de lá: o que só ele tem aparece */
     for (const d of [23, 24]) { const j = await abrir(d); ok(j.estado === "nada", "J19c o arquivo antigo do dia " + d + " parece ter novidade: " + J(j.inv && a.bkjContar(j.inv.plano))); a.bkjFechar(); }
     await a.bkwAbrir();
-    ok(linhaDe(a, /2[34]\/12|2[34] às/).length >= 1 && !linhaDe(a, /celular/).some((x) => /T1/.test(x)) && linhaDe(a, /acrescenta▲/).length === 1 && /22\/12/.test(linhaDe(a, /acrescenta▲/)[0]), "J19d na lista, só o do dia 22 acrescenta: " + linhaDe(a, /celular/).join(" || "));
+    ok(linhaDe(a, noDia(23, 24)).length >= 1 && !linhaDe(a, /celular/).some((x) => /T1/.test(x)) && linhaDe(a, /acrescenta▲/).length === 1 && noDia(22).test(linhaDe(a, /acrescenta▲/)[0]), "J19d na lista, só o do dia 22 acrescenta: " + linhaDe(a, /celular/).join(" || "));
     a.bkwFechar();
     const j = await abrir(22);
     ok(j.estado === "pronto" && (a.bkjContar(j.inv.plano) || {}).resumos === 1, "J19e o que o restauro apagou lá não aparece: " + J(j.inv && a.bkjContar(j.inv.plano)));
@@ -643,7 +645,7 @@ async function testes() {
     P.entries = async function* () { for await (const [n, h] of ent()) yield [n, n === some ? Object.assign({}, h, { getFile: async () => { if (P.leu) throw Object.assign(new Error("sumiu"), { name: "NotFoundError" }); P.leu = 1; return h.getFile(); } }) : h]; };
     await a.bkwAbrir();
     const li = Array.from(a.$("bkwLista").children).map((x) => x.textContent);
-    ok(!li.some((x) => /11\/12/.test(x)) && li.filter((x) => /não abriu/.test(x)).length === 1 && /14\/12/.test(li.filter((x) => /não abriu/.test(x))[0]), "J19i a cópia apagada pela rotina apareceu como estragada: " + li.filter((x) => /não abriu|11\/12/.test(x)).join(" || "));
+    ok(!li.some((x) => noDia(11).test(x)) && li.filter((x) => /não abriu/.test(x)).length === 1 && noDia(14).test(li.filter((x) => /não abriu/.test(x))[0]), "J19i a cópia apagada pela rotina apareceu como estragada: " + li.filter((x) => /não abriu/.test(x) || noDia(11).test(x)).join(" || "));
     a.bkwFechar();
   }
 

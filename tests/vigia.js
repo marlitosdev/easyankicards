@@ -22,4 +22,12 @@ function comVigia(promessa, nome, ms) {
   return Promise.race([promessa, vigia]).finally(() => clearTimeout(alarme));
 }
 
-module.exports = { comVigia };
+/* No GitHub, o registro da rodada só abre para quem entra na conta; a anotação, qualquer um lê. Sem ela, "falhou" não dizia o quê
+ * (visto: um teste supunha a data em português, e lá o computador está em inglês). */
+function anunciar(nome, falhas) {
+  if (!process.env.GITHUB_ACTIONS || !falhas.length) return;
+  const cru = (s) => String(s).replace(/%/g, "%25").replace(/\r/g, "%0D").replace(/\n/g, "%0A");
+  console.log("::error title=" + cru(nome).replace(/:/g, "%3A").replace(/,/g, "%2C") + "::" + cru(falhas.map((f) => String(f).slice(0, 600)).join("\n").slice(0, 3000)));
+}
+
+module.exports = { comVigia, anunciar };

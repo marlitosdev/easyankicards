@@ -34,7 +34,7 @@
 
 const fs = require("fs");
 const path = require("path");
-const { comVigia } = require("./vigia.js");
+const { comVigia, anunciar } = require("./vigia.js");
 
 const RAIZ = path.join(__dirname, "..");
 const DIR_CASOS = path.join(__dirname, "casos");
@@ -188,6 +188,7 @@ async function main() {
     console.log(`  ${marca}  ${arq.padEnd(36)} ${atual.cartoes} cartões, `
       + `${atual.avisos} avisos, ${atual.suspeitos} a verificar, ${atual.saibaMais} saiba+`);
     falhas.forEach((f) => console.log("          -> " + f));
+    anunciar(arq, falhas);
   }
 
   // testes de interface (DOM mínimo): carregamento do app e fluxo de revisão
@@ -756,6 +757,7 @@ async function main() {
       falhasTotal += fs2.length;
       console.log(`  ${fs2.length ? "FALHOU" : "ok    "}  ${nome}`);
       fs2.forEach((f) => console.log("          -> " + f));
+      anunciar(nome, fs2);
     });
     return fim();
   });
@@ -785,6 +787,7 @@ let suiteTerminou = false;
 process.on("exit", (c) => {
   if (!suiteTerminou && c === 0) {
     console.log("A SUÍTE NÃO TERMINOU: algum teste ficou esperando uma promessa que nunca resolve.");
+    anunciar("a suíte não terminou", ["algum teste ficou esperando uma promessa que nunca resolve"]);
     process.exitCode = 1;
   }
 });
@@ -792,4 +795,4 @@ Promise.resolve(main())
   .then((c) => { suiteTerminou = true; process.exit(c); })
   /* sem este catch, uma suíte que TRAVA saía com código 0 e sem imprimir
    * nada — o vigia levanta a mão, mas alguém precisa escutá-lo */
-  .catch((e) => { console.log("\n  " + (e && e.stack ? e.stack : e.message) + "\n"); process.exit(1); });
+  .catch((e) => { const m = e && e.stack ? e.stack : String((e && e.message) || e); console.log("\n  " + m + "\n"); anunciar("a suíte parou", [m]); process.exit(1); });

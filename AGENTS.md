@@ -262,7 +262,8 @@ minutos. Teste novo: crie `tests/<nome>.js` exportando `testes()` (devolve a lis
 extras. Para rodar só alguns: `node tests/um.js mcp-conversas extensao`.
 
 O GitHub roda a suíte inteira a cada push na `main` e em cada pull request, e os testes do conector também no Windows e no
-Mac (`.github/workflows/testes.yml`).
+Mac (`.github/workflows/testes.yml`). Lá o computador está **em inglês e em UTC**: teste não supõe o idioma, o fuso nem o dia
+da semana (a data da tela é "24/12" aqui e "12/24" lá). O que falhou aparece como anotação da rodada, sem precisar de login.
 
 Para um teste de interface, `rodar({ lojaInicial })` de `fumaca.js` carrega o app inteiro e devolve `{ api, janela,
 doc }`. Ele **não** roda a inicialização do `index.html`: chame o que precisar (`api.matIniciar()`,
