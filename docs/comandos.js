@@ -195,7 +195,7 @@ async function eacExecutar(nome, args, opc) {
     try {
       for (const pl of plano.planos) {
         eacAvisosExtras(pl, o.avisos);
-        const r = await estPropor(nome, c.tipo, pl, Object.assign({}, extras, { autor, pedido }));
+        const r = await estPropor(nome, c.tipo, pl, Object.assign({}, extras, { autor, pedido, conector: autor.tipo === "agente" ? o.conector : null }));
         if (r.cheia) { cheia = true; break; }
         fora = fora.concat(r.recusados || []);
         if (!r.id && !r.repetida) continue;
@@ -909,8 +909,8 @@ const EAC_API = Object.freeze({
   comandos: () => eacLista(),
   descrever: (nome) => eacLista().find((c) => c.nome === nome) || null,
   /* (19.313.0) quem entra pela porta pública é AGENTE, diga o que disser em opc.autor; o nome é o que ele declara */
-  simular: (nome, args, opc) => eacExecutar(nome, args, Object.assign({}, opc, { simular: true, autor: eacAutorPublico(opc), conversa: "" })),
-  executar: (nome, args, opc) => eacExecutar(nome, args, Object.assign({}, opc, { autor: eacAutorPublico(opc), conversa: "", pedido: "" })),
+  simular: (nome, args, opc) => eacExecutar(nome, args, Object.assign({}, opc, { simular: true, autor: eacAutorPublico(opc), conversa: "", conector: null })),
+  executar: (nome, args, opc) => eacExecutar(nome, args, Object.assign({}, opc, { autor: eacAutorPublico(opc), conversa: "", pedido: "", conector: null })),
   permissoes: (agente) => agResumo(agente),
 });
 if (typeof window !== "undefined") window.eac = EAC_API;

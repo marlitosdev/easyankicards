@@ -665,8 +665,11 @@ painel: explica cada bloco, **mostra** o relatório com as divisórias e os erro
 destacados, e daí você copia ou baixa `.txt`. Uma caixa deixa tirar o texto dos
 cartões do relatório, para quem não quer enviar o próprio material.
 
-O quadro **"Registros da IA"** guarda a versão da conexão do Claude com o app: a que está em uso, se há uma mais nova, e
-as anteriores, com o jeito de instalar e de quando até quando. O relatório leva o mesmo, em "IA E CONEXÃO DO CLAUDE".
+O quadro **"Registros da IA"** guarda a versão do conector do Claude (a extensão, ou o programa instalado por comando): a que
+está em uso, se há uma mais nova, e as anteriores, com o jeito de instalar e de quando até quando. Ele lista também as **30
+últimas conexões**: quando, por qual conector, com qual versão do app, quantas leituras e propostas fez, quantos erros deu, se
+caiu e voltou, e quando o navegador bloqueou. Cada proposta em "Para conferir" mostra o conector que a enviou. O relatório leva
+o mesmo, em "IA E CONEXÃO DO CLAUDE". O conector tem versão própria, que só muda quando ele muda: ser menor que a do app é normal.
 
 O botão saiu do menu de Configurações e foi para o **cabeçalho**, ao lado do
 selo da base e do número da versão — junto do resto do que só interessa

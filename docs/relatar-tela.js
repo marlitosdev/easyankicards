@@ -302,6 +302,7 @@ function relRetratoFechada(id) {
 /* ---------------- os números explicados, tela por tela ---------------- */
 const REL_FICHAS = {
   dlgEsteira: () => {
+    if (aprEx) return { n: ["a tela mostra o EXEMPLO: as propostas são de mentira e não contam na fila; de verdade há " + estAgora().length + " esperando"], ck: [], filtro: ["exemplo"] };
     const nomes = { precisa: "que precisam de você", depois: "deixadas para depois" };
     const nome = (g) => (nomes[g] || t("est_t_" + g)).toLowerCase();
     const soma = (L) => L.join(" + ");

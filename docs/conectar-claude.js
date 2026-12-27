@@ -113,7 +113,7 @@ async function cncVerPermissao() {
   return cncPerm;
 }
 function cncPermNova(s) {
-  if (s === "denied" && cncPerm !== "denied" && pmLigado()) { try { reg("AGENTES", "MCP: o navegador bloqueou o acesso ao computador; a conexão não abriu", "permissão: " + s); } catch (e) {} }
+  if (s === "denied" && cncPerm !== "denied" && pmLigado()) { try { reg("AGENTES", "MCP: o navegador bloqueou o acesso ao computador; a conexão não abriu", "permissão: " + s); rclBloqueio(); } catch (e) {} }
   cncPerm = s;
 }
 /* ---------------- onde o Claude abre ---------------- */

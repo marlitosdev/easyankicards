@@ -1,11 +1,11 @@
 # Plano — Mostrar ao usuário como a IA trabalha no app
 
-> **Situação em 26/12/2026, conferida no código da 19.334.0.** Falta a Etapa 2, que ensina a usar.
+> **Situação em 26/12/2026, conferida no código da 19.340.0.** Da Etapa 3 faltam os atalhos da seção 4.5.
 >
 > | parte | situação | onde, ou o que falta |
 > |---|---|---|
 > | Etapa 1 pedir e colar | **feito** | 19.296.0 |
-> | Etapa 2 o exemplo, as três dicas e "o que a IA pode fazer aqui" | não feito |  |
+> | Etapa 2 o exemplo, as três dicas e "o que a IA pode fazer aqui" | **feito** | 19.340.0, `esteira-aprender.js`. A dica do alerta só aparece quando há um alerta na tela, e quem já decidiu propostas não recebe dicas (o "?" mostra). A pergunta "você leu?" da seção 8 não foi feita: desde a 19.310.0, a proposta grande só entra no aceite em lote depois de aberta |
 > | Etapa 3 um toque | em parte | Gemini direto (`pedir-gemini.js`, 19.330.0) e revisão de cartões (19.329.0); não achei os atalhos da seção 4.5 |
 > | Etapa 4 agente no navegador | feito de outro jeito | o Claude se liga ao app pela extensão (19.331.0), com `/easyankicards` (19.326.0) |
 >

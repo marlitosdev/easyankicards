@@ -22,6 +22,8 @@
  * │ est…Cartao, estTextos…  ajudantes que os comandos usam           │
  * │ estTextoDecisoes     o texto rápido do que falta decidir         │
  * │ estAbrir, estPintar  a tela (dlgEsteira)                         │
+ * │ esteira-aprender.js  o exemplo, as dicas e o "?" (entram por     │
+ * │                      aprPintar, aprPe e aprDicas)                │
  * │ estDesenhos          quem desenha os itens que não são como era/ │
  * │                      como fica (a pergunta daqui, lei-etapas.js) │
  * └──────────────────────────────────────────────────────────────────┘
@@ -207,9 +209,11 @@ function estPropor(comando, tipo, plano0, extras) {
       pedido: String(x.pedido || ""),     /* (19.325.0) o pedido da fila de onde veio (pedidos.js) */
       estado: "pendente", itens: plano.itens.map((it) => Object.assign({ avisos: [], marcado: !(it.avisos || []).length }, it)),
     };
+    const con = rclConLimpo(x.conector);
+    if (con) p.con = con;     /* (19.339.0) por qual conector do Claude chegou (registro-ia.js) */
     if (CNF_TIPOS[tipo]) p.confB = cnfBiblioteca();     /* com qual biblioteca foi conferida (conferir-material.js) */
     lista.push(p);
-    try { reg("ESTEIRA", "proposta recebida: " + comando, p.titulo + " · " + p.itens.length + " item(ns)" + (p.trabalho ? " · " + p.trabalho : "") + (p.autor ? " · de " + estAutorRot(p) : "")); } catch (e) {}
+    try { reg("ESTEIRA", "proposta recebida: " + comando, p.titulo + " · " + p.itens.length + " item(ns)" + (p.trabalho ? " · " + p.trabalho : "") + (p.autor ? " · de " + estAutorRot(p) : "") + (con ? " · conector " + con.v : "")); } catch (e) {}
     return { id: p.id, recusados: fora };
   });
 }
@@ -510,7 +514,7 @@ function estTextoDecisoes(lista, inteiro) {
     if (!inteiro) return;
     if (p.motivo) L.push("   " + t("est_motivo", { m: p.motivo }));
     if (p.fonte) L.push("   " + t("est_fonte", { f: p.fonte }));
-    if (p.autor) L.push("   " + t("est_autor_rel", { a: estAutorRot(p) }));
+    if (p.autor) L.push("   " + t("est_autor_rel", { a: [estAutorRot(p), rclConTxt(p)].filter(Boolean).join(" · ") }));
     if (estDesenhos[p.tipo]) return;
     /* (19.315.0) OS COM ALERTA PRIMEIRO, cada um com o motivo e as cópias que iriam para a lixeira: são eles que
        precisam de opinião. Os sem alerta completam até 12. */
@@ -659,6 +663,7 @@ async function estAbrir() {
   /* (19.328.0) a pessoa pode ter incluído a lei que faltava: o que espera é conferido de novo */
   try { await cnfRever(); } catch (e) { try { reg("ERRO", "conferir de novo falhou", (e && e.message) || String(e)); } catch (x) {} }
   cnfPed = null; cnfAbertos = new Set();
+  aprAoAbrir();     /* (19.340.0) sai do exemplo e, na primeira vez, liga as dicas (esteira-aprender.js) */
   estCheiaPintar();
   estItAba = {}; estFaixa = null; recAgora = null; recMudando = ""; estMenu(false);
   const L = estVisiveis();
@@ -894,7 +899,7 @@ function estPropostaEl(p) {
   const l1 = estEl("div", "esr-prop-l1"); l1.append(cab, ac);
   el.append(l1);
   if (aberta) {
-    const meta = [lixQuando(p.q), p.trabalho && !estDoApp(p) ? t("est_trab", { t: p.trabalho }) : "", p.fonte ? t("est_fonte", { f: p.fonte }) : ""].filter(Boolean).join(" · ");
+    const meta = [lixQuando(p.q), p.trabalho && !estDoApp(p) ? t("est_trab", { t: p.trabalho }) : "", p.fonte ? t("est_fonte", { f: p.fonte }) : "", rclConTxt(p)].filter(Boolean).join(" · ");
     el.append(estEl("div", "esr-sutil esr-meta", meta));
     const pq = estPorQueApareceu(p);
     if (pq) el.append(estEl("div", "esr-motivo", pq));
@@ -949,6 +954,7 @@ function estFilaUm() { const L = estVisiveis(); return estFiltro === "depois" ? 
 function estPintarLista() {
   const cx = $("estLista");
   if (!cx) return;
+  if (aprEx) return aprPintarLista();
   const topo = cx.scrollTop;
   cx.innerHTML = "";
   const L = estVisiveis(), pn = recPainelEl(), fx = estFaixaEl(!!pn);
@@ -956,7 +962,11 @@ function estPintarLista() {
   if (pn) cx.append(pn);
   if (!L.length) {
     const v = estEl("div", "esr-nada");
-    if (estAba === "espera") v.append(piaPassosEl(0), estEl("p", "", t("est_nada")), estBt(t("pia_titulo"), "btn btn-azul", () => pdAbrir(), "btnEstPedirVazio"));
+    if (estAba === "espera") {
+      const bts = estEl("div", "apr-bts");
+      bts.append(estBt(t("pia_titulo"), "btn btn-azul", () => pdAbrir(), "btnEstPedirVazio"), estBt(t("apr_ver"), "btn-min", aprExemploAbrir, "btnEstExemplo"));
+      v.append(piaPassosEl(0), estEl("p", "", t("est_nada")), bts);
+    }
     else v.append(estEl("p", "", t("est_nada_hist")));
     cx.append(v);
     estPintarPe();
@@ -1036,7 +1046,7 @@ function estLivre(p) {
 function estSemAlerta() { return estVisiveis().filter(estLivre); }
 function estPintarPe() {
   const b = $("btnEstTudo");
-  if (!b) return;
+  if (!b || aprPe()) return;     /* (19.340.0) no exemplo, o rodapé da fila fica de fora */
   /* (19.318.0) uma decisão por vez no rodapé: com uma proposta aberta, a barra dela; sem, o aceitar de uma vez */
   const barra = estBarraPintar(), L = estAba === "espera" && !estUm && !barra ? estSemAlerta() : [];
   b.hidden = !L.length;
@@ -1048,6 +1058,7 @@ function estPintarPe() {
   /* "⋯ Mais" só aparece com algo dentro */
   const m = $("btnEsrMais");
   if (m) m.hidden = ["btnEstCopiar", "btnEstBaixar", "btnEstPedir", "btnEstSugerir", "btnEstAgentes", "btnEstRelatar"].every((id) => !$(id) || $(id).hidden);
+  aprDicas();
 }
 function estMenu(abrir) {
   const m = $("estMaisMenu"), b = $("btnEsrMais");
@@ -1057,7 +1068,7 @@ function estMenu(abrir) {
   b.setAttribute("aria-expanded", sim ? "true" : "false");
 }
 function estPintar() {
-  if (!$("estLista")) return;
+  if (!$("estLista") || aprPintar()) return;
   _estConferidas = new Set();
   const pend = estPendentes(), agora = estAgora(), q = agora.filter(estPrecisa).length;
   /* (19.310.0) singular e plural de verdade: "1 decisão", "3 decisões", nunca "proposta(s)" */

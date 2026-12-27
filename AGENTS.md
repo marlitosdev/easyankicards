@@ -180,6 +180,10 @@ está em `comoFazer`, com o contexto que já vem junto → as propostas → `ped
 da pessoa registra, mostra na tela dela e devolve o mesmo contexto. As propostas nascem ligadas ao pedido sozinhas. No Claude Code, o
 programa oferece o comando `/mcp__easyankicards__pedidos` (no menu `/`, "easyankicards:pedidos").
 
+**A ajuda de "Para conferir"** (v19.340.0, `docs/esteira-aprender.js`). O "?" da esteira traz um exemplo (três cartões de mentira, só na
+memória), as dicas da primeira vez e "O que a IA pode fazer aqui". Comando novo que propõe precisa de uma frase em `APR_PODE`: sem ela
+o teste `esteira-aprender` falha. Com o exemplo aberto, o que você propõe entra na fila de verdade.
+
 **O jeito de pedir** (v19.330.0, `docs/jeito-ia.js`, `docs/pedir-gemini.js`). A pessoa escolhe entre copiar e colar, o Gemini dentro do
 app (com a chave dela) e o agente conectado. A lista é a mesma: os pedidos com `via: "gemini"` são feitos pelo próprio app, e
 `pedidos.proximo` não os entrega enquanto ele trabalha; o que o Gemini não conseguiu fazer (estado `falhou`) o agente pode pegar, e
@@ -197,8 +201,9 @@ basta → `assuntos.avaliar` com todos os pares de uma vez. `mesmo` tira uma lin
 `aconteceNaVersaoAtual: true` → `registros.listar` com `perto: <id>`, que traz o que houve antes e depois, na ordem. Cada evento é
 `{ id, quando, nivel, assuntos, origem, tipo, mensagem, detalhe, versao, sessao, vezes?, primeiraVez? }`: `quando` é a hora local com
 o fuso, `sessao` é uma abertura do app e `nivel` é `erro`, `aviso`, `info` ou `detalhe`. O registro tem limite: antes de concluir que
-algo nunca aconteceu, veja `guarda` no resumo. `conexaoDoClaude`, no resumo, diz a versão do programa que liga o agente ao app, se há
-uma mais nova e as que já passaram por este aparelho (`docs/registro-ia.js`). E-mail, CPF, telefone e chaves saem mascarados.
+algo nunca aconteceu, veja `guarda` no resumo. `conexaoDoClaude`, no resumo, diz a versão do conector (o programa que liga o agente ao
+app), se há uma mais nova, as que já passaram por este aparelho e, em `conexoes`, as 10 últimas conexões, com leituras, propostas,
+erros por código e quedas (`docs/registro-ia.js`). E-mail, CPF, telefone e chaves saem mascarados.
 
 Corrigir um edital pelo documento oficial: `edital.ler` → comparar com o PDF → `edital.ajustar` só com o que muda:
 ```js
@@ -295,7 +300,7 @@ app abriu, não pergunte pela capa da abertura: ela some 0,4 s depois.
 4. **Backup**: chave nova de dados entra em `BK_CHAVES` (`backup.js`). A chave da IA (`eac_chave_gemini`) fica **fora**
    do backup, de propósito; não a coloque lá. Também valem só para o aparelho o jeito de pedir (`eac_pia_jeito`), o aceite do
    aviso do Google (`eac_pia_gemini_ok`), a lista de pedidos (`eac_pedidos`) e tudo o que começa com `eac_mcp_` (a conexão com o
-   Claude). Nenhuma chave vai para o registro.
+   Claude) e as dicas já vistas de "Para conferir" (`eac_est_dicas`). Nenhuma chave vai para o registro.
    A comparação entre backups (`backup-comparar.js`) trata toda chave nova como trabalho da pessoa. Se ela muda sozinha, ponha em
    `BKC_SOZINHAS`, ou dois aparelhos iguais vão parecer diferentes; se é uma lista de itens sem `id`, diga em `BKC_QUEM` os campos
    que identificam cada um; se é uma escolha que vale inteira, e não itens para somar (o que está escondido da agenda), ponha em
