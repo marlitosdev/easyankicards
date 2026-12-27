@@ -10,7 +10,7 @@
  *  2. "⚠ Avisos e ajustes (N)": um botão só; o que era faixa, chip e gaveta mora no painel que ele abre (#hubLinhaCtrl).
  *  3. "Hoje" em cartões e "Depois" em linhas, com a faixa colorida que diz o TIPO da tarefa. O tipo também vai escrito:
  *     cor sozinha não informa quem não a distingue. Tocar na tarefa abre os detalhes (os selos, o material, os ramos, as
- *     etapas da discursiva).
+ *     etapas da discursiva). (19.346.0) Com mais de um edital na agenda, a faixa diz o EDITAL (agenda-editais.js).
  *  4. Só UM botão azul: o da primeira tarefa.
  *
  * Aqui moram as peças; quem monta a agenda continua sendo hubPintarAgenda (edital-hub.js).
@@ -76,8 +76,10 @@ function fdLigarToque(cx, sub, chave) {
 }
 /* a segunda linha da tarefa: o tipo (na cor da faixa) e o resto separado por "·" */
 /* (19.316.0) disc: a disciplina vai à parte, na cor do texto (antes ficava apagada no meio do cinza) */
-function fdSub(tipo, partes, disc) {
+/* (19.346.0) selos: os editais da tarefa, com a cor de cada um, antes de tudo */
+function fdSub(tipo, partes, disc, selos) {
   const b = fdEl("button", "fd-sub");
+  (selos || []).forEach((s) => b.append(s, " "));
   b.append(fdEl("b", "fd-tipo", t("fd_tipo_" + tipo)));
   if (disc) b.append(fdEl("span", "fd-resto fd-sep", " · "), fdEl("span", "fd-disciplina", disc));
   const resto = partes.filter(Boolean).join(" · ");
@@ -87,14 +89,17 @@ function fdSub(tipo, partes, disc) {
 }
 
 /* a linha do tópico (edLinhaTopico) vira tarefa: faixa, tipo e uma linha só; o resto espera o toque.
- * o = { hoje: cartão de hoje, pri: a primeira (o único botão azul), edital: nome curto do edital, ou "" */
+ * o = { hoje: cartão de hoje, pri: a primeira (o único botão azul), edital: nome curto do edital, ou "",
+ *       cores: a cor de cada edital, quando a agenda é de mais de um (aí o edital vai no selo, e não no texto) */
 function fdVestir(li, i, o) {
   const op = o || {};
   const tipo = fdTipo(i);
   li.className += " fd fd-" + tipo + (op.hoje ? "" : " fd-linha");
+  if (op.cores) edcVestir(li, op.cores, i.edital, i.tambem);
   const meio = li.querySelector(".ed-item-meio"), nome = li.querySelector(".ed-item-nome");
   const come = op.hoje ? fdComecePor(i) : "";
-  const sub = fdSub(tipo, [op.hoje ? fdFatia(i) : "", op.edital || "", come ? t("fd_comece", { r: come }) : "", op.parte || ""], i.disciplina);
+  const sub = fdSub(tipo, [op.hoje ? fdFatia(i) : "", op.cores ? "" : op.edital || "", come ? t("fd_comece", { r: come }) : "", op.parte || ""], i.disciplina,
+    op.cores ? edcSelos(op.cores, i) : null);
   if (meio && nome) meio.insertBefore(sub, nome.nextSibling);
   fdLigarToque(li, sub, String(i.edital || "") + "|" + (i.chave || i.nome || ""));
   const bt = li.querySelector(".ed-estudar");
@@ -238,12 +243,14 @@ function fdTrocaPintar() {
   p.innerHTML = "";
   if (!fdTrocaAberta) return;
   p.append(fdEl("div", "fd-painel-tit", t("fd_ed_tit")));
+  const cores = edcDaAgenda();
   const linha = (e, enc) => {
     const eu = aberto && String(aberto.id) === String(e.id);
     const ln = fdEl("div", "fd-ed" + (eu ? " fd-ed-on" : ""));
     const v = fdEl("button", "fd-ed-ver");
     v.id = "btnFdVer_" + e.id;
-    v.append(fdEl("b", "", e.nome || t("ed_sem_nome")), fdEl("span", "fd-ed-sub", fdEditalResumo(e)));
+    /* (19.346.0) a mesma cor da agenda, em quem está nela */
+    v.append(fdEl("b", cores && !enc && hubEdVisivel(e.id) ? "edc-leg edc-" + (cores[e.id] || 0) : "", e.nome || t("ed_sem_nome")), fdEl("span", "fd-ed-sub", fdEditalResumo(e)));
     if (eu) v.setAttribute("aria-current", "true");
     v.onclick = () => fdEscolher(e.id);
     ln.append(v);

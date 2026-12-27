@@ -216,6 +216,8 @@ function hubPintarAgenda() {
   ativos = ativos.filter((e) => hubEdVisivel(e.id));
   if (!ativos.length) ativos = todosAtivos;   /* nunca some tudo */
   box.hidden = false;
+  /* (19.346.0) com mais de um edital na agenda, cada um tem a sua cor (agenda-editais.js); com um só, null */
+  const cores = ativos.length > 1 ? edcMapa() : null;
 
   const cx = document.createElement("div");
   cx.className = "ed-caixa ed-agenda-cx";
@@ -235,7 +237,11 @@ function hubPintarAgenda() {
     de = document.createElement(fr ? "button" : "span");
     de.className = "ed-agenda-de" + (fr ? " fora" : ""); de.id = "edAgendaDe";
     if (fr) { de.type = "button"; de.title = t("fd_de_fora"); de.onclick = () => agdPerguntar(fr); }
-    de.textContent = " · " + (ativos.length > 2 ? t("hub_agenda_de_n", { n: ativos.length }) : agdNomes(ativos));
+    /* (19.346.0) com cores, os nomes são a legenda; muitos, só a conta (cada tarefa traz o nome no selo) */
+    if (cores && ativos.length <= EDC_CORES) {
+      de.className += " edc-legenda";
+      ativos.forEach((e, k) => { if (k) de.append(" "); de.append(edcSelo(cores, e.id, e.nome, true)); });
+    } else de.textContent = " · " + (cores ? t("hub_agenda_de_n", { n: ativos.length }) : agdNomes(ativos));
   }
   /* (19.223.0) a passagem de bastão: dita no alto da agenda */
   try { const pa = hubPassagemAvisoEl(); if (pa) cx.append(pa); } catch (e) {}
@@ -807,7 +813,7 @@ function hubPintarAgenda() {
   g1.append(hubBotaoPorque());
   if (linhas.length) g1.append(hubVistaChave(vistaSemana));
   if (discHoje) {
-    try { cx.append(dagPintar(discHoje, hubPintarAgenda, { hoje: true, pri: true })); }
+    try { cx.append(dagPintar(discHoje, hubPintarAgenda, { hoje: true, pri: true, cores })); }
     catch (err) { try { reg("ERRO", "agenda: discursiva", String(err && err.message)); } catch (e) {} }
   }
   /* "Depois": o cabeçalho diz quantos e quanto; as linhas moram numa lista só */
@@ -825,7 +831,7 @@ function hubPintarAgenda() {
     }
     lista = document.createElement("div");
     lista.className = "fd-lista";
-    discDepois.forEach((S) => { try { lista.append(dagPintar(S, hubPintarAgenda, {})); } catch (err) {} });
+    discDepois.forEach((S) => { try { lista.append(dagPintar(S, hubPintarAgenda, { cores })); } catch (err) {} });
     cx.append(lista);
     return lista;
   };
@@ -901,12 +907,12 @@ function hubPintarAgenda() {
       hubSelosDe(li, alvo).append(q);
     }
     try { if (!alvo.children.length && alvo.parentNode) alvo.parentNode.removeChild(alvo); } catch (e) {}
-    fdVestir(li, i, { hoje: hojeK, pri: hojeK && k === 0 && !discHoje, parte: hrParteTexto(i, hojeHub),
+    fdVestir(li, i, { hoje: hojeK, pri: hojeK && k === 0 && !discHoje, parte: hrParteTexto(i, hojeHub), cores,
       edital: comNome ? [i.editalNome].concat((i.tambem || []).map((o) => o.editalNome)).map(nomeCurto).join(" + ") : "" });
     if (hojeK) cx.append(li); else depois().append(li);
   });
   /* com a lista recolhida no fim do "Hoje", o grupo seguinte ainda se anuncia: quantos e quanto tempo vêm depois */
-  if (vistaSemana) cx.append(hubSemanaVista(linhas, reparte, todosAtivos.length > 1, discDepois));
+  if (vistaSemana) cx.append(hubSemanaVista(linhas, reparte, todosAtivos.length > 1, discDepois, cores));
   else if (nDepois > 0 || discDepois.length) depois();
   cx.append(pe);
   box.append(cx);
@@ -946,7 +952,7 @@ function hubVistaDefinir(v) {
 /* (19.311.0) A VISÃO SEMANA: um bloco por dia que resta depois de hoje (hoje são os cartões de cima), com os tópicos que
  * cabem na cota dele, na ordem de prioridade; folga diz que é folga; o que não cabe até domingo aparece numa linha só,
  * para nada sumir sem aviso. */
-function hubSemanaVista(linhas, rep, comNome, discDepois) {
+function hubSemanaVista(linhas, rep, comNome, discDepois, cores) {
   const cx = document.createElement("div");
   cx.className = "ed-sv";
   cx.id = "edSemanaVista";
@@ -983,6 +989,7 @@ function hubSemanaVista(linhas, rep, comNome, discDepois) {
         const ct = document.createElement("div");
         ct.className = "ed-sv-cont";
         ct.textContent = t("hr_continua_sv", { t: (c.i.disciplina ? c.i.disciplina + " › " : "") + (c.i.nome || c.i.titulo || ""), h: horasTexto(c.min) });
+        if (cores) ct.prepend(edcSelo(cores, c.i.edital, c.i.editalNome), " ");
         bl.append(ct);
       });
       if (!d.n && !(d.continua || []).length) {
@@ -1010,7 +1017,9 @@ function hubSemanaVista(linhas, rep, comNome, discDepois) {
           mn.className = "ed-sv-min";
           mn.textContent = horasTexto(i.partes ? i.partes[0].min : Number(edMinSemana(i)) || 0);
           if (i.partes) mn.title = hrParteTexto(i, d.iso);
-          li.append(tp, tx);
+          /* (19.346.0) o edital e o tempo em cima; o tipo e o assunto embaixo, na largura toda */
+          if (cores) { edcVestir(li, cores, i.edital, i.tambem); li.append(...edcSelos(cores, i)); }
+          if (cores) { tx.prepend(tp, " "); li.append(tx); } else li.append(tp, tx);
           if (i.trava) {
             const rf = document.createElement("span");
             rf.className = "ed-sv-ref";
@@ -1045,7 +1054,7 @@ function hubSemanaVista(linhas, rep, comNome, discDepois) {
   if (discDepois && discDepois.length) {
     const lista = document.createElement("div");
     lista.className = "fd-lista";
-    discDepois.forEach((S) => { try { lista.append(dagPintar(S, hubPintarAgenda, {})); } catch (err) {} });
+    discDepois.forEach((S) => { try { lista.append(dagPintar(S, hubPintarAgenda, { cores })); } catch (err) {} });
     cx.append(lista);
   }
   return cx;

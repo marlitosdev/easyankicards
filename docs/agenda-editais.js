@@ -13,6 +13,7 @@
  *  3. (19.305.0) quem entra na agenda se escolhe no menu do edital, no topo da aba (foco-do-dia.js).
  * Medido com a base real: abrir, incluir e trocar não mudam o plano de nenhum edital (texto, horas, semanas, progresso);
  * mudam só a lista da agenda (eac_ag_editais_ocultos) e, com ela, a soma de horas da semana.
+ *  4. (19.346.0) com dois ou mais editais na agenda, cada um tem a sua cor (edcMapa, no fim do arquivo).
  * "Não perguntar de novo" fica em eac_ag_passagens (_fora, por edital) e vale enquanto a agenda e as provas forem as mesmas.
  * ===================================================================== */
 
@@ -177,4 +178,66 @@ function agdPerguntar(f, hoje) {
   try { reg("EDITAL", "abrir edital fora da agenda: perguntado", f.e.nome + " · na agenda: " + f.vis.map((x) => x.nome).join(", ")); } catch (e) {}
   abrirModal("dlgAgdTroca");
   return true;
+}
+
+/* ------------------------------------------------ a cor de cada edital (19.346.0) ---------------- */
+/* O RELATO: "assuntos de editais distintos têm visual muito similar". O edital era uma palavra cinza no meio da linha, e a
+ * faixa colorida dizia o tipo, quase sempre "Estudo novo": tudo azul. Com DOIS OU MAIS editais na agenda, a faixa e o fundo
+ * da tarefa passam a dizer o edital, e o nome dele vai num selo, sempre no começo da linha. O tipo segue escrito, na cor dele.
+ * Com um edital só não há o que distinguir: a faixa continua sendo a do tipo.
+ *
+ * A COR É DO EDITAL, NÃO DA POSIÇÃO NA LISTA: sai da ordem em que os editais foram criados. Filtrar, tirar um da agenda ou
+ * mudar a data da prova não a troca, e dois aparelhos com os mesmos editais mostram as mesmas cores sem guardar nada.
+ * São cinco (--ed-1 a --ed-5, no index.html), escolhidas para não se confundirem nem para quem não distingue cores. Do sexto
+ * edital em andamento em diante, os que sobram ficam no cinza (0), com o nome no selo: cor repetida diria que são o mesmo. */
+const EDC_CORES = 5;
+function edcMapa(hoje) {
+  const ordem = (editais || []).slice().sort((a, b) => {
+    const x = String(a.criado || ""), y = String(b.criado || "");
+    return x < y ? -1 : x > y ? 1 : String(a.id) < String(b.id) ? -1 : 1;
+  });
+  const lugar = {};
+  ordem.forEach((e, k) => { lugar[e.id] = (k % EDC_CORES) + 1; });
+  const andam = agdAtivos(hoje).map((e) => String(e.id));
+  const fila = ordem.filter((e) => andam.indexOf(String(e.id)) >= 0);
+  const mapa = {}, usadas = {};
+  /* cada um fica com a cor do seu lugar; se ela já tem dono, com a primeira livre; sem nenhuma livre, o cinza */
+  const dar = (grupo) => {
+    grupo.forEach((e) => { const c = lugar[e.id]; if (!usadas[c]) { usadas[c] = 1; mapa[e.id] = c; } });
+    grupo.forEach((e) => {
+      if (mapa[e.id]) return;
+      let c = 1;
+      while (c <= EDC_CORES && usadas[c]) c++;
+      if (c <= EDC_CORES) usadas[c] = 1;
+      mapa[e.id] = c <= EDC_CORES ? c : 0;
+    });
+  };
+  /* só quando faltam cores: quem está na agenda escolhe antes de quem está escondido dela */
+  if (fila.length > EDC_CORES) { dar(fila.filter((e) => hubEdVisivel(e.id))); dar(fila.filter((e) => !hubEdVisivel(e.id))); }
+  else dar(fila);
+  return mapa;
+}
+/* as cores da agenda à vista, ou null quando ela é de um edital só */
+function edcDaAgenda() { return hubEditaisNaVista().length > 1 ? edcMapa() : null; }
+function edcNome(id, reserva) {
+  const e = editais.find((x) => String(x.id) === String(id));
+  return e ? agdNome(e) : (reserva || "");
+}
+/* o nome do edital com a cor dele: o selo da tarefa, ou (solto) a legenda do cabeçalho */
+function edcSelo(cores, id, reserva, solto) {
+  const x = document.createElement("span"), n = edcNome(id, reserva), e = editais.find((y) => String(y.id) === String(id));
+  x.className = (solto ? "edc-leg" : "edc-selo") + " edc-" + (cores[id] || 0);
+  x.textContent = n;
+  x.title = (e && e.nome) || n;
+  return x;
+}
+/* veste a tarefa (ou a linha da visão Semana) com a cor do edital dela; o assunto que vale para dois leva as duas na faixa */
+function edcVestir(el, cores, id, tambem) {
+  el.className += " edc edc-" + (cores[id] || 0);
+  const o = (tambem || [])[0];
+  if (o) el.className += " edc-e" + (cores[o.edital] || 0);
+}
+/* os selos de uma tarefa da agenda: o edital dela e os outros em que o mesmo assunto cai */
+function edcSelos(cores, i) {
+  return [edcSelo(cores, i.edital, i.editalNome)].concat((i.tambem || []).map((o) => edcSelo(cores, o.edital, o.editalNome)));
 }

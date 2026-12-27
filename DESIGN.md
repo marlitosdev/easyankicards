@@ -49,6 +49,11 @@ Use sempre as variáveis; nunca um `#hex` novo.
 | Ação (botão principal, link, foco) | `--acao` |
 | Deu certo · atenção · erro · informação | `--ok` · `--atencao` · `--erro` · `--info` |
 
+**A cor de cada edital** (`--ed-1` … `--ed-5`, v19.346.0) diz de quem é a tarefa, nunca se está bem ou mal. Quem dá a cor é
+`edcMapa()` (`docs/agenda-editais.js`), e ela só aparece com dois ou mais editais na agenda, sempre com o nome escrito num selo
+(`edcSelo`). Outra tela que mostre editais lado a lado usa a mesma função, para a cor ser a mesma em todo lugar. Os valores foram
+medidos dois a dois, também para quem não distingue cores: não troque um sem medir os outros.
+
 Para variar um tom, misture com a própria variável:
 `color-mix(in srgb, var(--texto) 7%, var(--campo))`.
 
