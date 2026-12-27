@@ -234,7 +234,7 @@ async function testes() {
   const h = fs.readFileSync(path.join(__dirname, "..", "docs", "index.html"), "utf8");
   ok(fs.existsSync(prog), "M10a o programa não está em docs/mcp");
   ok(/<script src="ponte-mcp\.js"><\/script>/.test(h) && /id="pmSelo"/.test(h) && /id="pmChave"/.test(h) && /pmIniciar\(\)/.test(h), "M10b a tela ou o script fora do index.html");
-  ok(/id="btnEstAgentes" data-i18n="est_agentes" data-i18n-title="est_agentes_aj"><\/button>/.test(h), "M10c 'Agentes' escondido no menu");
+  ok(/id="btnEstAgentes" data-i18n="est_agentes" data-i18n-title="est_agentes_aj"><\/button>/.test(h), "M10c 'Agentes' escondido em Para conferir");
 
   return falhas;
 }

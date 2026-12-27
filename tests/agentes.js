@@ -79,7 +79,7 @@ async function testes() {
   ok(sim.ok && sim.simulado && sim.permitido === false && /não tem permissão/.test(sim.aviso) && !(api.agLer().ag.claude.barrados || {}).cartao_novo,
     "G4b a simulação avisa e não conta: " + JSON.stringify(sim).slice(0, 300));
   const bar = await anexar("A crase antes de 'Maria' é facultativa? :: Sim, nome feminino.", { agente: "claude" });
-  ok(!bar.ok && bar.erro === "sem_permissao" && /Claude não tem permissão para propor "Cartões novos"/.test(bar.mensagem) && /⋯ Mais › 🤖 Agentes/.test(bar.mensagem),
+  ok(!bar.ok && bar.erro === "sem_permissao" && /Claude não tem permissão para propor "Cartões novos"/.test(bar.mensagem) && /🔌 Agentes, no alto da tela/.test(bar.mensagem),
     "G4c o bloqueio volta ao agente com o caminho: " + JSON.stringify(bar));
   ok(api.estListaVer().length === nAntes, "G4d a proposta bloqueada entrou no painel");
   ok(api.agLer().ag.claude.barrados.cartao_novo === 1 && /proposta bloqueada: material\.anexarCartoes/.test(log()), "G4e a tentativa não foi contada ou registrada: " + log());
@@ -106,7 +106,7 @@ async function testes() {
   const lista = doc.getElementById("estLista").textContent;
   ok(/🤖 Claude/.test(lista) && !/📋 Resposta colada/.test(lista) && !/⚙️ O app/.test(lista), "G6d o filtro não filtrou: " + lista.slice(0, 300));
   ok(/filtro de quem/.test(log()), "G6e o filtro não foi registrado");
-  ok(doc.getElementById("btnEstAgentes").hidden === false, "G6f o menu não mostra Agentes");
+  ok(doc.getElementById("btnEstAgentes").hidden === false, "G6f Agentes não está à vista");
   api.estPintarAutores([p1]);
   ok(doc.getElementById("estAutores").hidden === true, "G6g com um autor só, o 'De quem' aparece");
 

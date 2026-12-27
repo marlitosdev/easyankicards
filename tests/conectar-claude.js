@@ -54,21 +54,23 @@ async function testes() {
   {
     const { api, janela, el } = cria();
     api.cncIniciar(); api.iacPintarSelo();
-    el("iaMenu").hidden = true;
-    ok(el("hdrIaTxt").textContent === "IA" && !/\b(tem|claude)\b/.test(el("btnHdrIa").className) && /colar a chave/.test(el("btnHdrIa").title) && /preparar/.test(el("btnHdrIa").title), "C1a o botão apagado: " + el("btnHdrIa").title);
+    ok(el("hdrIaTxt").textContent === "🔌 Agentes" && !/\b(tem|claude)\b/.test(el("btnHdrIa").className) && /colar a chave/.test(el("btnHdrIa").title) && /preparar/.test(el("btnHdrIa").title), "C1a o botão apagado: " + el("btnHdrIa").title);
+    /* (19.343.0) um toque abre a janela Agentes, com o Gemini, o Claude e as permissões */
     el("btnHdrIa").onclick();
-    ok(el("iaMenu").hidden === false && el("btnHdrIa").getAttribute("aria-expanded") === "true" && el("iamGemEst").textContent === "colar a chave" && el("iamClaEst").textContent === "preparar", "C1b o menu: " + el("iamClaEst").textContent);
-    el("iaMenu").onkeydown({ key: "Escape", preventDefault() {} });
-    ok(el("iaMenu").hidden === true && el("btnHdrIa").getAttribute("aria-expanded") === "false", "C1c Escape não fechou");
-    el("btnHdrIa").onclick(); el("iamGemini").onclick();
-    ok(el("dlgJeitoIA").open && !el("jeiGemini").hidden && !el("dlgVzChave").open && el("iaMenu").hidden === true, "C1d Gemini sem chave não abriu o preparo");
+    ok(el("dlgAgentes").open && el("iamGemEst").textContent === "colar a chave" && el("iamClaEst").textContent === "preparar", "C1b a janela Agentes: " + el("iamClaEst").textContent);
+    el("iamGemini").onclick();
+    ok(el("dlgJeitoIA").open && !el("jeiGemini").hidden && !el("dlgVzChave").open && !el("dlgAgentes").open, "C1d Gemini sem chave não abriu o preparo");
     el("btnHdrIa").onclick(); el("iamClaude").onclick();
-    ok(el("dlgClaude").open && el("iaMenu").hidden === true, "C1e Claude não abriu a janela");
-    el("btnHdrIa").onclick(); el("iamAgentes").onclick();
-    ok(el("dlgAgentes").open, "C1f as permissões");
-    el("btnHdrIa").onclick(); el("iaCx").contains = () => false;
-    janela.document._ouvintes.click.forEach((f) => { try { f({ target: el("editor") }); } catch (e) {} });
-    ok(el("iaMenu").hidden === true, "C1g o toque fora não fechou");
+    ok(el("dlgClaude").open && !el("dlgAgentes").open, "C1e Claude não abriu a janela");
+    el("dlgJeitoIA").close(); el("dlgClaude").close();
+    /* e "Pedir à IA" está ao lado, também a um toque */
+    ok(/^Pedir à IA — /.test(el("btnHdrPedir").getAttribute("aria-label")) && el("hdrPedEst").hidden === true, "C1f o botão Pedir à IA: " + el("btnHdrPedir").getAttribute("aria-label"));
+    el("btnHdrPedir").onclick();
+    ok(el("dlgPedirIA").open || el("dlgPedidos").open || el("dlgJeitoIA").open, "C1g Pedir à IA não abriu nada");
+    const pg = fs.readFileSync(path.join(__dirname, "..", "docs", "index.html"), "utf8"), topo = pg.slice(pg.indexOf("<header>"), pg.indexOf("</header>")), dentro = (id, de, ate) => pg.indexOf(de) < pg.indexOf('id="' + id + '"') && pg.indexOf('id="' + id + '"') < pg.indexOf(ate, pg.indexOf(de));
+    ok(["btnEsteira", "btnHdrPedir", "btnHdrIa", "btnHdrFuga", "btnHdrConfig"].map((x) => topo.indexOf('id="' + x + '"')).every((x, i, l) => x > 0 && (!i || x > l[i - 1])) && !/id="iaMenu"/.test(pg), "C1i a ordem dos botões no alto");
+    ok(["iamGemini", "iamClaude", "pmChave"].every((x) => dentro(x, 'id="dlgAgentes"', "</dialog>")), "C1j a janela Agentes não reúne tudo");
+    ok(["btnEstPedir", "btnEstSugerir", "btnEstAgentes"].every((x) => dentro(x, 'id="estIa"', "</div>") && !dentro(x, 'id="estMaisMenu"', "</div>")), "C1k em Para conferir, os três botões não estão à vista");
     api.vzGuardarChave("AIzaTESTE123456"); api.iacPintarSelo();
     ok(/\btem\b/.test(el("btnHdrIa").className) && !/\bclaude\b/.test(el("btnHdrIa").className) && /acesa/.test(el("iamGemLuz").className) && !/acesa/.test(el("iamClaLuz").className), "C2a a chave acendeu a luz errada: " + el("btnHdrIa").className);
   }

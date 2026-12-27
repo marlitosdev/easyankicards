@@ -247,7 +247,7 @@ function pmPintar() {
     selo.textContent = t(pmConversas.length > 1 ? "pm_selo_n" : "pm_selo", { a: pmAgente || t("ag_sem_nome"), n: pmConversas.length });
     selo.title = t("pm_selo_aj");
   }
-  /* (19.321.0) a luz do botão IA e a janela Preparar o Claude acompanham */
+  /* (19.321.0) a luz do botão Agentes e a janela Preparar o Claude acompanham */
   try { iacPintarSelo(); cncPintar(); } catch (e) {}
   try { asChegou(); } catch (e) {}
   try { pdChegou(); } catch (e) {}

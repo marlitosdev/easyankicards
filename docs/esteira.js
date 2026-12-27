@@ -590,7 +590,7 @@ function estBotao() {
   b.textContent = rot;
   b.classList.toggle("esr-tem", n > 0);
   b.setAttribute("aria-label", n ? rot : t("est_titulo"));
-  try { if (typeof fdPonto === "function") fdPonto(); } catch (e) {}
+  try { if (typeof fdEsteira === "function") fdEsteira(); } catch (e) {}      /* no celular, só fica no alto com algo a conferir */
 }
 /* o aviso de que chegou coisa: um só, mesmo que o agente mande vinte propostas seguidas */
 let estAvisoTimer = null, estChegaram = 0;
@@ -1063,7 +1063,7 @@ function estPintarPe() {
   ["btnEstCopiar", "btnEstBaixar"].forEach((id) => { const c = $(id); if (c) c.hidden = semTexto; });
   /* "⋯ Mais" só aparece com algo dentro */
   const m = $("btnEsrMais");
-  if (m) m.hidden = ["btnEstCopiar", "btnEstBaixar", "btnEstPedir", "btnEstSugerir", "btnEstAgentes", "btnEstRelatar"].every((id) => !$(id) || $(id).hidden);
+  if (m) m.hidden = ["btnEstCopiar", "btnEstBaixar", "btnEstRelatar"].every((id) => !$(id) || $(id).hidden);
   aprDicas();
 }
 function estMenu(abrir) {
@@ -1284,7 +1284,7 @@ function estIniciar() {
   estCheiaPintar();
   liga("btnEstTudo", () => estAcaoAceitar(estSemAlerta().map((p) => p.id)));
   liga("btnEstSugerir", () => estAcaoSugerir());
-  /* (19.310.0) "⋯ Mais": copiar, baixar, pedir à IA e procurar moram num menu; tocar num item fecha o menu */
+  /* (19.310.0) "⋯ Mais": copiar, baixar e reportar moram num menu; tocar num item fecha o menu */
   liga("btnEsrMais", () => estMenu());
   liga("btnEstCopiar", () => { estMenu(false); return estCopiarDecisoes(estAba === "espera" ? estVisiveis() : [], false); });
   liga("btnEstBaixar", () => { estMenu(false); return estBaixarDecisoes(estAba === "espera" ? estVisiveis() : []); });
