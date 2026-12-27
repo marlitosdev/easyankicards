@@ -5,7 +5,7 @@
  * está pronto neste computador, mostra os três passos com o menu DELA (o mesmo texto que o Claude vai mostrar) e dá
  * exemplos prontos para copiar.
  *
- * ONDE ABRE. IA › Claude › Avançado e, para quem usa o Claude Code, "Pedir à IA" (rodapé).
+ * ONDE ABRE. Agentes › Claude › Avançado e, para quem usa o Claude Code, "Pedir à IA" (rodapé).
  *
  * REGRAS DE OURO ao mexer aqui:
  *  1. O ESTADO É O DE VERDADE: sai da conexão (pmConversas, pmSkill, pmVelho). "Pronto" só quando o programa disse que há.

@@ -114,9 +114,9 @@ async function testes() {
     await a.jurIaPerguntar("p", { busca: false });
     a.soltarAdiados();
     a.iacPintarSelo();
-    ok(/\btem\b/.test(a.$("btnHdrIa").className) && a.$("hdrIaTxt").textContent === "IA", "K6a com chave: a luz do Gemini, no botão IA, acende");
+    ok(/\btem\b/.test(a.$("btnHdrIa").className) && a.$("hdrIaTxt").textContent === "🔌 Agentes", "K6a com chave: a luz do Gemini, no botão IA, acende");
     a.cncIniciar();
-    a.$("btnHdrIa").onclick(); a.$("iamGemini").onclick();   /* (19.321.0) pelo menu do botão IA */
+    a.$("btnHdrIa").onclick(); a.$("iamGemini").onclick();   /* (19.321.0) pelo botão Agentes, no alto */
     ok(a.$("dlgVzChave").open && a.$("vzAba_chave").hidden === false && a.$("vzAba_consumo").hidden === true, "K6b o botão abre na aba da chave");
     ok(a.$("iacLinks").childNodes.length === 6 && a.$("iacLink_chave") && /apikey/.test(a.$("iacLink_chave").href),
        "K6b1 os 6 links do Google (com 'criar ou ver suas chaves') em cartões, na aba da chave");

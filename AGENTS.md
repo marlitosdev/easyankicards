@@ -34,14 +34,14 @@ Todo comando que propõe aceita também `motivo` (por que propõe), `fonte` (de 
 
 **Diga quem você é** (v19.313.0): `agente: "Claude"` nos argumentos (ou `{ agente: "Claude" }` no terceiro parâmetro, que
 serve também para leitura). Cada proposta mostra o autor (🤖 o agente, 📋 a resposta colada em "Pedir à IA", ⚙️ o próprio
-app) e o painel filtra por ele. Na tela **🤖 Agentes** (Para conferir › ⋯ Mais) a pessoa escolhe, por nome, que tipos de
+app) e o painel filtra por ele. Na tela **🔌 Agentes** (botão no alto, v19.343.0) a pessoa escolhe, por nome, que tipos de
 proposta cada agente pode deixar. Agente novo começa com tudo permitido menos `edital` e `lei_nova`. Proposta de tipo
 bloqueado não entra: volta `sem_permissao`, e a tela pergunta à pessoa se quer liberar; depois de liberado, mande de novo.
 Antes de um trabalho grande, consulte `eac.permissoes(nome)`. O nome é declarado, sem login: não use o nome de outro agente.
 
 **Por MCP, de fora do navegador** (v19.314.0). O programa `docs/mcp/eac-mcp.js` (Node, sem dependências) é um servidor
 MCP por stdio: o agente o abre, e ele espera o app em `ws://127.0.0.1:47321` (só aceita a origem do app). No app, a pessoa
-prepara tudo no botão IA (no alto) › Claude, em três passos; enquanto conectado, o topo mostra "🔌 <agente> conectado". Cada
+prepara tudo em 🔌 Agentes (no alto) › Claude, em três passos; enquanto conectado, o topo mostra "🔌 <agente> conectado". Cada
 comando vira uma ferramenta com `_` no lugar do ponto (`editais_listar`, `material_anexarCartoes`), com o mesmo esquema;
 há também `app_estado` (chame primeiro) e `app_simular` (`{ comando, argumentos }`). O nome do agente é o `clientInfo` do
 `initialize`, e as permissões da tela Agentes valem do mesmo jeito. A resposta é o mesmo objeto de `eac.executar`, em
@@ -198,7 +198,7 @@ continua do que faltava (`jaEntregue`). Tudo o que ele entrega vira proposta, co
 **O /easyankicards** (v19.326.0, `docs/menu-agente.js`). Uma skill do Claude Code, gravada por `eac-mcp.js --skill` (apagada por
 `--tirar-skill`): chama `menu.ver`, mostra o texto que o app monta na hora e leva a escolha para `pedidos.criar`. O arquivo não lista
 opções, para não envelhecer; ao mudar o texto da skill, mude no programa e suba a `VERSAO` dele com o `PM_PROG`. A pessoa aprende a
-usá-lo em IA › Claude › "Como usar o /easyankicards" (`docs/ajuda-skill.js`, v19.327.0).
+usá-lo em 🔌 Agentes › Claude › "Como usar o /easyankicards" (`docs/ajuda-skill.js`, v19.327.0).
 
 **Avaliar os assuntos repetidos** (v19.324.0, `docs/assuntos-comandos.js`): `assuntos.pares` → `material.ler` só nos tópicos em que o nome não
 basta → `assuntos.avaliar` com todos os pares de uma vez. `mesmo` tira uma linha da agenda da pessoa: na dúvida, `parte`.

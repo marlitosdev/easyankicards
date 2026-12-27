@@ -620,18 +620,18 @@ Quem usa o programa **Claude** no computador (a conta gratuita serve) pode ligá
 ao app. Ele lê o que você tem aqui e prepara cartões, resumos e questões. Nada entra
 no seu material sem o seu aceite: tudo espera em **Para conferir**.
 
-No app, botão **IA** (no alto) › **Claude**:
+No app, botão **🔌 Agentes** (no alto) › **Claude**:
 
 1. **Baixe a extensão** (`easyankicards.mcpb`).
 2. **Instale no Claude**: toque em **Abrir as Extensões no Claude** e siga os quadros
    com imagens. À mão: clique no seu nome (embaixo, à esquerda) › Configurações, escreva
    *extensões* em Procurar e aperte Enter; solte o arquivo na página e clique em Instalar.
-3. **Peça**: em **IA › Pedir à IA**, escreva o que quer e toque em **Abrir no
+3. **Peça**: em **🤖 Pedir à IA**, no alto da tela, escreva o que quer e toque em **Abrir no
    Claude**. O pedido já vai escrito; é só enviar.
 
 Deixe a página do app aberta enquanto o Claude trabalha. A extensão só conversa com
 o app aberto no mesmo computador, não usa a internet e não guarda nada. Para tirar,
-remova-a na mesma página Extensões do Claude, ou desligue a conexão em **IA ›
+remova-a na mesma página Extensões do Claude, ou desligue a conexão em **🔌 Agentes ›
 Claude**. No celular não funciona.
 
 Quem usa o Claude Code no terminal encontra o caminho por comando em "Avançado", na

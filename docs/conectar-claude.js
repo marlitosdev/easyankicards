@@ -6,7 +6,7 @@
  * para sempre "Procurando o programa…", sem contar o motivo.
  *
  * O QUE A PESSOA VÊ
- *   - o botão "IA", com duas luzes (Gemini: há chave; Claude: conectado agora), e um menu com os dois e as permissões
+ *   - o botão "Agentes", com duas luzes (Gemini: há chave; Claude: conectado agora), que abre a janela dos dois e das permissões
  *   - a janela, em três passos que ficam verdes sozinhos: 1 baixar a extensão · 2 instalar no Claude · 3 pedir
  *   - o que impede a conexão (desligada, bloqueada, programa velho) num aviso só, acima dos passos, com o botão que resolve
  *   - o caminho por comando (PowerShell, /easyankicards) inteiro em "Avançado", fechado
@@ -47,24 +47,8 @@ let cncOlhar = false;                    /* pediu para ver os quadros fora da ve
  * os quadros mostram o caminho inteiro */
 const CNC_EXT = "claude://claude.ai/settings/desktop/extensions";
 
-/* ---------------- o menu do botão IA ---------------- */
-function iamMenu(abrir, foco) {
-  const m = $("iaMenu"), b = $("btnHdrIa");
-  if (!m || !b) return;
-  const sim = abrir === undefined ? m.hidden : !!abrir;
-  if (sim) iamPintar();
-  m.hidden = !sim;
-  b.setAttribute("aria-expanded", sim ? "true" : "false");
-  if (sim) { iamCaber(m); const p = $("iamPedir"); if (p && p.focus) p.focus(); } else if (foco && b.focus) b.focus();
-}
-/* no celular o botão não fica na ponta: o menu anda para o lado o que faltar para caber */
-function iamCaber(m) {
-  try {
-    m.style.right = "0px";
-    const r = m.getBoundingClientRect();
-    if (r && r.width && r.left < 8) m.style.right = Math.round(r.left - 8) + "px";
-  } catch (e) {}
-}
+/* ---------------- Pedir à IA e Agentes, no alto da tela (19.343.0) ----------------
+ * O botão "Agentes" (btnHdrIa) leva as duas luzes e abre a janela que reúne o Gemini, o Claude e as permissões (agentes.js). */
 function iamTemChave() { return typeof vzChaveApi === "function" && !!vzChaveApi(); }
 function iamClaudeTxt() {
   if (pmEstadoAgora() === "conectado") return pmConversas.length > 1 ? t("pm_n_conversas", { n: pmConversas.length }) : t("iam_c_con", { a: pmAgente || "Claude" });
@@ -79,9 +63,11 @@ function iamPintar() {
   /* (19.325.0) os pedidos: o que há para ver vem antes do que falta fazer */
   if (typeof pdConta === "function") {
     const c = pdConta();
+    const est = c.prontos ? estN("pd_n_prontos", c.prontos) : c.fazendo ? t("pd_fazendo") : c.fila ? estN("pd_n_fila", c.fila) : "", b = $("btnHdrPedir");
+    por("hdrPedEst", "hdr-n" + (c.prontos ? "" : " hdr-n-indo"), String(c.prontos || c.fila || (c.fazendo ? "…" : "")));
+    if ($("hdrPedEst")) $("hdrPedEst").hidden = !est;
     /* (19.330.0) o que "Pedir à IA" faz depende do jeito escolhido (jeito-ia.js) */
-    por("iamPedAj", null, t({ colar: "pd_menu_cel", gemini: "jei_menu_gemini", claude: "pd_menu_aj" }[jeiAtual()] || "jei_menu"));
-    por("iamPedEst", "iam-est" + (c.prontos ? " iam-ok" : ""), c.prontos ? estN("pd_n_prontos", c.prontos) : c.fazendo ? t("pd_fazendo") : c.fila ? estN("pd_n_fila", c.fila) : "");
+    if (b) { b.title = [est, t({ colar: "pd_menu_cel", gemini: "jei_menu_gemini", claude: "pd_menu_aj" }[jeiAtual()] || "jei_menu")].filter(Boolean).join(" · "); b.setAttribute("aria-label", t("pd_menu") + " — " + b.title); }
   }
   por("iamGemLuz", "hdr-ia-luz" + (tem ? " acesa" : ""));
   por("iamGemEst", "iam-est" + (tem ? " iam-ok" : ""), t(tem ? "iam_g_tem" : "iam_g_falta"));
@@ -348,26 +334,12 @@ function cncAbrir(parte) {
 function cncFechar() { if ($("dlgClaude").open) $("dlgClaude").close(); }
 function cncIniciar() {
   const liga = (id, fn) => { const b = $(id); if (b) b.onclick = fn; };
-  liga("btnHdrIa", () => iamMenu());
-  liga("iamPedir", () => { iamMenu(false); return pdAbrir(); });
+  const daqui = () => { if ($("dlgAgentes").open) $("dlgAgentes").close(); };
+  liga("btnHdrPedir", () => pdAbrir());
+  liga("btnHdrIa", () => agAbrir());
   /* (19.330.0) sem chave, o caminho guiado; com chave, a tela dela */
-  liga("iamGemini", () => { iamMenu(false); return iamTemChave() ? vzAbrirChave() : jeiAbrir("gemini"); });
-  liga("iamClaude", () => { iamMenu(false); cncAbrir(); });
-  liga("iamAgentes", () => { iamMenu(false); agAbrir(); });
-  document.addEventListener("click", (ev) => {
-    const cx = $("iaCx");
-    if (cx && $("iaMenu") && !$("iaMenu").hidden && cx.contains && ev && ev.target && !cx.contains(ev.target)) iamMenu(false);
-  });
-  const m = $("iaMenu");
-  if (m) m.onkeydown = (ev) => {
-    if (!ev) return;
-    if (ev.key === "Escape") { ev.preventDefault(); iamMenu(false, true); return; }
-    const d = ev.key === "ArrowDown" ? 1 : ev.key === "ArrowUp" ? -1 : 0;
-    if (!d) return;
-    ev.preventDefault();
-    const ids = ["iamPedir", "iamGemini", "iamClaude", "iamAgentes"], i = ids.indexOf(document.activeElement && document.activeElement.id);
-    $(ids[(i + d + ids.length) % ids.length]).focus();
-  };
+  liga("iamGemini", () => { daqui(); return iamTemChave() ? vzAbrirChave() : jeiAbrir("gemini"); });
+  liga("iamClaude", () => { daqui(); return cncAbrir(); });
   liga("btnCncX", cncFechar);
   liga("btnCncBaixar", cncBaixar);
   liga("btnCncAbrir", () => { cncAbriu(false, true); return true; });

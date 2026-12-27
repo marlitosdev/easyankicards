@@ -243,7 +243,7 @@ async function testes() {
     const n = L().length; await el("btnPiaFila").onclick();
     ok(L().length === n + 1 && L()[n].tipo === "topicos" && L()[n].fonte && el("dlgPedidos").open && !el("dlgPedirIA").open, "P7r da tela para a fila: " + JSON.stringify(L()[n]));
     api.iamPintar && api.iamPintar();
-    ok(/na fila|pronto/.test(el("iamPedEst").textContent), "P7s o menu não conta: " + el("iamPedEst").textContent);
+    ok(!el("hdrPedEst").hidden && /^\d+$/.test(el("hdrPedEst").textContent) && /na fila|pronto/.test(el("btnHdrPedir").title), "P7s o botão no alto não conta: " + el("btnHdrPedir").title);
   }
   {
     const { api, el, r } = cria({ navigator: undefined });

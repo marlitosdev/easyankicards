@@ -218,7 +218,7 @@ function agPintar() {
 function agAbrir() {
   if (!$("dlgAgentes")) return false;
   agPintar();
-  try { pmPintar(); } catch (e) {}
+  try { pmPintar(); iamPintar(); } catch (e) {}
   abrirModal("dlgAgentes");
   try { reg("AGENTES", "tela aberta", agLista().length + " agente(s)"); } catch (e) {}
   return true;

@@ -40,7 +40,7 @@ async function conferir() {
   const texto = (nome, prova, horas) => ["# " + nome + " | prova: " + prova + " | horas: " + horas, "@ Contabilidade " + nome + " :: 5", "+ PCASP " + nome + " :: 5", "+ Balanço " + nome + " :: 4",
     "@ Português " + nome + " :: 3", "+ Crase " + nome + " :: 3", "+ Regência " + nome + " :: 2"].join("\n");
 
-  const { api } = rodar();
+  const { api, janela } = rodar();
   api.matIniciar(); api.edIniciar(); api.hubIniciar();
   ["eac_ag_editais_ocultos", "eac_agenda_disc_ocultas", "eac_ag_aviso_aberto", "eac_ag_avisos_sig"].forEach((k) => api.loja.removeItem(k));
   const a = api.edCriar("Alfa", texto("Alfa", dia(40), 20));
@@ -189,9 +189,22 @@ async function conferir() {
   const base = api.$("seloBase"), antes = base.className;
   base.className = "selo-base sb-alerta";
   ok(api.fdPonto() === true && api.$("btnHdrConfig").classList.contains("hdr-ponto"), "F9a com a base pedindo atenção, o ⚙ ganha o ponto");
-  base.className = "selo-base sb-ok"; api.$("btnEsteira").className = "link-tec esr-btn";
-  ok(api.fdPonto() === false && !api.$("btnHdrConfig").classList.contains("hdr-ponto"), "F9b sem nada a resolver, não");
+  base.className = "selo-base sb-ok"; api.$("btnEsteira").className = "hdr-btn esr-btn esr-tem";
+  ok(api.fdPonto() === false && !api.$("btnHdrConfig").classList.contains("hdr-ponto"), "F9b com a base em dia, não: o que há para conferir já aparece no alto");
   base.className = antes;
+  {
+    /* (19.343.0) o 📥 no alto: sempre no computador; no celular, só com o que conferir. A "fuga" cede o lugar na tela muito estreita */
+    const jan = janela, era = jan.matchMedia, eraQ = jan.document.querySelector, est = api.$("btnEsteira"), fuga = api.$("btnHdrFuga"), hdr = jan.document.createElement("header"), dev = api.$("hdrDev");
+    jan.document.querySelector = (q) => (q === "header" ? hdr : eraQ(q));
+    const tela = (l) => { jan.matchMedia = (q) => ({ matches: l <= +/(\d+)px/.exec(q)[1], addEventListener() {} }); api.fdCabecalho(); };
+    const onde = () => (est.parentNode === hdr ? "alto" : est.parentNode === dev ? "ajustes" : "?") + " " + (fuga.parentNode === hdr ? "alto" : fuga.parentNode === dev ? "ajustes" : "?");
+    est.className = "hdr-btn esr-btn"; tela(1366); ok(onde() === "alto alto", "F9d computador: " + onde());
+    tela(390); ok(onde() === "ajustes alto", "F9e celular sem propostas: " + onde());
+    est.className = "hdr-btn esr-btn esr-tem"; api.fdEsteira(); ok(onde() === "alto alto", "F9f celular com propostas: " + onde());
+    tela(360); ok(onde() === "alto ajustes", "F9g celular estreito: " + onde());
+    est.className = "hdr-btn esr-btn"; tela(1366); ok(onde() === "alto alto", "F9h de volta ao computador: " + onde());
+    jan.matchMedia = era; jan.document.querySelector = eraQ;
+  }
   const cel = css.slice(css.indexOf("OS CINCO MODOS NO PÉ DA TELA"));
   ok(/\.modos-caixa\{position:fixed/.test(cel) && [".rodape", "#toast,#toast\\[popover\\]", ".voltar-chip,.lix-barra", "main"].every((s) => new RegExp("(^|\\n)\\s*" + s.replace(/^\./, "\\.") + "\\{[^}]*var\\(--altura-modos\\)").test(cel)),
     "F9c os modos no pé da tela, e o que flutua ali sobe a altura deles");

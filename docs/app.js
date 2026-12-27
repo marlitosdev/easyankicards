@@ -29,7 +29,7 @@
  *     automática de que todo $("id") existe no index.html.
  */
 
-const VERSAO = "19.342.0";
+const VERSAO = "19.343.0";
 const $ = (id) => document.getElementById(id);
 let ultimoResult = null;
 let previewTimer = null;
@@ -1081,6 +1081,7 @@ function aplicarTextos() {
   /* (19.312.0) os botões de copiar o pedido: um rótulo só, com o complemento de cada tela (copiar-pedido.js) */
   try { if (typeof cpVestirTodos === "function") cpVestirTodos(); } catch (e) {}
   $("versao").textContent = "v" + VERSAO;
+  if ($("cfgVersao")) $("cfgVersao").textContent = "v" + VERSAO;      /* no celular o nome do app sai do alto, e a versão se vê em ⚙ */
   $("editor").placeholder = t("paste_here");
   rotularTemas();
   rotularPrevia();

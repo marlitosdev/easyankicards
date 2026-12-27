@@ -192,7 +192,7 @@ function iacPintarSelo() {
   /* (19.321.0) duas luzes: a do Gemini (há chave) e a do Claude (conectado agora) */
   const con = typeof pmEstado !== "undefined" && pmEstado === "conectado";
   b.className = "hdr-btn hdr-ia" + (tem ? " tem" : "") + (con ? " claude" : "");
-  if ($("hdrIaTxt")) $("hdrIaTxt").textContent = t("iam_rot");
+  if ($("hdrIaTxt")) $("hdrIaTxt").textContent = t("est_agentes");
   b.title = t("iam_aj", { g: t(tem ? "iam_g_tem" : "iam_g_falta"), c: iamClaudeTxt() });
   b.setAttribute("aria-label", t("iam_rot") + " — " + b.title);
   iamPintar();

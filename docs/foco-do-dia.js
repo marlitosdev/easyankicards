@@ -295,28 +295,48 @@ function fdTecla(ev) {
 }
 
 /* ------------------------------------------------------------------ no celular ---------- */
-/* A linha da base, do diagnóstico, do 📥 e da lixeira sai do cabeçalho e entra em ⚙ (é a mesma, com os mesmos botões): no
- * telefone ela era uma fileira inteira antes do conteúdo. Quando ali há algo a resolver, o ⚙ ganha um ponto. */
+/* A linha da base, do diagnóstico e da lixeira sai do cabeçalho e entra em ⚙ (é a mesma, com os mesmos botões): no telefone
+ * ela era uma fileira inteira antes do conteúdo. Quando ali há algo a resolver, o ⚙ ganha um ponto.
+ * (19.343.0) O 📥 fica no alto quando há o que conferir (no celular, uma faixa); sem nada, no celular, ele espera em ⚙. Na tela
+ * muito estreita, a "fuga" também vai para ⚙: o lugar é de "Pedir à IA" e "Agentes". */
 const FD_CELULAR = "(max-width:759px)";
+const FD_ESTREITO = "(max-width:374px)";
+function fdTela(q) { try { return !!window.matchMedia(q).matches; } catch (e) { return false; } }
+/* põe o botão no cabeçalho, antes de outro, ou na linha que está em ⚙; diz se mudou de lugar */
+function fdLugar(id, noAlto, antesDe) {
+  const b = document.getElementById(id), dev = document.getElementById("hdrDev"), hdr = document.querySelector("header");
+  const alvo = noAlto ? hdr : dev, ref = noAlto ? document.getElementById(antesDe) : null;
+  if (!b || !alvo || b.parentNode === alvo) return false;
+  if (ref && ref.parentNode === alvo) alvo.insertBefore(b, ref); else alvo.appendChild(b);
+  return true;
+}
+function fdEsteira() {
+  const b = document.getElementById("btnEsteira");
+  if (!b) return false;
+  const mudou = fdLugar("btnEsteira", !fdTela(FD_CELULAR) || /(^| )esr-tem( |$)/.test(b.className || ""), "btnHdrPedir");
+  if (mudou && typeof medirCabecalho === "function") { try { medirCabecalho(); } catch (e) {} }
+  return mudou;
+}
 function fdCabecalho() {
   const dev = document.getElementById("hdrDev"), casa = document.getElementById("cfgDev"), hdr = document.querySelector("header");
   if (!dev || !casa || !hdr) return false;
-  let cel = false;
-  try { cel = !!window.matchMedia(FD_CELULAR).matches; } catch (e) {}
+  const cel = fdTela(FD_CELULAR);
   const alvo = cel ? casa : hdr;
   if (dev.parentNode !== alvo) {
     alvo.appendChild(dev);
     casa.hidden = !cel;
     if (typeof medirCabecalho === "function") { try { medirCabecalho(); } catch (e) {} }
   }
+  if (fdLugar("btnHdrFuga", !fdTela(FD_ESTREITO), "btnHdrConfig") && typeof medirCabecalho === "function") { try { medirCabecalho(); } catch (e) {} }
+  fdEsteira();
   fdPonto();
   return cel;
 }
 function fdPonto() {
   const b = document.getElementById("btnHdrConfig");
   if (!b || !b.classList) return false;
-  const base = document.getElementById("seloBase"), est = document.getElementById("btnEsteira");
-  const sim = !!(base && /(^| )sb-(alerta|aviso)( |$)/.test(base.className || "")) || !!(est && /(^| )esr-tem( |$)/.test(est.className || ""));
+  const base = document.getElementById("seloBase");
+  const sim = !!(base && /(^| )sb-(alerta|aviso)( |$)/.test(base.className || ""));
   b.classList.toggle("hdr-ponto", sim);
   return sim;
 }
@@ -328,8 +348,7 @@ function fdIniciar() {
   try {
     document.addEventListener("click", fdForaDosMenus);
     document.addEventListener("keydown", fdTecla);
-    const mm = window.matchMedia(FD_CELULAR);
-    if (mm && mm.addEventListener) mm.addEventListener("change", fdCabecalho);
+    [FD_CELULAR, FD_ESTREITO].forEach((q) => { const mm = window.matchMedia(q); if (mm && mm.addEventListener) mm.addEventListener("change", fdCabecalho); });
   } catch (e) {}
   /* dentro de ⚙, o que se toca abre a sua janela no lugar da de configurações */
   const casa = document.getElementById("cfgDev");
