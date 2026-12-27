@@ -1455,8 +1455,8 @@ dialog.mas-dlg[open]>*{flex:0 0 auto}
 dialog.mas-dlg .mas-meio{flex:1 1 auto;min-height:0;overflow:auto;color-scheme:light dark;padding-right:var(--esp-2)}
 /* a barra de rolagem acompanha o tema escolhido no app, e não o do sistema */
 dialog.cnc-dlg{color-scheme:light dark}
-:root[data-theme="light"] :is(.mas-meio,dialog.cnc-dlg,dialog.hr-dlg,.pd-corpo,#piaCorpo,#estLista,.rel-corpo){color-scheme:light}
-:root:is([data-theme="dark"],[data-theme="black"]) :is(.mas-meio,dialog.cnc-dlg,dialog.hr-dlg,.pd-corpo,#piaCorpo,#estLista,.rel-corpo){color-scheme:dark}
+:root[data-theme="light"] :is(.mas-meio,dialog.cnc-dlg,dialog.hr-dlg,.pd-corpo,#piaCorpo,#estLista,.rel-corpo,.reg-dia-data){color-scheme:light}
+:root:is([data-theme="dark"],[data-theme="black"]) :is(.mas-meio,dialog.cnc-dlg,dialog.hr-dlg,.pd-corpo,#piaCorpo,#estLista,.rel-corpo,.reg-dia-data){color-scheme:dark}
 .mas-conta{display:flex;flex-wrap:wrap;align-items:center;gap:var(--esp-1) var(--esp-2);margin-bottom:var(--esp-2);font-size:var(--fs-3);color:var(--sutil)}
 .mas-conta .mas-sem{color:var(--atencao);border-color:var(--atencao)}
 .mas-ia{border:1px solid var(--info);border-radius:var(--r-m);padding:var(--esp-3);font-size:var(--fs-3)}
@@ -9150,6 +9150,13 @@ dialog.dom-dlg[open]{display:flex;flex-direction:column;width:min(1000px,96vw);h
 .ed-passagem{display:flex;flex-wrap:wrap;align-items:center;gap:var(--esp-2);margin:var(--esp-2) 0;padding:var(--esp-2) var(--esp-3);border:1px solid var(--info);border-radius:var(--r-m);background:color-mix(in srgb,var(--info) 8%,transparent)}
 .ed-passagem-txt{flex:1 1 320px;font-size:var(--fs-2)}
 .ed-passagem-acoes{display:flex;flex-wrap:wrap;gap:var(--esp-1)}
+/* (19.347.0) o dia que ficou pesado demais, e o dia no registro */
+.dp-aviso{border-color:var(--atencao);background:color-mix(in srgb,var(--atencao) 8%,transparent)}
+.dp-tit{display:block;font-size:var(--fs-4)}
+.dp-sub{display:block;margin-top:var(--esp-1);font-size:var(--fs-3)}
+.dp-aviso .btn-link{display:inline-flex;align-items:center;min-height:var(--h-p);padding:0 var(--esp-2);font-size:var(--fs-2)}
+.reg-dia-sel{flex-wrap:wrap}
+.reg-dia-data{min-height:var(--h-p);padding:0 var(--esp-2);border:1px solid var(--borda);border-radius:var(--r-p);background:var(--campo);color:var(--texto);font-size:var(--fs-3);color-scheme:light dark}
 /* (19.302.0) de quem é a agenda, no título; e a janela de abrir um edital que está fora dela */
 .ed-agenda-de{color:var(--info)}
 dialog.agd-dlg{max-width:560px}
@@ -10606,7 +10613,7 @@ dialog.hr-dlg[open]{display:flex;flex-direction:column}
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.346.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.347.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>
@@ -11698,6 +11705,13 @@ dialog.hr-dlg[open]{display:flex;flex-direction:column}
       <button type="button" class="btn-min" id="btnRegTipoRevisao" aria-pressed="false" data-i18n="ed_reg_tipo_revisao"></button>
     </span>
     <span class="nota reg-tipo-porque" id="regTipoPorque"></span>
+  </div>
+  <!-- (19.347.0) O DIA: hoje, ontem ou outro (os dias desta semana e um campo de data); os botões são de regDiaPintar -->
+  <div class="reg-tipo" id="regDiaBox">
+    <span class="reg-tipo-rot" id="regDiaRot" data-i18n="ed_reg_dia_rot"></span>
+    <span class="reg-tipo-sel reg-dia-sel" id="regDiaSel" role="group" aria-labelledby="regDiaRot"></span>
+    <input type="date" id="regDiaData" class="reg-dia-data" data-i18n-title="ed_reg_dia_data" hidden>
+    <span class="nota reg-tipo-porque" id="regDiaNota" role="status" aria-live="polite"></span>
   </div>
   <!-- (19.254.0) O TEMPO NUMA LINHA: − [campo] + ao lado de "usar o sugerido" e dos atalhos. A régua saiu: arrastar até
        45 exigia pontaria, e com o campo vazio ela parava no mínimo, parecendo "5 minutos". Os atalhos SOMAM ao valor atual. -->
@@ -17112,6 +17126,7 @@ window.__sqlPromise = initSqlJs({
 <script src="agenda-editais.js"></script>
 <script src="horarios.js"></script>
 <script src="horarios-ui.js"></script>
+<script src="dia-pesado.js"></script>
 <script src="foco-do-dia.js"></script>
 <script src="edital-comandos.js"></script>
 <script src="plano-comandos.js"></script>

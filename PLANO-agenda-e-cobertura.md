@@ -8,6 +8,7 @@
 > | E2 mapa das disciplinas | **feito** | desde a 19.69.0 é uma tabela só, com a ordem por lacuna, fatia da prova ou edital |
 > | E3 grade de horários com perfis | **feito** (19.341.0) | `horarios.js` e `horarios-ui.js`: janela "Meus horários", opcional; sem ela valem as horas e os dias por semana |
 > | E4 faixa curta não recebe tópico longo | **feito** (19.341.0) | `edEncaixarSemana` em `edital.js`; o tópico só se divide em ramos, quando já começou, quando passa de toda faixa, ou quando ficaria de fora com faixas vazias |
+> | dia pesado (fora do desenho) | **feito** (19.347.0) | `dia-pesado.js`: sem "Meus horários", quando o que faltou da semana cai em poucos dias, a agenda avisa no alto e abre o registro (agora com escolha do dia) e os horários; o app não limita o dia sozinho, por decisão de quem usa |
 
 > **Diferença do desenho:** a grade não mora no texto do edital, e sim numa preferência só (`eac_estudo_grade`), porque a semana é uma
 > para todos os editais da agenda; o campo `horas:` de cada edital fica no texto e divide a semana entre eles. Nada do que a pessoa

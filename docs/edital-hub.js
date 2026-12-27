@@ -249,6 +249,9 @@ function hubPintarAgenda() {
   const celsSemana = document.createElement("div");
   celsSemana.className = "ed-ag-semana";
   cx.append(celsSemana);
+  /* (19.347.0) o dia que ficou pesado demais (dia-pesado.js), também preenchido depois */
+  const lugarPesado = document.createElement("div");
+  cx.append(lugarPesado);
   /* (19.172.0) a 15 dias ou menos da prova: a Revisão 360° (montar, ou o andamento dela) */
   try { const rv = typeof rvAvisoEl === "function" ? rvAvisoEl() : null; if (rv) cx.append(rv); } catch (e) {}
   /* (19.99.0) PRÉ-EDITAL NA AGENDA: o previsto diz que é previsto e oferece a virada. (19.305.0) uma linha do painel cada
@@ -743,8 +746,10 @@ function hubPintarAgenda() {
   hubUltimaAgenda.editais = ativos.map((e) => String(e.id));
   hubUltimaAgenda.atraso = hubTrilhaAtraso(SS, typeof edDiario !== "undefined" ? edDiario : [], hojeHub, hubAgendaDesde(ativos));
   hubPortasPintar();
-  /* (19.217.0) a trilha atrasada, dita logo abaixo dos dias (e na porta) */
-  const atr = hubUltimaAgenda.atraso;
+  const pesado = dpAvisoEl(dpSituacao(SS, hojeHub, hubAgendaDesde(ativos)), linhas, hojeHub);
+  if (pesado) lugarPesado.append(pesado);
+  /* (19.217.0) a trilha atrasada, dita no pé da agenda (e na porta); com o aviso do dia pesado à vista, seria a mesma coisa duas vezes */
+  const atr = pesado ? null : hubUltimaAgenda.atraso;
   if (atr) {
     const al = document.createElement("div");
     al.className = "ed-ag-atraso";
