@@ -239,7 +239,7 @@ async function testes() {
   {
     const h = src("index.html"), i = src("i18n.js");
     ok(h.indexOf('<script src="assuntos-comandos.js">') > h.indexOf('<script src="comandos.js">') && src("sw.js").indexOf('"assuntos-comandos.js"') > 0, "D8b arquivo sem ligação");
-    ["ajuda", "lei_nova", "cartao_novo", "cartao_alterado", "repetido", "lugar", "resumo", "questao", "lei", "edital", "assunto"].forEach((x) => ["est_t_", "est_exp_", "est_rs_"].forEach((k) => ok(i.split('"' + k + x + '"').length === 3, "D8e o tipo " + x + " sem o texto " + k)));
+    ["ajuda", "lei_nova", "cartao_novo", "cartao_alterado", "repetido", "lugar", "resumo", "questao", "lei", "edital", "assunto", "pasta"].forEach((x) => ["est_t_", "est_exp_", "est_rs_"].forEach((k) => ok(i.split('"' + k + x + '"').length === 3, "D8e o tipo " + x + " sem o texto " + k)));
     ["est_t_assunto", "est_exp_assunto", "est_av_mesma_lei", "as_tit1", "as_tit", "as_pedido1", "as_pedido", "as_veio", "as_ver1", "as_conecte", "as_tirar", "mas_criterio"].forEach((k) => ok(i.split('"' + k + '"').length === 3, "D8c texto sem os dois idiomas: " + k));
     ok(src("ponte-mcp.js").indexOf("asChegou()") > 0 && src("esteira.js").indexOf("asChegou()") > 0, "D8d a janela não fica sabendo do que chega");
   }

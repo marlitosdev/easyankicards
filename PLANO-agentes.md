@@ -1,13 +1,13 @@
 # Plano — Agentes de IA que trabalham no app
 
-> **Situação em 26/12/2026, conferida no código da 19.334.0.** Etapas 1 e 3 prontas; 2 e 4 em parte; a 5 é futuro.
+> **Situação em 27/12/2026, conferida no código da 19.342.0.** Etapas 1, 3 e 4 prontas; a 2 em parte; a 5 é futuro.
 >
 > | parte | situação | onde, ou o que falta |
 > |---|---|---|
 > | Etapa 1 a esteira | **feito** | 19.295.0 |
 > | Etapa 2 cartões | feito de outro jeito | os quatro comandos desenhados não existem; o trabalho é feito por `pedidos.*`, `plano.diagnostico`, `cobertura.edital` e os comandos que propõem |
 > | Etapa 3 leis por etapas | **feito** | 19.297.0 |
-> | Etapa 4 organizar o resto | em parte | feitos os dados do edital (19.301.0) e os assuntos repetidos (19.324.0); faltam pastas, ramos, tópicos do edital e a virada |
+> | Etapa 4 organizar o resto | **feito** | dados do edital (19.301.0), assuntos repetidos (19.324.0) e, na 19.342.0, tópicos do edital, ramos, virada e pastas |
 > | Etapa 5 agente sem a tela, num servidor | futuro |  |
 >
 > O texto abaixo é o desenho original e fica como histórico: onde ele diz "hoje", leia "quando o plano foi escrito".
@@ -250,7 +250,16 @@ ruim, é de esperar mais paradas.
 
 `edital.ler` e `edital.ajustar` (ficha, pontos, notas mínimas e discursiva), com a fonte obrigatória e o grupo "Dados do
 edital" no painel. Na virada, onde a ficha da pessoa e o edital publicado discordam, a diferença vai ao painel. A simulação de
-qualquer comando passou a mostrar cada item. Faltam, nesta etapa: os tópicos do edital e a virada por comando.
+qualquer comando passou a mostrar cada item.
+
+#### Tópicos, ramos, virada e pastas: feito na 19.342.0
+
+`edital.topicos`, `ramos.definir`, `edital.virar`, `pastas.listar`, `pastas.criar` e `pastas.guardar`. O que mudou em relação ao desenho:
+
+- `edital.comparar` não existe: `eac.simular("edital.virar")` já compara e não muda nada.
+- `vinculos.sugerir` e `vinculos.confirmar` são `assuntos.pares` e `assuntos.avaliar` (19.324.0).
+- Tópicos, ramos e virada são do tipo `edital`: agente novo só propõe depois que a pessoa libera. Pastas são um tipo novo, `pasta`, liberado.
+- A virada entra inteira ou não entra. Quem quer escolher outro destino para o que é seu abre, do próprio item, a janela da virada.
 
 #### O que mais cabe no painel (levantado no código em 18/12/2026)
 

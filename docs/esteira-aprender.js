@@ -20,6 +20,7 @@ const APR_CH = "eac_est_dicas", APR_TODAS = "123";
 const APR_PODE = {
   "cartoes.anexar": "cartoes", "material.anexarCartoes": "cartoes", "cartoes.editar": "melhorar", "cartoes.mover": "mover",
   "cartoes.juntarRepetidos": "juntar", "resumo.escrever": "resumo", "questoes.adicionar": "questoes", "edital.ajustar": "edital",
+  "edital.topicos": "topicos", "ramos.definir": "ramos", "edital.virar": "virar", "pastas.criar": "pasta", "pastas.guardar": "pasta",
   "leis.ligar": "ligar", "leis.incluir": "lei_falta", "leis.dispensar": "lei_dispensa", "assuntos.avaliar": "assuntos", "ajuda.pedir": "perguntar",
 };
 const APR_NAO_PODE = ["aceitar", "apagar", "estudar", "lei", "chaves"];

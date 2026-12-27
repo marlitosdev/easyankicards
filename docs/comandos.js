@@ -64,7 +64,8 @@ const EAC_EXTRAS = {
   agente: { type: "string", maxLength: 40, description: "seu nome (ex.: Claude, ChatGPT). Aparece em cada proposta; a pessoa escolhe por nome o que cada agente pode propor. Veja eac.permissoes(nome)." },
 };
 
-/* def.precisa(p): true enquanto só a pessoa destrava (vai para "Precisa de você") · def.umaAUma: nunca no aceite em lote */
+/* def.precisa(p): true enquanto só a pessoa destrava (vai para "Precisa de você") · def.umaAUma: nunca no aceite em lote ·
+ * def.rodape(p, item): um botão embaixo do item, para abrir a janela em que a pessoa decide com mais opções */
 function eacComando(nome, def) {
   if (!/^[a-z]+(\.[a-zA-Z]+)+$/.test(nome)) throw new Error("nome de comando inválido: " + nome);
   if (EAC_COMANDOS[nome]) throw new Error("comando repetido: " + nome);
@@ -262,6 +263,9 @@ function eacTopico(disciplina, topico) {
   })));
   const chave = matChaveViva(d, tp), m = matObter(chave);
   if (m && m.disciplina && m.topico) { d = m.disciplina; tp = m.topico; }
+  /* (19.342.0) a pasta de cartões que a pessoa criou também é um lugar dela, mesmo fora dos editais e ainda vazia */
+  const pasta = !conhecido && !m && gerPastasCriadas().find((x) => matChaveNormal(x.chave) === alvo);
+  if (pasta) return { chave: pasta.chave, disciplina: pasta.disciplina, topico: pasta.topico, conhecido: true, onde: pasta.disciplina + " › " + pasta.topico };
   return { chave, disciplina: d, topico: tp, conhecido: conhecido || !!m, onde: d + " › " + tp };
 }
 function eacEditalObrigatorio(id) {

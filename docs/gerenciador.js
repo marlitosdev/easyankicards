@@ -121,14 +121,16 @@ function gerFiltrar(notas, o) {
 function gerTexto(chave) { return cqTexto(chave); }
 
 /* Guarda o texto de antes/depois dos tópicos tocados: é o que permite desfazer. */
-function gerRegistrar(antes, extra) {
+function gerMontarRecibo(antes, extra) {
   const itens = Object.keys(antes).filter((ch) => antes[ch] !== gerTexto(ch)).map((ch) => ({
     chave: ch, antes: antes[ch], depois: gerTexto(ch),
     disciplina: (matResumos[ch] || {}).disciplina, topico: (matResumos[ch] || {}).topico }));
-  try {
-    if (itens.length || (extra && extra.edital)) localStorage.setItem(GER_CHAVE_RECIBO, JSON.stringify({ quando: new Date().toISOString(), itens, edital: (extra && extra.edital) || undefined }));
-  } catch (e) {}
-  return itens.length;
+  return { quando: new Date().toISOString(), itens, edital: (extra && extra.edital) || undefined };
+}
+function gerRegistrar(antes, extra) {
+  const rec = gerMontarRecibo(antes, extra);
+  try { if (rec.itens.length || rec.edital) localStorage.setItem(GER_CHAVE_RECIBO, JSON.stringify(rec)); } catch (e) {}
+  return rec.itens.length;
 }
 
 /* há o que desfazer? (cartões movidos/apagados/etiquetados OU o texto do edital, quando só os ramos mudaram) */
@@ -143,7 +145,12 @@ function gerRecibo() {
 
 /* Só desfaz o tópico que continua como a ação o deixou. */
 function gerDesfazerUltima() {
-  const rec = gerRecibo();
+  const r = gerDesfazerRecibo(gerRecibo());
+  if (!r.pulados && r.desfeitos) { try { localStorage.removeItem(GER_CHAVE_RECIBO); } catch (e) {} }
+  return r;
+}
+/* (19.342.0) o mesmo, com o recibo de quem chama: a esteira guarda o de cada proposta, e não só o da última ação */
+function gerDesfazerRecibo(rec) {
   if (!rec || !(rec.itens || rec.edital)) return { desfeitos: 0, pulados: 0 };
   let desfeitos = 0, pulados = 0;
   /* o texto do edital (ramos): só volta se continua como a ação o deixou */
@@ -151,6 +158,8 @@ function gerDesfazerUltima() {
     const ed = (typeof editais !== "undefined" ? editais : []).find((e) => e.id === rec.edital.id);
     if (ed && ed.texto === rec.edital.depois) {
       ed.texto = rec.edital.antes;
+      /* a tela junto: o que vem abaixo repinta a agenda, e repintar grava no edital o texto que está na tela */
+      try { if (typeof editalAtual !== "undefined" && editalAtual === ed.id && $("editalTexto")) $("editalTexto").value = ed.texto; } catch (e) {}
       /* Q0 — a marca de estudado, o diário e o histórico de renomeações voltam junto com os ramos */
       const rr = rec.edital.ramos;
       if (rr) {
@@ -182,7 +191,6 @@ function gerDesfazerUltima() {
     cqGravar(it.chave, it.antes, { disciplina: it.disciplina, topico: it.topico });
     desfeitos++;
   });
-  if (!pulados) { try { localStorage.removeItem(GER_CHAVE_RECIBO); } catch (e) {} }
   try { matReg("cartoes", "gerenciador: última ação desfeita", desfeitos + " tópico(s), " + pulados + " pulado(s)"); } catch (e) {}
   return { desfeitos, pulados };
 }
