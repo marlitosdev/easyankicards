@@ -177,7 +177,8 @@ function dagPintar(S, aoMudar, o) {
   tt.textContent = px ? px.nome : t("dag_em_dia");
   tit.append(tt);
   const etapa = px ? t("dag_etapa", { k: px.k, n: px.n }) + (op.hoje && px.nome !== dagRotulo(px.s) ? ": " + dagRotulo(px.s) : "") : "";
-  const sub = fdSub("disc", [S.e ? agdNome(S.e) : S.nome, etapa]);
+  if (op.cores) edcVestir(det, op.cores, S.id);
+  const sub = fdSub("disc", [op.cores ? "" : S.e ? agdNome(S.e) : S.nome, etapa], "", op.cores ? [edcSelo(op.cores, S.id, S.nome)] : null);
   meio.append(tit, sub);
   const acoes = document.createElement("div");
   acoes.className = "ed-item-acoes";

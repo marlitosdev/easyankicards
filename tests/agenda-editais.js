@@ -16,6 +16,7 @@
  *  B1. o filtro de disciplina é por edital: esconder na SEFAZ não esconde na Receita; o guardado antigo migra uma vez;
  *  B2. "mostrar todas" e "desmarcar todas" só mexem nos editais da agenda; o assunto ligado não some com o filtro do outro;
  *  C2. a prova passou e a agenda ficaria vazia: o aberto no topo vence a data, e dá para escolher outro;
+ *  E.  (19.346.0) com dois ou mais editais na agenda, cada um tem a sua cor e o nome num selo; a cor não muda com a lista;
  *  D1. no dia da prova o app diz "hoje" (a hora do relógio não adianta a fase nem encerra o edital).
  * ===================================================================== */
 const { rodar } = require("./fumaca.js");
@@ -94,7 +95,7 @@ async function testes() {
     api.$("btnAgdOp_incluir").onclick();
     ok(vista(api) === "Receita Federal + SEFAZ Alagoas" && atual(api) === String(rf.id) && api.agdAba() === "agenda", "A3d estudar os dois: soma, abre a Receita e mostra a agenda: " + vista(api));
     ok(/2 de 3 editais · 20 h\/semana/.test(tela(api)), "A3e as horas são as que a janela disse");
-    ok(api.$("edAgendaTopo").querySelector(".ed-agenda-de").textContent === " · SEFAZ Alagoas e Receita Federal", "A1c o título diz os dois: " + api.$("edAgendaTopo").querySelector(".ed-agenda-de").textContent);
+    ok(api.$("edAgendaTopo").querySelector(".ed-agenda-de").textContent === "SEFAZ AlagoasReceita Federal", "A1c o título diz os dois (a legenda das cores): " + api.$("edAgendaTopo").querySelector(".ed-agenda-de").textContent);
     ok(desfazer(api) && vista(api) === "SEFAZ Alagoas", "A3f Desfazer devolve a lista");
     /* trocar */
     api.hubAbrirEdital(sefaz.id);
@@ -199,6 +200,55 @@ async function testes() {
     bs.find((b) => b.id === "btnPassagemOutro").onclick();
     ok(!api.hubPassagemAvisoEl() && api.$("edTrocaPainel").hidden === false, "C2d 'escolher outro' abre o menu do edital");
     void sefaz;
+  }
+  /* E: A COR DE CADA EDITAL (19.346.0). "Assuntos de editais distintos têm visual muito similar" */
+  {
+    const { api, sefaz, rf, tj, esconder } = montar(14);
+    [[sefaz, "2026-01-01"], [rf, "2026-02-01"], [tj, "2026-03-01"]].forEach(([e, d]) => { e.criado = d; });
+    api.hubAbrirEdital(sefaz.id); api.agdAba("agenda"); api.hubPintarAgenda();
+    const cls = (el, c) => (" " + String((el && el.className) || "") + " ").indexOf(" " + c + " ") >= 0;
+    const todos = (raiz, c) => { const out = []; const ir = (x) => Array.from((x && x.children) || []).forEach((y) => { if (cls(y, c)) out.push(y); ir(y); }); ir(raiz); return out; };
+    const topo = () => api.$("edAgendaTopo");
+    const cor = (el) => (String(el.className).match(/(?:^| )edc-(\d)(?: |$)/) || [])[1];
+    const m0 = api.edcMapa();
+    ok(m0[sefaz.id] === 1 && m0[rf.id] === 2 && m0[tj.id] === 3, "E1 uma cor para cada, na ordem em que foram criados: " + JSON.stringify(m0));
+    const tarefas = todos(topo(), "fd");
+    const dono = { "SEFAZ Alagoas": m0[sefaz.id], "Receita Federal": m0[rf.id], "TJ PB": m0[tj.id] };
+    const errada = tarefas.filter((x) => { const s = todos(x, "edc-selo")[0]; return !cls(x, "edc") || !s || String(dono[s.textContent]) !== cor(x) || cor(s) !== cor(x); });
+    ok(tarefas.length >= 3 && !errada.length, "E1a toda tarefa tem a cor e o selo com o nome do edital dela: " + tarefas.length + " / " + errada.map((x) => x.textContent).join(" | "));
+    ok(tarefas.every((x) => { const s = todos(x, "fd-sub")[0]; return cls(s.children[0], "edc-selo") && todos(s, "fd-tipo").length === 1 && !todos(s, "fd-resto").some((r) => /SEFAZ|Receita|TJ PB/.test(r.textContent)); }),
+      "E1b o selo vem primeiro, o tipo continua escrito, e o nome não se repete no texto");
+    ok(todos(topo(), "edc-leg").map((x) => x.textContent + cor(x)).sort().join() === "Receita Federal2,SEFAZ Alagoas1,TJ PB3", "E1c o cabeçalho é a legenda: " + todos(topo(), "edc-leg").map((x) => x.textContent + cor(x)).join());
+    /* a visão Semana, dia por dia */
+    api.loja.setItem("eac_agenda_vista", "semana"); api.loja.setItem("eac_estudo_dias", "7");
+    api.hubPintarAgenda();
+    ok(todos(topo(), "ed-sv-it").every((x) => cls(x, "edc") && todos(x, "edc-selo").length >= 1 && todos(x, "ed-sv-tipo").length === 1), "E1d na visão Semana também, com o tipo");
+    api.loja.removeItem("eac_agenda_vista");
+    /* tirar um da agenda, ou mudar a data da prova, não troca a cor dos outros */
+    esconder(rf); api.hubPintarAgenda();
+    ok(api.edcMapa()[tj.id] === 3 && api.edcMapa()[sefaz.id] === 1, "E2 tirar um da agenda não troca a cor dos outros");
+    tj.texto = tj.texto.replace(dia(37), dia(3));
+    ok(api.edcMapa()[tj.id] === 3, "E2a nem mudar a data da prova");
+    /* com um só não há o que distinguir: a tela é a de antes */
+    esconder(tj); api.hubPintarAgenda();
+    ok(api.edcDaAgenda() === null && todos(topo(), "fd").length > 0 && !todos(topo(), "edc").length && !todos(topo(), "edc-selo").length, "E3 com um edital na agenda, nada muda");
+    /* mais editais do que cores: ninguém repete cor; sobra o cinza, e quem está na agenda escolhe antes */
+    const mais = [4, 5, 6].map((k) => { const e = api.edCriar("Novo " + k, txt("RFB", dia(100 + k))); e.criado = "2026-0" + k + "-01"; return e; });
+    const m = api.edcMapa(), usadas = Object.keys(m).map((k) => m[k]).filter(Boolean);
+    ok(usadas.length === 5 && new Set(usadas).size === 5 && Object.keys(m).length === 6, "E4 seis em andamento: cinco cores, sem repetir, e um cinza: " + JSON.stringify(m));
+    ok(m[sefaz.id] === 1 && mais.every((e) => m[e.id] > 0), "E4a o cinza fica com quem está fora da agenda: " + JSON.stringify([m[rf.id], m[tj.id]]));
+  }
+  /* E5: o assunto que vale para dois editais leva os dois selos e as duas cores */
+  {
+    const { api } = rodar();
+    api.matIniciar(); api.edIniciar(); api.hubIniciar();
+    const a = api.edCriar("SEFAZ Alagoas - X", ["# SEFAZ Alagoas - X | prova: " + dia(20) + " | horas: 10", "@ Direito Constitucional :: 4", "+ Poder Judiciário :: 3"].join(NL));
+    const b = api.edCriar("Receita Federal - Y", ["# Receita Federal - Y | prova: " + dia(90) + " | horas: 10", "@ Direito Constitucional :: 4", "+ Poder Judiciário :: 3"].join(NL));
+    a.criado = "2026-01-01"; b.criado = "2026-02-01";
+    const li = { className: "" };
+    api.edcVestir(li, api.edcMapa(), a.id, [{ edital: b.id }]);
+    ok(li.className === " edc edc-1 edc-e2", "E5 as duas cores: " + li.className);
+    ok(api.edcSelos(api.edcMapa(), { edital: a.id, tambem: [{ edital: b.id }] }).map((x) => x.textContent).join() === "SEFAZ Alagoas,Receita Federal", "E5a e os dois nomes");
   }
   /* D1: o dia da prova */
   {

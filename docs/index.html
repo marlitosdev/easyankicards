@@ -69,6 +69,9 @@
   --sombra-1:0 1px 2px rgba(0,0,0,.16); --sombra-2:0 10px 30px rgba(0,0,0,.28);
   /* movimento: um tempo só */
   --mov:.12s;
+  /* (19.346.0) a cor de cada edital na agenda (edcMapa, em agenda-editais.js): identidade, nunca estado. Os cinco valores de
+     cada tema foram medidos dois a dois, também para quem não distingue cores: trocar um exige medir os outros */
+  --ed-1:#0e7490; --ed-2:#be185d; --ed-3:#d97706; --ed-4:#30a46c; --ed-5:#7c3aed;
   /* o anel de foco, igual em tudo o que recebe teclado */
   --anel:0 0 0 3px color-mix(in srgb, var(--acao) 38%, transparent);
 }
@@ -83,6 +86,7 @@
   --ciano-txt:#5fd0e0; --cinza-txt:#b4bdc9; --laranja-txt:#ffb45e;
   --vermelho-txt:#ff8a86;
   --ok:#5fd38a; --atencao:#ffb45e; --erro:#ff8a86; --info:#7fb0ff;
+  --ed-1:#6ad6e6; --ed-2:#f472b6; --ed-3:#d9a33a; --ed-4:#1f8f4e; --ed-5:#8b5cf6;
   --acao:#2f6bdc; }
 :root[data-theme="black"]{ --bg:#000; --panel:#101014; --texto:#fff; --sutil:#ccd3de;
   --campo:#16161c; --borda:#5a616d;
@@ -90,6 +94,7 @@
   --ciano-txt:#6ad6e6; --cinza-txt:#ccd3de; --laranja-txt:#ffc069;
   --vermelho-txt:#ff9490;
   --ok:#6ee7a0; --atencao:#ffc069; --erro:#ff9490; --info:#8ab8ff;
+  --ed-1:#6ad6e6; --ed-2:#f472b6; --ed-3:#d9a33a; --ed-4:#1f8f4e; --ed-5:#8b5cf6;
   --acao:#2f6bdc;
   --verde-claro:#0f2413; --verde-borda:#22c55e; --laranja-claro:#2b2110;
   --laranja-borda:#ffa726; --laranja:#ffc069; }
@@ -109,6 +114,7 @@
          --ciano-txt:#5fd0e0; --cinza-txt:#b4bdc9; --laranja-txt:#ffbe6a;
          --vermelho-txt:#ff8a86;
          --ok:#5fd38a; --atencao:#ffbe6a; --erro:#ff8a86; --info:#7fb0ff;
+         --ed-1:#6ad6e6; --ed-2:#f472b6; --ed-3:#d9a33a; --ed-4:#1f8f4e; --ed-5:#8b5cf6;
          --acao:#2f6bdc; }
   :root:not([data-theme]) .chip-cloze{ background:#1d4ed8; color:#fff }
   :root:not([data-theme]) .chip-ops{ background:#6d28d9; color:#fff }
@@ -9525,7 +9531,7 @@ dialog.cov-dlg[open]{display:flex;flex-direction:column;width:min(900px,96vw);he
 .cov-nome{flex:1 1 auto;min-width:0}
 .cov-peso{font-size:12px;color:var(--sutil);white-space:nowrap}
 .cov-n{font-size:12px;white-space:nowrap;color:var(--sutil)}
-.cov-n-alerta{color:#ff8a85;font-weight:700}
+.cov-n-alerta{color:#ff8a86;font-weight:700}
 .cov-det{margin-top:8px;display:flex;flex-direction:column;gap:4px}
 .cov-det[hidden]{display:none}
 .cov-aberta{border-color:var(--acao)}
@@ -9649,7 +9655,7 @@ dialog.est-dlg[open]{display:flex;flex-direction:column;width:min(760px,96vw);he
 #gerArvore .ger-pasta:not(.ger-ed):not(.ger-disc):not(.ger-top):not(.ger-ramo){font-weight:700}
 /* selo da prova na linha do edital, e o indicador "onde estou" no alto da lista de cartões */
 .ger-prova{margin-left:6px;font-size:10.5px;font-weight:700;padding:1px 7px;border-radius:999px;white-space:nowrap;vertical-align:1px}
-.ger-prova-prox{background:rgba(217,83,79,.22);color:#ff8a85}
+.ger-prova-prox{background:rgba(217,83,79,.22);color:#ff8a86}
 .ger-prova-longe{background:rgba(127,127,127,.22);color:var(--sutil)}
 .ger-prova-enc{background:rgba(127,127,127,.15);color:var(--sutil);font-style:italic}
 #gerArvore .ger-ed.ger-enc{opacity:.55}
@@ -10401,6 +10407,16 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
 #secEdital .fd .ed-estudar.fd-pri{color:#fff}
 /* fechada: só o título e a linha do tipo; o resto (selos, material, ramos, histórico, etapas) espera o toque */
 .fd:not(.fd-aberta) .ed-item-meio>:not(.ed-item-nome):not(.fd-sub),.fd:not(.fd-aberta) .ed-item-nome>:not(.ed-item-titulo),.fd:not(.fd-aberta) .fd-det{display:none}
+/* (19.346.0) A COR DO EDITAL, quando a agenda é de mais de um: a faixa e o fundo da tarefa, e o selo com o nome */
+.edc-0{--edc:var(--sutil)}.edc-1{--edc:var(--ed-1)}.edc-2{--edc:var(--ed-2)}.edc-3{--edc:var(--ed-3)}.edc-4{--edc:var(--ed-4)}.edc-5{--edc:var(--ed-5)}
+.edc-e0{--edc2:var(--sutil)}.edc-e1{--edc2:var(--ed-1)}.edc-e2{--edc2:var(--ed-2)}.edc-e3{--edc2:var(--ed-3)}.edc-e4{--edc2:var(--ed-4)}.edc-e5{--edc2:var(--ed-5)}
+#secEdital .edc{box-shadow:none;background:linear-gradient(var(--edc) 50%,var(--edc2,var(--edc)) 50%) left/6px 100% no-repeat,color-mix(in srgb,var(--edc) 9%,var(--panel))}
+.edc-selo{display:inline-block;max-width:100%;box-sizing:border-box;padding:0 var(--esp-2);border:1px solid color-mix(in srgb,var(--edc) 60%,transparent);border-radius:var(--r-pilula);
+  background:color-mix(in srgb,var(--edc) 20%,var(--panel));color:var(--texto);font-size:var(--fs-2);font-weight:var(--peso-m);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle}
+.edc-selo::before,.edc-leg::before{content:"";display:inline-block;width:8px;height:8px;margin-right:var(--esp-1);border-radius:50%;background:var(--edc)}
+.edc-legenda{display:inline-flex;flex-wrap:wrap;gap:0 var(--esp-3)}
+.edc-legenda:not(.fora){color:var(--texto)}
+@media (max-width:1150px){.edc-legenda{order:9;flex:1 1 100%}}
 .fd-det{flex:1 1 100%;padding-top:var(--esp-2);border-top:1px solid var(--borda)}
 /* (19.312.0) o botão único de copiar o pedido (copiar-pedido.js): o mesmo rótulo, o complemento embaixo, verde ao copiar */
 [data-cp-comp]{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:0;line-height:1.25}
@@ -10468,6 +10484,9 @@ dialog.hr-dlg[open]{display:flex;flex-direction:column}
 .ed-sv-lista{margin:0;padding:0;list-style:none}
 .ed-sv-it{display:flex;align-items:baseline;gap:var(--esp-2);padding:var(--esp-1) 0;font-size:var(--fs-3);border-top:1px solid color-mix(in srgb,var(--borda) 45%,transparent)}
 .ed-sv-it:first-child{border-top:0}
+.ed-sv-it.edc{flex-wrap:wrap;gap:0 var(--esp-2);margin-top:var(--esp-1);padding:var(--esp-1) var(--esp-2) var(--esp-1) var(--esp-3);border-top:0;border-radius:var(--r-p)}
+.ed-sv-it.edc .ed-sv-top{order:2;flex-basis:100%}
+.ed-sv-it.edc .ed-sv-min{margin-left:auto}
 .ed-sv-tipo{flex:0 0 auto;font-size:var(--fs-1);font-weight:var(--peso-m);color:var(--info)}
 .ed-sv-tipo-novo,.ed-sv-tipo-andamento{color:var(--info)}
 .ed-sv-tipo-fraco{color:var(--erro)}
@@ -10482,11 +10501,15 @@ dialog.hr-dlg[open]{display:flex;flex-direction:column}
 #secEdital .fd-linha{margin:0;padding:var(--esp-2) var(--esp-4);border-radius:0;background:none;border-bottom:1px solid color-mix(in srgb,var(--borda) 45%,transparent)}
 #secEdital .fd-linha:last-child{border-bottom:0}
 #secEdital .fd-linha:hover{background:var(--panel)}
+/* (19.346.0) com cor de edital: a faixa também na linha, e os selos começam todos no mesmo ponto */
+#secEdital .fd-linha.edc:not(:hover):not(.fd-aberta){background:linear-gradient(var(--edc) 50%,var(--edc2,var(--edc)) 50%) left/6px 100% no-repeat}
+#secEdital .fd-linha.edc:hover,#secEdital .fd-linha.edc.fd-aberta{background:linear-gradient(var(--edc) 50%,var(--edc2,var(--edc)) 50%) left/6px 100% no-repeat,color-mix(in srgb,var(--edc) 9%,var(--panel))}
 #secEdital .fd-linha.fd-aberta{background:var(--panel)}
 #secEdital .fd-linha:not(.fd-aberta)>.ed-item-meio{display:flex;align-items:baseline;gap:var(--esp-3)}
 #secEdital .fd-linha:not(.fd-aberta) .ed-item-nome{flex:1 1 auto;min-width:0}
 #secEdital .fd-linha:not(.fd-aberta) .ed-item-titulo{font-size:var(--fs-4);font-weight:var(--peso-n);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #secEdital .fd-linha:not(.fd-aberta) .fd-sub{flex:0 1 auto;max-width:45%;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#secEdital .fd-linha.edc:not(.fd-aberta) .fd-sub{flex:0 0 42%}
 #secEdital .fd-linha.fd-novo:not(.fd-aberta) .fd-tipo{display:none}
 #secEdital .fd-linha.fd-novo:not(.fd-aberta) .fd-resto:first-of-type{margin-left:calc(-1 * var(--esp-2))}
 #secEdital .fd-linha.fd-novo:not(.fd-aberta) .fd-sep{display:none}
@@ -10536,6 +10559,10 @@ dialog.hr-dlg[open]{display:flex;flex-direction:column}
   #secEdital .fd-linha:not(.fd-aberta) .fd-resto,#secEdital .fd-linha:not(.fd-aberta) .fd-seta{display:none}
   #secEdital .fd-linha:not(.fd-aberta) .ed-item-acoes{width:auto}
   #secEdital .fd-linha:not(.fd-aberta) .fd-sub{flex:none;max-width:none}
+  /* com o selo do edital, o nome e a linha do tipo não cabem lado a lado: um em cima do outro */
+  #secEdital .fd-linha.edc:not(.fd-aberta)>.ed-item-meio{flex-direction:column;align-items:stretch;gap:var(--esp-1);min-width:120px}
+  #secEdital .fd-linha.edc:not(.fd-aberta) .ed-item-nome{flex:none}
+  #secEdital .fd-linha.edc:not(.fd-aberta) .fd-sub{max-width:100%}
   #secEdital .fd-linha:not(.fd-aberta) .fd-resto{display:none}
   header .hdr-config{min-width:40px}
   .hdr-ponto{position:relative}
@@ -10579,7 +10606,7 @@ dialog.hr-dlg[open]{display:flex;flex-direction:column}
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.345.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.346.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>

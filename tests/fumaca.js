@@ -985,7 +985,7 @@ function rodar(opc) {
     /* a gaveta crua: alguns testes precisam simular o TEMPO passando
      * (um adiamento que vence), e nao ha como fazer isso pela porta da
      * frente sem esperar dias de verdade */
-    loja: localStorage, hubPintarAgenda, fdTipo, fdSub, fdVestir, fdComecePor, fdPainelAbrir, fdTrocaAbrir, fdTrocaPintar, fdEditalResumo, fdEscolher, fdForaDosMenus, fdTecla, fdPonto, fdCabecalho, fdAbertas, fdIrParaHoras, dagProxima, agdTirar, faDispensadosDaSemana, hubFiltroDisciplina, hubDiscEscolhidas, hubDiscTudoOculto, hubRegistrarFiltro, hubDiscOcultas, hubEditaisNaVista, hubPassagem, diagEditais, hubSucessor, hubPassagensLer, hubPassagemAvisoEl, hubDiscMigrar, agdNome, agdFora, agdAbrir, agdFazer, agdSaidas, agdPerguntar, agdHoras, agdIncluir, agdSo, agdAba: (v) => { if (v) edAbaAtual = v; return edAbaAtual; }, hubPortasPintar,
+    loja: localStorage, hubPintarAgenda, edcMapa, edcDaAgenda, edcVestir, edcSelos, fdTipo, fdSub, fdVestir, fdComecePor, fdPainelAbrir, fdTrocaAbrir, fdTrocaPintar, fdEditalResumo, fdEscolher, fdForaDosMenus, fdTecla, fdPonto, fdCabecalho, fdAbertas, fdIrParaHoras, dagProxima, agdTirar, faDispensadosDaSemana, hubFiltroDisciplina, hubDiscEscolhidas, hubDiscTudoOculto, hubRegistrarFiltro, hubDiscOcultas, hubEditaisNaVista, hubPassagem, diagEditais, hubSucessor, hubPassagensLer, hubPassagemAvisoEl, hubDiscMigrar, agdNome, agdFora, agdAbrir, agdFazer, agdSaidas, agdPerguntar, agdHoras, agdIncluir, agdSo, agdAba: (v) => { if (v) edAbaAtual = v; return edAbaAtual; }, hubPortasPintar,
     registroFiltrado, regDentroDoPeriodo, diagPintarPeriodos,
     regSeMudou, regRepeticao, edRegistrarConteudo, medirArmazenamento,
     estadoArmazenamento: () => estadoArmazen,
