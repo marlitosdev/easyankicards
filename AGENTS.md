@@ -66,6 +66,11 @@ claude mcp add --scope user easyankicards -- node "$env:USERPROFILE\Downloads\ea
 node "$env:USERPROFILE\Downloads\eac-mcp.js" --config    # o trecho para o claude_desktop_config.json
 ```
 
+**Conferir, instalar, atualizar ou remover** (v19.345.0): na mesma janela, `CNC_FAZ` (`conectar-claude.js`) traz, por tarefa, o que
+fazer na extensão (cliques) e no Claude Code (um pedido pronto com o comando dentro). O app só orienta, não remove nada. Mudou o
+`--scope` ou o nome em `pmTextoCode`? Mude também `CNC_TIRAR_CMD`: o teste C15f cobra. "Já removi um" esquece o que o app lembrava dos
+dois jeitos (`eac_mcp_jeitos`); sem isso, o aviso de "instalado duas vezes" duraria até 7 dias.
+
 O Claude pede licença à pessoa mostrando o **título** de cada ferramenta ("Ver os editais", "Propor questões") e se ela só lê
 (`annotations.readOnlyHint`). Quem propõe ou grava qualquer coisa no app não se diz só leitura.
 

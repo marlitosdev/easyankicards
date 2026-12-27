@@ -14,6 +14,8 @@
  *  C9. Várias conversas: a lista no passo 3. Programa velho demais pede troca pelo caminho certo (extensão: baixar a nova;
  *      PowerShell: o comando); velho que ainda serve não incomoda ninguém.
  *  C14. Um jeito só de instalar: o app diz qual já viu, avisa antes de oferecer o outro, e não afirma o que não sabe.
+ *  C15. Conferir, instalar, atualizar e remover: o que fazer em cada jeito, com o pedido pronto; o comando de remover desfaz o de
+ *      instalar; a versão instalada e a atual, sem confundir com a do app; "Já removi um" tira o aviso na hora, sem mentir.
  *  C10. A ajuda do PowerShell diz no fim o que cada comando mostra.
  *  C11. O /easyankicards: oferecido só ao Claude Code em dia que ainda não o tem; quem tem é avisado de como usar.
  *  C12. Onde o Claude abre: no chat ou no Claude Code, conforme quem conecta; o pedido vai inteiro no endereço.
@@ -338,6 +340,39 @@ async function testes() {
     ok(!abre(j(1, 3)).el("cncAviso").hidden && abre(j(1, 20)).el("cncAviso").hidden, "C14i o aviso de dois jeitos não acompanha o que a pessoa fez");
     ok(abre({ eac_mcp_jeitos: "quebrado" }).el("dlgClaude").open, "C14j anotação quebrada derrubou a janela");
     ok((await e.el("btnCncJaCop").onclick()) === true && e.janela.__area === "claude mcp list" && e.el("cncJaCod").textContent === "claude mcp list", "C14k o comando de conferir não foi copiado");
+  }
+
+  /* ---- C15 (19.345.0): conferir, instalar, atualizar e remover ---- */
+  {
+    const abre = (loja, l) => { const x = cria(Object.assign({ eac_mcp_ligado: "1" }, loja)); x.nav.permissions = undefined; x.api.pmIniciar(); x.api.cncIniciar(); x.api.cncAbrir(); x.ws[0].onopen(); x.ws[0].onmessage({ data: JSON.stringify({ t: "ola", versao: PG, conversas: l }) }); return x; };
+    const bts = ["btnCncFazVer", "btnCncFazPor", "btnCncFazAtu", "btnCncFazTirar"], marcado = (x) => bts.filter((b) => x.el(b).getAttribute("aria-pressed") === "true").join();
+    const x = abre({}, [EXT()]), APP = /const VERSAO = "([^"]+)"/.exec(src("app.js"))[1];
+    ok(marcado(x) === "btnCncFazVer" && /é só consulta/i.test(x.el("cncJaFrase").textContent) && x.el("cncJaFrase").textContent.indexOf("claude mcp list") > 0, "C15a a janela não abre em Conferir: " + marcado(x));
+    ok(x.el("cncJaVer").textContent.indexOf(PG) > 0 && x.el("cncJaVer").textContent.indexOf(APP) > 0 && new RegExp("versão " + PG.replace(/\./g, "\\.") + ", a atual").test(x.el("cncJaExt").textContent), "C15b a versão: " + x.el("cncJaExt").textContent);
+    const y = abre({}, [EXT("19.331.0")]);
+    ok(/versão 19\.331\.0 \(já existe a /.test(y.el("cncJaExt").textContent), "C15c a versão anterior passou por atual: " + y.el("cncJaExt").textContent);
+    x.el("btnCncFazPor").onclick();
+    ok(marcado(x) === "btnCncFazPor" && x.el("cncJaCod").textContent === x.api.pmTextoCode() && x.el("cncJaFrase").textContent.indexOf(x.api.pmTextoCode()) > 0 && x.el("btnCncJaExt").hidden && /Não instale também por comando/.test(x.el("cncJaNota").textContent), "C15d instalar, já com a extensão: " + x.el("cncJaNota").textContent);
+    x.el("btnCncFazAtu").onclick();
+    ok(x.el("cncJaCod").textContent === x.api.pmTextoAtualizar() && !/mcp add/.test(x.el("cncJaFrase").textContent) && /por cima/.test(x.el("cncJaExtT").textContent) && !x.el("btnCncJaExt").hidden, "C15e atualizar");
+    x.el("btnCncFazTirar").onclick();
+    const tira = x.el("cncJaCod").textContent, poe = / mcp add (--scope \w+) (\w+) /.exec(x.api.pmTextoCode());
+    ok(tira === "claude mcp remove " + poe[1] + " " + poe[2] && /Desinstalar/.test(x.el("cncJaExtT").textContent) && /não apaga nada do app/.test(x.el("cncJaNota").textContent), "C15f remover não desfaz o instalar: " + tira);
+    ok((await x.el("btnCncJaPed").onclick()) === true && x.janela.__area === x.el("cncJaFrase").textContent && x.janela.__area.indexOf(tira) > 0, "C15g o pedido não foi copiado");
+    /* quem usa o chat também é levado ao Claude Code: o chat não roda comandos */
+    ok(x.api.cncOnde() === "chat" && x.el("btnCncJaCode").href === "claude://code/new?q=" + encodeURIComponent(x.el("cncJaFrase").textContent), "C15h o pedido abre no lugar errado: " + x.el("btnCncJaCode").href.slice(0, 40));
+    ok(x.el("cncDoisBts").hidden && x.api.cncAbrir() && marcado(x) === "btnCncFazVer", "C15i reabrir não volta a Conferir");
+    /* do aviso para remover, e o aviso que sai na hora */
+    const d = abre({}, [EXT(), COD()]);
+    ok(!d.el("cncAviso").hidden && !d.el("cncDoisBts").hidden, "C15j o aviso não oferece como remover");
+    d.el("btnCncDoisVer").onclick();
+    ok(d.el("cncJa").open === true && marcado(d) === "btnCncFazTirar", "C15k o aviso não leva a Remover");
+    ok(d.el("btnCncDoisJa").onclick() === false && !d.el("cncAviso").hidden && /ainda estão conectados/.test(d.el("toast").textContent), "C15l com os dois conectados, o app disse que estava resolvido");
+    d.lista([EXT()]);
+    ok(!d.el("cncAviso").hidden, "C15m o app adivinhou que um foi removido");
+    ok(d.el("btnCncDoisJa").onclick() === true && d.el("cncAviso").hidden && d.el("cncDoisBts").hidden && /ainda não apareceu/.test(d.el("cncJaCmd").textContent) && /✓ instalado/.test(d.el("cncJaExt").textContent), "C15n o aviso ficou depois de remover: " + [d.el("cncAviso").hidden, d.el("cncDoisBts").hidden, d.el("cncJaCmd").textContent, d.el("cncJaExt").textContent, d.el("toast").textContent, d.loja("eac_mcp_jeitos")].join(" / "));
+    d.lista([EXT(), COD()]);
+    ok(!d.el("cncAviso").hidden, "C15o os dois voltaram e ninguém avisou");
   }
 
   /* ---- C8 ---- */

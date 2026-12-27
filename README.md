@@ -636,8 +636,14 @@ Claude**. No celular não funciona.
 
 Quem usa o Claude Code no terminal encontra o caminho por comando em "Avançado", na
 mesma janela. **Instale por um jeito só**: com os dois, cada ferramenta aparece duas
-vezes no Claude. A janela diz por qual jeito você já instalou, avisa antes de oferecer
-o outro e, em "Como saber se já está instalado", mostra onde conferir no Claude.
+vezes no Claude. A janela diz por qual jeito você já instalou e avisa antes de oferecer
+o outro.
+
+Em **"Conferir, instalar, atualizar ou remover o conector"**, na mesma janela, escolha a
+tarefa e veja o que fazer em cada jeito. A extensão é por cliques. O conector do Claude
+Code também se resolve conversando: o app traz o pedido pronto, para copiar ou abrir no
+Claude Code deste computador (o chat comum não roda comandos). Ali está também a versão
+instalada de cada um e a atual; o conector tem versão própria, diferente da do app.
 
 ## Diagnóstico e registro
 
