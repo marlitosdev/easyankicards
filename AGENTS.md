@@ -122,6 +122,7 @@ já existe, proposta que já está na esteira, dados ainda carregando), `esteira
 | `registros.resumo` | `dias?` | os erros e avisos agrupados, com versões e o `id` da última vez; **comece por aqui** para investigar um problema |
 | `registros.listar` | `gravidade?` (`tudo`/`problemas`/`erros`), `assunto?`, `busca?`, `dias?`, `desde?`, `ate?`, `versao?`, `sessao?`, `perto?` (id) + `minutos?`, `telas?`, `antesDe?`, `limite?` (até 200) | os eventos do registro do app |
 | `assuntos.pares` | `limite?` (até 200) | os pares de tópicos que se repetem entre os editais em andamento e esperam resposta: `codigo`, os dois lados, por que o app desconfiou e o `criterio`; os sem avaliação vêm primeiro (`faltaAvaliar`) |
+| `pastas.listar` | — | as pastas de cartões criadas pela pessoa, as de leis e julgados e, para cada lei e julgado, o `id` e as pastas em que está |
 | `melhorias.listar` | `estado?` (`aberta`/`resolvida`/`todas`), `tela?` | o que a pessoa anotou das telas |
 | `melhorias.ler` | `id` | uma melhoria com o relatório da tela |
 | `ajuda.ler` | `trabalho?`, `todas?` | as respostas da pessoa ainda não lidas (ler marca como lida) |
@@ -139,6 +140,11 @@ já existe, proposta que já está na esteira, dados ainda carregando), `esteira
 | `resumo.escrever` | `disciplina`, `topico`, `texto`, `modo?` (`acrescentar`/`substituir`) | resumo novo, acréscimo ou troca |
 | `questoes.adicionar` | `disciplina`, `topico`, `texto`, `concurso?` | questões novas, ligadas ao tópico |
 | `edital.ajustar` | `fonte` (obrigatória), `edital?`, `ficha?`, `pesos?: [{ disciplina, vale }]`, `blocos?: [{ nome, minimo, disciplinas }]`, `discursiva?` | corrigir dados do edital pelo documento oficial; não mexe em tópicos, data da prova nem progresso |
+| `edital.topicos` | `fonte` (obrigatória), `edital?`, `incluir?: [{ disciplina, topico, peso?, motivo?, vale? }]`, `mudar?: [{ disciplina, topico, novoNome?, novaDisciplina?, peso?, motivo? }]`, `tirar?: [{ disciplina, topico }]` | tópicos que entram, mudam ou saem do plano; `vale` só para disciplina nova |
+| `ramos.definir` | `edital?`, `topicos: [{ disciplina, topico, ramos: [{ nome, peso?, nota?, era? }] }]` (até 40) | a lista inteira de ramos de cada tópico; `era` é o nome de hoje do ramo que muda de nome |
+| `edital.virar` | `texto` e `fonte` (obrigatórios), `edital?` | trocar o plano previsto pelo edital publicado, de uma vez |
+| `pastas.criar` | `pastas: [{ disciplina, topico }]` (até 40) | pastas de cartões fora dos editais, vazias |
+| `pastas.guardar` | `pasta`, `leis?`, `julgados?` (ids de `pastas.listar`) | leis e julgados numa pasta livre, criada se não existir |
 | `leis.ligar` | nada, ou `edital`, ou `lei` + `disciplina` + `topico` | ligar leis da biblioteca aos tópicos que as citam |
 | `leis.incluir` | `leis: [{ nome, endereco?, observacao? }]` (até 40), `edital?` | a lei que falta, à espera do arquivo oficial que a pessoa entrega |
 | `leis.dispensar` | `leis` (nomes), `edital?` | tirar leis da lista das que faltam |
@@ -212,6 +218,16 @@ await eac.executar("edital.ajustar", { fonte: "Edital 1/2026, itens 2.1 e 12", f
 ```
 `vale` é `"24p"` (pontos), `"10q"` (questões) ou `1` a `5`, a mesma medida em todas. A discursiva entra inteira ou não entra.
 
+**Tópicos, ramos, virada e pastas** (v19.342.0, `docs/topicos-comandos.js`, `docs/pastas-comandos.js`).
+- `topicos.listar` → comparar com o documento → `edital.topicos` só com o que muda. Tópico que muda de nome leva o progresso, o diário,
+  o resumo, os cartões, as leis, os julgados, as questões e os vínculos; se outro edital também o tem, o material fica no nome antigo e
+  os dois nomes são ligados. Tópico que sai deixa tudo guardado. Para mudar o nome, use `mudar`, nunca tirar e incluir.
+- Em `ramos.definir`, o ramo que não vier sai do tópico. Ramo com nome novo e sem `era` é outro ramo: o que era do antigo não vai.
+- O edital previsto foi publicado: `eac.simular("edital.virar")` compara sem mudar nada (`ficam`, `mudam`, `novos`, `saem`, `daPessoa` com o
+  destino de cada coisa, `fichaDiferente`). O que mudou de nome vai no fim do texto, em `= Disciplina :: Tópico => Disciplina :: Tópico`. Na
+  virada fica a ficha da pessoa; o que estiver em `fichaDiferente` proponha depois, com `edital.ajustar`.
+- A pasta de um edital é automática: para a lei entrar nela, ligue a lei a um tópico (`leis.ligar`).
+
 Fora desta lista **de propósito**: aceitar propostas, apagar de vez, restaurar backup, registrar estudo ou responder
 questão no lugar da pessoa, chaves de API e configurações. **Texto de lei não se digita nem se resume de memória**:
 `leis.faltantes` diz qual falta, `leis.incluir` leva o nome e o endereço da página oficial ao painel (não há argumento para o
@@ -240,11 +256,12 @@ B) ...
 = B :: comentário
 ```
 
-Edital (os dados mudam por `edital.ajustar`; os tópicos ainda não têm comando de escrita):
+Edital (os dados mudam por `edital.ajustar`, os tópicos por `edital.topicos` e os ramos por `ramos.definir`):
 ```
 # Nome do concurso | prova: 2027-03-14 | horas: 20
 @ Disciplina :: 10q
 + Tópico :: 5
+++ Ramo :: 3
 ```
 
 ### A chave de um tópico
@@ -348,14 +365,14 @@ app abriu, não pergunte pela capa da abertura: ela some 0,4 s depois.
    (`{ recusa: "motivo" }`); `conferir` diz se o item ainda vale na hora do aceite; `aplicar` devolve o recibo que
    `desfazer` usa. Cada item tem `antes` e `depois`, e `forma` diz como a esteira o desenha (quem não é
    "como era / como fica" registra o próprio desenho em `estDesenhos`). `precisa(p)` põe o item em "Precisa de você";
-   `umaAUma: true` o deixa fora do aceite em lote.
+   `umaAUma: true` o deixa fora do aceite em lote; `liso: true` no item mostra o "como fica" sem marcar diferenças; `rodape(p, item)` devolve um botão para o pé do item, que abre a janela onde a pessoa
+   decide com mais opções.
 3. Nome de comando é contrato: não renomeie; crie um novo.
 4. Mensagens novas em `i18n.js` (pt e en), teste em `tests/comandos.js` e `tests/esteira.js`, uma linha na tabela acima e
    `node scripts/extensao.js`.
 
 ### Próximos passos possíveis (ainda não feitos)
 
-- Propor ramos de um tópico e a virada de um edital.
 - Uma "pasta de pedidos" na pasta do backup automático, para uma IA de fora deixar pedidos que o app aplica ao abrir.
 - Links diretos (`#cmd=...`) que abrem o app já num comando, com confirmação.
 - Expor os mesmos comandos pelo WebMCP do Chrome quando ele sair da fase experimental.

@@ -508,7 +508,7 @@ async function testes() {
     ok(achar(lista, (x) => cls(x, "esr-ic")).every((x) => x.getAttribute("aria-hidden") === "true"), "E11c o ícone não está escondido do leitor de tela");
     el("btnEstUm").onclick();
     const f1 = el("btnEstF_cartao_novo"), f2 = el("btnEstF_edital");
-    ok(f1 && /^🃏 Cartões novos \d/.test(f1.textContent) && f2 && /^📄 Dados do edital 1/.test(f2.textContent), "E11d o filtro sem ícone: " + (f1 && f1.textContent) + " | " + (f2 && f2.textContent));
+    ok(f1 && /^🃏 Cartões novos \d/.test(f1.textContent) && f2 && /^📄 Dados e tópicos do edital 1/.test(f2.textContent), "E11d o filtro sem ícone: " + (f1 && f1.textContent) + " | " + (f2 && f2.textContent));
     el("btnEstUm").onclick();
     const onde = achar(lista, (x) => cls(x, "esr-onde")).filter((o) => /›/.test(o.textContent));
     ok(onde.length >= 2 && onde.every((o) => { const b = achar(o, (x) => cls(x, "esr-disc"))[0]; return b && b.textContent === CR.disciplina && /^Português › /.test(o.textContent); }), "E11e a disciplina da proposta sem destaque: " + JSON.stringify(onde.map((x) => x.textContent)));

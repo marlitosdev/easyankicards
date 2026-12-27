@@ -133,11 +133,13 @@ function ramAplicar(ctx, linhas) {
   try {
     if (typeof editalAtual !== "undefined" && editalAtual === ed.id && $("editalTexto")) { $("editalTexto").value = res.texto; edRender(); }
   } catch (e) {}
-  gerRegistrar(m.antes, { edital: { id: ed.id, antes: antesTexto, depois: res.texto,
-    ramos: { mig: m.mig, migAberto: m.migAberto, histAntes: m.histAntes, qs: m.recQs, resumo: m.recRes, jur: m.recJur } } });
+  const extra = { edital: { id: ed.id, antes: antesTexto, depois: res.texto,
+    ramos: { mig: m.mig, migAberto: m.migAberto, histAntes: m.histAntes, qs: m.recQs, resumo: m.recRes, jur: m.recJur } } };
+  gerRegistrar(m.antes, extra);
   try { matReg("ramos", "ramos editados: " + ctx.topico, res.ramos.length + " ramo(s), " + m.retag + " cartão(ões) e "
     + m.mig.prog.length + " marca(s) de estudo acompanharam"); } catch (e) {}
-  return { ok: true, ramos: res.ramos, avisos: res.avisos, retag: m.retag, mapa, marcas: m.mig.prog.length, diario: m.mig.diario.length, questoes: m.recQs.length, resumo: !!m.recRes };
+  return { ok: true, ramos: res.ramos, avisos: res.avisos, retag: m.retag, mapa, marcas: m.mig.prog.length, diario: m.mig.diario.length, questoes: m.recQs.length, resumo: !!m.recRes,
+    recibo: gerMontarRecibo(m.antes, extra) };
 }
 
 /* O QUE ACOMPANHA UM RAMO RENOMEADO/APAGADO (mapa id antigo → novo; "" = apagado): a marca de estudado e o diário (Q0), as

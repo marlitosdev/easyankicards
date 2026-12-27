@@ -41,7 +41,7 @@ const EST_LOCAL = "eac_esteira";
 const EST_IDB = "eac_idb_esteira";
 const EST_HIST_MAX = 60;
 const EST_PEND_MAX = 300;
-const EST_TIPOS = ["ajuda", "lei_nova", "cartao_novo", "cartao_alterado", "repetido", "lugar", "resumo", "questao", "lei", "edital", "assunto"];
+const EST_TIPOS = ["ajuda", "lei_nova", "cartao_novo", "cartao_alterado", "repetido", "lugar", "resumo", "questao", "lei", "edital", "assunto", "pasta"];
 const EST_GRUPOS = ["precisa"].concat(EST_TIPOS, ["depois"]);
 const EST_POUCAS = 8;          /* até aqui todos os grupos abrem; acima, só o primeiro */
 const EST_MUITAS = 12;         /* a partir daqui a tela sugere o "uma por vez" */
@@ -231,12 +231,14 @@ function estImpedimento(p, it) {
 /* o título com a conta certa quando a proposta se divide; o título que não é do app fica como veio */
 function estTituloPara(p, itens) {
   const n = itens.length;
-  const par = { repetido: ["est_tit_junta1", "est_tit_junta"], cartao_novo: ["est_tit_novo1", "est_tit_novos"], cartao_alterado: ["est_tit_edita1", "est_tit_edita"],
-    lugar: ["est_tit_move1", "est_tit_move"], questao: ["est_tit_q1", "est_tit_q"], lei: ["est_tit_lei1", "est_tit_lei"], edital: ["ec_tit1", "ec_tit"], assunto: ["as_tit1", "as_tit"] }[p.tipo];
-  if (!par) return p.titulo;
+  const pares = { repetido: ["est_tit_junta1", "est_tit_junta"], cartao_novo: ["est_tit_novo1", "est_tit_novos"], cartao_alterado: ["est_tit_edita1", "est_tit_edita"],
+    lugar: ["est_tit_move1", "est_tit_move"], questao: ["est_tit_q1", "est_tit_q"], lei: ["est_tit_lei1", "est_tit_lei"], edital: ["ec_tit1", "ec_tit", "tc_tit1", "tc_tit", "tc_rtit1", "tc_rtit"], assunto: ["as_tit1", "as_tit"], pasta: ["psc_tit1", "psc_tit", "psc_gtit1", "psc_gtit"] }[p.tipo];
+  if (!pares) return p.titulo;
   const nomeLei = p.tipo === "lei" && p.dados && typeof leiDe === "function" ? (leiDe(p.dados.lei) || {}).nome || p.dados.lei : "";
-  const faz = (L) => t(par[L.length === 1 ? 0 : 1], { n: L.length, l: nomeLei, r: (L[0] || {}).onde || "" });
-  return n && p.titulo === faz(p.itens) ? faz(itens) : p.titulo;
+  const faz = (L, i) => t(pares[i + (L.length === 1 ? 0 : 1)], { n: L.length, l: nomeLei, r: (L[0] || {}).onde || "", p: (p.dados || {}).nome || "" });
+  /* (19.342.0) o mesmo tipo pode vir de mais de um comando, cada um com o seu título */
+  for (let i = 0; n && i < pares.length; i += 2) if (p.titulo === faz(p.itens, i)) return faz(itens, i);
+  return p.titulo;
 }
 /* (19.318.0) uma parte da proposta vira outra: mesma origem, outros itens, e "de" diz de qual ela saiu */
 function estParte(p, itens, campos) {
@@ -639,7 +641,7 @@ function estCheia(sim) {
 /* (19.316.0) O TIPO À VISTA: um ícone por família (cartões, leis, edital…) no cabeçalho do grupo, no filtro e em cada
    proposta — cor não, porque no app a cor diz ação, sucesso, atenção ou erro */
 const EST_ICONE = { cartao_novo: "🃏", cartao_alterado: "🃏", repetido: "🃏", lugar: "🃏", resumo: "📝", questao: "❓",
-  edital: "📄", lei: "⚖️", lei_nova: "⚖️", ajuda: "💬", assunto: "🔗", depois: "⏳" };
+  edital: "📄", pasta: "📁", lei: "⚖️", lei_nova: "⚖️", ajuda: "💬", assunto: "🔗", depois: "⏳" };
 function estIcone(k) { return EST_ICONE[k] || ""; }
 function estIconeEl(k, cls) { const s = estEl("span", cls || "esr-ic", estIcone(k)); s.setAttribute("aria-hidden", "true"); return s; }
 /* (19.316.0) o caminho "Disciplina › Tópico" com a disciplina em destaque (antes era tudo cinza) */
@@ -752,6 +754,8 @@ function estLados(p, it) {
     return [a, d, !it.antes];
   }
   if (it.forma === "campo") {
+    /* (19.342.0) item.liso: o "como fica" é um relatório, e não o texto antigo mudado; marcar as diferenças só atrapalharia */
+    if (it.liso) return [estEl("div", "esr-texto", it.antes), estEl("div", "esr-texto", it.depois), true];
     const a = it.antes ? estEl("div", "esr-texto") : vazio(t("est_sem_dado")), d = estEl("div", "esr-texto");
     if (it.antes) estDiffLinhas(a, it.antes, it.depois, "antes");
     estDiffLinhas(d, it.antes, it.depois, "depois");
@@ -827,6 +831,8 @@ function estItemEl(p, it, pos) {
   }
   g.append(la, ld); el.append(g);
   if (cf && cf.botoes && estAjustando !== chaveAj) el.append(cf.botoes);
+  const df = decidido || imp ? null : estDef(p);
+  if (df && df.rodape) { const pe = estEl("div", "esr-rodape"); pe.append(df.rodape(p, it)); el.append(pe); }
   if (decide) {
     const e = estEscolhaEl(p, it, pos && pos.avanca);
     if (cf && cf.botoes) e.insertBefore(estEl("span", "esr-sutil cnf-como", t("cnf_como_esta")), e.children[0] || null);

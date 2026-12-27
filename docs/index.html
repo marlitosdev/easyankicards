@@ -1280,6 +1280,7 @@ dialog.esr-dlg #estLista{flex:1 1 auto;min-height:0;overflow:auto;color-scheme:l
 .esr-aplicada{color:var(--ok);border-color:var(--ok)}
 .esr-recusada{color:var(--erro);border-color:var(--erro)}
 .esr-parado .esr-lados{opacity:.6}
+.esr-rodape{margin-top:var(--esp-2)}
 .esr-lados{display:grid;grid-template-columns:1fr 1fr;gap:var(--esp-2)}
 .esr-lados.esr-so-novo{grid-template-columns:minmax(110px,1fr) 4fr}
 .esr-lado{min-width:0;border:1px solid var(--borda);border-radius:var(--r-p);padding:var(--esp-2);background:var(--campo);font-size:var(--fs-3);overflow-wrap:anywhere}
@@ -10542,7 +10543,7 @@ dialog.hr-dlg[open]{display:flex;flex-direction:column}
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.341.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.342.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>
@@ -17030,6 +17031,8 @@ window.__sqlPromise = initSqlJs({
 <script src="plano-comandos.js"></script>
 <script src="registros-comandos.js"></script>
 <script src="assuntos-comandos.js"></script>
+<script src="topicos-comandos.js"></script>
+<script src="pastas-comandos.js"></script>
 <script src="revisar-cartoes.js"></script>
 <script src="pedidos.js"></script>
 <script src="jeito-ia.js"></script>

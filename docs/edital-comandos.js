@@ -31,9 +31,10 @@ function ecConta(tx) {
   const r = lerEdital(tx);
   return r.disciplinas.map((d) => edNormalizar(d.nome) + ":" + d.topicos.length + ":" + d.topicos.reduce((s, tp) => s + (tp.ramos || []).length, 0)).sort().join("|");
 }
-function ecGravarTexto(e, novo, motivo) {
+/* outraConta: true só para quem muda tópicos de propósito e já conferiu a conta (topicos-comandos.js) */
+function ecGravarTexto(e, novo, motivo, outraConta) {
   const antes = ecTexto(e);
-  if (ecConta(antes) !== ecConta(novo)) throw new Error(t("ep_erro_conta"));
+  if (!outraConta && ecConta(antes) !== ecConta(novo)) throw new Error(t("ep_erro_conta"));
   const aberto = ecAberto(e);
   /* a primeira pergunta conserta a marca velha da bancada; a segunda diz se o texto novo pode ir para este edital */
   if (aberto && !(edPodeGravarNo(e, antes).ok && edPodeGravarNo(e, novo).ok)) throw new Error(t("ec_outro_dono"));

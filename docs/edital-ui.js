@@ -9979,26 +9979,31 @@ async function vrCopiarConferencia(btn) {
  * material), o material listado era o de qualquer edital (até de outro concurso) e as leis e questões ficavam para trás.
  * O destino vem PRÉ-ESCOLHIDO quando a IA disse para onde o tópico foi (ou o nome é claramente parecido), marcado como
  * sugestão; o que a pessoa escolheu nunca é trocado pela sugestão. */
-function vrPintarOrfaos(txtPos, c) {
-  const cx = $("vrOrfaos");
-  const destinos = preDestinos(txtPos);
-  /* GUARDA AS ESCOLHAS ANTES DE REDESENHAR (a conferência roda de novo dentro do "Aplicar" e a cada tecla) */
-  const escolhido = {};
-  vrOrfaos.forEach((o) => { if (o.tocado) escolhido[o.chave] = o.destino || "manter"; });
-  vrOrfaos = [];
-
-  const estudados = new Set(c.estudadosQueSomem.map((e) => e.chave));
+/* (19.342.0) o que é da pessoa num tópico, e a gaveta em que está. Serve à virada e aos comandos dos tópicos */
+function vrTemNoTopico(disciplina, topico, estudado) {
+  const ch = matChave(disciplina, topico);
+  const r = matResumos[ch] || matResumos[Object.keys(matResumos).find((k) => preNormal(k) === preNormal(ch)) || ""] || null;
+  const chars = r ? String(r.texto || "").length : 0;
+  const cartoes = r ? String(r.cartoes || "").split("\n").filter(Boolean).length : 0;
+  const tem = Object.assign({ estudo: !!estudado, material: chars > 0 || cartoes > 0, chars, cartoes }, preLigacoesDe(ch));
+  return { tem, algo: tem.estudo || tem.material || !!(tem.leis || tem.jur || tem.qs || tem.cit),
+    matChave: r ? Object.keys(matResumos).find((k) => matResumos[k] === r) : ch };
+}
+/* "estudo · resumo (900 caracteres) · 12 cartão(ões)" */
+function vrTemTexto(tem) {
+  return [tem.estudo ? t("vr_t_estudo") : "", tem.chars ? t("vr_l_resumo", { c: tem.chars }) : "", tem.cartoes ? t("vr_l_cartoes", { n: tem.cartoes }) : "",
+    tem.leis ? t("vr_l_leis", { n: tem.leis }) : "", tem.jur ? t("vr_l_jur", { n: tem.jur }) : "", tem.qs ? t("vr_l_qs", { n: tem.qs }) : "",
+    tem.cit ? t("vr_l_cit", { n: tem.cit }) : ""].filter(Boolean).join(" · ");
+}
+/* os tópicos que saem do plano com coisas da pessoa, cada um com o destino sugerido.
+ * escolhido = { chave: destino | "manter" }: o que ela já escolheu na janela */
+function vrAcharOrfaos(destinos, c, escolhido) {
+  const lista = [], estudados = new Set(c.estudadosQueSomem.map((e) => e.chave));
   c.somem.forEach((s) => {
-    const ch = typeof matChave === "function" ? matChave(s.disciplina, s.topico) : s.chave;
-    const r = (typeof matResumos !== "undefined" && matResumos) ? (matResumos[ch]
-      || matResumos[Object.keys(matResumos).find((k) => preNormal(k) === preNormal(ch)) || ""]) : null;
-    const chars = r ? String(r.texto || "").length : 0;
-    const cartoes = r ? String(r.cartoes || "").split("\n").filter(Boolean).length : 0;
-    const lig = preLigacoesDe(ch);
-    const tem = { estudo: estudados.has(s.chave), material: chars > 0 || cartoes > 0, chars, cartoes, ...lig };
-    if (!tem.estudo && !tem.material && !lig.leis && !lig.jur && !lig.qs && !lig.cit) return;
-    const o = { chave: s.chave, matChave: r ? Object.keys(matResumos).find((k) => matResumos[k] === r) : ch,
-      disciplina: s.disciplina, topico: s.topico, tem, destino: null, sugestao: "", tocado: false };
+    const x = vrTemNoTopico(s.disciplina, s.topico, estudados.has(s.chave));
+    if (!x.algo) return;
+    const o = { chave: s.chave, matChave: x.matChave,
+      disciplina: s.disciplina, topico: s.topico, tem: x.tem, destino: null, sugestao: "", tocado: false };
     if (escolhido[o.chave] !== undefined) {
       o.tocado = true;
       o.destino = escolhido[o.chave] === "manter" ? null : escolhido[o.chave];
@@ -10006,8 +10011,18 @@ function vrPintarOrfaos(txtPos, c) {
       const sg = preSugerirDestino(o, destinos, c.depara);
       if (sg) { o.destino = { disciplina: sg.destino.disciplina, topico: sg.destino.topico }; o.sugestao = sg.por; }
     }
-    vrOrfaos.push(o);
+    lista.push(o);
   });
+  return lista;
+}
+
+function vrPintarOrfaos(txtPos, c) {
+  const cx = $("vrOrfaos");
+  const destinos = preDestinos(txtPos);
+  /* GUARDA AS ESCOLHAS ANTES DE REDESENHAR (a conferência roda de novo dentro do "Aplicar" e a cada tecla) */
+  const escolhido = {};
+  vrOrfaos.forEach((o) => { if (o.tocado) escolhido[o.chave] = o.destino || "manter"; });
+  vrOrfaos = vrAcharOrfaos(destinos, c, escolhido);
   if (!vrOrfaos.length) return;
 
   const tit = document.createElement("div");
@@ -10034,15 +10049,7 @@ function vrPintarOrfaos(txtPos, c) {
     nome.append(b);
     const sub = document.createElement("div");
     sub.className = "vr-o-sub";
-    const leva = [];
-    if (o.tem.estudo) leva.push(t("vr_t_estudo"));
-    if (o.tem.chars) leva.push(t("vr_l_resumo", { c: o.tem.chars }));
-    if (o.tem.cartoes) leva.push(t("vr_l_cartoes", { n: o.tem.cartoes }));
-    if (o.tem.leis) leva.push(t("vr_l_leis", { n: o.tem.leis }));
-    if (o.tem.jur) leva.push(t("vr_l_jur", { n: o.tem.jur }));
-    if (o.tem.qs) leva.push(t("vr_l_qs", { n: o.tem.qs }));
-    if (o.tem.cit) leva.push(t("vr_l_cit", { n: o.tem.cit }));
-    sub.textContent = o.disciplina + " · " + leva.join(" · ");
+    sub.textContent = o.disciplina + " · " + vrTemTexto(o.tem);
     const esc = document.createElement("div");
     esc.className = "vr-o-esc";
     const sel = document.createElement("select");
@@ -10081,25 +10088,13 @@ function vrPintarOrfaos(txtPos, c) {
   });
 }
 
-async function vrAplicar() {
-  const c = vrConferir();
-  if (!c) { uiAlert(t("vr_cole_antes")); return; }
-  if (c.vazio) { reg("VIRADA", "não aplicada: nenhum tópico lido", ""); uiAlert(t("vr_r_vazio")); return; }
-  if (!c.temData && !(await uiConfirm(t("vr_conf_sem_data")))) return;
-
-  const remanejar = vrOrfaos.filter((o) => o.destino);
-  if (!(await uiConfirm(t("vr_conf_aplicar", {
-    f: c.ficam.length, m: c.mudou.length, s: c.sai.length, n: c.novo.length,
-    e: c.estudadosQueSomem.length, r: remanejar.length })))) {
-    reg("VIRADA", "cancelada por você", "");
-    return;
-  }
-
-  const ed = edAberto();
-  const antes = $("editalTexto").value;
-  const novo = vrTextoFinal();
-  /* (19.301.0) onde a sua ficha e a do edital discordam, fica a sua, e a diferença vai ao painel */
-  const difFicha = gcFichaDiferencas(gcFichaDoTexto(antes), gcFichaDoTexto($("vrTexto").value));
+/* (19.342.0) A VIRADA EM SI, sem janela: é a mesma para o botão "Aplicar" e para o que se aceita em Para conferir.
+ * ed = o edital (null: a bancada sem edital na lista); novo = o texto final (preCabecalhoVirada); c = a comparação;
+ * orfaos = vrAcharOrfaos com o destino de cada um. Escreve o plano e devolve { rec, mats, estudos, lig, carimbados }. */
+function vrVirar(ed, novo, c, orfaos) {
+  const aberto = !ed || ecAberto(ed);
+  const antes = String((aberto ? $("editalTexto").value : ed.texto) || "");
+  const remanejar = orfaos.filter((o) => o.destino);
   guardarVersao("antes da virada do edital", antes);
   /* (19.102.0) o recibo para o desfazer: o que estava em cada lugar antes de mexer */
   const rec = { id: "vr" + Date.now().toString(36), editalId: ed ? ed.id : "", quando: new Date().toISOString(),
@@ -10134,10 +10129,12 @@ async function vrAplicar() {
 
   /* 3. só então o texto novo. O progresso NÃO é apagado: fica guardado
    * pela chave, como na exclusão de disciplina (v8.73). */
-  $("editalTexto").value = preAplicar(novo, c).texto;
-  rec.textoDepois = $("editalTexto").value;
+  const texto = preAplicar(novo, c).texto;
+  if (aberto) $("editalTexto").value = texto;
+  else { ed.texto = texto; ed.tocado = new Date().toISOString(); edSalvarLista(); }
+  rec.textoDepois = aberto ? $("editalTexto").value : ed.texto;
   if (ed) vrReciboGuardar(rec);
-  vrPedidoDe = "";
+  if (ed && vrPedidoDe === ed.id) vrPedidoDe = "";
 
   reg("VIRADA", "aplicada: " + (ed ? ed.nome : ""),
       c.ficam.length + " mantidos, " + c.mudou.length + " mudaram de lugar, " + c.sai.length + " saíram de vez ("
@@ -10146,6 +10143,29 @@ async function vrAplicar() {
       + mats + " materiais e " + estudos + " estudos remanejados · "
       + lig.leis + " leis, " + lig.jur + " julgados, " + lig.qs + " questões, " + lig.cit + " citações levadas"
       + (/^\s*#\s*ficha\b/im.test(rec.textoDepois) ? " · ficha do concurso mantida" : ""));
+  return { rec, mats, estudos, lig, carimbados };
+}
+
+async function vrAplicar() {
+  const c = vrConferir();
+  if (!c) { uiAlert(t("vr_cole_antes")); return; }
+  if (c.vazio) { reg("VIRADA", "não aplicada: nenhum tópico lido", ""); uiAlert(t("vr_r_vazio")); return; }
+  if (!c.temData && !(await uiConfirm(t("vr_conf_sem_data")))) return;
+
+  const remanejar = vrOrfaos.filter((o) => o.destino);
+  if (!(await uiConfirm(t("vr_conf_aplicar", {
+    f: c.ficam.length, m: c.mudou.length, s: c.sai.length, n: c.novo.length,
+    e: c.estudadosQueSomem.length, r: remanejar.length })))) {
+    reg("VIRADA", "cancelada por você", "");
+    return;
+  }
+
+  const ed = edAberto();
+  const antes = $("editalTexto").value;
+  const novo = vrTextoFinal();
+  /* (19.301.0) onde a sua ficha e a do edital discordam, fica a sua, e a diferença vai ao painel */
+  const difFicha = gcFichaDiferencas(gcFichaDoTexto(antes), gcFichaDoTexto($("vrTexto").value));
+  const V = vrVirar(ed, novo, c, vrOrfaos), rec = V.rec, lig = V.lig;
 
   $("dlgVirada").close();
   edRender();
@@ -10201,18 +10221,8 @@ function vrDataCurta(iso) {
 }
 function vrCopia(x) { return x === undefined || x === null ? null : JSON.parse(JSON.stringify(x)); }
 
-async function vrDesfazer(confirmar) {
-  const ed = edAberto();
-  const r = ed ? vrReciboDe(ed.id) : null;
-  if (!r) { await uiAlert(t("vr_desf_nada")); return false; }
-  const mudou = $("editalTexto").value !== r.textoDepois;
-  const n = (r.mat || []).length + (r.vk || []).length;
-  const lig = (r.leis || []).length + (r.jur || []).length + (r.qs || []).length + (r.cit || []).length;
-  const pergunta = t("vr_desf_conf", { d: vrDataCurta(r.quando), m: n, l: lig, c: (r.diario || 0) })
-    + (mudou ? "\n\n" + t("vr_desf_mudou") : "");
-  if (!(await (confirmar || uiConfirm)(pergunta))) return false;
-
-  /* na ordem inversa da virada: primeiro as ligações, depois o material e o estudo, o diário e, por fim, o texto */
+/* (19.342.0) devolve ao lugar as leis, os julgados, as questões e os vínculos de citação que preMoverLigacoes levou */
+function vrDevolverLigacoes(r) {
   try {
     if ((r.cit || []).length && typeof citVinculosLer === "function") {
       const lista = citVinculosLer();
@@ -10223,6 +10233,12 @@ async function vrDesfazer(confirmar) {
   try { if ((r.qs || []).length && typeof qsDesfazerMover === "function") qsDesfazerMover(r.qs); } catch (e) {}
   try { (r.jur || []).slice().reverse().forEach((j) => jurGravar({ id: j.id, topicos: j.topicos || [], rotulos: j.rotulos || {} })); } catch (e) {}
   try { (r.leis || []).slice().reverse().forEach((l) => leiGuardar({ id: l.id, topicos: l.topicos || [] })); } catch (e) {}
+}
+/* o desfazer da virada, sem pergunta nem janela: o mesmo para o ⋯ do topo e para Para conferir. Devolve os registros do
+ * diário que perderam o carimbo */
+function vrDevolver(ed, r) {
+  /* na ordem inversa da virada: primeiro as ligações, depois o material e o estudo, o diário e, por fim, o texto */
+  vrDevolverLigacoes(r);
   try {
     (r.mat || []).slice().reverse().forEach((m) => {
       if (m.antesDe) matResumos[m.de] = m.antesDe; else delete matResumos[m.de];
@@ -10237,13 +10253,29 @@ async function vrDesfazer(confirmar) {
     delete x.fase; delete x.faseEdital; delete x.faseAte; delete x.faseVirada; desc++;
   });
   if (desc) salvarDiario();
-  /* a diferença que foi ao painel e ainda espera perde o sentido: sai junto (as recusadas ficam no histórico) */
-  try { if ((r.propostas || []).length) await estRecusar(r.propostas); } catch (e) {}
-  $("editalTexto").value = r.textoAntes;
+  if (ecAberto(ed)) $("editalTexto").value = r.textoAntes;
+  else { ed.texto = r.textoAntes; ed.tocado = new Date().toISOString(); edSalvarLista(); }
   const tudo = vrRecibosLer();
   delete tudo[String(r.editalId)];
   vrRecibosGravar(tudo);
-  reg("VIRADA", "desfeita: " + (ed.nome || ""), n + " remanejamentos e " + lig + " ligações devolvidos · " + desc + " registros sem o carimbo");
+  reg("VIRADA", "desfeita: " + (ed.nome || ""), (r.mat || []).length + (r.vk || []).length + " remanejamentos e " + ((r.leis || []).length + (r.jur || []).length + (r.qs || []).length + (r.cit || []).length) + " ligações devolvidos · " + desc + " registros sem o carimbo");
+  return desc;
+}
+
+async function vrDesfazer(confirmar) {
+  const ed = edAberto();
+  const r = ed ? vrReciboDe(ed.id) : null;
+  if (!r) { await uiAlert(t("vr_desf_nada")); return false; }
+  const mudou = $("editalTexto").value !== r.textoDepois;
+  const n = (r.mat || []).length + (r.vk || []).length;
+  const lig = (r.leis || []).length + (r.jur || []).length + (r.qs || []).length + (r.cit || []).length;
+  const pergunta = t("vr_desf_conf", { d: vrDataCurta(r.quando), m: n, l: lig, c: (r.diario || 0) })
+    + (mudou ? "\n\n" + t("vr_desf_mudou") : "");
+  if (!(await (confirmar || uiConfirm)(pergunta))) return false;
+
+  vrDevolver(ed, r);
+  /* a diferença que foi ao painel e ainda espera perde o sentido: sai junto (as recusadas ficam no histórico) */
+  try { if ((r.propostas || []).length) await estRecusar(r.propostas); } catch (e) {}
   edRender();
   if (typeof hubPintarAgenda === "function") hubPintarAgenda();
   if (typeof hubRender === "function") hubRender();
