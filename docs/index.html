@@ -1512,6 +1512,11 @@ dialog.cnc-dlg{color-scheme:light dark}
 .cnc-aj{margin:var(--esp-1) 0 0;padding-left:var(--esp-4);display:flex;flex-direction:column;gap:var(--esp-2)}
 .cnc-aj span{color:var(--sutil)}
 .cnc-av-info{border-color:var(--info)}
+/* (19.345.0) conferir, instalar, atualizar ou remover: a tarefa escolhida e um quadro para cada jeito */
+.cnc-faz-perg{margin:var(--esp-3) 0 0;font-weight:var(--peso-m)}
+.cnc-faz .btn-min[aria-pressed="true"]{background:var(--acao);color:#fff;border-color:var(--acao)}
+.cnc-jeito{margin-top:var(--esp-3);padding:var(--esp-3);border:1px solid var(--borda);border-radius:var(--r-m)}
+.cnc-frase{white-space:pre-wrap;font-family:inherit;font-size:var(--fs-2)}
 .cps-term code{display:block;font-size:var(--fs-1);overflow-wrap:anywhere;white-space:pre-wrap}
 .cps-term mark{background:color-mix(in srgb,var(--acao) 24%,var(--panel));color:var(--texto)}
 .cps-teclas{display:flex;justify-content:center;align-items:center;gap:var(--esp-1);font-size:var(--fs-1)}
@@ -10574,7 +10579,7 @@ dialog.hr-dlg[open]{display:flex;flex-direction:column}
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.344.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.345.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>
@@ -14852,6 +14857,8 @@ dialog.hr-dlg[open]{display:flex;flex-direction:column}
     <section class="cja-av" id="cncAviso" role="status" hidden>
       <b id="cncAvTit"></b><p id="cncAvTx"></p>
       <button type="button" class="btn btn-azul" id="btnCncAviso"></button>
+      <div class="pm-bts" id="cncDoisBts" hidden><button type="button" class="btn-min" id="btnCncDoisVer" data-i18n="cnc_dois_ver"></button>
+        <button type="button" class="btn-min" id="btnCncDoisJa" data-i18n="cnc_dois_ja"></button></div>
     </section>
     <ol class="cnc-passos" id="cncPassos">
       <li class="cnc-passo" id="cncP1"><span class="cnc-n" id="cncN1" aria-hidden="true">1</span><div class="cnc-c">
@@ -14885,14 +14892,29 @@ dialog.hr-dlg[open]{display:flex;flex-direction:column}
           <a class="btn btn-azul cja-pag" id="btnCncAbrir3" data-i18n="cnc_abrir" hidden></a>
           <button type="button" class="btn-min" id="btnCncDesligar" data-i18n="cnc_desligar" hidden></button></div></div></li>
     </ol>
-    <!-- (19.334.0) a extensão e o comando são o mesmo conector: o que o app já viu de cada um, e onde olhar no Claude -->
+    <!-- (19.345.0) conferir, instalar, atualizar e remover: o que o app já viu de cada jeito e, para a tarefa escolhida, o que fazer em cada um -->
     <details class="cps" id="cncJa"><summary data-i18n="cnc_ja_tit"></summary>
       <ul class="cnc-lista"><li class="cnc-conv"><b class="cnc-conv-nome" data-i18n="cnc_ja_ext"></b><span class="cnc-conv-uso" id="cncJaExt"></span></li>
         <li class="cnc-conv"><b class="cnc-conv-nome" data-i18n="cnc_ja_cmd"></b><span class="cnc-conv-uso" id="cncJaCmd"></span></li></ul>
-      <p class="cnc-t" data-i18n="cnc_ja_so"></p>
-      <ul class="cnc-aj"><li><b data-i18n="cnc_ja_ext"></b>: <span data-i18n="cnc_ja_ext_t"></span></li>
-        <li><b data-i18n="cnc_ja_cmd"></b>: <span data-i18n="cnc_ja_cmd_t"></span>
-          <code class="cnc-cmd" id="cncJaCod"></code><div class="pm-bts"><button type="button" class="btn-min" id="btnCncJaCop" data-i18n="cnc_inst"></button></div></li></ul>
+      <p class="cnc-t" id="cncJaVer"></p>
+      <p class="cnc-faz-perg" id="cncFazPerg" data-i18n="cnc_faz_perg"></p>
+      <div class="pm-bts cnc-faz" role="group" aria-labelledby="cncFazPerg"><button type="button" class="btn-min" id="btnCncFazVer" data-i18n="cnc_faz_ver"></button>
+        <button type="button" class="btn-min" id="btnCncFazPor" data-i18n="cnc_faz_por"></button>
+        <button type="button" class="btn-min" id="btnCncFazAtu" data-i18n="cnc_faz_atu"></button>
+        <button type="button" class="btn-min" id="btnCncFazTirar" data-i18n="cnc_faz_tirar"></button></div>
+      <p class="cnc-t" id="cncJaNota" role="status"></p>
+      <section class="cnc-jeito"><b data-i18n="cnc_ja_ext_tit"></b>
+        <p class="cnc-t" id="cncJaExtT"></p>
+        <div class="pm-bts"><a class="btn-min cja-pag" id="btnCncJaExt" data-i18n="cnc_abrir_ext"></a></div></section>
+      <section class="cnc-jeito"><b data-i18n="cnc_ja_cmd_tit"></b>
+        <p class="cnc-t" id="cncJaCmdT"></p>
+        <code class="cnc-cmd cnc-frase" id="cncJaFrase"></code>
+        <div class="pm-bts"><button type="button" class="btn-min" id="btnCncJaPed" data-i18n="cnc_ja_ped"></button>
+          <a class="btn-min cja-pag" id="btnCncJaCode" data-i18n="cnc_ja_code"></a></div>
+        <p class="cnc-t" data-i18n="cnc_ja_onde"></p>
+        <details class="cps"><summary data-i18n="cnc_ja_ps"></summary>
+          <p class="cnc-t" data-i18n="cnc_ja_ps_t"></p>
+          <code class="cnc-cmd" id="cncJaCod"></code><div class="pm-bts"><button type="button" class="btn-min" id="btnCncJaCop" data-i18n="cnc_inst"></button></div></details></section>
     </details>
     <!-- por comando: quem usa o Claude Code no terminal -->
     <details class="cps" id="cncAv"><summary data-i18n="cnc_pw_tit"></summary>

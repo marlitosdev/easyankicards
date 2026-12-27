@@ -24,6 +24,11 @@
  * Ele só sabe do que já se conectou a este navegador: "ainda não apareceu" não é "não está instalado", e por isso a janela
  * também ensina a olhar no próprio Claude. Só avisa; não tira nada.
  *
+ * (19.345.0) CONFERIR, INSTALAR, ATUALIZAR, REMOVER. "Um só basta" não dizia como tirar o outro. A pessoa escolhe a tarefa e vê o
+ * que fazer em cada jeito: a extensão é por cliques; o do Claude Code, por um pedido pronto (CNC_FAZ), que só serve no Claude Code
+ * deste computador, porque o chat comum não roda comandos. O app continua sem tirar nada. "Já removi um" apaga o que ele lembrava
+ * dos dois jeitos: o aviso sai na hora, e volta se os dois ainda estiverem conectados.
+ *
  * ABRIR O CLAUDE. O endereço claude:// abre o programa com o texto escrito, e a pessoa só envia. "eac_mcp_onde" diz se é no
  * chat ou no Claude Code. Não há como saber se abriu: copiar e colar fica sempre à mão.
  *
@@ -37,6 +42,15 @@ const CNC_BAIXOU = "eac_mcp_baixou";     /* a versão da extensão que a pessoa 
 const CNC_ONDE = "eac_mcp_onde";         /* onde os pedidos abrem: "chat" ou "code". As três valem só para este aparelho */
 const CNC_JEITOS = "eac_mcp_jeitos";     /* por onde o conector já apareceu: { ext: { v, d }, cmd: { v, d } } (versão e último dia) */
 const CNC_VER_CMD = "claude mcp list";   /* o que o Claude Code tem instalado */
+const CNC_TIRAR_CMD = "claude mcp remove --scope user easyankicards";      /* o mesmo --scope de pmTextoCode: é lá que ele foi posto */
+/* cada tarefa: o botão, a nota, o que fazer na extensão e no Claude Code, o pedido pronto e o comando que vai nele */
+const CNC_FAZ = {
+  ver: { bt: "btnCncFazVer", nota: "cnc_ja_so", ext: "cnc_ja_ext_t", cmd: "cnc_ja_cmd_t", ped: "cnc_ped_ver", txt: () => CNC_VER_CMD },
+  por: { bt: "btnCncFazPor", nota: "cnc_por_nota", ext: "cnc_por_ext", cmd: "cnc_por_cmd", ped: "cnc_ped_por", txt: () => pmTextoCode() },
+  atu: { bt: "btnCncFazAtu", nota: "cnc_atu_nota", ext: "cnc_atu_ext", cmd: "cnc_atu_cmd", ped: "cnc_ped_atu", txt: () => pmTextoAtualizar() },
+  tirar: { bt: "btnCncFazTirar", nota: "cnc_tirar_nota", ext: "cnc_tirar_ext", cmd: "cnc_tirar_cmd", ped: "cnc_ped_tirar", txt: () => CNC_TIRAR_CMD },
+};
+let cncFaz = "ver";
 const CNC_DOIS_DIAS = 7;                 /* os dois jeitos vistos nestes dias: estão instalados juntos. Tirou um? O aviso some sozinho */
 const CNC_PRESSA = 10 * 60000;           /* quem está instalando, ou acabou de abrir o Claude, não espera 30 s */
 const CNC_PERMISSOES = ["loopback-network", "local-network-access"];
@@ -142,20 +156,45 @@ function cncDois(j) {
   const perto = (x) => !!x && (Date.parse(pmHoje()) - Date.parse(x.d)) / 86400000 <= CNC_DOIS_DIAS;
   return perto(j.ext) && perto(j.cmd);
 }
-/* "Como saber se já está instalado": o que o app viu de cada jeito */
+/* o que o app viu de cada jeito, com a versão, e o que fazer na tarefa escolhida */
 function cncJaPintar(j) {
-  const diz = (x) => x ? t("cnc_ja_visto", { d: String(x.d).split("-").reverse().slice(0, 2).join("/"), v: x.v }) : t("cnc_ja_nao");
+  const emDia = (v) => pmMaisVelha(v, PM_PROG) ? t("cnc_ja_atras", { n: PM_PROG }) : v === PM_PROG ? t("cnc_ja_dia") : "";
+  const diz = (x) => x ? t("cnc_ja_visto", { d: String(x.d).split("-").reverse().slice(0, 2).join("/"), v: x.v }) + emDia(x.v) : t("cnc_ja_nao");
   $("cncJaExt").textContent = diz(j.ext); $("cncJaCmd").textContent = diz(j.cmd);
-  $("cncJaCod").textContent = CNC_VER_CMD;
+  $("cncJaVer").textContent = t("cnc_ja_versoes", { n: PM_PROG, a: rclAppV() });
+  const f = CNC_FAZ[cncFaz], so = cncFaz !== "por" ? "" : j.ext && !j.cmd ? "cnc_pw_ja" : j.cmd && !j.ext ? "cnc_p1_inst_cmd" : "";
+  Object.keys(CNC_FAZ).forEach((k) => $(CNC_FAZ[k].bt).setAttribute("aria-pressed", k === cncFaz ? "true" : "false"));
+  $("cncJaNota").textContent = t(so || f.nota);      /* já tem um: em vez de "escolha um", diz qual */
+  $("cncJaExtT").textContent = t(f.ext); $("cncJaCmdT").textContent = t(f.cmd);
+  $("cncJaFrase").textContent = cncPedido(); $("cncJaCod").textContent = f.txt();
+  $("btnCncJaExt").href = CNC_EXT; $("btnCncJaExt").hidden = cncFaz === "por";      /* instalar começa no passo 1 */
+  $("btnCncJaCode").href = cncLink(cncPedido(), "code");
   $("cncPwJa").hidden = !j.ext || !!j.cmd;
+}
+function cncPedido() { const f = CNC_FAZ[cncFaz]; return t(f.ped, { c: f.txt() }); }
+function cncFazer(k) { cncFaz = CNC_FAZ[k] ? k : "ver"; cncPintar(); return true; }
+/* do aviso de "instalado duas vezes" para como remover um */
+function cncComoTirar() {
+  $("cncJa").open = true; cncFazer("tirar");
+  try { $("cncJa").scrollIntoView({ block: "start" }); } catch (e) {}
+  return true;
+}
+/* a pessoa removeu um. O app não sabe qual: esquece o que lembrava e fica com quem está conectado agora */
+function cncJaRemovi() {
+  try { localStorage.removeItem(CNC_JEITOS); } catch (e) {}
+  cncPintar();
+  const ainda = cncDois(cncJeitos());
+  try { reg("AGENTES", "a pessoa disse que removeu um dos conectores", ainda ? "os dois ainda estão conectados" : ""); } catch (e) {}
+  try { toastMsg(t(ainda ? "cnc_dois_ainda" : "cnc_dois_ok"), ainda ? 9000 : 5000); } catch (e) {}
+  return !ainda;
 }
 /* o endereço que abre o Claude com o texto já escrito. Nada é enviado sozinho: quem envia é a pessoa
  * (https://support.claude.com/en/articles/14729294-open-claude-desktop-with-a-link) */
-function cncLink(txt) { return "claude://" + (cncOnde() === "code" ? "code/new" : "claude.ai/new") + (txt ? "?q=" + encodeURIComponent(txt) : ""); }
+function cncLink(txt, onde) { return "claude://" + ((onde || cncOnde()) === "code" ? "code/new" : "claude.ai/new") + (txt ? "?q=" + encodeURIComponent(txt) : ""); }
 /* a pessoa tocou num botão que abre o Claude: o app o procura mais vezes, e diz o que fazer lá */
-function cncAbriu(comPedido, nasExt) {
+function cncAbriu(comPedido, nasExt, onde) {
   pmPressa(CNC_PRESSA);
-  try { reg("AGENTES", "Claude aberto pelo app", nasExt ? "na página Extensões" : (comPedido ? "com o pedido escrito" : "sem pedido") + " · " + cncOnde()); } catch (e) {}
+  try { reg("AGENTES", "Claude aberto pelo app", nasExt ? "na página Extensões" : (comPedido ? "com o pedido escrito" : "sem pedido") + " · " + (onde || cncOnde())); } catch (e) {}
   try { toastMsg(t(nasExt ? "cnc_abrindo_ext" : comPedido ? "cnc_abrindo_ped" : "cnc_abrindo"), 8000); } catch (e) {}
 }
 /* o botão que abre o Claude com o pedido (pedidos.js, assuntos-comandos.js) */
@@ -240,6 +279,7 @@ function cncAviso(con, preparou, velho, dois) {
 }
 function cncPintarAviso(a, velho) {
   const cx = $("cncAviso"), b = $("btnCncAviso");
+  $("cncDoisBts").hidden = a !== "dois";
   cx.hidden = !a; cx.className = "cja-av" + (a === "perg" || a === "dois" ? " cnc-av-info" : "");
   if (!a) return;
   $("cncAvTit").textContent = t("cnc_av_" + a + "_tit");
@@ -321,7 +361,7 @@ async function cncInstalar(jeito) {
 /* parte: "avancado" já abre o caminho por comando */
 function cncAbrir(parte) {
   if (!$("dlgClaude")) return false;
-  cncResultado = ""; cncJeito = ""; cncOlhar = false;
+  cncResultado = ""; cncJeito = ""; cncOlhar = false; cncFaz = "ver";
   $("cncAv").open = parte === "avancado"; $("cncPs").open = false; $("cncJa").open = false;
   cncPintar();
   abrirModal("dlgClaude");
@@ -354,10 +394,16 @@ function cncIniciar() {
   liga("btnCncDesligar", () => pmLigar(false));
   liga("btnCncInstalar", () => cncInstalar("code"));
   liga("btnCncDesktop", () => cncInstalar("desktop"));
-  liga("btnCncJaCop", () => pmCopiar(CNC_VER_CMD, "ver o que está instalado"));
+  Object.keys(CNC_FAZ).forEach((k) => liga(CNC_FAZ[k].bt, () => cncFazer(k)));
+  liga("btnCncJaCop", () => pmCopiar(CNC_FAZ[cncFaz].txt(), "conector, " + cncFaz));
+  liga("btnCncJaPed", () => relCopiar(cncPedido(), "btnCncJaPed", "pd_copiou"));
+  liga("btnCncJaCode", () => { cncAbriu(true, false, "code"); return true; });
+  liga("btnCncJaExt", () => { cncAbriu(false, true); return true; });
+  liga("btnCncDoisVer", cncComoTirar);
+  liga("btnCncDoisJa", cncJaRemovi);
   liga("btnCncSkill", () => cncInstalar("skill"));
   /* quem precisou de ajuda, e em quê: é o que diz onde a instalação ainda é difícil */
-  [["cncPs", "ajuda do PowerShell aberta"], ["cncAjuda", "instalar a extensão: abriu \"Não deu certo?\""], ["cncAv", "Avançado aberto"], ["cncJa", "como saber se o conector está instalado: aberto"]].forEach(([id, diz]) => {
+  [["cncPs", "ajuda do PowerShell aberta"], ["cncAjuda", "instalar a extensão: abriu \"Não deu certo?\""], ["cncAv", "Avançado aberto"], ["cncJa", "conferir, instalar, atualizar ou remover o conector: aberto"]].forEach(([id, diz]) => {
     if ($(id)) $(id).ontoggle = () => { if ($(id).open && $("dlgClaude").open) { try { reg("AGENTES", diz, ""); } catch (e) {} } };
   });
   liga("btnCncPerm", () => { cncFechar(); agAbrir(); });
