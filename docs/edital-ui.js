@@ -1314,8 +1314,15 @@ function edForaDaTrilha(i) {
     return !ag.itens.some((x) => casa(x) || (x.tambem || []).some(casa));
   } catch (e) { return false; }
 }
+/* (19.347.0) o dia do registro: detalhe.dia, quando a pessoa disse que foi antes; senão, hoje. Nunca o futuro. */
+function edDiaDoRegistro(detalhe) {
+  const d = String((detalhe && detalhe.dia) || ""), h = hojeISO();
+  return /^\d{4}-\d{2}-\d{2}$/.test(d) && d < h ? d : h;
+}
+let edUltimaLinha = null;     /* a linha que anotarDiario acabou de gravar: com dia escolhido, ela pode não ser a última da lista */
 function anotarDiario(i, acao, detalhe) {
-  edDiario.push({ d: hojeISO(), c: i.chave, n: i.nome, disc: i.disciplina,
+  const dia = edDiaDoRegistro(detalhe), hoje = hojeISO();
+  const linha = { d: dia, c: i.chave, n: i.nome, disc: i.disciplina,
                   /* (19.265.0) o domínio declarado não é estudo: zero minutos (sem cair no tempo previsto do tópico) */
                   p: i.bruto, m: detalhe && detalhe.dom ? 0 : ((detalhe && detalhe.minutos) || i.minutos),
                   dom: (detalhe && detalhe.dom) || undefined,
@@ -1335,8 +1342,14 @@ function anotarDiario(i, acao, detalhe) {
                   /* (19.216.0) FORA DA TRILHA: o tópico não estava na agenda desta semana (estudado pelos pontos fracos,
                    * pelo painel ou adiantando a semana seguinte). O tempo conta na meta igual; a marca é para a trilha
                    * dizer de onde ele veio. */
-                  ft: edForaDaTrilha(i) ? 1 : undefined,
-                  cc: concursoAtual().nome });
+                  /* a agenda é a DESTA semana: de uma semana que passou, não se sabe o que estava nela */
+                  ft: dia >= edSemanaCalendario(hoje).ini && edForaDaTrilha(i) ? 1 : undefined,
+                  cc: concursoAtual().nome };
+  /* o diário fica na ordem dos dias (a tela, a marca e o desfazer contam com isso): o dia que passou entra no lugar dele */
+  let k = edDiario.length;
+  if (dia < hoje) while (k > 0 && edDiario[k - 1] && edDiario[k - 1].d !== "?" && String(edDiario[k - 1].d) > dia) k--;
+  edDiario.splice(k, 0, linha);
+  edUltimaLinha = linha;
   salvarDiario();
 }
 
@@ -3429,6 +3442,10 @@ function abrirRegistro(i, opc) {
   regFormas = regTipo === "revisado" ? ["revisao"] : ["leitura"];
   regHumor = "media";
   regDif = "";
+  /* (19.347.0) o dia: hoje, a não ser que a janela tenha sido aberta para um dia que já passou (aí a pessoa escolhe) */
+  regDia = opc && opc.passado ? "" : null;
+  regDiaAberto = !!(opc && opc.passado);
+  regDiaPintar();
   const minReg = i.minutosSessao || i.minutos;
   $("regTitulo").textContent = i.nome;
   $("regSub").textContent = regSubTexto(i);
@@ -3623,12 +3640,79 @@ function regPintarTempo() {
   return txt;
 }
 
+/* =====================================================================
+ * (19.347.0) O DIA DO REGISTRO
+ *
+ * O registro gravava sempre a data de hoje: o estudo esquecido de segunda, anotado no domingo, contava no domingo, e a semana
+ * continuava dizendo que segunda foi vazia. Agora o dia é uma escolha: hoje (o de sempre), ontem, ou outro dia, que abre os
+ * dias desta semana e um campo de data. O futuro não entra. regDia: null = hoje; "" = ainda não escolhido; "AAAA-MM-DD".
+ * ===================================================================== */
+let regDia = null, regDiaAberto = false;
+function regDiaMenos(n) {
+  const d = new Date(hojeISO() + "T12:00:00"); d.setDate(d.getDate() - n);
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+function regDiaIso() { return regDia === null ? hojeISO() : regDia; }
+/* "seg 21/12"; o ano só quando não é o de hoje */
+function regDiaTexto(iso) {
+  const p = String(iso).split("-");
+  return DIAS_SEMANA[new Date(iso + "T12:00:00").getDay()] + " " + p[2] + "/" + p[1] + (p[0] === hojeISO().slice(0, 4) ? "" : "/" + p[0]);
+}
+function regDiaDefinir(iso) {
+  const h = hojeISO(), v = String(iso || "");
+  regDia = v === h ? null : /^20\d{2}-\d{2}-\d{2}$/.test(v) && v < h && !isNaN(new Date(v + "T12:00:00")) ? v : "";
+  regDiaMarcar();
+  return regDia;
+}
+/* acende o dia escolhido sem refazer os botões: o foco no campo de data não cai */
+function regDiaMarcar() {
+  const cx = $("regDiaSel"), v = regDiaIso();
+  if (cx) Array.from(cx.children).forEach((b) => { if (b._dia) b.setAttribute("aria-pressed", b._dia === v ? "true" : "false"); });
+  if ($("regDiaData")) $("regDiaData").value = regDia === null || (cx && Array.from(cx.children).some((b) => b._dia === v)) ? "" : regDia;
+  const nt = $("regDiaNota");
+  if (nt) { nt.textContent = regDia === null ? "" : regDia ? t("ed_reg_dia_eco", { d: regDiaTexto(regDia) }) : t("ed_reg_dia_falta"); nt.classList && nt.classList.toggle("reg-tempo-falta", regDia === ""); }
+  regRodapePintar();
+}
+function regDiaPintar() {
+  const cx = $("regDiaSel");
+  if (!cx) return;
+  cx.innerHTML = "";
+  const bt = (rot, dia, fn) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "btn-min"; b.textContent = rot; b._dia = dia;
+    b.onclick = fn || (() => regDiaDefinir(dia));
+    cx.append(b);
+    return b;
+  };
+  const hoje = hojeISO(), ontem = regDiaMenos(1);
+  bt(t("ed_reg_dia_hoje"), hoje);
+  bt(t("ed_reg_dia_ontem"), ontem);
+  if (regDiaAberto) {
+    const ini = edSemanaCalendario(hoje).ini;
+    for (let k = 2; k < 7 && regDiaMenos(k) >= ini; k++) bt(regDiaTexto(regDiaMenos(k)), regDiaMenos(k));
+  } else {
+    const o = bt(t("ed_reg_dia_outro"), "", () => { regDiaAberto = true; regDiaPintar(); try { $("regDiaData").focus(); } catch (e) {} });
+    o.id = "btnRegDiaOutro"; o.title = t("ed_reg_dia_outro_tip");
+  }
+  if ($("regDiaData")) { $("regDiaData").max = hoje; $("regDiaData").hidden = !regDiaAberto; }
+  regDiaMarcar();
+}
+/* sem o dia escolhido não grava: o app não adivinha quando foi */
+function regDiaFalta() {
+  if (regDia !== "") return false;
+  regDiaMarcar();
+  try { toastMsg(t("ed_reg_dia_falta"), 4000); } catch (e) {}
+  try { $("regDiaBox").scrollIntoView({ block: "center" }); } catch (e) {}
+  return true;
+}
+
 /* (19.254.0) O RODAPÉ DIZ O QUE VAI SER GRAVADO, numa linha que acompanha cada toque: "Estudo · 45min · 3 ramos · Difícil".
  * Com o botão de salvar sempre à vista, é a conferência final sem precisar rolar a janela de volta. */
 function regRodapeTexto() {
   const partes = [t(regTipo === "revisado" ? "ed_reg_tipo_revisao" : "ed_reg_tipo_estudo")];
   const m = regTempoAtual();
   partes.push(m ? horasTexto(m) : t("ed_reg_rod_sem_tempo"));
+  if (regDia !== null) partes.push(regDia ? regDiaTexto(regDia) : t("ed_reg_rod_sem_dia"));
   if (regExtras.length) partes.push(t("ed_reg_rod_topicos", { n: regExtras.length + 1 }));
   const rs = (regAtual && regAtual.ramos) || [];
   if (rs.length) partes.push(t("ed_reg_ramos_n", { n: rs.filter((r) => regRamosSel.has(r.id)).length }));
@@ -3640,7 +3724,7 @@ function regRodapePintar() {
   if (!el) return "";
   const txt = regAtual ? regRodapeTexto() : "";
   el.textContent = txt;
-  el.classList && el.classList.toggle("reg-tempo-falta", !!regAtual && (!regTempoAtual() || (regExtras.length > 0 && !regPartilha().ok)));
+  el.classList && el.classList.toggle("reg-tempo-falta", !!regAtual && (!regTempoAtual() || regDia === "" || (regExtras.length > 0 && !regPartilha().ok)));
   return txt;
 }
 
@@ -3680,7 +3764,7 @@ const REG_SOMAR_SUG = 8;
  * ===================================================================== */
 let regOriginal = null;
 let regDeOutroEdital = false;
-let regBuscaModo = "somar";
+let regBuscaModo = "somar", regBuscaCurta = false;
 const REG_MAX_DISC = 3;
 const REG_DIF_MIN_Q = 3;
 
@@ -4137,7 +4221,9 @@ function regSomarPintarSug() {
   if (!cx) return;
   cx.innerHTML = "";
   const trocar = regBuscaModo === "trocar";
-  const lista = regSomarSugestoes(($("regSomarCampo") || {}).value || "", 0, regBuscaModo);
+  const q = ($("regSomarCampo") || {}).value || "";
+  /* aberta junto com a janela: três sugestões, para o dia e o tempo não saírem da tela; digitando, vêm todas */
+  const lista = regSomarSugestoes(q, regBuscaCurta && !q ? 3 : 0, regBuscaModo);
   const ds = regDiscsDoRegistro();
   if (!trocar && ds.size >= REG_MAX_DISC) {
     const nt = document.createElement("div");
@@ -4175,16 +4261,18 @@ function regSomarPintarSug() {
   });
 }
 /* modo "somar" (o botão de baixo) ou "trocar" (o «trocar» do cartão do tópico): a mesma busca, para os dois */
-function regSomarAbrir(modo) {
+function regSomarAbrir(modo, semFoco) {
   const bx = $("regSomarBusca");
   if (!bx) return;
   regBuscaModo = modo === "trocar" ? "trocar" : "somar";
+  regBuscaCurta = !!semFoco;
   bx.hidden = false;
   if ($("btnRegSomar")) $("btnRegSomar").hidden = true;
   if ($("btnRegTrocar")) $("btnRegTrocar").setAttribute("aria-expanded", regBuscaModo === "trocar" ? "true" : "false");
   if ($("regSomarCampo")) {
     $("regSomarCampo").placeholder = t(regBuscaModo === "trocar" ? "ed_reg_trocar_ph" : "ed_reg_somar_ph");
-    try { $("regSomarCampo").focus(); } catch (e) {}
+    /* aberta junto com a janela, sem o foco: no celular o teclado taparia o resto */
+    if (!semFoco) try { $("regSomarCampo").focus(); } catch (e) {}
   }
   regSomarPintarSug();
 }
@@ -4287,10 +4375,12 @@ function edEspelhosDesfazer(x) {
 function edEspelharRegistro(item, estado, dests, idsRamos) {
   if (!estado || !dests || !dests.length) return [];
   let idx = -1;
-  for (let k = edDiario.length - 1; k >= 0; k--) { if (edDiario[k] && edDiario[k].c === item.chave && edDiario[k].a === estado) { idx = k; break; } }
+  /* a linha que acabou de ser gravada: num dia que já passou, pode haver outra do tópico depois dela */
+  if (edUltimaLinha && edUltimaLinha.c === item.chave && edUltimaLinha.a === estado) idx = edDiario.indexOf(edUltimaLinha);
+  for (let k = edDiario.length - 1; k >= 0 && idx < 0; k--) { if (edDiario[k] && edDiario[k].c === item.chave && edDiario[k].a === estado) idx = k; }
   if (idx < 0) return [];
   const src = edDiario[idx];
-  const hoje = hojeISO();
+  const hoje = src.d;
   const origem = item.edital || ((typeof edAberto === "function" && edAberto()) ? edAberto().id : "") || "-";
   const feitos = [];
   dests.forEach((d) => {
@@ -4317,7 +4407,8 @@ function edEspelharRegistro(item, estado, dests, idsRamos) {
 
 function confirmarRegistro(estado) {
   if (!regAtual) return;
-  const item = regAtual;
+  if (estado && regDiaFalta()) return;
+  const item = regAtual, dia = regDiaIso();
   /* (19.255.0) os tópicos somados e a repartição do tempo, lidos ANTES de a janela fechar */
   const extras = estado ? regExtras.slice() : [];
   const part = regPartilha();
@@ -4370,7 +4461,7 @@ function confirmarRegistro(estado) {
   const gid = extras.length ? "g" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) : undefined;
   const formasSessao = regFormas.slice();
   edMarcar(item, estado, {
-    g: gid,
+    g: gid, dia,
     minutos: extras.length ? part.main : minCerto,
     formas: regFormas.slice(),
     humor: regHumor,
@@ -4384,6 +4475,7 @@ function confirmarRegistro(estado) {
     onde: String(($("regOnde") || {}).value || "").trim() || null,
     obs: String(($("regObs") || {}).value || "").trim() || null,
   }, linhas.length > 0);
+  const linhaDiario = edUltimaLinha;
   if (espSel.length) {
     /* (19.266.0) o tópico ganhou a marca (terminou, ou revisão): o espelho leva a marca do TÓPICO; senão, os ramos vistos */
     const topSet = (edUltimasMudancasRamos || []).some((x) => x.id === "_topo" && x.set);
@@ -4405,7 +4497,7 @@ function confirmarRegistro(estado) {
       else if (typeof difDefinir === "function" && difSug) difDefinir(it.disciplina, it.nome, difSug, "sessao");
       const dH = difEx || difSug;
       const huEx = dH === "alta" ? "ruim" : dH === "baixa" ? "boa" : lista ? "media" : regHumor;
-      edMarcar(it, ex.tipo, { g: gid, minutos: part.extras[k], formas: formasSessao, humor: huEx, questoes: ex.q || null, mo: origemTempo }, true);
+      edMarcar(it, ex.tipo, { g: gid, dia, minutos: part.extras[k], formas: formasSessao, humor: huEx, questoes: ex.q || null, mo: origemTempo }, true);
     } catch (e) { try { reg("ERRO", "registro conjunto: tópico somado não gravou", it.nome + " · " + ((e && e.message) || "")); } catch (x) {} }
   });
   if (trocado) {
@@ -4420,6 +4512,8 @@ function confirmarRegistro(estado) {
    * calado: dá a impressão de que sumiu, não de que foi guardado. A saída
    * animada mostra PARA ONDE ele foi. */
   edDespedir(item, estado, linhas);
+  edUltimoRegistro.linha = linhaDiario;
+  if (dia < hojeISO()) { try { toastMsg(t("ed_reg_dia_ok", { d: regDiaTexto(dia) }), 4500); } catch (e) {} }
   /* (19.266.0) estudou parte e disse que ainda não terminou: o aviso diz que o tempo ficou e o tópico segue na fila */
   if (item.terminou === false && estado === "feito") {
     const at = (item.ramos || []).filter((r) => !r.pulado);
@@ -4490,7 +4584,7 @@ function edDesfazerUltimoRegistro() {
     const g = edUltimoRegistro.g;
     const doGrupo = edDiario.map((x, k) => ({ x, k })).filter((o) => o.x && o.x.g === g).reverse();
     if (!doGrupo.length) { uiAlert(t("ed_desfazer_nada")); return; }
-    doGrupo.forEach((o) => edDesfazerUmRegistro(edDiario.indexOf(o.x)));
+    doGrupo.forEach((o) => edDesfazerUmRegistro(edDiario.indexOf(o.x), true));
     salvarDiario();
     edSalvar();
     reg("EDITAL-DIARIO", "registro conjunto desfeito (" + doGrupo.length + " tópicos)", doGrupo.map((o) => o.x.n).join(" · ") + " · g=" + g);
@@ -4502,12 +4596,12 @@ function edDesfazerUltimoRegistro() {
   }
   /* acha o registro MAIS RECENTE daquele tópico e usa o caminho normal de
    * apagar, que já sabe devolver o progresso anterior */
-  let idx = -1;
-  for (let k = edDiario.length - 1; k >= 0; k--) {
-    if (edDiario[k] && edDiario[k].c === edUltimoRegistro.chave) { idx = k; break; }
+  let idx = edUltimoRegistro.linha ? edDiario.indexOf(edUltimoRegistro.linha) : -1;
+  for (let k = edDiario.length - 1; k >= 0 && idx < 0; k--) {
+    if (edDiario[k] && edDiario[k].c === edUltimoRegistro.chave) idx = k;
   }
   if (idx < 0) { uiAlert(t("ed_desfazer_nada")); return; }
-  const x = edDesfazerUmRegistro(idx);
+  const x = edDesfazerUmRegistro(idx, true);
   salvarDiario();
   edSalvar();
   reg("EDITAL-DIARIO", "último registro desfeito: " + x.n, x.a + " de " + x.d);
@@ -4516,11 +4610,12 @@ function edDesfazerUltimoRegistro() {
   if (typeof hubPintarAgenda === "function") hubPintarAgenda();
   toast("ed_desfeito_reg");
 }
-/* tira UMA linha do diário (pelo índice) e devolve a marca de antes do tópico (ou dos ramos que ela tocou) */
-function edDesfazerUmRegistro(idx) {
+/* tira UMA linha do diário (pelo índice) e devolve a marca de antes do tópico (ou dos ramos que ela tocou).
+ * agora = é o registro que acabou de ser feito: a marca volta mesmo se o dia dele for anterior ao de outro do tópico */
+function edDesfazerUmRegistro(idx, agora) {
   const x = edDiario[idx];
   if (!x) return null;
-  const ultimoDoTopico = edDiario.reduce(
+  const ultimoDoTopico = agora || edDiario.reduce(
     (m, y, k) => (y.c === x.c ? k : m), -1) === idx;
   edDiario.splice(idx, 1);
   edEspelhosDesfazer(x);
@@ -4579,14 +4674,15 @@ function edPularRamo(item, ramoId, pular) {
 
 /* Grava o estado no edital DONO do item, que nem sempre é o aberto. */
 let edUltimasMudancasRamos = null;
-function edMarcarProgresso(i, estado) {
+function edMarcarProgresso(i, estado, dia) {
+  const quando = dia || hojeISO();
   const alvo = (typeof edAberto === "function") ? edAberto() : null;
   const deOutro = i.edital && (!alvo || String(i.edital) !== String(alvo.id));
   edUltimasMudancasRamos = null;
   const comRamos = !!(i.ramos && i.ramos.length);
   if (!deOutro) {
-    if (comRamos) edUltimasMudancasRamos = edRamosRegistrar(edProgresso, i, estado, hojeISO());
-    else if (estado) edProgresso[i.chave] = edMarcaNova(edProgresso[i.chave], estado, hojeISO());
+    if (comRamos) edUltimasMudancasRamos = edRamosRegistrar(edProgresso, i, estado, quando);
+    else if (estado) edProgresso[i.chave] = edMarcaNova(edProgresso[i.chave], estado, quando);
     else delete edProgresso[i.chave];
     edSalvar();
     return true;
@@ -4605,8 +4701,8 @@ function edMarcarProgresso(i, estado) {
     .filter((e) => String(e.id) === String(i.edital))[0];
   if (!dono) return false;
   dono.progresso = dono.progresso || {};
-  if (comRamos) edUltimasMudancasRamos = edRamosRegistrar(dono.progresso, i, estado, hojeISO());
-  else if (estado) dono.progresso[i.chave] = edMarcaNova(dono.progresso[i.chave], estado, hojeISO());
+  if (comRamos) edUltimasMudancasRamos = edRamosRegistrar(dono.progresso, i, estado, quando);
+  else if (estado) dono.progresso[i.chave] = edMarcaNova(dono.progresso[i.chave], estado, quando);
   else delete dono.progresso[i.chave];
   dono.tocado = new Date().toISOString();
   if (typeof edSalvarLista === "function") edSalvarLista();
@@ -4614,7 +4710,7 @@ function edMarcarProgresso(i, estado) {
 }
 
 function edMarcar(i, estado, detalhe, semRender) {
-  const gravou = edMarcarProgresso(i, estado);
+  const gravou = edMarcarProgresso(i, estado, edDiaDoRegistro(detalhe));
   if (!gravou) {
     try { reg("ERRO", "registro sem edital dono: " + i.nome, String(i.edital)); }
     catch (e) {}
@@ -6908,8 +7004,14 @@ function edIniciar() {
       try { $("regMinutos").focus(); } catch (e) {}
       return null;
     }
+    if (regDiaFalta()) return null;
     if (regTipo === "revisado" && regAlvoNuncaEstudado() && !(await uiConfirm(t("ed_reg_rev_sem_estudo")))) return null;
     return confirmarRegistro(regTipo);
+  };
+  if ($("regDiaData")) $("regDiaData").oninput = () => {
+    /* sem repintar o campo: o navegador avisa a cada pedaço da data digitado */
+    const v = $("regDiaData").value;
+    regDiaDefinir(v); $("regDiaData").value = v;
   };
   if ($("btnRegTipoEstudo")) $("btnRegTipoEstudo").onclick = () => { if (regTipo === "revisado") regTipoTrocar(); };
   if ($("btnRegTipoRevisao")) $("btnRegTipoRevisao").onclick = () => { if (regTipo !== "revisado") regTipoTrocar(); };

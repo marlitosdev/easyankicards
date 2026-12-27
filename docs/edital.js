@@ -2564,6 +2564,10 @@ function edDomMarca(motivo, hoje, evidencia) {
 }
 /* a marca nova de um registro: cada revisão soma 1 ao n (o 1 fica implícito, como nas marcas antigas) */
 function edMarcaNova(ant, estado, hoje) {
+  /* (19.347.0) registro de um dia que já passou: a marca de um dia mais novo continua valendo (a revisão antiga só soma na conta) */
+  if (ant && String(ant.d || "") > hoje && (ant.e === "revisado" || ant.e === "feito")) {
+    return estado === "revisado" && ant.e === "revisado" ? Object.assign({}, ant, { n: edNRevDaMarca(ant) + 1 }) : ant;
+  }
   if (estado !== "revisado") return { e: estado, d: hoje };
   const n = edNRevDaMarca(ant) + 1;
   return n > 1 ? { e: "revisado", d: hoje, n } : { e: "revisado", d: hoje };
