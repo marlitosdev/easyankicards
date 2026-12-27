@@ -3951,7 +3951,12 @@ async function testes() {
     const iaDe = () => todosF(a.$("matFichaLista"), (e) => typeof e.onclick === "function" && e.textContent === a.t("ria_btn_ficha"))[0];
     a.edAbrirFicha("Licitações", "Lei 14.133", { ramos: it().ramos, item: it(), editalId: ed.id });
     ok(!!iaDe(), "T4n a ficha do topico tem 'Pedir à IA' na linha do resumo");
+    /* (19.344.0) abre a janela de pedir, com o tópico e "Resumo" marcados; a escolha dos ramos fica a um toque */
+    a.jeiGravar("colar");
     iaDe().onclick();
+    for (let i = 0; i < 200 && !a.$("dlgPedirIA").open; i++) await new Promise((s) => setImmediate(s));
+    ok(a.$("dlgPedirIA").open === true && a.piaEstado().T.topico === "Lei 14.133" && JSON.stringify(a.piaEstado().partes) === '{"cartoes":false,"resumo":true,"questoes":false}', "T4n2 a janela de pedir não veio preenchida");
+    a.$("btnPiaRamos").onclick();
     const linhas = () => todosF(a.$("resIARamos"), (e) => /(^| )res-ia-ramo( |$)/.test(cl(e)));
     ok(a.$("dlgResIA").open === true && /Lei 14\.133/.test(a.$("resIATit").textContent) && linhas().length === 3 && a.$("resIAAtualLin").hidden === false && a.$("resIANovoLin").hidden === false,
        "T4o o pedido do topico lista os ramos (3), oferece mandar o resumo atual e acrescentar ramo");

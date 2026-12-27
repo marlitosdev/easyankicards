@@ -37,7 +37,7 @@ const GER_DICAS = {
   btnGerModoGerenciar: "ger_tip_modo_gerenciar", btnGerModoExportar: "ger_tip_modo_exportar", btnGerDesfazerExport: "ger_tip_desfazer_export",
   btnGerX: "ger_tip_x", btnGerAbaPastas: "ger_tip_aba_pastas", btnGerAbaCartoes: "ger_tip_aba_cartoes", btnGerAbaPrevia: "ger_tip_aba_previa",
   btnGerEstudar: "est_tip_estudar", btnGerCobertura: "cov_tip_abrir", btnGerAjuda: "ger_tip_ajuda", btnGerFerrMais: "ger_tip_ferr_mais", btnGerDominio: "dom_tip_abrir", gerOrdenar: "ger_tip_ordenar", gerOrdenarDisc: "ger_tip_ordenar_disc", btnGerAmpliar: "ger_tip_ampliar", gerAgrupar: "ger_tip_agrupar", btnGerNovaPasta: "ger_tip_nova_pasta", btnGerPrevMover: "ger_tip_prev_mover", btnGerArvOpc: "ger_tip_arv_opc", gerFiltro: "ger_tip_filtro",
-  btnGerMarcar: "ger_tip_marcar", btnGerLimpar: "ger_tip_limpar", btnGerMarcarTodos: "ger_tip_marcar_todos", btnGerMarcarFracos: "ger_tip_marcar_fracos", btnGerMarcarAvaliados: "cav_tip_marcar_ger", btnGerMarcarLacunas: "ger_tip_marcar_lacunas",
+  btnGerMarcar: "ger_tip_marcar", btnGerLimpar: "ger_tip_limpar", btnGerMarcarTodos: "ger_tip_marcar_todos", btnGerMarcarFracos: "ger_tip_marcar_fracos", btnGerIaFracos: "pat_fracos_tip", btnGerMarcarAvaliados: "cav_tip_marcar_ger", btnGerMarcarLacunas: "ger_tip_marcar_lacunas",
   btnGerMais: "ger_tip_mais", btnGerEditar: "ger_tip_editar", btnGerPreApagar: "ger_tip_lixeira",
   btnGerEditSalvar: "ger_tip_edit_salvar", btnGerEditCancelar: "ger_tip_edit_cancelar",
   btnGerMsgDesfazer: "ger_tip_msg_desfazer", btnGerMover: "ger_tip_mover", btnGerApagar: "ger_tip_apagar",
@@ -1434,12 +1434,15 @@ function gerPintarLista() {
    * "gerenciar"; "exportar esta pasta" (atalho pro Montar pacote separado) também não faz sentido
    * já estando em modo exportação. */
   ["btnGerMarcar", "btnGerLimpar", "btnGerMarcarTodos", "btnGerMarcarFracos", "btnGerMarcarAvaliados", "btnGerMarcarLacunas",
-   "btnGerFerrMais", "btnGerClassificar", "btnGerExportar", "btnGerRamos"].forEach((id) => { $(id).hidden = true; });
+   "btnGerFerrMais", "btnGerIaFracos", "btnGerClassificar", "btnGerExportar", "btnGerRamos"].forEach((id) => { $(id).hidden = true; });
   if (!exportando) {
     $("btnGerMarcarTodos").textContent = t("ger_marcar_todos", { n: gerVis.length });
     const nFracos = gerVisFracos().length, nLacunas = gerVisLacunas().length;
     $("btnGerMarcarFracos").textContent = t("ger_marcar_fracos", { n: nFracos });
     $("btnGerMarcarFracos").hidden = nFracos === 0;
+    /* (19.344.0) com uma pasta aberta: os fracos dela, num pedido só (pedir-atalhos.js) */
+    $("btnGerIaFracos").textContent = t("pat_fracos", { n: nFracos });
+    $("btnGerIaFracos").hidden = !gerPasta || nFracos === 0;
     if ($("btnGerMarcarAvaliados")) { const nAv = gerVisAvaliados().length; $("btnGerMarcarAvaliados").textContent = t("cav_marcar_ger", { n: nAv }); $("btnGerMarcarAvaliados").hidden = nAv === 0; }
     $("btnGerMarcarLacunas").textContent = t("ger_marcar_lacunas", { n: nLacunas });
     $("btnGerMarcarLacunas").hidden = nLacunas === 0;
@@ -3054,5 +3057,6 @@ if (typeof document !== "undefined" && $("btnGerCartoes")) {
     if (typeof estcAposEditar === "function") estcAposEditar(null, null);
   };
   $("btnGerMelhorar").onclick = gerAcaoMelhorar;
+  $("btnGerIaFracos").onclick = () => patFracos(gerVisFracos().map((pos) => gerNotas[gerVis[pos]]), gerPasta);
   $("btnGerDesfazer").onclick = gerAcaoDesfazer;
 }

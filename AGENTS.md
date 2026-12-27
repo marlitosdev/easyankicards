@@ -195,6 +195,10 @@ app (com a chave dela) e o agente conectado. A lista é a mesma: os pedidos com 
 `pedidos.proximo` não os entrega enquanto ele trabalha; o que o Gemini não conseguiu fazer (estado `falhou`) o agente pode pegar, e
 continua do que faltava (`jaEntregue`). Tudo o que ele entrega vira proposta, com o autor `gemini`.
 
+**Atalhos do "Pedir à IA"** (v19.344.0, `docs/pedir-atalhos.js`). `patAbrir` abre a mesma janela com o tópico e o tipo marcados (ficha,
+"⋯" da agenda, Material de estudo); `patFracos` pede a revisão dos cartões fracos da pasta aberta na biblioteca. Um pedido `revisar`
+pode trazer `so`, os ids dos cartões apontados pela pessoa: aí são só eles (`rvcEscolher`).
+
 **O /easyankicards** (v19.326.0, `docs/menu-agente.js`). Uma skill do Claude Code, gravada por `eac-mcp.js --skill` (apagada por
 `--tirar-skill`): chama `menu.ver`, mostra o texto que o app monta na hora e leva a escolha para `pedidos.criar`. O arquivo não lista
 opções, para não envelhecer; ao mudar o texto da skill, mude no programa e suba a `VERSAO` dele com o `PM_PROG`. A pessoa aprende a

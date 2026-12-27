@@ -165,7 +165,12 @@ function rvcOnde(texto, onde) {
 function rvcNome(x) { return x.topico || x.disciplina; }
 
 /* ---------------- o lote do agente ---------------- */
-function rvcEscolher(p) { return rvcLista((p.alvos || []).map((x) => x.chave)).slice(0, RVC_LOTE); }
+/* (19.344.0) p.so = os cartões que a pessoa apontou na biblioteca (pedir-atalhos.js): só eles, mesmo os que já passaram por aqui */
+function rvcEscolher(p) {
+  if (!p.so) return rvcLista((p.alvos || []).map((x) => x.chave)).slice(0, RVC_LOTE);
+  const s = rvcSabe(), mapa = estNotasPorId();
+  return p.so.filter((id) => mapa.has(id)).map((id) => ({ n: mapa.get(id), m: rvcMotivos(mapa.get(id), s) })).filter((x) => x.m).slice(0, RVC_LOTE);
+}
 /* o motivo em palavras, para o agente */
 function rvcPorQue(m) {
   const L = [];

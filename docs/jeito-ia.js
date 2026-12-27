@@ -76,8 +76,10 @@ function jeiOptin(sim) {
 /* tela: "gemini" abre no preparo; opc.trocar: a chave guardada foi recusada, e se pede outra */
 function jeiAbrir(tela, opc) {
   if (!$("dlgJeitoIA")) return piaAbrir();
+  /* (19.344.0) quem veio de um atalho (pedir-atalhos.js), ou trocou o jeito dentro dele, volta para ele no fim */
+  const depois = (opc && opc.depois) || ($("dlgPedirIA") && $("dlgPedirIA").open && pia && pia.atalho) || null;
   if (jei) jei.vez++;
-  jei = { tela: tela === "gemini" ? "gemini" : "escolha", abriu: false, trocar: !!(opc && opc.trocar), st: "", fim: "", msg: "", tipo: "", denovo: false, vez: 0 };
+  jei = { depois, tela: tela === "gemini" ? "gemini" : "escolha", abriu: false, trocar: !!(opc && opc.trocar), st: "", fim: "", msg: "", tipo: "", denovo: false, vez: 0 };
   $("jeiChave").value = "";
   jeiPintar();
   abrirModal("dlgJeitoIA");
@@ -128,8 +130,9 @@ function jeiUsar(cod) {
   if (cod === "gemini" && !jeiGemPronto()) return jeiIr("gemini");
   jeiGravar(cod);
   jeiFechar();
-  return cod === "claude" && !cncJaViu() ? cncAbrir() : pdAbrir();
+  return cod === "claude" && !cncJaViu() ? cncAbrir() : jeiSeguir();
 }
+function jeiSeguir() { const f = jei && jei.depois; return f ? f() : pdAbrir(); }
 
 /* 2. preparar o Gemini */
 function jeiPintarGemini() {
@@ -249,7 +252,7 @@ function jeiIniciar() {
     return true;
   });
   liga("btnJeiColar", () => jeiColar());
-  liga("btnJeiPedir", () => { jeiFechar(); return pdAbrir(); });
+  liga("btnJeiPedir", () => { jeiFechar(); return jeiSeguir(); });
   $("chkJeiAceito").onchange = () => jeiAceito($("chkJeiAceito").checked);
   /* colou no campo: testa na hora. Escrevendo à mão, espera a pessoa parar */
   let relogio = 0;
