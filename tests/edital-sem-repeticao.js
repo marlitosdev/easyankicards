@@ -46,8 +46,8 @@ async function testes() {
     bm.onclick(ev);
     const itens = de(li, "ed-menu-item");
     const ordem = itens.map((b) => (b.className.split(/\s+/).filter((c) => /^ed-menu-/.test(c) && c !== "ed-menu-item")[0] || "?"));
-    ok(JSON.stringify(ordem) === JSON.stringify(["ed-menu-reg", "ed-menu-fora", "ed-menu-porque", "ed-menu-disc"]) && bm.getAttribute("aria-expanded") === "true"
-      && itens.every((b) => b.getAttribute("role") === "menuitem"), "SR4b o '⋯' traz registrar, tirar da agenda, por que agora e ver a disciplina: " + ordem.join(","));
+    ok(JSON.stringify(ordem) === JSON.stringify(["ed-menu-reg", "ed-menu-fora", "ed-menu-ia", "ed-menu-porque", "ed-menu-disc"]) && bm.getAttribute("aria-expanded") === "true"
+      && itens.every((b) => b.getAttribute("role") === "menuitem"), "SR4b o '⋯' traz registrar, tirar da agenda, pedir à IA, por que agora e ver a disciplina: " + ordem.join(","));
     bm.onclick(ev);
     ok(de(li, "ed-menu")[0].hidden === true && bm.getAttribute("aria-expanded") === "false", "SR5 tocar de novo no '⋯' fecha o menu");
     bm.onclick(ev);

@@ -133,8 +133,8 @@ function pdEntender(texto, topicos, onde) {
 /* ---------------- pedir ---------------- */
 function pdAlvo(x) { return { disciplina: x.disciplina, topico: x.topico, chave: x.chave }; }
 /* dois pedidos iguais à espera são um só */
-function pdMesmo(a, b) { const k = (p) => [p.tipo, p.editalId || "", p.tipo === "livre" ? cmNormal(p.texto) : "", (p.alvos || []).map((x) => matChaveNormal(x.chave)).sort().join("|"), PIA_PARTES.filter((y) => (p.partes || {})[y]).join()].join("#"); return k(a) === k(b); }
-/* novo: { texto, tipo, partes?, alvos?, editalId?, fonte?, deFora?, via?: "gemini", dela?: escrito por ela } → { p } | { ja } | { cheia } | { nada }: nenhum cartão a rever */
+function pdMesmo(a, b) { const k = (p) => [p.tipo, p.editalId || "", p.tipo === "livre" ? cmNormal(p.texto) : "", (p.alvos || []).map((x) => matChaveNormal(x.chave)).sort().join("|"), (p.so || []).slice().sort().join("|"), PIA_PARTES.filter((y) => (p.partes || {})[y]).join()].join("#"); return k(a) === k(b); }
+/* novo: { texto, tipo, partes?, alvos?, editalId?, fonte?, deFora?, via?: "gemini", so?: [ids dos cartões a rever], dela?: escrito por ela } → { p } | { ja } | { cheia } | { nada }: nenhum cartão a rever */
 function pdAdicionar(novo) {
   const L = pdLer(), abertos = L.filter((p) => p.estado !== "pronto");
   const ja = abertos.find((p) => pdMesmo(p, novo));
@@ -145,6 +145,7 @@ function pdAdicionar(novo) {
   const p = { id: "p" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), q: Date.now(), estado: "fila", texto: String(novo.texto || "").trim().slice(0, 2000), tipo: novo.tipo,
     partes: novo.partes || null, alvos: (novo.alvos || []).slice(0, PD_TOPICOS).map(pdAlvo), editalId: novo.editalId || "", fonte: novo.fonte || "", deFora: novo.deFora || "" };
   if (novo.via) p.via = novo.via;
+  if (novo.so) p.so = novo.so;
   if (novo.dela) p.dela = true;
   if (rever) p.conta = rvcConta(rever);
   /* os prontos já conferidos dão lugar aos novos */

@@ -4569,11 +4569,16 @@ function matPintarFicha() {
     const acoesM = linhaM && Array.from(linhaM.children).find((c) => /mat-ficha-acoes/.test(c.className || ""));
     if (acoesM) acoesM.append(mmAtalhoBotao("btnMatFichaMapa", fechaE(() => mmAbrirNoMapa(x.disciplina, x.topico, opcEd, "ficha"))));
   }
-  /* T4: pedir este resumo (do tópico com os ramos, ou só do ramo) a uma IA, pelo mesmo caminho */
+  /* (19.344.0) PEDIR À IA em Resumo, Cartões e Questões: a janela de pedir, com o tópico e o tipo marcados (pedir-atalhos.js).
+   * O resumo de um ramo só continua na tela de copiar e colar, que sabe escrever uma seção */
+  const pedirIA = (parte) => botao(t("ria_btn_ficha"), "btn-min res-ia-btn", () => patAbrir({ disciplina: x.disciplina, topico: x.topico, chave: x.chave, editalId: o.editalId, partes: [parte], de: "ficha" }),
+    t("pat_tip_" + parte, { tp: x.topico }));
+  const pedeIA = typeof patEdital === "function" && !!patEdital(x.chave, o.editalId);
+  /* T4: pedir este resumo (do tópico com os ramos, ou só do ramo) a uma IA */
   if (typeof riaAbrir === "function") {
     const linhaR = box.children[box.children.length - 1];
     const acoesR = linhaR && Array.from(linhaR.children).find((c) => /mat-ficha-acoes/.test(c.className || ""));
-    if (acoesR) acoesR.append(botao(t("ria_btn_ficha"), "btn-min res-ia-btn",
+    if (acoesR) acoesR.append(pedeIA && !ramo ? pedirIA("resumo") : botao(t("ria_btn_ficha"), "btn-min res-ia-btn",
       () => riaAbrir({ disciplina: x.disciplina, topico: x.topico, chave: x.chave, ramos, ramo: ramo ? ramo.id : "", editalId: o.editalId }),
       t(ramo ? "ria_btn_ficha_ramo_tip" : "ria_btn_ficha_tip", { r: ramo ? ramo.nome : "" })));
   }
@@ -4602,6 +4607,7 @@ function matPintarFicha() {
       b.onclick = () => ramDistDesfazer(x.chave, () => matPintarFicha());
       out.push(b);
     }
+    if (pedeIA) out.push(pedirIA("cartoes"));
     return out;
   };
   if (ramo) {
@@ -4622,7 +4628,7 @@ function matPintarFicha() {
       inf.nCart ? t("mat_n_cartoes", { n: inf.nCart }) : t("mat_ficha_falta"),
       inf.nCart ? [botao(t("mat_ficha_estudar"), "btn-min mat-slot slot-cartoes", () => estcEstudarTopico(x.disciplina, x.topico), t("mat_ver_cartoes_ajuda", { n: inf.nCart, tp: x.topico })),
         botao(t("mat_mexer_cartoes"), "btn-min", mexer, t("mat_mexer_cartoes_ajuda"))].concat(extrasCartoes())
-        : [botao(t("mat_ficha_criar_cartoes"), "btn-min", () => bancAlvoDefinir(x.disciplina, x.topico), t("ed_crt_novo", { n: x.topico }))]);
+        : [botao(t("mat_ficha_criar_cartoes"), "btn-min", () => bancAlvoDefinir(x.disciplina, x.topico), t("ed_crt_novo", { n: x.topico }))].concat(extrasCartoes()));
   }
   /* ❓ questões — do ramo (ligadas a ele, Q1) ou do tópico inteiro; responder abre só as do escopo, criar já liga ao ramo */
   let nQ = 0;
@@ -4634,7 +4640,7 @@ function matPintarFicha() {
   item("questoes", t("mat_slot_questoes"), nQ > 0,
     nQ ? t(ramo ? "mat_ficha_questoes_ramo" : "mat_ficha_questoes", { n: nQ }) : t("mat_ficha_falta"),
     [nQ ? botao(t("mat_ficha_responder"), "btn-min mat-slot slot-questoes", abrirQ, t("ed_qst_ver", { n: nQ, tp: ramo ? ramo.nome : x.topico }))
-      : botao(t("mat_ficha_criar_questoes"), "btn-min", abrirQ, t(ramo ? "ram_qst_criar_tip" : "ed_qst_novo", { n: 0, r: ramo ? ramo.nome : "", tp: x.topico }))]);
+      : botao(t("mat_ficha_criar_questoes"), "btn-min", abrirQ, t(ramo ? "ram_qst_criar_tip" : "ed_qst_novo", { n: 0, r: ramo ? ramo.nome : "", tp: x.topico }))].concat(pedeIA ? [pedirIA("questoes")] : []));
   /* § lei seca e ⚖ julgados — do tópico (no ramo, a linha diz isso) */
   /* (19.182.0) sem lei ligada: a lei da biblioteca que o tópico cita pelo número aparece aqui, com "ligar e abrir"; e o
    * "Carregar" passa pela porta única (as Leis do edital, quando se sabe o edital do tópico) */
@@ -4822,6 +4828,15 @@ function matRender() {
           if (nQst && typeof qsUiResponderDireto === "function") slot("questoes", String(nQst), t("mat_slot_questoes_n"), t("ed_qst_ver", { n: nQst, tp: x.topico }),
             () => qsUiResponderDireto(x.disciplina, x.topico));
 
+          /* (19.344.0) sem resumo: pedir à IA fica à vista, fora do "⋯" */
+          if (!temR && typeof patAbrir === "function") {
+            const b = document.createElement("button");
+            b.type = "button"; b.className = "mat-pedir-ia"; b.textContent = t("pia_titulo");
+            b.title = t("pat_tip_resumo", { tp: x.topico }); b.setAttribute("aria-label", b.title);
+            b.onclick = (ev) => { if (ev && ev.stopPropagation) ev.stopPropagation(); return patAbrir({ disciplina: x.disciplina, topico: x.topico, chave: x.chave, partes: ["resumo"], de: "material" }); };
+            acoes.append(b);
+          }
+
           const outras = [];
           if (nCart) {
             outras.push({ rot: t("mat_mexer_cartoes"),
@@ -4839,8 +4854,6 @@ function matRender() {
           /* acrescentar o que FALTA — ação de menu: se propõe, não se destaca */
           if (!temR) outras.push({ rot: t("mat_add_resumo"), dica: t("mat_add_resumo_ajuda", { tp: x.topico }),
             faz: () => matAbrirEditor({ disciplina: x.disciplina, nome: x.topico }, "editar") });
-          if (!temR && typeof riaAbrirDoTopico === "function") outras.push({ rot: t("mat_add_resumo_ia"), dica: t("ria_btn_ficha_tip"),
-            faz: () => riaAbrirDoTopico(x.disciplina, x.topico, x.chave) });
           if (!temL) outras.push({ rot: t("mat_lei_criar"), dica: t("mat_lei_criar_ajuda", { tp: x.topico }),
             faz: () => (typeof lvAbrirLeiDoTopico === "function" ? lvAbrirLeiDoTopico(x.disciplina, x.topico, { origem: "material" }) : leiAbrir(x.disciplina, x.topico)) });
           if (!nJul) outras.push({ rot: t("mat_juris_criar"), dica: t("mat_juris_criar_ajuda", { tp: x.topico }),

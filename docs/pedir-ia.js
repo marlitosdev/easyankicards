@@ -225,7 +225,7 @@ function piaEditalEl(aoTrocar) {
   sel.onchange = () => { pia.busca = ""; pia.copiado = false; piaTrocarEdital(sel.value); if (aoTrocar) aoTrocar(); piaDizer(""); piaPintar(); };
   return sel;
 }
-/* opc.chave: já abre naquele tópico; opc.leis: já abre nas leis que faltam (de opc.editalId) */
+/* opc.chave: já abre naquele tópico (opc.partes: o que pedir; opc.faltam: marca o que ele não tem); opc.leis: já abre nas leis que faltam (de opc.editalId) */
 async function piaAbrir(opc) {
   if (!$("dlgPedirIA")) return false;
   const o = opc || {};
@@ -233,11 +233,15 @@ async function piaAbrir(opc) {
   const v = o.chave || o.leis ? null : piaLembrado();
   pia = { editalId: "", T: null, topicos: [], partes: { cartoes: true, resumo: false, questoes: false }, fonte: "anexo", fonteMao: false, busca: "", verPedido: false, colando: false, msg: null, continua: "", mandou: false, copiado: false, leis: false, lacunas: [], sel: new Set(), leisMais: 8 };
   const e = (v && piaEditais().find((x) => x.id === v.editalId)) || eacEditalPorId(o.editalId || "");
+  /* (19.344.0) o atalho (pedir-atalhos.js) traz o tipo marcado */
+  pia.atalho = o.atalho || null;
+  if (o.partes) PIA_PARTES.forEach((p) => { pia.partes[p] = o.partes.indexOf(p) >= 0; });
   if (v && v.partes) pia.partes = { cartoes: !!v.partes.cartoes, resumo: !!v.partes.resumo, questoes: !!v.partes.questoes };
   if (e) {
     piaTrocarEdital(e.id);
     const alvo = matChaveNormal(o.chave || (v ? matChave(v.disciplina, v.topico) : ""));
     const T = alvo && pia.topicos.find((x) => matChaveNormal(x.chave) === alvo || matChaveNormal(matChave(x.disciplina, x.topico)) === alvo);
+    if (T && o.faltam) { const F = PIA_PARTES.filter((p) => !T[p]); PIA_PARTES.forEach((p) => { pia.partes[p] = F.length ? F.indexOf(p) >= 0 : p === "cartoes"; }); }
     if (T) piaEscolher(T);
     if (T && v) {
       if (PIA_FONTES.indexOf(v.fonte) >= 0) { pia.fonte = v.fonte; pia.fonteMao = true; }
@@ -294,14 +298,15 @@ function piaPintar() {
   ["btnPiaCopiar", "btnPiaColar"].forEach((id) => { if ($(id)) $(id).disabled = !tem || !piaPodePedir(); });
   /* (19.325.0) o mesmo pedido pode ir para a fila do Claude (pedidos.js) ou, (19.330.0) sem copiar nada, para o Gemini daqui de dentro,
    * que só não lê arquivo: com o material anexado, o caminho é copiar e colar */
-  const g = jeito === "gemini" && jeiGemPronto(), fila = tem && piaPodePedir() && (jeito === "claude" || (g && (pia.leis || pia.fonte !== "anexo")));
+  /* quem chegou por um atalho já escolheu o Claude: o botão dele é o do próximo passo */
+  const g = jeito === "gemini" && jeiGemPronto(), um = g || (jeito === "claude" && !!pia.atalho), fila = tem && piaPodePedir() && (jeito === "claude" || (g && (pia.leis || pia.fonte !== "anexo")));
   if ($("btnPiaFila")) {
     const b = $("btnPiaFila");
     b.hidden = !fila; b.textContent = t(g ? "pg_bt" : "pd_bt_fila"); b.title = t(g ? "pg_bt_aj" : "pd_bt_fila_aj");
-    b.className = "btn " + (fila && g && !pia.copiado ? "btn-azul" : "btn-cinza");
+    b.className = "btn " + (fila && um && !pia.copiado ? "btn-azul" : "btn-cinza");
   }
   /* um botão em destaque por vez: o do próximo passo */
-  if ($("btnPiaCopiar")) $("btnPiaCopiar").className = "btn " + (pia.copiado || (fila && g) || (pia.leis && !piaPodePedir()) ? "btn-cinza" : "btn-azul");
+  if ($("btnPiaCopiar")) $("btnPiaCopiar").className = "btn " + (pia.copiado || (fila && um) || (pia.leis && !piaPodePedir()) ? "btn-cinza" : "btn-azul");
   if ($("btnPiaColar")) $("btnPiaColar").className = "btn " + (pia.copiado ? "btn-azul" : "btn-cinza");
   if (!tem) { cx.append(estEl("p", "pia-nada", t("pia_sem_edital"))); piaPintarMsg(); return; }
   /* 1. o quê */
@@ -361,6 +366,9 @@ function piaPintarFim(cx) {
     }
     cx.append(pe);
   }
+  /* só o resumo, por um atalho: a tela de antes, que escolhe ramos e melhora partes do texto atual, continua a um toque */
+  if (pia.atalho && !pia.leis && pia.T && pia.partes.resumo && !pia.partes.cartoes && !pia.partes.questoes)
+    cx.append(estBt(t("pat_ramos"), "btn-link pia-ramos", () => { const T = pia.T, ed = pia.editalId; $("dlgPedirIA").close(); return riaAbrirDoTopico(T.disciplina, T.topico, T.chave, { editalId: ed }); }, "btnPiaRamos"));
   if (pia.colando) {
     const s4 = estEl("section", "pia-sec"); s4.append(estEl("h4", "", t("pia_q_colar")));
     const ta = document.createElement("textarea");

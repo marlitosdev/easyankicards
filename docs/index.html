@@ -5096,6 +5096,11 @@ p.mat-ferr{display:block;font-size:12px}
 /* M3 — um botão por material, com o ícone e a cor da sua aba */
 .mat-slot{all:unset;cursor:pointer;font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:999px;border:1px solid var(--borda);background:var(--campo);white-space:nowrap}
 .mat-slot:hover{background:var(--panel)}
+/* (19.344.0) pedir à IA o que falta, na linha do tópico: tracejado, como todo o que ainda não existe */
+.mat-pedir-ia{all:unset;cursor:pointer;font-size:var(--fs-2);font-weight:var(--peso-f);padding:2px var(--esp-2);border-radius:var(--r-pilula);border:1px dashed var(--info);color:var(--info);white-space:nowrap}
+.mat-pedir-ia:hover{background:var(--panel)}
+.mat-pedir-ia:focus-visible{outline:2px solid var(--info);outline-offset:2px}
+.pia-ramos{align-self:flex-start}
 .mat-slot:focus-visible{outline:2px solid var(--info);outline-offset:2px}
 .mat-slot.slot-resumo{color:var(--ok);border-color:var(--ok)}
 .mat-slot.slot-cartoes{color:var(--info);border-color:var(--info)}
@@ -10079,8 +10084,10 @@ dialog.ui-modal.mat-ficha-dlg[open]{display:flex;flex-direction:column;overflow-
 .btn-min.mat-ficha-esc:focus-visible{outline:2px solid var(--acao);outline-offset:-2px}
 @media (max-width:520px){
   .mat-ficha-dlg .mat-ficha-lista{grid-template-columns:minmax(0,1fr)}
-  .mat-ficha-dlg .mat-ficha-item{flex-wrap:nowrap;align-items:center}
-  .mat-ficha-dlg .mat-ficha-acoes{flex-basis:auto;justify-content:flex-end}
+  /* (19.344.0) com muitos botões, eles descem para a própria linha em vez de cobrir o texto */
+  .mat-ficha-dlg .mat-ficha-item{flex-wrap:wrap;align-items:center}
+  .mat-ficha-dlg .mat-ficha-txt{flex:1 1 96px}
+  .mat-ficha-dlg .mat-ficha-acoes{flex:0 1 auto;margin-left:auto;justify-content:flex-end}
 }
 
 /* (19.256.0) GUIA DO CONCURSO: a ficha e a incidência das provas anteriores no topo do plano do edital (guia-concurso.js) */
@@ -10567,7 +10574,7 @@ dialog.hr-dlg[open]{display:flex;flex-direction:column}
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.343.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.344.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>
@@ -15982,6 +15989,7 @@ dialog.hr-dlg[open]{display:flex;flex-direction:column}
       <div class="ger-ferr">
         <button type="button" class="btn-min btn-min-ok" id="btnGerCriar" data-i18n="ger_criar_btn" hidden></button>
         <button type="button" class="btn-min btn-min-ok" id="btnGerEstudar" hidden></button>
+        <button type="button" class="btn-min" id="btnGerIaFracos" hidden></button>
         <button type="button" class="btn-min" id="btnGerMarcarTodos" hidden></button>
         <button type="button" class="btn-min ger-sec" id="btnGerMarcarFracos" hidden></button>
         <button type="button" class="btn-min ger-sec" id="btnGerMarcarAvaliados" hidden></button>
@@ -17066,6 +17074,7 @@ window.__sqlPromise = initSqlJs({
 <script src="pedidos.js"></script>
 <script src="jeito-ia.js"></script>
 <script src="pedir-gemini.js"></script>
+<script src="pedir-atalhos.js"></script>
 <script src="menu-agente.js"></script>
 <script src="ajuda-skill.js"></script>
 <script src="copiar-pedido.js"></script>

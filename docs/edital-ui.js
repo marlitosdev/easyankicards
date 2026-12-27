@@ -1049,6 +1049,7 @@ function edItensDaLinha(li, i, semDisciplina, jaEst, ancora) {
     dica: t(i.feito ? "ed_reg_mais" : "ed_reg_novo"), faz: () => abrirRegistro(i) });
   if (i.feito) itens.push({ cls: "ed-menu-desfazer", rot: t("ed_menu_desfazer"), dica: t("ed_desmarcar"), faz: () => edMarcar(i, null, null) });
   itens.push({ cls: "ed-menu-fora", rot: t("ed_menu_fora"), dica: t("fa_btn_ajuda"), faz: () => faAbrir(i) });
+  if (i.disciplina && i.nome && typeof patAbrir === "function") itens.push({ cls: "ed-menu-ia", rot: t("pia_titulo"), dica: t("pat_tip_faltam", { tp: i.nome }), faz: () => patAbrir({ disciplina: i.disciplina, topico: i.nome, editalId: i.edital || (typeof editalAtual !== "undefined" ? editalAtual : "") || "", de: "agenda" }) });
   itens.push({ cls: "ed-menu-porque", rot: t("ed_menu_porque"), faz: () => { if (typeof dicaMostrar === "function") dicaMostrar(ancora || li, edPorQueAgora(i)); } });
   if (!semDisciplina && i.disciplina) itens.push({ cls: "ed-menu-disc", rot: t("ed_menu_disc", { d: i.disciplina }), dica: t("ed_abrir_disc", { d: i.disciplina }), faz: () => edAbrirDisciplinaDaLinha(i) });
   if (jaEst && jaEst.temVinculo && typeof vkaAbrir === "function") itens.push({ cls: "ed-menu-vinc", rot: t("ed_menu_vinc"), faz: () => vkaAbrir(i.disciplina, i.nome, i.edital || "") });
