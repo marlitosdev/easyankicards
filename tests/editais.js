@@ -19,7 +19,7 @@ function carregar() {
     get length() { return Object.keys(loja).length; },
     key: (i) => Object.keys(loja)[i],
   };
-  const src = ["edital.js", "editais.js"]
+  const src = ["edital.js", "horarios.js", "editais.js"]
     .map((f) => fs.readFileSync(path.join(RAIZ, "docs", f), "utf8")).join("\n");
   /* editais.js usa guardar() do app.js — no navegador app.js carrega antes.
    * Aqui o dublê registra a chamada, para o teste poder cobrar. */

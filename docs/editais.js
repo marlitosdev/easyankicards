@@ -327,7 +327,7 @@ function comparativoEditais(diario, hoje) {
     if (!r.disciplinas.length) return;
     const cfg = r.cfg || {};
     const p = montarPlano(r, {
-      horas: cfg.horas || 10, prova: s.prova, hoje,
+      horas: hrGrade() ? hrHorasEdital(e, cfg) : cfg.horas || 10, horasFase: !!hrGrade(), prova: s.prova, hoje,
       feitos: e.progresso || {},
     });
     /* o ritmo é POR EDITAL: o diário guarda o nome do concurso em cada

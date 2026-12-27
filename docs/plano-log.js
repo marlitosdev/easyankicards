@@ -372,7 +372,7 @@ function plRelatorioDiagnostico(plano, r, editalId) {
   try {
     const diarioT = (typeof edDiario !== "undefined" && edDiario) || [];
     if (diarioT.length && typeof edMapaDeCalor === "function") {
-      const diasE = typeof hubPref === "function" ? hubPref("dias", 5) : 5;
+      const diasE = typeof hrDias === "function" ? hrDias() : 5;
       const Mt = typeof mpMapaDoDiario === "function" ? mpMapaDoDiario(8, null, plano.porSemana, diasE)
         : edMapaDeCalor(plHojeISO(), diasE, diarioT, { metaMin: plano.porSemana, semanas: 8 });
       L.push("== PADRAO SEMANAL (ultimas 8 semanas, da mais recente) ==");
@@ -782,7 +782,7 @@ function plPlanoDe(e) {
   /* (19.48.0) o mesmo modo de estudo da agenda: o raio-X explica a ordem que a pessoa vê */
   const plano = montarPlano(r, {
     /* (19.152.0) a mesma reserva da discursiva que a agenda desconta */
-    horasFase: true, horas: Math.max(0.5, edHorasDaFase(cfg) - (typeof dagReservaMin === "function" ? dagReservaMin(e) : 0) / 60), prova: s.prova, feitos: e.progresso || {},
+    horasFase: true, horas: Math.max(0.5, hrHorasEdital(e, cfg) - (typeof dagReservaMin === "function" ? dagReservaMin(e) : 0) / 60), prova: s.prova, feitos: e.progresso || {},
     modos: typeof hubModosLer === "function" ? hubModosLer() : undefined,
   });
   return { plano, r, cfg, s };

@@ -84,6 +84,7 @@ O **texto é a única fonte de verdade**: o que você edita na tela é reescrito
 
 **Estudo (modos Edital, Discursivas, Questões e Material de estudo)**
 - **Plano do edital** com peso da disciplina × peso do tópico, agenda da semana (Hoje e Depois), diário e acompanhamento. Vários editais ao mesmo tempo, com filtro, e **editais previstos**, que viram o edital de verdade sem perder o progresso.
+- **Meus horários** (opcional): os horários de cada dia da semana. A agenda põe em cada dia só o que cabe neles; sem isso, valem as horas e os dias por semana.
 - **Agenda** com filtro de disciplinas em linha fechada e busca, status do tópico em palavras, um botão "estudar" e um `⋮` com os destinos por extenso.
 - **Revisão espaçada** em passos de 3, 7, 15, 30, 60 e 90 dias, que adiantam ou atrasam conforme a dificuldade e o acerto; modos avançar, equilibrado e consolidar; **Revisão 360°** para a reta final.
 - **Adiar ou dispensar** um tópico pelo motivo: adiado volta sozinho e continua devendo; dispensado sai da conta e ganha faixa própria no medidor.
@@ -126,7 +127,7 @@ São mais de cem arquivos `.js` em `docs/`. O nome diz o assunto, e o par `x.js`
 | assunto | arquivos |
 |---|---|
 | cartões | `parser.js`, `anki.js`, `app.js`, `cartao-*.js`, `cartoes-*.js`, `estudo-cartoes.js`, `agendador-cartoes.js`, `revisar-cartoes.js` |
-| edital e agenda | `edital*.js`, `editais.js`, `pre-edital.js`, `painel-edital.js`, `foco-do-dia.js`, `fora-da-agenda.js`, `revisao-360.js` |
+| edital e agenda | `edital*.js`, `editais.js`, `pre-edital.js`, `painel-edital.js`, `foco-do-dia.js`, `horarios*.js`, `fora-da-agenda.js`, `revisao-360.js` |
 | acompanhamento | `dominio-*.js`, `analise-estudo.js`, `horas-assunto.js`, `dificuldade.js` |
 | vínculos entre editais | `vinculos.js`, `vizinhos.js`, `mesmo-assunto.js` |
 | material de estudo | `material.js`, `resumo-*.js`, `grifo.js`, `figuras.js`, `mapa-*.js`, `preparar.js` |

@@ -32,7 +32,7 @@
 
 /* o estado mais novo vale inteiro: misturar os campos de dois momentos daria um cartão com o prazo de um e a contagem do outro */
 const BKJ_POR_DATA = new Set(["eac_cartao_estudo", "eac_dificuldade", "eac_fora_da_agenda", "eac_rascunhos", "eac_ce_revisados", "eac_cartao_avaliacao",
-  "eac_rv360", "eac_mat_lidas", "eac_mm_treino", "eac_led_ia", "eac_virada_recibos", "eac_esteira", "eac_qs_sessao", "eac_tinta"]);
+  "eac_rv360", "eac_mat_lidas", "eac_mm_treino", "eac_led_ia", "eac_virada_recibos", "eac_esteira", "eac_qs_sessao", "eac_tinta", "eac_estudo_grade"]);
 /* listas e mapas que somam o que há dos dois lados (o resto dos campos vai pela data) */
 const BKJ_SOMAM = { eac_questoes: ["tentativas"], eac_pastas: ["itens"], eac_lei_importantes: ["arts"],
   eac_leis: ["topicos", "chamadas", "chamadasNao", "repetidosOk", "notasTrechos", "notasArtigos", "alteracoes", "ajustesVistos", "blocos"],

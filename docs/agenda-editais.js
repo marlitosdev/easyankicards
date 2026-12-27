@@ -92,7 +92,8 @@ function agdFora(hoje, qual) {
 /* AS HORAS QUE A AGENDA PEDE com estes editais: as de cada um (ou a meta/o ritmo em uso), como hubPintarAgenda soma */
 function agdHoras(lista) {
   let min = 0;
-  try { const rr = hubRitmoReal(); min = hubMetaMin() || (hubRitmoRealLigado() && rr.ref > 0 ? rr.ref : 0); } catch (e) { min = 0; }
+  /* (19.341.0) com horários por dia a semana é a mesma, com quantos editais for: eles é que a dividem */
+  try { const g = hrTotalMin(); if (g !== null) return horasTexto(g); min = hubMinEmUso(); } catch (e) { min = 0; }
   return horasTexto(lista.reduce((s, e) => s + (min || edHorasDaFase(lerEdital(e.texto || "").cfg) * 60), 0));
 }
 /* o edital de prova mais próxima entre os da agenda, e se ela está na reta final */

@@ -94,7 +94,7 @@ function fdVestir(li, i, o) {
   li.className += " fd fd-" + tipo + (op.hoje ? "" : " fd-linha");
   const meio = li.querySelector(".ed-item-meio"), nome = li.querySelector(".ed-item-nome");
   const come = op.hoje ? fdComecePor(i) : "";
-  const sub = fdSub(tipo, [op.hoje ? fdFatia(i) : "", op.edital || "", come ? t("fd_comece", { r: come }) : ""], i.disciplina);
+  const sub = fdSub(tipo, [op.hoje ? fdFatia(i) : "", op.edital || "", come ? t("fd_comece", { r: come }) : "", op.parte || ""], i.disciplina);
   if (meio && nome) meio.insertBefore(sub, nome.nextSibling);
   fdLigarToque(li, sub, String(i.edital || "") + "|" + (i.chave || i.nome || ""));
   const bt = li.querySelector(".ed-estudar");
@@ -211,7 +211,7 @@ function fdEditalResumo(e) {
     else if (s.prova) p.push(t("fd_ed_prova", { d: br(s.prova) }));
     else p.push(t("fd_ed_sem_data"));
   }
-  if (s.grupo !== "encerrado") { const h = edHorasDaFase(cfg); if (h) p.push(t("hub_cfg_horas", { h })); }
+  if (s.grupo !== "encerrado") { const g = hrGrade(), m = g ? hrParteMin(e, hrTotalMin()) : null, h = edHorasDaFase(cfg); if (m !== null) p.push(t("hub_meta_valor", { h: horasTexto(m) })); else if (h) p.push(t("hub_cfg_horas", { h })); }
   return p.join(" · ");
 }
 /* escolher o que ver: o mesmo caminho do seletor antigo (que continua no DOM, escondido, e segue o edital aberto) */

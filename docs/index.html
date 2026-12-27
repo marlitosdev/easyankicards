@@ -1446,8 +1446,8 @@ dialog.mas-dlg[open]>*{flex:0 0 auto}
 dialog.mas-dlg .mas-meio{flex:1 1 auto;min-height:0;overflow:auto;color-scheme:light dark;padding-right:var(--esp-2)}
 /* a barra de rolagem acompanha o tema escolhido no app, e não o do sistema */
 dialog.cnc-dlg{color-scheme:light dark}
-:root[data-theme="light"] :is(.mas-meio,dialog.cnc-dlg,.pd-corpo,#piaCorpo,#estLista,.rel-corpo){color-scheme:light}
-:root:is([data-theme="dark"],[data-theme="black"]) :is(.mas-meio,dialog.cnc-dlg,.pd-corpo,#piaCorpo,#estLista,.rel-corpo){color-scheme:dark}
+:root[data-theme="light"] :is(.mas-meio,dialog.cnc-dlg,dialog.hr-dlg,.pd-corpo,#piaCorpo,#estLista,.rel-corpo){color-scheme:light}
+:root:is([data-theme="dark"],[data-theme="black"]) :is(.mas-meio,dialog.cnc-dlg,dialog.hr-dlg,.pd-corpo,#piaCorpo,#estLista,.rel-corpo){color-scheme:dark}
 .mas-conta{display:flex;flex-wrap:wrap;align-items:center;gap:var(--esp-1) var(--esp-2);margin-bottom:var(--esp-2);font-size:var(--fs-3);color:var(--sutil)}
 .mas-conta .mas-sem{color:var(--atencao);border-color:var(--atencao)}
 .mas-ia{border:1px solid var(--info);border-radius:var(--r-m);padding:var(--esp-3);font-size:var(--fs-3)}
@@ -10405,6 +10405,38 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
 .ed-ag-vista-bt:focus-visible{outline:none;box-shadow:var(--anel)}
 /* a visão Semana: um bloco por dia que resta */
 .ed-sv{margin-top:var(--esp-3)}
+/* (19.341.0) os horários por dia: a janela, a linha no Plano e o que aparece na visão Semana */
+.ed-sv-faixas{margin:0 0 var(--esp-2);font-size:var(--fs-2);color:var(--sutil)}
+.ed-sv-cont{padding:var(--esp-1) 0;font-size:var(--fs-2);color:var(--sutil);overflow-wrap:anywhere}
+.hr-hoje{order:9;flex:1 1 100%;color:var(--sutil)}
+.ed-horarios{margin:0 0 var(--esp-2)}
+dialog.hr-dlg{width:min(620px,calc(100vw - 16px));max-width:none;max-height:calc(100dvh - 16px);overflow:hidden;color-scheme:light dark}
+dialog.hr-dlg[open]{display:flex;flex-direction:column}
+#hrCorpo{flex:1 1 auto;min-height:0;overflow:auto;padding-right:var(--esp-1)}
+#hrTit:focus,#hrTit:focus-visible{outline:none;box-shadow:none}
+.hr-dlg h3{margin:0 0 var(--esp-2);font-size:var(--fs-5)}
+.hr-lead{margin:0 0 var(--esp-3);font-size:var(--fs-3);color:var(--sutil)}
+.hr-perfis{display:flex;flex-wrap:wrap;align-items:center;gap:var(--esp-2);margin-bottom:var(--esp-2)}
+.hr-perfis-rot{font-size:var(--fs-2);color:var(--sutil)}
+.hr-dia{display:grid;grid-template-columns:72px minmax(0,1fr) auto;gap:var(--esp-1) var(--esp-3);align-items:center;padding:var(--esp-2) 0;border-top:1px solid color-mix(in srgb,var(--borda) 60%,transparent)}
+.hr-nome{font-size:var(--fs-3);font-weight:var(--peso-m)}
+.hr-folga .hr-nome{color:var(--sutil);font-weight:var(--peso-n)}
+.hr-faixas{display:flex;flex-wrap:wrap;align-items:center;gap:var(--esp-2) var(--esp-3);min-width:0}
+.hr-faixa{display:inline-flex;align-items:center;gap:var(--esp-1)}
+.hr-hora{box-sizing:border-box;height:var(--h-m);padding:0 var(--esp-2);font:inherit;font-size:var(--fs-3);color:var(--texto);background:var(--campo);border:1px solid var(--borda);border-radius:var(--r-m)}
+.hr-hora:focus-visible{outline:none;border-color:var(--acao);box-shadow:var(--anel)}
+.hr-a,.hr-sem{font-size:var(--fs-3);color:var(--sutil)}
+.hr-acoes{display:inline-flex;flex-wrap:wrap;gap:var(--esp-1)}
+.hr-dur{font-size:var(--fs-3);font-weight:var(--peso-m);text-align:right;white-space:nowrap}
+.hr-folga .hr-dur{color:var(--sutil);font-weight:var(--peso-n)}
+.hr-erro{grid-column:2/-1;margin:0;font-size:var(--fs-2);color:var(--erro)}
+.hr-pe{display:flex;flex-direction:column;gap:var(--esp-1);padding:var(--esp-3) 0;border-top:1px solid var(--borda)}
+.hr-total{font-size:var(--fs-4)}
+.hr-cabe{font-size:var(--fs-2);color:var(--sutil)}
+.hr-meta{margin:0 0 var(--esp-3);padding:var(--esp-3);border:1px solid var(--borda);border-radius:var(--r-m);background:var(--campo)}
+.hr-meta-tit{margin:0 0 var(--esp-2);font-size:var(--fs-3)}
+.hr-op{display:flex;align-items:center;gap:var(--esp-2);padding:var(--esp-1) 0;font-size:var(--fs-3);cursor:pointer}
+@media (max-width:600px){.hr-dia{grid-template-columns:minmax(0,1fr) auto}.hr-faixas{grid-column:1/-1;grid-row:2}.hr-erro{grid-column:1/-1}.hr-hora{height:var(--h-g)}}
 .ed-sv-grade{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:var(--esp-3)}
 .ed-sv-dia{min-width:0;padding:var(--esp-3);border:1px solid var(--borda);border-radius:var(--r-m);background:color-mix(in srgb,var(--panel) 60%,transparent)}
 .ed-sv-folga{background:none;border-style:dashed}
@@ -10463,6 +10495,8 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
   header h1{min-width:0;font-size:var(--fs-5);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   header .hdr-btn{flex:none;padding-left:var(--esp-2);padding-right:var(--esp-2)}
   .fd-gr-res{flex:1 1 0;min-width:0}
+  /* "de 57min" passa da célula: quebra em vez de invadir a vizinha */
+  #secEdital .di-sem-prev{white-space:normal;text-align:center}
   .edsel-fim{margin-left:0}
   .fd-painel{position:static;width:auto;max-height:none;margin-bottom:var(--esp-3)}
   .fd-ed-ag>span{display:none}
@@ -10508,7 +10542,7 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.340.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.341.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>
@@ -11110,6 +11144,8 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
         <label><span data-i18n="ed_dias"></span>
           <input type="number" id="edDias" min="1" max="7" step="1" value="5"></label>
       </div>
+      <!-- (19.341.0) os horários por dia, no lugar das horas e dos dias quando a pessoa os monta -->
+      <div class="ed-horarios" id="edHorarios"></div>
       <div class="ed-sim">
         <input type="range" id="edHorasSlider" min="1" max="60" step="1" value="10">
         <div class="ed-sim-txt" id="edSimTxt"></div>
@@ -15793,6 +15829,20 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
   </div>
 </dialog>
 
+<!-- (19.341.0) os horários de estudo de cada dia da semana (horarios-ui.js) -->
+<dialog id="dlgHorarios" class="ui-modal hr-dlg" aria-labelledby="hrTit">
+  <h3 id="hrTit" data-i18n="hr_tit" tabindex="-1" autofocus></h3>
+  <div id="hrCorpo"></div>
+  <!-- o total e a escolha da meta ficam à vista enquanto as linhas rolam -->
+  <div class="hr-pe" id="hrPe" aria-live="polite"></div>
+  <div class="hr-meta" id="hrMeta" role="radiogroup" hidden></div>
+  <div class="dlg-rodape">
+    <button type="button" class="btn btn-cinza" id="btnHrDesligar" data-i18n="hr_desligar" hidden></button>
+    <button type="button" class="btn btn-cinza" id="btnHrCancelar" data-i18n="cancel_btn"></button>
+    <button type="button" class="btn btn-azul" id="btnHrUsar" data-i18n="hr_usar"></button>
+  </div>
+</dialog>
+
 <dialog id="dlgHubIA" class="ui-modal diag-modal hub-ia-dlg">
   <div class="vka-cab">
     <h3 data-i18n="hub_ia_tit"></h3>
@@ -16973,6 +17023,8 @@ window.__sqlPromise = initSqlJs({
 <script src="leis-planalto.js"></script>
 <script src="lei-etapas.js"></script>
 <script src="agenda-editais.js"></script>
+<script src="horarios.js"></script>
+<script src="horarios-ui.js"></script>
 <script src="foco-do-dia.js"></script>
 <script src="edital-comandos.js"></script>
 <script src="plano-comandos.js"></script>

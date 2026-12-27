@@ -2143,6 +2143,8 @@ function diarioDesfazerRetro() {
 function edSemanaDicaCurta(S) {
   if (!S || !S.metaMin) return "";
   if (S.faltaMin <= 0 || !S.diasRestantes) return edSemanaDicaTexto(S);
+  /* (19.341.0) com horários por dia não há uma média: quanto tempo eles ainda têm, ou o que já não cabe neles */
+  if (S.grade) return t(S.naoCabeMin ? "hr_dica_nao_cabe" : "hr_dica_curta", { f: horasTexto(S.faltaMin), l: horasTexto(S.livreMin), n: S.diasRestantes });
   return t("ed_sem_dica_curta", { h: horasTexto(S.porDiaNecessario), n: S.diasRestantes });
 }
 
@@ -2151,6 +2153,11 @@ function edSemanaDicaTexto(S) {
   if (!S || !S.metaMin) return "";
   if (S.faltaMin <= 0) return t("ed_sem_batida");
   if (!S.diasRestantes) return t("ed_sem_sem_dia", { falta: horasTexto(S.faltaMin) });
+  if (S.grade) {
+    const l = S.dias.filter((d) => d.estudo && d.estado !== "passado").map((d) => [d.cod, d.previstoMin - (d.estado === "hoje" ? d.feitoMin : 0)]).filter((x) => x[1] > 0);
+    return t("hr_dica", { f: horasTexto(S.faltaMin), l: l.map((x) => x[0] + " " + horasTexto(x[1])).join(", ") || "–" })
+      + (S.naoCabeMin ? " " + t("hr_dica_fora", { h: horasTexto(S.naoCabeMin) }) : "");
+  }
   return t("ed_sem_dica", { h: horasTexto(S.porDiaNecessario), n: S.diasRestantes, dias: S.restantes.join(", ") });
 }
 
@@ -2188,7 +2195,8 @@ function edSemanaCelulas(S, aoClicar) {
       br.append(fl);
       b.append(br);
     }
-    b.title = t(d.estudo ? "ed_sem_dia_tip" : "ed_sem_folga_tip", { dia: d.cod, f: d.feitoMin ? horasTexto(d.feitoMin) : t("ed_sem_nada"), p: horasTexto(d.previstoMin) });
+    b.title = t(d.estudo ? "ed_sem_dia_tip" : "ed_sem_folga_tip", { dia: d.cod, f: d.feitoMin ? horasTexto(d.feitoMin) : t("ed_sem_nada"), p: horasTexto(d.previstoMin) })
+      + (d.faixas && d.faixas.length ? "\n" + t("hr_cel_tip", { h: hrFaixasTexto(d.faixas) }) : "");
     if (aoClicar) b.onclick = (ev) => { if (ev && ev.stopPropagation) ev.stopPropagation(); aoClicar(d); };
     cx.append(b);
   });
@@ -2316,7 +2324,7 @@ function mpMini(M, opc) {
 function mpMapaDoDiario(n, filtro, metaMin, diasDeEstudo) {
   const hoje = typeof hojeISO === "function" ? hojeISO() : new Date().toISOString().slice(0, 10);
   const diario = ((typeof edDiario !== "undefined" && edDiario) || []).filter((x) => !filtro || filtro(x));
-  const dias = diasDeEstudo || (typeof hubPref === "function" ? hubPref("dias", 5) : 5);
+  const dias = diasDeEstudo || (typeof hrDias === "function" ? hrDias() : 5);
   let metas = {};
   if (!filtro && metaMin) {
     try {
@@ -2372,11 +2380,11 @@ function diarioPintarMapa() {
   /* a meta de cada semana passada, das fotos do plano (a de hoje vale só para esta semana) */
   let metas = {};
   try {
-    const M0 = edMapaDeCalor(hoje, S ? S.diasDeEstudo.length : 5, [], { semanas: diarioMapaSemanas });
+    const M0 = edMapaDeCalor(hoje, S ? S.grade || S.diasDeEstudo.length : 5, [], { semanas: diarioMapaSemanas });
     const ids = typeof hubEditaisNaVista === "function" ? hubEditaisNaVista().map((e) => e.id) : null;
     metas = edMetasDasSemanas(typeof plSnapsLer === "function" ? plSnapsLer() : [], ids, M0.semanas.slice(1).map((x) => x.ini));
   } catch (e) { metas = {}; }
-  const M = edMapaDeCalor(hoje, S ? S.diasDeEstudo.length : 5, itens, { metaMin: S ? S.metaMin : 0, semanas: diarioMapaSemanas, relativa: filtrado, metasSemana: metas });
+  const M = edMapaDeCalor(hoje, S ? S.grade || S.diasDeEstudo.length : 5, itens, { metaMin: S ? S.metaMin : 0, semanas: diarioMapaSemanas, relativa: filtrado, metasSemana: metas });
   const L = edMapaLeitura(M);
   const cores = diarioMapaCoresDisc(M);
 
@@ -2416,8 +2424,8 @@ function diarioPintarMapa() {
     const lab = el("span", "di-mp-sem", s.ini.slice(8) + "/" + s.ini.slice(5, 7));
     lab.title = t("ed_mp_sem_rot", { a: s.ini.split("-").reverse().join("/"), b: s.fim.split("-").reverse().join("/") });
     grade.append(lab);
-    const mD = s.metaMin && M.diasDeEstudo.length ? Math.round(s.metaMin / M.diasDeEstudo.length) : 0;
     s.dias.forEach((d) => {
+      const mD = Math.round(d.metaMin || 0);
       const c = el("button", "di-mp-cel");
       c.type = "button";
       const cls = [];
@@ -6648,15 +6656,27 @@ function edProvaDaBancada(r) {
   if (v) return v;
   return r && r.cfg && r.cfg.fase === "pre" && typeof edDataPlanejada === "function" ? edDataPlanejada(r.cfg) : v;
 }
+/* (19.341.0) as horas do edital aberto pelos horários por dia, ou null (sem horários, ou o edital está fora da agenda) */
+function edHorasDosHorarios() {
+  const tot = hrTotalMin(), m = tot === null ? null : hrParteMin(edAberto(), tot);
+  return m === null ? null : m / 60;
+}
+/* as horas que valem nesta aba: as dos horários, ou o campo */
+function edHorasEmUso(r) {
+  const g = edHorasDosHorarios();
+  return g === null ? Number($("edHoras").value) || r.cfg.horas : g;
+}
 function edSimular() {
   const r = lerEdital($("editalTexto").value);
-  const horas = Number($("edHorasSlider").value) || 1;
+  /* (19.341.0) com horários por dia não há o que arrastar: a conta é a dos horários */
+  const gr = edHorasDosHorarios();
+  const horas = gr === null ? Number($("edHorasSlider").value) || 1 : gr;
   const p = montarPlano(r, { horas, horasFase: true, prova: edProvaDaBancada(r), feitos: edProgresso });
   const el = $("edSimTxt");
   el.innerHTML = "";
   if (!p.total) { el.textContent = ""; return; }
   const forte = document.createElement("b");
-  forte.textContent = t("ed_sim_horas", { h: horas });
+  forte.textContent = gr === null ? t("ed_sim_horas", { h: horas }) : t("hr_sim", { h: horasTexto(Math.round(gr * 60)) });
   const resto = document.createElement("span");
   if (p.semanas === null) resto.textContent = " " + t("ed_sem_data");
   else if (!p.fora.length) {
@@ -6693,8 +6713,9 @@ function edRender() {
   $("edProva2Cx").hidden = !tem2;
   if (tem2) $("edProva2").value = tem2.prova;
 
+  hrPintarPlano();
   const plano = montarPlano(r, {
-    horas: Number($("edHoras").value) || r.cfg.horas, horasFase: true,
+    horas: edHorasEmUso(r), horasFase: true,
     prova: edProvaDaBancada(r), feitos: edProgresso,
     /* (19.48.0) a mesma ordem da agenda: o modo de estudo escolhido lá */
     modos: typeof hubModosLer === "function" ? hubModosLer() : undefined,
@@ -7054,7 +7075,7 @@ function edIniciar() {
  * (docs/horas-assunto.js, #btnHorCsv). */
 function edGerarCsv() {
   const r = lerEdital($("editalTexto").value);
-  const plano = montarPlano(r, { horas: Number($("edHoras").value),
+  const plano = montarPlano(r, { horas: edHorasEmUso(r), horasFase: !!hrGrade(),
     prova: $("edProva").value, feitos: edProgresso });
   const itens = plano.itens;
   /* ponto e vírgula e vírgula decimal: é o que o Excel em português abre

@@ -27,9 +27,10 @@ function relFichaAgenda() {
   L.forEach((i) => { const k = String(i.edital), x = por.get(k) || por.set(k, { n: 0, min: 0 }).get(k); x.n++; x.min += relMin(i); });
   n.push(relH(S.metaMin) + " planejadas = soma do tempo dos " + relQt(L.length, "tópico", "tópicos") + " da semana (" + [...por].map(([k, x]) => relNomeEd(k, outros) + ": " + relQt(x.n, "tópico", "tópicos") + ", " + relH(x.min)).join("; ") + ")");
   n.push(relH(S.feitoMin) + " registradas = o diário de segunda a domingo, de todos os editais; " + relH(S.faltaMin) + " que faltam = planejadas menos registradas");
-  n.push("por dia: " + relH(S.porDiaNecessario) + " = o que falta ÷ " + relQt(S.diasRestantes, "dia de estudo que resta", "dias de estudo que restam") + ", contando hoje");
-  n.push("os dias (feito de cota): " + S.dias.map((d) => d.cod + " " + relH(d.feitoMin) + (d.estudo ? " de " + relH(d.previstoMin) : ", folga")).join("; ") + ". Nos dias que passaram a cota é a meta ÷ os dias de estudo da semana; de hoje em diante, é o que falta ÷ os dias que restam");
-  const minH = relSoma(L.slice(0, nH)), disc = a.discHojeMin || 0;
+  if (S.grade) n.push("horários por dia: " + relH(S.grade.total) + " por semana; a cota de cada dia é proporcional ao tempo dele, e até domingo ainda há " + relH(S.livreMin) + (S.naoCabeMin ? " (" + relH(S.naoCabeMin) + " da meta já não cabem)" : ""));
+  else n.push("por dia: " + relH(S.porDiaNecessario) + " = o que falta ÷ " + relQt(S.diasRestantes, "dia de estudo que resta", "dias de estudo que restam") + ", contando hoje");
+  n.push("os dias (feito de cota): " + S.dias.map((d) => d.cod + " " + relH(d.feitoMin) + (d.estudo ? " de " + relH(d.previstoMin) : ", folga")).join("; ") + (S.grade ? "" : ". Nos dias que passaram a cota é a meta ÷ os dias de estudo da semana; de hoje em diante, é o que falta ÷ os dias que restam"));
+  const minH = S.grade ? a.minHoje || 0 : relSoma(L.slice(0, nH)), disc = a.discHojeMin || 0;
   n.push("Hoje: cabem " + relH(a.cotaHoje) + " (a cota de hoje menos o já feito); entram os " + nH + " primeiros da lista, " + relH(minH) + (disc ? ", mais 1 tarefa de discursiva de " + relH(disc) + ", que não ocupa a cota: por isso o título diz " + relQt(nH + 1, "tarefa", "tarefas") + " e " + relH(minH + disc) : ""));
   const nc = a.nCartoes == null ? nH : a.nCartoes;
   n.push("Depois: " + (L.length - nc) + " tópicos, " + relH(relSoma(L.slice(nc))) + " = o resto da mesma lista, na mesma ordem" + (!hubAgendaAberta && L.length > HUB_AGENDA_CURTA ? "; a lista começa recolhida e o botão mostra os outros" : ""));
@@ -44,7 +45,7 @@ function relFichaAgenda() {
   /* o que deveria bater */
   if (Math.abs(relSoma(L) - S.metaMin) > 1) ck.push("a soma dos tópicos (" + relH(relSoma(L)) + ") não bate com as horas planejadas (" + relH(S.metaMin) + ")");
   const cotas = S.dias.filter((d) => d.estudo && d.iso >= a.dia).reduce((x, d) => x + d.previstoMin, 0), pede = S.faltaMin + ((S.dias.find((d) => d.iso === a.dia) || {}).feitoMin || 0);
-  if (S.diasRestantes && Math.abs(cotas - pede) > 7) ck.push("as cotas de hoje em diante somam " + relH(cotas) + ", e o que falta fazer é " + relH(pede));
+  if (S.diasRestantes && !S.naoCabeMin && Math.abs(cotas - pede) > 7) ck.push("as cotas de hoje em diante somam " + relH(cotas) + ", e o que falta fazer é " + relH(pede));
   if (minH > (a.cotaHoje || 0) + 10 && nH > 1) ck.push("Hoje tem " + relH(minH) + " de tópicos para " + relH(a.cotaHoje) + " de cota (o último passa do dia e continua amanhã)");
   return { n, ck, filtro: ["aba: Agenda", hubPref("vista", "lista") === "semana" ? "visão Semana" : "visão Lista", relQt((a.editais || []).length, "edital", "editais") + " na agenda"] };
 }
@@ -53,7 +54,7 @@ function relFichaPlano(e) {
   const n = [], ck = [], { plano, r, cfg, s } = plPlanoDe(e), d = (r.disciplinas || []).filter((x) => !x.inativa).length;
   n.push(relQt(d, "disciplina", "disciplinas") + " e " + relQt(plano.total, "tópico", "tópicos") + " = as linhas com @ e com + do texto do plano");
   n.push(relQt(plano.feitos, "tópico estudado", "tópicos estudados") + "; " + plano.peso.pctFeito + "% do peso = o peso dos estudados ÷ o peso de todos (por isso pode ser 0% com algum estudado)");
-  const h = Number(($("edHorasSlider") || {}).value) || edHorasDaFase(cfg), res = typeof dagReservaMin === "function" ? dagReservaMin(e) || 0 : 0;
+  const hg = hrGrade() ? Math.round(hrHorasEdital(e, cfg) * 100) / 100 : 0, h = hg || Number(($("edHorasSlider") || {}).value) || edHorasDaFase(cfg), res = typeof dagReservaMin === "function" ? dagReservaMin(e) || 0 : 0;
   if (s.dias != null) n.push(relQt(s.dias, "dia", "dias") + " até a prova = da data de hoje até a do edital");
   const sim = montarPlano(lerEdital(($("editalTexto") || {}).value || e.texto || ""), { horas: h, horasFase: true, prova: edProvaDaBancada(r), feitos: e.progresso || {} });
   if (sim.semanas != null) n.push("com " + h + "h por semana: " + (sim.fora.length ? relQt(sim.fora.length, "tópico não cabe", "tópicos não cabem") + " até a prova; precisaria de " + sim.horasNecessarias + "h" : "todos os " + sim.fila.length + " cabem até a prova") + " (as horas do controle, vezes as semanas que faltam)");

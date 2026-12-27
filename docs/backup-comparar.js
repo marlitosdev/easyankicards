@@ -32,7 +32,7 @@ const BKC_TIPO = { eac_fatos: "respostas", eac_edital_diario: "diario", eac_ques
 const BKC_ORDEM = ["edital", "respostas", "diario", "marcados", "resumos", "cartoes", "questoes", "leis", "juris", "decisoes", "discursivas", "editais", "bancada", "propostas", "outros"];
 const BKC_SO_CRESCE = new Set(["respostas", "diario"]);
 /* valem como uma coisa só, e não campo a campo */
-const BKC_INTEIRAS = new Set(["eac_qs_sessao", "eac_meta_ramos", "eac_ag_modo", "eac_ag_meta_min", "eac_agentes", "eac_ed_conferencia"]);
+const BKC_INTEIRAS = new Set(["eac_qs_sessao", "eac_meta_ramos", "eac_ag_modo", "eac_ag_meta_min", "eac_agentes", "eac_ed_conferencia", "eac_estudo_grade"]);
 /* o que a pessoa escondeu da agenda é uma escolha: vale a lista inteira, em qualquer ordem, e "nada escondido" também é uma. Somar a de dois
  * aparelhos esconderia quase tudo (visto com os backups de verdade: a agenda ficou vazia) */
 const BKC_ESCOLHAS = new Set(["eac_ag_editais_ocultos", "eac_agenda_disc_ocultas"]);
