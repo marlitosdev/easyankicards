@@ -271,7 +271,7 @@ async function testes() {
     const partida = a.montarBackup();
     /* o celular partiu desta cópia: respondeu, criou um resumo, corrigiu uma linha */
     const cel = copia(P.ler(PC25));
-    cel.aparelho = "celular-1d3"; cel.registro = { eventos: [] };
+    cel.aparelho = "celular-1d3"; cel.aparelho_id = "idcelular"; cel.registro = { eventos: [] };
     cel.linhagem = [{ de: cel.gerado, nome: PC25, quando: "2026-12-25T13:05:00Z" }];
     cel.gerado = new Date(agora + 2 * HORA).toISOString();
     const rc = JSON.parse(cel.dados.material.eac_resumos);
@@ -332,6 +332,7 @@ async function testes() {
     c.guarda.h = P;
     b.restaurarBackup(cel);
     c.L.setItem("eac_aparelho", "celular-1d3");
+    c.L.setItem("eac_aparelho_id", "idcelular");
     b.matCarregar();
     await b.bkaIniciar();
     await b.bkaAvComparar();

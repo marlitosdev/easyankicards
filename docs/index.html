@@ -1173,6 +1173,15 @@ dialog.qs-bizu-dlg{width:min(820px,96vw);max-height:88vh}
 .bkw-d-menos,.bkw-tot{color:var(--sutil)}
 .bkw-tot{font-size:var(--fs-1)}
 .bkw-bts{display:flex;flex-wrap:wrap;align-items:center;gap:var(--esp-2);margin-top:var(--esp-2)}
+/* (19.348.0) a faixa do outro aparelho, no pé do cabeçalho (backup-aparelhos.js) */
+.bkn-faixa{order:10;flex:1 0 100%;display:flex;flex-wrap:wrap;align-items:center;gap:var(--esp-2) var(--esp-3);box-sizing:border-box;min-width:0;padding:var(--esp-2) var(--esp-3);border:1px solid var(--atencao);border-radius:var(--r-m);background:color-mix(in srgb,var(--atencao) 10%,var(--panel))}
+.bkn-faixa[hidden]{display:none}
+.bkn-tx{flex:1 1 300px;min-width:0}
+.bkn-tit{display:block;font-size:var(--fs-3)}
+.bkn-sub{display:block;font-size:var(--fs-2)}
+.bkn-bts{display:flex;flex-wrap:wrap;align-items:center;gap:var(--esp-2)}
+.bkn-bts .btn,.bkn-bts .btn-min{min-height:var(--h-m);margin:0}
+header:has(>.bkn-faixa:not([hidden])){flex-wrap:wrap}
 /* (19.335.0) JUNTAR OS DOIS LADOS (backup-juntar.js): o que entra, o que fica, e as duas versões do que mudou nos dois aparelhos
  * (tocar numa a escolhe) */
 .bkj-res{list-style:none;margin:var(--esp-3) 0;padding:0;display:flex;flex-direction:column;gap:var(--esp-1);font-size:var(--fs-3);line-height:1.45}
@@ -10613,7 +10622,7 @@ dialog.hr-dlg[open]{display:flex;flex-direction:column}
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.347.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.348.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>
@@ -10651,6 +10660,16 @@ dialog.hr-dlg[open]{display:flex;flex-direction:column}
     <!-- (19.314.0) só aparece com um agente conectado pela ponte MCP (ponte-mcp.js); tocar abre a tela Agentes -->
     <button type="button" id="pmSelo" class="pm-selo" hidden></button>
     <button type="button" id="btnLixeira" class="link-tec lix-btn" data-i18n-title="lix_botao_aj" aria-label="lixeira">🗑️</button>
+  </div>
+  <!-- (19.348.0) O OUTRO APARELHO ESTÁ MAIS AVANÇADO, ou não deu para conferir (bknFaixaPintar, backup-aparelhos.js). Mora no
+       cabeçalho para ficar à vista em todas as telas, antes de a pessoa estudar em cima de dados antigos. -->
+  <div class="bkn-faixa" id="bknFaixa" role="status" hidden>
+    <span class="bkn-tx"><b class="bkn-tit" id="bknTit"></b><span class="bkn-sub" id="bknTxt"></span></span>
+    <span class="bkn-bts">
+      <button type="button" class="btn btn-azul" id="btnBknFazer"></button>
+      <button type="button" class="btn-min" id="btnBknVer" data-i18n="bkn_ver"></button>
+      <button type="button" class="btn-min" id="btnBknDepois" data-i18n="bkn_depois"></button>
+    </span>
   </div>
 </header>
 
@@ -17016,6 +17035,7 @@ window.__sqlPromise = initSqlJs({
 <script src="backup-auto.js"></script>
 <script src="backup-comparar.js"></script>
 <script src="backup-juntar.js"></script>
+<script src="backup-aparelhos.js"></script>
 <script src="idb-resumos.js"></script>
 <script src="idb-recibo.js"></script>
 <script src="material.js"></script>

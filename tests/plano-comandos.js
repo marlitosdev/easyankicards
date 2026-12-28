@@ -143,7 +143,10 @@ async function testes() {
     const R7 = U().reparte, lin = U().linhas;
     const prox = R7.dias.filter((d) => d.estado !== "hoje");
     ok(prox.every((d) => { const b = api.$("edSvDia_" + d.iso); if (!b) return false;
-      const its = achar(b, (x) => / ed-sv-top /.test(" " + x.className + " ")).map((x) => x.textContent);
+      const its = achar(b, (x) => / ed-sv-top /.test(" " + x.className + " "))
+        /* (19.348.0) com cores por edital, o tipo ("Estudo novo") vem dentro da linha, antes do nome (19.346.0): só o nome interessa aqui.
+         * No domingo não há dia seguinte, e por isso a 19.346.0 passou sem isto */
+        .map((x) => { const tp = achar(x, (y) => / ed-sv-tipo /.test(" " + y.className + " "))[0]; return (tp ? x.textContent.replace(tp.textContent, "") : x.textContent).trim(); });
       const esp = lin.slice(d.ini, d.fim).map((i) => i.disciplina + " › " + (i.nome || i.titulo));
       return its.join("|") === esp.join("|") && (d.n || /Folga|nada marcado|acabou/.test(b.textContent)); }), "P7f os blocos não têm os tópicos da repartição");
     ok(!prox.length || achar(sv, (x) => / ed-sv-dia /.test(" " + x.className + " ")).length === prox.length, "P7g um bloco por dia que resta");

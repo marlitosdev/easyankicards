@@ -676,6 +676,7 @@ function bkjMarcar(bk) {
   try {
     const est = bkaEstado();
     bk.aparelho = bkaSlug(bkaAparelho());
+    bk.aparelho_id = bknId();      /* (19.348.0) o nome pode se repetir; o código, não (backup-aparelhos.js) */
     if ((est.linhagem || []).length) bk.linhagem = est.linhagem;
     if ((est.desfeitos || []).length) bk.desfeitos = est.desfeitos;
     if (Object.keys(est.descartados || {}).length) bk.descartados = est.descartados;

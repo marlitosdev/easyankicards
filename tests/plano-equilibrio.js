@@ -13,7 +13,7 @@
  *  E6 o ritmo real: média das últimas semanas fechadas; abaixo de 75% do plano a agenda avisa e oferece planejar com ele;
  *  E7 o raio-X mostra o equilíbrio e diz se ele ordena o rodízio.
  * ===================================================================== */
-const { rodar } = require("./fumaca.js");
+const { rodar, diasAtras } = require("./fumaca.js");
 
 async function testes() {
   const falhas = [];
@@ -65,8 +65,9 @@ async function testes() {
 
   /* ---- E6 ---- */
   {
-    const semanas = ["2026-10-05", "2026-10-12", "2026-10-19", "2026-10-26"].map((d) => ({ d, disc: "Tributário", m: 600, a: "estudou" }));
-    const { api: a2 } = rodar({ lojaInicial: { eac_edital_diario: JSON.stringify(semanas.concat([{ d: "2026-10-30", disc: "Tributário", m: 30, a: "estudou" }])) } });
+    /* (19.348.0) as quatro semanas passadas, contadas de hoje: com datas fixas de outubro, o teste reprovou sozinho em 28/12 */
+    const semanas = [28, 21, 14, 7].map((n) => diasAtras(n)).map((d) => ({ d, disc: "Tributário", m: 600, a: "estudou" }));
+    const { api: a2 } = rodar({ lojaInicial: { eac_edital_diario: JSON.stringify(semanas.concat([{ d: diasAtras(0), disc: "Tributário", m: 30, a: "estudou" }])) } });
     a2.carregarDiario();
     const rt = a2.hubRitmoReal();
     ok(rt.semanas >= 2 && rt.min > 0, "E6 o ritmo real sai das semanas fechadas do diario: " + JSON.stringify(rt));
