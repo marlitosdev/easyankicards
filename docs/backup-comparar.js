@@ -308,7 +308,7 @@ async function bkaLerCopia(h) {
 async function bkaCopiasDe(aparelho) {
   if (!bkaPasta || bkaPermissao !== "granted" || !aparelho) return [];
   const L = [];
-  for (const [nome, h] of await bkaListar()) { const m = bkaLerNome(nome); if (m && m.aparelho === aparelho && !m.encolheu) L.push({ nome, h, quando: (await h.getFile()).lastModified }); }
+  for (const [nome, h] of await bkaListar()) { const m = bkaLerNome(nome); if (m && m.aparelho === aparelho && !m.encolheu) L.push({ nome, h, quando: bknQuando(nome, (await h.getFile()).lastModified) }); }
   return L.sort((a, b) => b.quando - a.quando);
 }
 function bkaMinhasCopias() { return bkaCopiasDe(bkaSlug(bkaAparelho())); }
@@ -402,21 +402,24 @@ let bkw = null, bkwVez = 0, bkwMais = [];      /* a janela, e os arquivos escolh
 
 function bkcArquivo(nome, h, quando) {
   const m = bkaLerNome(nome);
-  return { nome, h, quando, aparelho: m ? m.aparelho : "", meu: !m || m.aparelho === bkaSlug(bkaAparelho()), separado: !!(m && m.separado) };
+  return { nome, h, quando, aparelho: m ? m.aparelho : "", meu: !m || m.aparelho === bkaSlug(bkaAparelho()), separado: !!(m && m.separado), antes: !!(m && m.antes) };
 }
 /* de quem é o arquivo escolhido à mão: desde a 19.335.0 está escrito nele (bkjMarcar) */
 function bkcDono(a, bk) {
   if (!a.aparelho && bk && bk.aparelho) { a.aparelho = String(bk.aparelho); a.meu = a.aparelho === bkaSlug(bkaAparelho()); a.manual = true; }
   return a;
 }
-function bkcQuem(a) { return a.manual ? "💾 " + t("bkw_manual") + " · " + a.aparelho + (a.meu ? t("bk_conf_or_este") : "") : a.aparelho ? (/^(celular|tablet)/.test(a.aparelho) ? "📱 " : "💻 ") + a.aparelho + (a.meu ? t("bk_conf_or_este") : "") : "💾 " + t("bkw_manual"); }
+function bkcQuem(a) { return a.manual ? "💾 " + t("bkw_manual") + " · " + a.aparelho + (a.meu ? t("bk_conf_or_este") : "") : a.aparelho ? (/^(celular|tablet)/.test(a.aparelho) ? "📱 " : "💻 ") + a.aparelho + (a.meu ? t("bk_conf_or_este") : "") + (a.antes ? " · " + t("bkn_antes") : "") : "💾 " + t("bkw_manual"); }
 /* os backups da pasta, do mais novo para o mais antigo ([] sem pasta ligada) */
 async function bkcDaPasta() {
   if (!bkaPodeAutomatico() || !bkaEstado().ligado || !bkaPasta || bkaPermissao !== "granted") return [];
   const L = [];
   for (const [nome, h] of await bkaListar()) {
     if (!bkaLerNome(nome) && !/^easyankicards.*\.json(\.gz)?$/i.test(nome)) continue;
-    L.push(bkcArquivo(nome, h, (await h.getFile()).lastModified));
+    const a = bkcArquivo(nome, h, bknQuando(nome, (await h.getFile()).lastModified)), v = (bkaEstado().manuais || {})[nome];
+    /* (19.348.0) o que se salvou à mão em outro aparelho, e a procura já abriu */
+    if (v && v.a) Object.assign(a, { aparelho: v.a, meu: false, manual: true, quando: v.g });
+    L.push(a);
   }
   return L.sort((a, b) => b.quando - a.quando);
 }
@@ -492,7 +495,7 @@ async function bkaAvComparar() {
     const todos = await bkcDaPasta(), vi = new Set();
     if (!todos.length) { guarda(null); return null; }
     guarda({ lendo: true, total: todos.length });
-    const r = await bkcJulgarArquivos(todos.filter((a) => a.aparelho && !vi.has(a.aparelho) && vi.add(a.aparelho)));
+    const r = await bkcJulgarArquivos(todos.filter((a) => a.aparelho && !a.antes && !vi.has(a.aparelho) && vi.add(a.aparelho)));
     /* aqui só uma cópia deste aparelho foi aberta: quem parece acrescentar algo é conferido com as outras */
     for (const l of r.linhas) if (l.n && !l.meu) Object.assign(l, await bkaAvaliarOutro({ handle: l.arqs[0].h, nome: l.arqs[0].nome, quando: l.arqs[0].quando }));
     guarda({ linhas: r.linhas, total: todos.length, vazio: bkcVazio(r.app) });

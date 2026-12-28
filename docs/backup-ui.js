@@ -362,7 +362,7 @@ function bkMostrarConferencia(nomeArq) {
     bt.textContent = t(sit === "igual" ? "bk_conf_aplicar_igual" : juntar ? "bkw_trocar" : "bk_conf_aplicar");
     bt.className = "btn " + (sit === "igual" || juntar ? "btn-cinza" : "btn-verde");
   }
-  bkPendenteInfo = { origem, situacao: sit, aberto: mud && mud.aberto ? mud.aberto.depois : "", gerado: bkPendente.gerado || "" };
+  bkPendenteInfo = { origem, situacao: sit, sai: avanco && avanco.nFalta ? bkcFrase(avanco.falta) : "", aberto: mud && mud.aberto ? mud.aberto.depois : "", gerado: bkPendente.gerado || "" };
   try { reg("BACKUP", "conferência aberta", sit + " · " + origem + (mud ? " · " + mud.editais.length + " edital(is) mudam, " + mud.partes.length + " parte(s), " + mud.ajustes + " ajuste(s)" : "")); } catch (e) {}
   abrirModal("dlgBkConf");
 }
@@ -533,7 +533,9 @@ function bkRestauroAoAbrir() {
 async function bkConfirmarRestauro() {
   if (!bkPendente) return;
   const cmp = compararBackup(bkPendente);
-  if (cmp.perdeAlgo && !(await uiConfirm(t("bk_conf_confirma")))) return;
+  /* (19.348.0) os números podem ser os mesmos e o conteúdo não: o que sai do app também pergunta, dizendo o que é */
+  const sai = (bkPendenteInfo && bkPendenteInfo.sai) || "";
+  if ((cmp.perdeAlgo || sai) && !(await uiConfirm(sai ? t("bkn_conf_sai", { l: sai }) : t("bk_conf_confirma")))) return;
   /* (v19.15.0) A CÓPIA COMPLETA DE ANTES. Restaurar o arquivo errado não pode ser o fim da linha — e a versão da
    * bancada (abaixo) só cobria o texto dos cartões. Sem conseguir guardar a cópia, a pessoa decide sabendo disso. */
   try { await bkGuardarAntes(t("bk_antes_motivo", { a: bkPendenteNome || "?" })); }

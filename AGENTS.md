@@ -345,7 +345,8 @@ app abriu, não pergunte pela capa da abertura: ela some 0,4 s depois.
    janela dizer. Não afrouxe a prova para um caso passar: conserte a junção.
    - Chave nova: o que é estado de um dia vai em `BKJ_POR_DATA` (vale o mais novo, inteiro); o que soma, em `BKJ_SOMAM`; o texto que
      a pessoa deve escolher, em `BKJ_PERGUNTA`.
-   - O backup leva, fora de `dados`: `aparelho`; `linhagem`, os arquivos de onde este app já veio; `descartados`, o que já foi visto e
+   - O backup leva, fora de `dados`: `aparelho`; `aparelho_id`, o código que diz se um arquivo com o meu nome é meu
+     (`backup-aparelhos.js`); `linhagem`, os arquivos de onde este app já veio; `descartados`, o que já foi visto e
      não ficou igual aqui; `desfeitos`, o que um restauro desfez. A cópia de partida (`bkcBase`) nunca é mais nova que o arquivo do
      outro nem uma cópia desfeita: com a base errada, o que o outro fez pareceria apagado aqui.
    - A hora do arquivo (`gerado`) vem de `bkaRelogio()`. Nos backups de antes da 19.335.0 a origem só existe no registro ("chaves, de

@@ -26,6 +26,8 @@
  *     automático parar: em 25/12 o do celular era igual ao daqui, e o computador passou o dia sem gravar. Agora compara o
  *     conteúdo (backup-comparar.js): sem novidade, grava como sempre; com novidade lá e trabalho aqui, grava num arquivo À
  *     PARTE ("…-separado.json.gz", que os outros aparelhos não tomam por versão nova) até a pessoa escolher.
+ *     (19.348.0) O NOME É DE UM APARELHO SÓ, A CÓPIA MAIS COMPLETA DO DIA NÃO É REGRAVADA, e uma faixa no alto diz o que o outro
+ *     aparelho tem, ou que não deu para conferir: backup-aparelhos.js.
  *  5. NADA FALHA CALADO. Permissão vencida (o navegador pede de novo depois de fechar), erro de gravação e pausa
  *     aparecem no selo do topo e no painel, com o botão que resolve.
  *
@@ -106,10 +108,11 @@ function bkaNome(aparelho, data, encolheu, gz, separado) {
   return "easyankicards-auto-" + bkaSlug(aparelho) + "-" + bkaDia(data)
     + (encolheu ? "-" + p(data.getHours()) + p(data.getMinutes()) + "-encolheu" : separado ? "-separado" : "") + (gz ? ".json.gz" : ".json");
 }
-const BKA_NOME_RE = /^easyankicards-auto-([a-z0-9-]+?)-(\d{8})(?:-(\d{4})-encolheu|-(separado))?\.json(?:\.gz)?$/;
+/* (19.348.0) "-HHMM-antes": a cópia mais completa que ia ser regravada (backup-aparelhos.js) */
+const BKA_NOME_RE = /^easyankicards-auto-([a-z0-9-]+?)-(\d{8})(?:-(\d{4})-(encolheu|antes)|-(separado))?\.json(?:\.gz)?$/;
 function bkaLerNome(nome) {
   const m = String(nome || "").match(BKA_NOME_RE);
-  return m ? { aparelho: m[1], dia: m[2], encolheu: !!m[3], separado: !!m[4] } : null;
+  return m ? { aparelho: m[1], dia: m[2], hora: m[3] || "", encolheu: m[4] === "encolheu", antes: m[4] === "antes", separado: !!m[5] } : null;
 }
 
 /* ---------------- o motor (puro) ---------------- */
@@ -418,12 +421,13 @@ function bkaQuaisFicam(dias) {
  * mais de 7 dias. Nada de outro aparelho, nada que não tenha o nome do automático. */
 async function bkaRodar(agora) {
   const meu = bkaSlug(bkaAparelho());
-  const limite = bkaDia(new Date(agora.getTime() - BKA_DIAS * 86400000));
+  const limite = bkaDia(new Date(agora.getTime() - BKA_DIAS * 86400000)), limiteAntes = bkaDia(new Date(agora.getTime() - BKN_ANTES_DIAS * 86400000));
   const diarios = [], partes = [], apagar = [];
   for (const [nome] of await bkaListar()) {
     const m = bkaLerNome(nome);
     if (!m || m.aparelho !== meu) continue;
     if (m.encolheu) { if (m.dia <= limite) apagar.push(nome); }
+    else if (m.antes) { if (m.dia <= limiteAntes) apagar.push(nome); }
     else if (m.separado) partes.push([m.dia, nome]);
     else diarios.push([m.dia, nome]);
   }
@@ -495,6 +499,9 @@ async function bkaGravarDeVerdade(motivo, o) {
    * (19.333.0) Por isso, havendo novidade de outro aparelho, o daqui vai para um arquivo À PARTE até a pessoa escolher:
    * trazer o do outro, ou ficar com o daqui. Sem trabalho novo aqui, não há o que guardar. */
   let aParte = null;
+  /* (19.348.0) outro aparelho com o meu nome: mudo o meu antes de gravar, e o dele passa a ser procurado como o de qualquer outro */
+  bkaEtapa("conferir o nome");
+  try { await bkaComPrazo(bknNomeSoMeu(), "procurar"); est = bkaEstado(); } catch (e) { return falhou(e); }
   if (!o.ignorarMaisNovo) {
     bkaEtapa("procurar novidades");
     try { await bkaComPrazo(bkaProcurarMaisNovo(), "procurar"); } catch (e) {}
@@ -531,9 +538,15 @@ async function bkaGravarDeVerdade(motivo, o) {
       return { ok: false, razao: "encolheu", nome, encolheu: enc };
     }
     const nome = bkaNome(aparelho, agora, false, gz, !!aParte);
+    /* (19.348.0) o que está lá tem algo que falta aqui? Guarda com outro nome antes (se não der, não grava por cima) */
+    bkaEtapa("guardar a de antes");
+    await bkaComPrazo(bknGuardarAntes(nome, bk.dados, o.aceitarEncolhido), "gravar");
+    bkaEtapa("gravar");
     await bkaEscrever(nome, dados);
+    await bknGravei(nome);
+    est.nomeVisto = bkaEstado().nomeVisto; est.deixados = bkaEstado().deixados;
     if (aParte) {
-      est.separado = { quando: agora.toISOString(), nome, hash };
+      est.separado = { quando: agora.toISOString(), nome, hash, gerado: bk.gerado };
       bkaFalhaResolvida(est, "guardou à parte " + nome);
       bkaEstadoGravar(est);
       bkaMarcarSalvo(nome, est.separado.quando);
@@ -549,7 +562,7 @@ async function bkaGravarDeVerdade(motivo, o) {
         "a cópia anterior somava também a bancada — o edital aberto, em dobro — " + (ref.disciplinas || 0) + "/" + (ref.topicos || 0)
         + " → agora " + (bk.resumo.disciplinas || 0) + "/" + (bk.resumo.topicos || 0) + (est.pausado ? " · a pausa de " + est.pausado.quando.slice(0, 10) + " sai" : ""));
     }
-    est.ultimo = { quando: agora.toISOString(), nome, hash, resumo: bk.resumo, trab: bkcTrabalho(bk.dados) };
+    est.ultimo = { quando: agora.toISOString(), nome, hash, resumo: bk.resumo, trab: bkcTrabalho(bk.dados), gerado: bk.gerado };
     est.base = est.ultimo.quando;
     delete est.pausado; delete est.separado;
     bkaFalhaResolvida(est, "gravou " + nome);
@@ -679,31 +692,38 @@ function bkaMarcarSalvo(nome, quando) {
  * bkaMaisNovo: { aparelho, quando, nome, handle, n, novos, nFalta, falta } ou null (ninguém tem nada que falte aqui) */
 async function bkaNovidadesDe(c) {
   const v = (bkaEstado().vistos || {})[c.nome];
-  if (v && v.q === c.quando) return { n: v.n, novos: v.novos || {}, nFalta: v.nFalta || 0, falta: v.falta || {} };
+  /* (19.348.0) enquanto há o que trazer, o que falta LÁ muda com o que se estuda aqui: a faixa mostra os dois lados, então refaz a conta */
+  const trab = v && v.q === c.quando && v.n ? bkcTrabalho(montarBackup().dados) : "";
+  if (v && v.q === c.quando && (!v.n || v.t === trab)) return { n: v.n, novos: v.novos || {}, nFalta: v.nFalta || 0, falta: v.falta || {} };
   await bkEsperarDados();
   const av = await bkaAvaliarOutro(c), est = bkaEstado(), vs = Object.assign({}, est.vistos);
   vs[c.nome] = { q: c.quando, n: av.n, novos: av.novos, nFalta: av.nFalta, falta: av.falta };
+  if (av.n) vs[c.nome].t = bkcTrabalho(montarBackup().dados);
   Object.keys(vs).sort((a, b) => vs[b].q - vs[a].q).slice(12).forEach((k) => delete vs[k]);
   est.vistos = vs;
   bkaEstadoGravar(est);
-  try { reg("BACKUP", av.n ? "outro aparelho tem novidades" : "o backup do outro aparelho não tem nada que falte aqui", c.aparelho + " · " + c.nome + (av.n ? " · " + bkcFrase(av.novos) : "") + " · " + av.lidas + " cópia(s) daqui conferida(s)"); } catch (e) {}
+  if (!v || v.q !== c.quando || !v.n !== !av.n) try { reg("BACKUP", av.n ? "outro aparelho tem novidades" : "o backup do outro aparelho não tem nada que falte aqui", c.aparelho + " · " + c.nome + (av.n ? " · " + bkcFrase(av.novos) : "") + " · " + av.lidas + " cópia(s) daqui conferida(s)"); } catch (e) {}
   return av;
 }
 async function bkaProcurarMaisNovo() {
-  const est0 = bkaEstado();
+  let est0 = bkaEstado();
   if (!est0.ligado || !bkaPasta || bkaPermissao !== "granted") { bkaMaisNovo = null; bkaPintarTudo(); return null; }
+  try { if (await bknNomeSoMeu()) est0 = bkaEstado(); } catch (e) {}
   const meu = bkaSlug(bkaAparelho()), ig = est0.ignorado || {};
   const base = Date.parse(est0.base || "") || Date.parse(localStorage.getItem("eac_backup_em") || "") || 0;
-  let melhor = null, viu = true;
+  let melhor = null, viu = true, outros = false;
   try {
-    const por = new Map();
-    for (const [nome, h] of await bkaListar()) {
+    const por = new Map(), lista = await bkaListar();
+    for (const [nome, h] of lista) {
       const m = bkaLerNome(nome);
-      if (!m || m.encolheu || m.aparelho === meu) continue;
+      if (!m || m.encolheu || m.antes || m.aparelho === meu) continue;
+      outros = true;
       const quando = (await h.getFile()).lastModified;
       if (quando <= base - BKA_FOLGA || (por.has(m.aparelho) && por.get(m.aparelho).quando >= quando)) continue;
       por.set(m.aparelho, { aparelho: m.aparelho, quando, nome, handle: h });
     }
+    /* (19.348.0) o que o outro aparelho salvou à mão nesta pasta também conta */
+    for (const c of await bknManuais(lista, base - BKA_FOLGA)) { outros = true; if (!(por.has(c.aparelho) && por.get(c.aparelho).quando >= c.quando)) por.set(c.aparelho, c); }
     for (const c of Array.from(por.values()).sort((a, b) => b.quando - a.quando)) {
       if (ig.nome === c.nome && c.quando <= ig.quando) continue;
       const av = await bkaNovidadesDe(c);
@@ -712,6 +732,8 @@ async function bkaProcurarMaisNovo() {
   } catch (e) { melhor = null; viu = false; try { reg("BACKUP", "não deu para ver se outro aparelho tem novidades", String((e && e.message) || e)); } catch (x) {} }
   /* estava guardando à parte (ou parado, na versão antiga) sem motivo: volta ao normal, e diz */
   const est = bkaEstado();
+  bknViu = { ok: viu, q: bkaRelogio() };
+  if (viu && !!est.temOutros !== outros) { est.temOutros = outros; bkaEstadoGravar(est); }
   if (!melhor && viu && est.travado) {
     const a = est.travado.aparelho || "?";
     delete est.travado; delete est.separado;
@@ -727,6 +749,8 @@ async function bkaProcurarMaisNovo() {
 /* restaurar muda a referência: a próxima cópia compara com o que veio do arquivo, e esse arquivo não é "mais novo" */
 function bkaDepoisDeRestaurar(bk, nome) {
   const est = bkaEstado();
+  /* (19.348.0) o arquivo do dia deste aparelho pode ter mais do que o que acabou de entrar: a próxima cópia confere antes */
+  est.deixados = bknDeixados(est);
   est.base = new Date(bkaRelogio()).toISOString();
   est.ultimo = Object.assign({}, est.ultimo || {}, { hash: null, resumo: resumirBackup((bk && bk.dados) || {}), trab: bkcTrabalho((bk && bk.dados) || {}) });
   /* (19.335.0) de onde este app veio, e as versões que lá já tinham sido recusadas: é do que a junção precisa (backup-juntar.js). O que já
@@ -765,6 +789,11 @@ async function bkaConectar() {
   /* (19.208.0) novaPasta: não reaproveita uma gravação presa na pasta antiga */
   const r = await bkaGravarAgora("ao escolher a pasta", { gesto: true, forcar: true, novaPasta: true });
   try { await bkaComPrazo(bkaProcurarMaisNovo(), "procurar"); } catch (e) {}
+  bknPronto = true;
+  bkaAgendar();
+  bkaPintarTudo();
+  /* (19.348.0) o aparelho novo acabou de ligar a pasta com o painel aberto: "qual está mais avançado?" responde já */
+  if ($("dlgBackup").open) bkaAvComparar();
   return r;
 }
 /* (19.208.0) "Escolher a pasta de novo": a janela de escolher (com o toque ainda valendo), grava e DIZ o resultado */
@@ -1047,7 +1076,14 @@ async function bkaRenomearAparelho() {
   const antes = bkaAparelho();
   const v = await uiPrompt(t("bka_renomear_pergunta"), antes);
   if (typeof v !== "string" || !v.trim()) return { ok: false, razao: "cancelado" };
-  const novo = bkaAparelhoDefinir(v);
+  let novo = bkaAparelhoDefinir(v);
+  /* (19.348.0) o nome já é de outro aparelho desta pasta: o daqui ganha um final, e a resposta diz */
+  const e0 = bkaEstado(); delete e0.trocouNome; bkaEstadoGravar(e0);
+  if (novo !== antes && bkaPasta && bkaPermissao === "granted") {
+    let tr = null;
+    try { tr = await bkaComPrazo(bknNomeSoMeu(), "procurar"); } catch (e) {}
+    if (tr) { bkaPintarTudo(); await uiAlert(t("bkn_nome_usado", tr)); return { ok: true, nome: tr.para }; }
+  }
   bkaPintarTudo();
   if (novo === antes) { await uiAlert(t("bka_renomear_igual", { a: novo })); return { ok: true, igual: true }; }
   try { reg("BACKUP", "nome do aparelho trocado", antes + " → " + novo); } catch (e) {}
@@ -1061,6 +1097,7 @@ function bkaPintarTudo() {
   try { bkaPintar(); } catch (e) {}
   try { bkaAvPintar(); } catch (e) {}
   try { bkaBolhaPintar(); } catch (e) {}
+  try { bknFaixaPintar(); } catch (e) {}
   try { if (typeof bkPintarSituacao === "function") bkPintarSituacao(); } catch (e) {}
   try { if (typeof bkPintarUltimo === "function") bkPintarUltimo(); } catch (e) {}
   try { if (typeof atualizarSeloBase === "function") atualizarSeloBase(); } catch (e) {}
@@ -1104,6 +1141,7 @@ function bkaPintar() {
     return;
   }
   nota(t("bka_pasta", { p: est.pasta || (bkaPasta && bkaPasta.name) || "?", a: bkaAparelho() }), "bk-txt");
+  if (est.trocouNome && bkaRelogio() - Date.parse(est.trocouNome.quando) < 14 * 86400000) nota(t("bkn_nome_nota", est.trocouNome), "bk-aviso bkn-nome");
   if (!bkaPasta) {
     nota(t("bka_pasta_perdida"), "bk-aviso grave");
     botao(linha(), t("bka_conectar"), bkaConectar, "btn btn-verde", "btnBkaConectar");
@@ -1355,6 +1393,22 @@ function bkaBolhaPintar(momento) {
 /* (19.167.1) quando esta aba começou a cuidar do automático: a primeira gravação espera BKA_PRIMEIRA, e o diagnóstico não
  * deve chamar de "não gravou" o que ainda não teve a vez */
 let bkaIniciadoEm = 0;
+/* (19.348.0) nada a gravar não quer dizer nada a saber: procura também, porque a nuvem pode ter trazido o do outro no meio do uso */
+function bkaCuidar(motivo) { return bkaGravarAgora(motivo).then((r) => (r && r.igual ? bknProcurar() : null)).catch(() => {}); }
+/* o de tempos em tempos, o de sair e o de voltar. Uma vez só: ao abrir ou, na sessão em que a pasta é escolhida, logo depois dela
+ * (até a 19.347.0 essa primeira sessão ficava sem nenhum backup sozinho até o app ser aberto de novo) */
+let bkaAgendou = false;
+function bkaAgendar() {
+  if (bkaAgendou) return false;
+  bkaAgendou = true;
+  setInterval(() => { if (document.visibilityState !== "hidden") bkaCuidar("periódico"); }, BKA_INTERVALO);
+  /* ao sair (aba escondida): tentativa de boa vontade — o navegador pode cortá-la; a periódica cobre o resto */
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden" && bkaRelogio() - bkaUltimaTentativa > BKA_PAUSA_SAIR) bkaGravarAgora("ao sair");
+    if (document.visibilityState === "visible") bknVoltou().catch(() => {});
+  });
+  return true;
+}
 async function bkaIniciar() {
   bkaIniciadoEm = bkaRelogio();
   bkaPintar();
@@ -1368,15 +1422,12 @@ async function bkaIniciar() {
    * pasta antes de alguém olhar (a proteção do "encolheu" vale de todo jeito).
    * (19.335.0) Depois de juntar, ela sai em segundos: é desse arquivo que o outro aparelho traz o que é daqui */
   const juntou = bkjAcabou();
-  setTimeout(() => bkaGravarAgora(juntou ? "depois de juntar" : "ao abrir"), juntou ? BKA_DEPOIS_DE_JUNTAR : BKA_PRIMEIRA);
-  setInterval(() => { if (document.visibilityState !== "hidden") bkaGravarAgora("periódico"); }, BKA_INTERVALO);
-  /* ao sair (aba escondida): tentativa de boa vontade — o navegador pode cortá-la; a periódica cobre o resto */
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "hidden" && bkaRelogio() - bkaUltimaTentativa > BKA_PAUSA_SAIR) bkaGravarAgora("ao sair");
-  });
+  setTimeout(() => bkaCuidar(juntou ? "depois de juntar" : "ao abrir"), juntou ? BKA_DEPOIS_DE_JUNTAR : BKA_PRIMEIRA);
+  bkaAgendar();
   await bkaAbrindo;
   if (bkaPasta) await bkaPermitido(false);
   if (bkaPermissao === "sem_resposta") { try { reg("BACKUP", "a pasta não respondeu ao abrir", "permissão sem resposta em " + Math.round(BKA_PRAZO.permissao / 1000) + " s"); } catch (e) {} }
+  bknPronto = true;
   bkaPintarTudo();
   if (bkaPermissao === "granted") bkaProcurarMaisNovo();
 }

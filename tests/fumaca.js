@@ -11,7 +11,7 @@ const fs = require("fs");
 const path = require("path");
 const RAIZ = path.join(__dirname, "..");
 const ARQUIVOS = ["i18n.js", "parser.js", "anki.js", "app.js", "idb-guarda.js",
-                  "backup.js", "backup-ui.js", "backup-auto.js", "backup-comparar.js", "backup-juntar.js", "idb-resumos.js", "idb-recibo.js", "material.js",
+                  "backup.js", "backup-ui.js", "backup-auto.js", "backup-comparar.js", "backup-juntar.js", "backup-aparelhos.js", "idb-resumos.js", "idb-recibo.js", "material.js",
                   "cartao-melhorar.js", "idb-leis.js", "lei-seca.js", "lei-ui.js", "lei-nova.js", "lei-pdf.js", "leis-edital.js", "juris-conferir.js", "juris-mapa.js", "idb-questoes.js", "questoes.js", "questoes-pdf.js", "fatos.js", "cobertura-fonte.js", "preparar.js", "figuras.js", "integridade.js", "abas.js", "rascunho.js", "copiar-questao.js", "grifo.js", "tinta.js", "geracao-log.js", "registro-tudo.js", "idb-decisoes.js", "decisoes.js", "lixeira.js", "cartao-qualidade.js", "cartao-elevar.js", "gerenciador.js", "agendador-cartoes.js", "estudo-cartoes.js", "cobertura-cartoes.js", "dominio-assunto.js", "dominio-ui.js", "edital-vert-ui.js", "dominio-evolucao.js", "banca-alvo.js", "cartoes-lei.js", "horas-assunto.js", "painel-edital.js", "ramos.js", "resumo-ia.js", "resumo-paragrafo.js", "resumo-lidas.js", "pacote.js",
   "dificuldade.js",
   "plano-log.js", "analise-estudo.js", "questoes-hist.js", "questoes-ui.js",
@@ -986,6 +986,7 @@ function rodar(opc) {
      * (um adiamento que vence), e nao ha como fazer isso pela porta da
      * frente sem esperar dias de verdade */
     loja: localStorage, hubPintarAgenda, dpSituacao, dpRegistrar, regPlanoItens, regDiaDefinir, regDiaIso, regDiaPintar, regSomarAbrir, regRodapeTexto, edUltimoRegistroLer: () => edUltimoRegistro, edcMapa, edcDaAgenda, edcVestir, edcSelos, fdTipo, fdSub, fdVestir, fdComecePor, fdPainelAbrir, fdTrocaAbrir, fdTrocaPintar, fdEditalResumo, fdEscolher, fdForaDosMenus, fdTecla, fdPonto, fdCabecalho, fdAbertas, fdIrParaHoras, dagProxima, agdTirar, faDispensadosDaSemana, hubFiltroDisciplina, hubDiscEscolhidas, hubDiscTudoOculto, hubRegistrarFiltro, hubDiscOcultas, hubEditaisNaVista, hubPassagem, diagEditais, hubSucessor, hubPassagensLer, hubPassagemAvisoEl, hubDiscMigrar, agdNome, agdFora, agdAbrir, agdFazer, agdSaidas, agdPerguntar, agdHoras, agdIncluir, agdSo, agdAba: (v) => { if (v) edAbaAtual = v; return edAbaAtual; }, hubPortasPintar,
+    bknId, bknNomeSoMeu, bknGuardarAntes, bknFaixaEstado, bknFaixaPintar, bknVoltou, bknConferir, bknProcurar, bkaAgendar, bknProntoPor: (v) => { bknPronto = v; },
     registroFiltrado, regDentroDoPeriodo, diagPintarPeriodos,
     regSeMudou, regRepeticao, edRegistrarConteudo, medirArmazenamento,
     estadoArmazenamento: () => estadoArmazen,

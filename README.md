@@ -208,6 +208,20 @@ pelo conteúdo, e não pela data do arquivo: hora de abrir e retrato do dia não
 Com dois aparelhos na mesma pasta, se o outro tem algo que nunca passou por este, o
 daqui continua sendo salvo num arquivo à parte até você escolher.
 
+**Trocar de aparelho.** Ao abrir o app, ao voltar a ele e a cada meia hora, uma faixa no
+alto avisa se o outro aparelho tem algo que falta neste, com o botão para trazer ou juntar.
+Se não deu para conferir (permissão vencida, pasta fora do ar), ela diz isso, em vez de
+ficar quieta. O arquivo que o outro salvou à mão na mesma pasta também conta. E a cópia
+mais completa não se perde:
+
+- **um nome por aparelho**: se dois aparelhos têm o mesmo nome, o segundo ganha um final
+  diferente e avisa, para um não gravar por cima do outro;
+- **a cópia do dia com algo que falta no app não é regravada**: isso acontece depois de
+  trocar tudo por um arquivo antigo. Ela fica guardada por 30 dias, com "antes" no nome.
+
+O limite é a sincronização: se a nuvem ainda não trouxe o arquivo do outro aparelho, o
+app não tem como saber que ele existe.
+
 **Juntar os dois lados.** Quando cada aparelho tem algo que falta no outro, restaurar
 trocaria um pelo outro e perderia o trabalho de um deles. **Juntar os dois** fica com
 tudo. A janela diz antes o que entra, item por item, e só pergunta quando o mesmo texto

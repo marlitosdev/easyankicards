@@ -6,7 +6,7 @@
 > |---|---|---|
 > | F1 backup completo, com conferência | **feito** | `backup.js`; restaurar troca tudo, e **Juntar os dois** soma o trabalho de dois aparelhos (`backup-juntar.js`, 19.335.0) |
 > | C1 salvar na nuvem pela folha de compartilhar ou pela pasta | **feito** | `backup-ui.js` |
-> | C2 gravação automática na pasta | **feito** | `backup-auto.js` (19.17.0): 7 cópias diárias, mais semanais e mensais (19.129.0); a comparação é pelo conteúdo (19.333.0) |
+> | C2 gravação automática na pasta | **feito** | `backup-auto.js` (19.17.0): 7 cópias diárias, mais semanais e mensais (19.129.0); a comparação é pelo conteúdo (19.333.0); ao trocar de aparelho, a cópia mais completa não é regravada e uma faixa avisa (`backup-aparelhos.js`, 19.348.0) |
 > | C3 conta do Drive ou OneDrive conectada | não feito | nada no código; a pasta sincronizada cobre a necessidade no computador |
 >
 > O texto abaixo é o desenho original e fica como histórico: onde ele diz "hoje", leia "quando o plano foi escrito".
