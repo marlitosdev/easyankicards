@@ -6483,6 +6483,8 @@ dialog.cnc-dlg{max-width:min(600px,94vw)}
 .cnc-lista{list-style:none;margin:var(--esp-2) 0 0;padding:0}
 .cnc-conv{display:flex;align-items:center;flex-wrap:wrap;gap:var(--esp-1) var(--esp-2);padding:var(--esp-2) 0;border-top:1px solid var(--borda);font-size:var(--fs-2)}
 .cnc-conv-nome{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+.cnc-varias-ok{margin:var(--esp-1) 0 0;font-size:var(--fs-2)}
+#cncVarias{margin-bottom:var(--esp-3)}
 .cnc-conv-uso{flex:none;color:var(--sutil);font-size:var(--fs-1)}
 .cnc-cmd{display:block;margin-top:var(--esp-2);padding:var(--esp-2);border:1px solid var(--borda);border-radius:var(--r-p);background:var(--campo);font-size:var(--fs-1);overflow-wrap:anywhere;user-select:all}
 @media (max-width:640px){.cnc-dlg .btn-min,.cnc-dlg .btn{min-height:var(--h-m)}}
@@ -10622,7 +10624,7 @@ dialog.hr-dlg[open]{display:flex;flex-direction:column}
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.349.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.350.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>
@@ -14947,7 +14949,13 @@ dialog.hr-dlg[open]{display:flex;flex-direction:column}
               <li><b data-i18n="cnc_aj3"></b> <span data-i18n="cnc_aj3t"></span></li><li><b data-i18n="cnc_aj4"></b> <span data-i18n="cnc_aj4t"></span></li></ul></details>
         </div></div></li>
       <li class="cnc-passo" id="cncP3"><span class="cnc-n" id="cncN3" aria-hidden="true">3</span><div class="cnc-c">
-        <b id="cncTit3"></b><ul class="cnc-lista" id="cncLista" hidden></ul><p class="cnc-t" id="cncT3" role="status"></p>
+        <b id="cncTit3"></b><ul class="cnc-lista" id="cncLista" hidden></ul>
+        <!-- (19.350.0) mais de uma conexão parecia trabalho pendente: a frase diz que não é, e o resto fica para quem quiser saber -->
+        <div id="cncVarias" hidden><p class="cnc-varias-ok" data-i18n="cnc_vc_ok"></p>
+          <details class="cps" id="cncVariasPq"><summary data-i18n="cnc_vc_tit"></summary>
+            <ul class="cnc-aj"><li><b data-i18n="cnc_vc_1"></b> <span data-i18n="cnc_vc_1t"></span></li><li><b data-i18n="cnc_vc_2"></b> <span data-i18n="cnc_vc_2t"></span></li>
+              <li><b data-i18n="cnc_vc_3"></b> <span data-i18n="cnc_vc_3t"></span></li></ul></details></div>
+        <p class="cnc-t" id="cncT3" role="status"></p>
         <div class="pm-bts"><button type="button" class="btn btn-azul" id="btnCncPedir" data-i18n="jei_p3_bt" hidden></button>
           <a class="btn btn-azul cja-pag" id="btnCncAbrir3" data-i18n="cnc_abrir" hidden></a>
           <button type="button" class="btn-min" id="btnCncDesligar" data-i18n="cnc_desligar" hidden></button></div></div></li>

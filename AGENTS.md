@@ -49,7 +49,8 @@ texto JSON; `isError` quando `ok` é falso.
 
 Várias conversas ao mesmo tempo dividem a conexão (v19.322.0): a primeira cópia do programa fica com a porta e as outras
 entram por ela. Cada proposta sai com o nome de quem pediu. Se a conversa que tinha a porta fechar, outra assume em
-segundos; um pedido de escrita interrompido nessa hora pode ter chegado: confira antes de repetir.
+segundos; um pedido de escrita interrompido nessa hora pode ter chegado: confira antes de repetir. Na tela, cada uma é uma
+**conexão** (v19.350.0), porque o programa Claude pode abrir duas para uma conversa só; não escreva ali que isso é pendência.
 
 **Dois jeitos de instalar.** O principal é a **extensão do Claude** (v19.331.0), `docs/mcp/easyankicards.mcpb`: a pessoa baixa,
 arrasta para a página Extensões do programa Claude e clica em Instalar. Não pede Node nem comando, e serve a conta gratuita.

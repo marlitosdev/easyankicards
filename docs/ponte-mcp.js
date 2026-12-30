@@ -168,7 +168,7 @@ function pmConversasNovas(lista) {
   pmMudarEstado(pmConversas.length ? "conectado" : "programa");
   pmPintar();
 }
-/* o nome de cada conversa na tela: agente e pasta; iguais (ou sem pasta) ganham número */
+/* o nome de cada conversa na tela, onde ela se chama "conexão" (19.350.0): agente e pasta; iguais (ou sem pasta) ganham número */
 function pmRotulos() {
   const base = pmConversas.map((c) => c.nome + (c.pasta ? " · " + c.pasta : ""));
   return base.map((b, i) => base.filter((x) => x === b).length > 1 ? t("pm_conversa_n", { a: b, n: base.slice(0, i + 1).filter((x) => x === b).length }) : b);
