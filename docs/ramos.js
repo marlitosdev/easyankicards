@@ -1182,9 +1182,18 @@ function ramNoTextoDoTopico(ramo, topico, disciplina) {
  *      princípios" ⊃ "Princípios fundamentais").
  * Na mesma disciplina os radicais do nome dela não contam (estão em tudo). A0, B0: radicais já calculados (opcional). */
 function ramEhTopico(ramo, topico, mesmaDisc, ign, A0, B0) {
-  if (edRamoId(ramo) === edRamoId(topico)) return mesmaDisc || ramRadicaisSemNumero(ramo).size >= 2;
-  const tira = (S) => { const o = new Set(S); if (mesmaDisc && ign) ign.forEach((w) => o.delete(w)); return o; };
-  const A = tira(A0 || ramRadicaisSemNumero(ramo)), B = tira(B0 || ramRadicaisSemNumero(topico));
+  return ramMesmoAssunto(ramNomeLido(ramo, ign, A0), ramNomeLido(topico, ign, B0), mesmaDisc);
+}
+/* (19.349.0) o que a comparação usa de um nome: o id, os radicais e os radicais sem os da disciplina (ign). Quem compara muitos
+ * nomes lê cada um uma vez só: a revisão relia os mesmos nomes a cada par, e era o que mais demorava ao abrir um edital */
+function ramNomeLido(nome, ign, R0) {
+  const todos = R0 || ramRadicaisSemNumero(nome), sem = new Set(todos);
+  if (ign) ign.forEach((w) => sem.delete(w));
+  return { id: edRamoId(nome), todos, sem };
+}
+function ramMesmoAssunto(a, b, mesmaDisc) {
+  if (a.id === b.id) return mesmaDisc || a.todos.size >= 2;
+  const A = mesmaDisc ? a.sem : a.todos, B = mesmaDisc ? b.sem : b.todos;
   if (A.size < 2 || B.size < 2) return false;
   let c = 0;
   A.forEach((w) => { if (B.has(w)) c++; });
@@ -1213,13 +1222,13 @@ function ramTopicoQueORamoRepete(lido, disciplina, topico, nomeRamo) {
 function ramRamosQueSaoTopicos(lido, progresso) {
   const ds = (lido && lido.disciplinas) || [];
   const tops = [];
-  ds.forEach((d) => (d.topicos || []).forEach((tp) => tops.push({ d, tp, B: ramRadicaisSemNumero(tp.nome) })));
+  ds.forEach((d) => { const ign = ramRadicais(d.nome); (d.topicos || []).forEach((tp) => tops.push({ d, tp, n: ramNomeLido(tp.nome, ign) })); });
   const out = [];
   ds.forEach((d) => {
     const ign = ramRadicais(d.nome);
     (d.topicos || []).forEach((tp) => (tp.ramos || []).forEach((rm) => {
-      const A = ramRadicaisSemNumero(rm.nome);
-      const achou = tops.find((o) => o.tp !== tp && !ramEhTopico(tp.nome, o.tp.nome, o.d === d, ign) && ramEhTopico(rm.nome, o.tp.nome, o.d === d, ign, A, o.B));
+      const n = ramNomeLido(rm.nome, ign), meu = tops.find((o) => o.tp === tp);
+      const achou = tops.find((o) => o.tp !== tp && ramMesmoAssunto(n, o.n, o.d === d) && !ramMesmoAssunto(meu.n, o.n, o.d === d));
       if (!achou) return;
       const chave = (d.nome + "›" + tp.nome).toLowerCase() + "›#" + rm.id;
       out.push({ ramo: rm.nome, id: rm.id, linha: rm.linha, topicoDoRamo: tp.nome, disciplinaDoRamo: d.nome,

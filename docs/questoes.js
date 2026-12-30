@@ -1247,6 +1247,14 @@ function qsMigrarRamos(chave, mapa, nomes, gravar) {
 
 function qsContarDoTopico(chave) {
   const n = qsChaveNormal(chave);
+  /* (19.349.0) no meio de uma pintura, a conta de todos os tópicos se faz uma vez (daPintura, edital.js) */
+  if (typeof pinturaAtual !== "undefined" && pinturaAtual) {
+    return daPintura("questoes", "", () => {
+      const m = new Map();
+      qsBanco.forEach((q) => { const k = qsChaveNormal(q.chave); m.set(k, (m.get(k) || 0) + 1); });
+      return m;
+    }).get(n) || 0;
+  }
   return qsBanco.filter((q) => q.chave === chave || qsChaveNormal(q.chave) === n).length;
 }
 
