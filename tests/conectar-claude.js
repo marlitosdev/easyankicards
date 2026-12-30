@@ -13,6 +13,7 @@
  *  C6. No celular não há passos: só a explicação. C7. O pedido pronto cita ferramentas que existem.
  *  C9. Várias conversas: a lista no passo 3. Programa velho demais pede troca pelo caminho certo (extensão: baixar a nova;
  *      PowerShell: o comando); velho que ainda serve não incomoda ninguém.
+ *      Mais de uma conexão não é pendência: a janela diz isso, mas não quando há um aviso pedindo para mexer nelas.
  *  C14. Um jeito só de instalar: o app diz qual já viu, avisa antes de oferecer o outro, e não afirma o que não sabe.
  *  C15. Conferir, instalar, atualizar e remover: o que fazer em cada jeito, com o pedido pronto; o comando de remover desfaz o de
  *      instalar; a versão instalada e a atual, sem confundir com a do app; "Já removi um" tira o aviso na hora, sem mentir.
@@ -101,7 +102,7 @@ async function testes() {
     ws[0].onopen(); lista([EXT()]);
     ok(passos(el) === "ok,ok,ok" && azuis(el) === "btnCncPedir" && el("cncQuadros").hidden === true && el("cncTit3").textContent === "Claude conectado" && /Permitir sempre/.test(el("cncT3").textContent) && loja("eac_mcp_visto") === "1" && el("cncSemClaude").hidden === true
       && el("btnCncDesligar").hidden === false, "C3e instalada, e os passos não ficaram verdes sozinhos: " + passos(el) + " " + azuis(el) + " " + el("cncT3").textContent);
-    ok(Array.from(el("cncLista").children[0].children).map((x) => x.textContent).join("|") === "|Claude|0 leitura(s) · 0 proposta(s)" && /\bclaude\b/.test(el("btnHdrIa").className) && el("iamClaEst").textContent === "conectado" && api.pmAgenteAtual() === "Claude", "C3f o nome técnico foi para a tela: " + el("cncLista").textContent);
+    ok(Array.from(el("cncLista").children[0].children).map((x) => x.textContent).join("|") === "|Claude|ainda não usou o app" && /\bclaude\b/.test(el("btnHdrIa").className) && el("iamClaEst").textContent === "conectado" && api.pmAgenteAtual() === "Claude", "C3f o nome técnico foi para a tela: " + el("cncLista").textContent);
     await el("btnCncPedir").onclick();
     ok(!el("dlgClaude").open && el("dlgPedidos").open && loja("eac_pia_jeito") === "claude", "C3g o último passo não leva ao pedido");
     el("dlgPedidos").close(); api.cncAbrir(); ws[0].onclose();
@@ -189,8 +190,12 @@ async function testes() {
     ws[0].onopen();
     lista([COD(PG, "a"), Object.assign(COD(PG, "b"), { pasta: "leis" })]);
     const L = Array.from(el("cncLista").children).map((li) => Array.from(li.children).map((x) => x.textContent).join("|"));
-    ok(el("cncTit3").textContent === "2 conversas conectadas" && L.length === 2 && L[1] === "|Claude Code · leis|0 leitura(s) · 0 proposta(s)" && el("iamClaEst").textContent === "2 conversas", "C9a a lista: " + JSON.stringify(L) + el("iamClaEst").textContent);
+    ok(el("cncTit3").textContent === "Conectado, com 2 conexões" && L.length === 2 && L[1] === "|Claude Code · leis|ainda não usou o app" && el("iamClaEst").textContent === "2 conexões", "C9a a lista: " + JSON.stringify(L) + el("iamClaEst").textContent);
     ok(passos(el) === "ok,ok,ok" && azuis(el) === "btnCncPedir" && el("cncAviso").hidden === true, "C9b em dia, e a janela reclama: " + passos(el) + azuis(el));
+    /* (19.350.0) mais de uma conexão não é pendência: a janela diz isso, e cala quando há mesmo o que resolver ou é uma só */
+    ok(el("cncVarias").hidden === false && el("cncVariasPq").open !== true, "C9j duas conexões, e nada explica");
+    lista([COD("19.321.0", "a"), COD(PG, "b")]);
+    ok(el("cncVarias").hidden === true && el("cncAviso").hidden === false, "C9m pede para fechar as antigas e diz que não precisa");
     lista([COD(MIN)]);
     ok(el("cncAviso").hidden === true && passos(el) === "ok,ok,ok", "C9b2 o programa de antes ainda serve, e a janela pede para trocar");
     lista([COD("19.321.0")]);
@@ -207,6 +212,18 @@ async function testes() {
     ok(passos(el) === "ok,ok,ok" && azuis(el) === "btnCncPedir" && loja("eac_mcp_baixou") === PG, "C9i a nova entrou, e a janela não percebeu: " + passos(el));
     ws[0].onclose();
     ok(el("cncLista").hidden === true && el("cncLista").children.length === 0, "C9f a lista depois da queda");
+  }
+  {
+    const z = cria({ eac_mcp_ligado: "1" });
+    z.nav.permissions = undefined; z.api.pmIniciar(); z.api.cncIniciar(); z.api.cncAbrir(); z.ws[0].onopen();
+    z.lista([EXT(), Object.assign(EXT(), { id: "y" })]);
+    ok(z.el("cncVarias").hidden === false && Array.from(z.el("cncLista").children).map((li) => li.children[1].textContent).join() === "Claude (conexão 1),Claude (conexão 2)", "C9k as duas do mesmo Claude");
+    z.lista([EXT()]);
+    ok(z.el("cncVarias").hidden === true, "C9l uma só, e a janela explica várias");
+    z.lista([EXT(), COD(MIN)]);
+    ok(z.el("cncVarias").hidden === true && z.el("cncDoisBts").hidden === false, "C9n os dois jeitos conectados, e a janela diz que não precisa mexer");
+    z.lista([EXT(), Object.assign(EXT(), { id: "y" })]);
+    ok(z.el("cncVarias").hidden === false && z.el("cncDoisBts").hidden === false, "C9o o do PowerShell saiu, e a explicação ficou escondida enquanto o aviso dura");
   }
   /* o Claude Code já estava aberto pelo PowerShell quando a pessoa instalou a extensão: é o programa DELE que atende o app */
   {

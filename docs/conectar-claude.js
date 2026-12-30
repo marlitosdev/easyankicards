@@ -29,6 +29,10 @@
  * deste computador, porque o chat comum não roda comandos. O app continua sem tirar nada. "Já removi um" apaga o que ele lembrava
  * dos dois jeitos: o aviso sai na hora, e volta se os dois ainda estiverem conectados.
  *
+ * (19.350.0) VÁRIAS CONEXÕES NÃO SÃO PENDÊNCIA. "2 conversas conectadas", com uma conversa só na tela do Claude, parecia algo por
+ * resolver. Na tela a palavra é "conexão". No Windows, o programa Claude abre duas sozinho, com 1 s entre elas (visto no registro de
+ * 29/12/2026, logo ao abrir), e abri-lo de novo traz as duas: por isso a janela não promete que dá para ficar com uma.
+ *
  * ABRIR O CLAUDE. O endereço claude:// abre o programa com o texto escrito, e a pessoa só envia. "eac_mcp_onde" diz se é no
  * chat ou no Claude Code. Não há como saber se abriu: copiar e colar fica sempre à mão.
  *
@@ -263,6 +267,10 @@ function cncPintar() {
     : t(e === "programa" ? "cnc_p3_prog" : !inst || vez2 ? "cnc_p3" : pmLigado() ? "cnc_p3_abra" : "cnc_p3_off"));
   $("cncTit3").textContent = !con ? t("cnc_p3_tit") : n > 1 ? t("cnc_p3_tit_n", { n }) : t("cnc_p3_tit_1");
   cncListar(con);
+  /* com o programa velho, ou os dois jeitos conectados AGORA, há o que mexer, e o aviso do alto diz o quê. O aviso de "instalado duas
+   * vezes" sozinho não serve de sinal: ele dura até 7 dias depois de a pessoa remover um */
+  const vias = pmConversas.map(cncJeitoDe);
+  $("cncVarias").hidden = !con || n < 2 || !!velho || (vias.includes("ext") && vias.includes("cmd"));
   cncVer("btnCncPedir", con, !vez1 && !vez2 && livre);
   cncVer("btnCncAbrir3", abre);
   $("btnCncAbrir").href = CNC_EXT; $("btnCncAbrir3").href = cncLink("");
@@ -311,7 +319,7 @@ function cncChegou() {
   const cego = pmMaisVelha(pmVersaoProg, PM_JEITO);
   return pmConversas.some((c) => !pmMaisVelha(c.versao, PM_PROG) && (c.jeito || (cego && cncAntes.indexOf(c.id) < 0)));
 }
-/* quem está conectado agora, uma linha por conversa, com o que ela já leu e propôs */
+/* quem está conectado agora, uma linha por conexão, com o que ela já leu e propôs */
 function cncListar(con) {
   const ul = $("cncLista");
   if (!ul) return;
@@ -322,7 +330,7 @@ function cncListar(con) {
     const li = document.createElement("li"), luz = document.createElement("span"), nome = document.createElement("span"), uso = document.createElement("span");
     li.className = "cnc-conv"; luz.className = "hdr-ia-luz acesa"; luz.setAttribute("aria-hidden", "true");
     nome.className = "cnc-conv-nome"; nome.textContent = nomes[i];
-    uso.className = "cnc-conv-uso"; uso.textContent = t("cnc_conv_uso", { l: c.leituras, p: c.propostas });
+    uso.className = "cnc-conv-uso"; uso.textContent = c.leituras || c.propostas ? t("cnc_conv_uso", { l: c.leituras, p: c.propostas }) : t("cnc_conv_nada");
     li.append(luz, nome, uso); ul.append(li);
   });
 }
@@ -403,7 +411,7 @@ function cncIniciar() {
   liga("btnCncDoisJa", cncJaRemovi);
   liga("btnCncSkill", () => cncInstalar("skill"));
   /* quem precisou de ajuda, e em quê: é o que diz onde a instalação ainda é difícil */
-  [["cncPs", "ajuda do PowerShell aberta"], ["cncAjuda", "instalar a extensão: abriu \"Não deu certo?\""], ["cncAv", "Avançado aberto"], ["cncJa", "conferir, instalar, atualizar ou remover o conector: aberto"]].forEach(([id, diz]) => {
+  [["cncPs", "ajuda do PowerShell aberta"], ["cncVariasPq", "por que há mais de uma conexão: aberto"], ["cncAjuda", "instalar a extensão: abriu \"Não deu certo?\""], ["cncAv", "Avançado aberto"], ["cncJa", "conferir, instalar, atualizar ou remover o conector: aberto"]].forEach(([id, diz]) => {
     if ($(id)) $(id).ontoggle = () => { if ($(id).open && $("dlgClaude").open) { try { reg("AGENTES", diz, ""); } catch (e) {} } };
   });
   liga("btnCncPerm", () => { cncFechar(); agAbrir(); });

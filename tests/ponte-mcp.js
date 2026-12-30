@@ -177,8 +177,8 @@ async function testes() {
     w.receber({ t: "conversas", lista: [{ id: "a1", nome: "Claude Code", pasta: "estudos", versao: PG }] });
     ok(api.pmEstadoAtual() === "conectado" && el("pmSelo").textContent === "🔌 Claude Code conectado", "M11c uma conversa: " + el("pmSelo").textContent);
     w.receber({ t: "conversas", lista: [{ id: "a1", nome: "Claude Code", pasta: "estudos", versao: PG }, { id: "b2", nome: "Codex<b>", pasta: "", versao: PG }, { id: "c3", nome: "Claude Code", pasta: "estudos", versao: PG }, null, { id: "d4", nome: "" }] });
-    ok(el("pmSelo").textContent === "🔌 3 conversas conectadas" && /3 conversas/.test(el("pmEstado").textContent), "M11d três conversas: " + el("pmSelo").textContent);
-    ok(api.pmRotulos().join("|") === "Claude Code · estudos (conversa 1)|Codexb|Claude Code · estudos (conversa 2)", "M11e os nomes: " + api.pmRotulos().join("|"));
+    ok(el("pmSelo").textContent === "🔌 3 conexões com o app" && /3 conexões/.test(el("pmEstado").textContent), "M11d três conversas: " + el("pmSelo").textContent);
+    ok(api.pmRotulos().join("|") === "Claude Code · estudos (conexão 1)|Codexb|Claude Code · estudos (conexão 2)", "M11e os nomes: " + api.pmRotulos().join("|"));
     ok(/Codexb · programa/.test(log()), "M11f quem entrou não ficou no registro");
     w.receber({ t: "executar", id: "m1", nome: "material.anexarCartoes", conversa: "b2", agente: "Codex", args: { disciplina: "Português", topico: "Crase", texto: "Crase antes de nome de cidade? :: Depende do artigo.", motivo: "teste" } });
     await espera(60);
@@ -187,7 +187,7 @@ async function testes() {
     w.receber({ t: "executar", id: "m2", nome: "editais.listar", conversa: "a1", agente: "Claude Code", args: {} });
     await espera(20);
     const cv = api.pmConversasVer();
-    ok(cv[1].propostas === 1 && cv[0].leituras === 1 && cv[2].leituras === 0 && /Claude Code · estudos \(conversa 1\)/.test(log()), "M11h a contagem de cada uma: " + JSON.stringify(cv));
+    ok(cv[1].propostas === 1 && cv[0].leituras === 1 && cv[2].leituras === 0 && /Claude Code · estudos \(conexão 1\)/.test(log()), "M11h a contagem de cada uma: " + JSON.stringify(cv));
     ok(api.pmVelho() === "", "M11i o programa atual visto como velho (PM_PROG diferente do eac-mcp.js " + PG + "): " + api.pmVelho());
     w.receber({ t: "conversas", lista: [{ id: "a1", nome: "Claude Code", pasta: "estudos", versao: "19.321.0" }, { id: "c3", nome: "Claude Code", pasta: "outra", versao: "19.9.0" }] });
     ok(api.pmVelho() === "19.9.0" && api.pmConversasVer()[0].leituras === 1 && /MCP: conversa saiu/.test(log()), "M11j o mais velho, ou a contagem perdida: " + api.pmVelho());
