@@ -585,7 +585,36 @@ function edTextoSuspeito(raw, r) {
   return null;
 }
 
+/* =====================================================================
+ * (19.349.0) A MESMA CONTA, UMA VEZ POR PINTURA
+ *
+ * Trocar de edital com cinco na agenda relia os textos dos editais umas 480 vezes, e cada linha da agenda recontava todas as
+ * questões. Enquanto UMA tela é desenhada nada muda: o que daPintura calcula ali vale até o fim do desenho, e some com ele.
+ * Fora de uma pintura não se guarda nada, então nenhuma conta antiga sobrevive a uma mudança.
+ *
+ * REGRAS: quem pinta (hubRender, hubPintarAgenda, edRender, matRender, fdTrocaPintar) se veste com naPintura; o que sai de
+ * daPintura é de todos, e ninguém o altera (tests/desempenho.js confere); a chave diz tudo de que a conta depende e que a
+ * própria pintura pode mudar.
+ * ===================================================================== */
+let pinturaAtual = null;
+function naPintura(fn) {
+  if (pinturaAtual) return fn();
+  pinturaAtual = new Map();
+  try { return fn(); } finally { pinturaAtual = null; }
+}
+function daPintura(tipo, chave, calc) {
+  if (!pinturaAtual) return calc();
+  let m = pinturaAtual.get(tipo);
+  if (!m) pinturaAtual.set(tipo, m = new Map());
+  if (!m.has(chave)) m.set(chave, calc());
+  return m.get(chave);
+}
+
 function lerEdital(raw) {
+  const texto = String(raw || "");
+  return daPintura("edital", texto, () => lerEditalAgora(texto));
+}
+function lerEditalAgora(raw) {
   const linhas = String(raw || "").split(/\r?\n/);
   /* "previsto" é a data que ainda não existe. Concurso planejado não tem
    * data — tem JANELA ("entre março e junho de 2027"). Guardar isso como se

@@ -365,6 +365,11 @@ app abriu, não pergunte pela capa da abertura: ela some 0,4 s depois.
 9. **Tirar a questão da tela passa por `qsUiSairDaQuestao`** (`questoes-ui.js`), seja por botão, tecla ou menu: é ela que
    pergunta do desenho por guardar. Caminho novo entra na lista do bloco R8 de `tests/rascunho.js`.
 
+10. **Conta que se repete na mesma tela passa por `daPintura`** (`edital.js`). Quem desenha (`hubRender`, `hubPintarAgenda`, `edRender`,
+   `matRender`, `fdTrocaPintar`) roda dentro de `naPintura`; ali dentro, `lerEdital`, `qsContarDoTopico` e `vkAcervoDoTopico` fazem a conta
+   uma vez, e tudo some no fim do desenho. O que vem de lá é compartilhado: copie antes de alterar. Tela nova que lista tópicos entra em
+   `naPintura`. Quem cobra: `tests/desempenho.js`.
+
 ### Adicionar um comando
 
 1. Se a lógica só existe dentro de um clique, tire-a de lá primeiro para uma função de negócio (foi o que aconteceu com

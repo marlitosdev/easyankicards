@@ -178,7 +178,8 @@ function hubPiscarLinha(chave) {
   });
 }
 
-function hubPintarAgenda() {
+function hubPintarAgenda() { return naPintura(hubPintarAgendaJa); }
+function hubPintarAgendaJa() {
   const box = document.getElementById("edAgendaTopo");
   if (!box) return;
   box.innerHTML = "";
@@ -3438,7 +3439,8 @@ function hubPassagemAvisoEl() {
   return cx;
 }
 
-function hubRender() {
+function hubRender() { return naPintura(hubRenderJa); }
+function hubRenderJa() {
   /* (19.223.0) a passagem de bastão, antes de pintar: se o topo troca, abrir o sucessor já repinta tudo */
   if (!hubPassando) {
     let ps = null;

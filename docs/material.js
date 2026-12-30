@@ -4708,7 +4708,8 @@ function matPintarFicha() {
   }
 }
 
-function matRender() {
+function matRender() { return naPintura(matRenderJa); }
+function matRenderJa() {
   const box = $("matLista");
   if (!box) return;
   box.innerHTML = "";

@@ -225,7 +225,8 @@ function fdEscolher(v) {
   fdTrocaAbrir(false);
   if (sel && sel.onchange) { sel.value = v; sel.onchange(); }
 }
-function fdTrocaPintar() {
+function fdTrocaPintar() { return naPintura(fdTrocaPintarJa); }
+function fdTrocaPintarJa() {
   const b = document.getElementById("btnEdTroca"), p = document.getElementById("edTrocaPainel");
   if (!b || !p) return;
   const aberto = edAberto();
@@ -285,9 +286,11 @@ function fdTrocaPintar() {
 /* tocar fora ou Esc fecha o que estiver aberto (o menu do edital ou o painel) */
 function fdForaDosMenus(ev) {
   if (!fdPainelAberto && !fdTrocaAberta) return false;
-  for (let x = ev && ev.target; x; x = x.parentNode) {
-    if (/^(hubLinhaCtrl|btnHubAvisos|edTrocaPainel|btnEdTroca)$/.test(x.id || "") || x.tagName === "DIALOG" || x.id === "toast") return false;
-  }
+  /* (19.349.0) O CAMINHO DO CLIQUE, E NÃO OS PAIS DE AGORA: o botão do edital se redesenha ao abrir o menu, e o nome em que se
+   * tocou já saiu da página quando o clique chega aqui. Sem pais, ele parecia "fora", e o menu fechava no mesmo instante. */
+  let onde = ev && typeof ev.composedPath === "function" ? ev.composedPath() : [];
+  if (!onde.length) for (let x = ev && ev.target; x; x = x.parentNode) onde.push(x);
+  if (onde.some((x) => /^(hubLinhaCtrl|btnHubAvisos|edTrocaPainel|btnEdTroca|toast)$/.test(x.id || "") || x.tagName === "DIALOG")) return false;
   /* sem mexer no foco: a pessoa tocou em outra coisa, e é lá que ele tem de ficar */
   if (fdPainelAberto) fdPainelAbrir(false, true);
   if (fdTrocaAberta) fdTrocaAbrir(false, true);

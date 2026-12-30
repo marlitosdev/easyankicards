@@ -6787,7 +6787,8 @@ function edSimular() {
   el.append(forte, resto);
 }
 
-function edRender() {
+function edRender() { return naPintura(edRenderJa); }
+function edRenderJa() {
   const raw = $("editalTexto").value;
   const r = lerEdital(raw);
   edRegistrarConteudo(r);
@@ -7478,6 +7479,10 @@ let vzCortados = 0;
  * mapas de fora e o teste consegue entregar mapas de mentira.
  * ------------------------------------------------------------------ */
 function vkAcervoDoTopico(disciplina, topico) {
+  /* (19.349.0) os mapas são os mesmos para todas as linhas da agenda: um por pintura. O diário pode crescer no meio dela */
+  return vkAcervoDe(disciplina, topico, daPintura("acervo", (edDiario || []).length, vkAcervoMapas));
+}
+function vkAcervoMapas() {
   /* a chave do vínculo é normalizada; os acervos usam a original. O
    * diário é a ponte: ele guarda a chave real de cada estudo. */
   const chaveReal = {};
@@ -7554,9 +7559,7 @@ function vkAcervoDoTopico(disciplina, topico) {
     });
   });
 
-  return vkAcervoDe(disciplina, topico,
-                    { chaveReal, nomeReal, estudo, resumos, leis, questoes,
-                      editalDoTopico, editalAtivo });
+  return { chaveReal, nomeReal, estudo, resumos, leis, questoes, editalDoTopico, editalAtivo };
 }
 
 /* ------------------------------------------------------------------
