@@ -2344,10 +2344,20 @@ function hubPintarLista() {
     return;
   }
 
+  /* (19.358.0) OS PRÉ-EDITAIS EM GRUPO PRÓPRIO, depois dos editais abertos e antes dos encerrados: é só desenho, a conta da
+   * agenda (edAgrupados, a metade do peso) continua a mesma */
+  const ehPre = (e) => e.sit.grupo !== "encerrado" && edEhPrevisto(e);
+  const daTela = {
+    proximo: grupos.proximo.filter((e) => !ehPre(e)),
+    sem_data: grupos.sem_data.filter((e) => !ehPre(e)),
+    pre: grupos.proximo.concat(grupos.sem_data).filter(ehPre),
+    encerrado: grupos.encerrado,
+  };
   [["proximo", "hub_g_proximo", "hub_g_proximo_sub"],
    ["sem_data", "hub_g_semdata", "hub_g_semdata_sub"],
+   ["pre", "hub_g_pre", "hub_g_pre_sub"],
    ["encerrado", "hub_g_encerrado", "hub_g_encerrado_sub"]].forEach(([k, tk, sk]) => {
-    const lista = grupos[k];
+    const lista = daTela[k];
     if (!lista.length) return;
     const g = document.createElement("div");
     g.className = "hub-grupo hub-" + k;
@@ -2374,6 +2384,14 @@ function hubCartao(e) {
   nome.className = "hub-card-nome";
   nome.textContent = e.nome;
   nome.onclick = () => agdAbrir(e.id);
+  /* (19.358.0) o mesmo selo do menu do edital */
+  if (e.sit.grupo !== "encerrado" && edEhPrevisto(e)) {
+    const sl = document.createElement("span");
+    sl.className = "selo-pre";
+    sl.textContent = t("fd_ed_pre");
+    sl.title = t("fd_ed_pre_tip");
+    nome.append(sl);
+  }
   topo.append(nome);
 
   const prazo = document.createElement("span");
@@ -3804,6 +3822,8 @@ function edAbaAplicar() {
   }
   const ba = document.getElementById("btnEdAbaAgenda");
   if (ba) ba.title = t("ed_aba_agenda_tip");
+  /* (19.358.0) no Plano e no Diagnóstico, a faixa que diz de qual edital é a tela */
+  if (typeof fdContextoPintar === "function") { try { fdContextoPintar(); } catch (e) {} }
 }
 function edAbaDefinir(aba, opc) {
   /* (19.217.0) tocar numa aba (ou na porta da trilha) fecha o Domínio ou o Painel que estava dentro da aba */

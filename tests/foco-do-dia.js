@@ -95,6 +95,51 @@ async function conferir() {
   ok(new RegExp("^2ª fase · prova em " + dia(25).split("-").reverse().join("/") + " · 30").test(api.fdEditalResumo(f2)), "F2i na 2ª fase, a data e as horas são as dela: " + api.fdEditalResumo(f2));
   const pv = api.edCriar("Delta", "# Delta | previsto: 2030-03..2030-06 | horas: 8\n@ X :: 5\n+ Y :: 5");
   ok(/^pré-edital · esperado para .*2030/.test(api.fdEditalResumo(pv)), "F2j o previsto diz que é pré-edital e para quando: " + api.fdEditalResumo(pv));
+  /* (19.358.0) F2k: o pré-edital tem selo de cor própria e fica num grupo separado, depois dos editais já abertos */
+  api.hubAbrirEdital(a.id); api.edAbaDefinir("agenda"); api.hubRender();
+  if (men.hidden) bt.onclick();
+  const pv2 = api.edCriar("Épsilon", "# Épsilon | previsto: 2031-01 | horas: 6\n@ X :: 5\n+ Y :: 5");
+  api.hubAbrirEdital(a.id); api.edAbaDefinir("agenda"); api.hubRender();
+  if (men.hidden) bt.onclick();
+  const filhosMen = Array.from(men.children);
+  const iLinha = (id) => filhosMen.findIndex((x) => achar(x, (y) => y.id === "btnFdVer_" + id).length || x.id === "btnFdVer_" + id);
+  const iTit = filhosMen.findIndex((x) => x.id === "fdTitPre");
+  const selo = (id) => achar(api.$("btnFdVer_" + id), (x) => cls(x, "selo-pre"));
+  ok(iTit > 0 && iLinha(a.id) < iTit && iLinha(b.id) < iTit && iLinha(pv.id) > iTit && iLinha(pv2.id) > iTit && cls(filhosMen[iTit], "fd-painel-pre") && cls(filhosMen[iTit], "fd-painel-tit2") && /\(2\)/.test(filhosMen[iTit].textContent),
+    "F2k os pré-editais vêm depois dos abertos, sob um título próprio com a conta: " + filhosMen.map((x) => x.id || (x.className + ":" + x.textContent.slice(0, 20))).join(" | "));
+  ok(selo(pv.id).length === 1 && /pré-edital/i.test(selo(pv.id)[0].textContent) && selo(pv2.id).length === 1 && !selo(a.id).length && !selo(b.id).length && cls(filhosMen[iLinha(pv.id)], "fd-ed-pre") && !cls(filhosMen[iLinha(a.id)], "fd-ed-pre"),
+    "F2l só o pré-edital tem o selo e o filete");
+  ok(/^esperado para .*2030/.test(achar(api.$("btnFdVer_" + pv.id), (x) => cls(x, "fd-ed-sub"))[0].textContent), "F2m no menu, a linha de baixo não repete 'pré-edital': " + api.$("btnFdVer_" + pv.id).textContent);
+  ok(/--pre:#[0-9a-f]{6}/.test(css.slice(css.indexOf(":root{"), css.indexOf("[data-theme=\"light\"]"))) && (css.match(/--pre:#[0-9a-f]{6}/g) || []).length === 4 && /\.selo-pre\{[^}]*color:var\(--pre\)[^}]*border:1px solid var\(--pre\)/.test(css),
+    "F2n a cor --pre existe nos temas, e o selo a usa no contorno e no texto");
+  /* em "Seus editais", o mesmo selo, num grupo próprio entre os abertos e os encerrados */
+  api.hubVoltar(); api.hubRender();
+  const hubL = api.$("hubLista");
+  const grupoDe = (nome) => achar(hubL, (x) => cls(x, "hub-grupo") && achar(x, (y) => cls(y, "hub-card-nome") && y.textContent.indexOf(nome) === 0).length)[0];
+  const gPre = grupoDe("Delta");
+  ok(gPre && cls(gPre, "hub-pre") && grupoDe("Épsilon") === gPre && grupoDe("Alfa") !== gPre && achar(gPre, (x) => cls(x, "selo-pre")).length === 2 && !achar(grupoDe("Alfa"), (x) => cls(x, "selo-pre")).length,
+    "F2o em Seus editais, os pré-editais num grupo próprio, com o selo");
+  const gs = achar(hubL, (x) => cls(x, "hub-grupo")).map((x) => x.className);
+  ok(gs.indexOf("hub-grupo hub-pre") > gs.indexOf("hub-grupo hub-proximo") && (gs.indexOf("hub-grupo hub-encerrado") < 0 || gs.indexOf("hub-grupo hub-pre") < gs.indexOf("hub-grupo hub-encerrado")), "F2p a ordem dos grupos: " + gs.join(" | "));
+  api.edApagar(pv2.id);
+  if (!men.hidden) bt.onclick();
+  /* (19.358.0) F2q: no Plano e no Diagnóstico, uma faixa diz qual edital está na tela; o "+N" do botão é só da Agenda */
+  const ctx = api.$("edContexto");
+  ok(ctx && ctx.hidden === true, "F2q sem edital aberto, a faixa não aparece");
+  api.hubAbrirEdital(a.id); api.edAbaDefinir("agenda"); api.hubRender();
+  ok(ctx.hidden === true, "F2r na Agenda, a faixa não aparece (ela junta vários editais)");
+  api.edAbaDefinir("plano");
+  ok(ctx.hidden === false && /^Plano de/.test(ctx.textContent) && achar(ctx, (x) => cls(x, "fd-ctx-nome") && /^Alfa/.test(x.textContent)).length === 1 && /só este edital.*\d+ editais/.test(ctx.textContent) && !achar(ctx, (x) => cls(x, "selo-pre")).length,
+    "F2s no Plano, a faixa diz o edital e que a Agenda junta os outros: " + ctx.textContent);
+  api.edAbaDefinir("diag");
+  ok(ctx.hidden === false && /^Diagnóstico de/.test(ctx.textContent) && /Alfa/.test(ctx.textContent), "F2t no Diagnóstico também: " + ctx.textContent);
+  api.$("btnFdCtxTrocar").onclick();
+  ok(men.hidden === false && api.fdForaDosMenus({ target: api.$("btnFdCtxTrocar") }) === false && men.hidden === false, "F2u 'trocar edital' abre o menu, e o mesmo toque não o fecha");
+  bt.onclick();
+  ok(/#secEdital:not\(\[data-aba="agenda"\]\) \.fd-ed-mais\{display:none\}/.test(css) && /#secEdital\[data-aba="agenda"\] \.fd-ctx\{display:none\}/.test(css), "F2v o '+N' some fora da Agenda, e a faixa some na Agenda (CSS)");
+  api.hubAbrirEdital(pv.id); api.edAbaDefinir("plano"); api.hubRender();
+  ok(ctx.hidden === false && /Delta/.test(ctx.textContent) && achar(ctx, (x) => cls(x, "selo-pre")).length === 1, "F2w num pré-edital, a faixa traz o selo: " + ctx.textContent);
+  api.hubAbrirEdital(a.id); api.edAbaDefinir("agenda"); api.hubRender();
   api.edApagar(f2.id);
   api.hubAbrirEdital(a.id); api.edAbaDefinir("agenda"); api.hubRender();
 

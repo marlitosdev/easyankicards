@@ -54,6 +54,14 @@ Use sempre as variáveis; nunca um `#hex` novo.
 (`edcSelo`). Outra tela que mostre editais lado a lado usa a mesma função, para a cor ser a mesma em todo lugar. Os valores foram
 medidos dois a dois, também para quem não distingue cores: não troque um sem medir os outros.
 
+**O pré-edital** (`--pre`, v19.358.0) é o edital que ainda não saiu. Ele tem um laranja só dele, que não é estado nem a cor de
+um edital: o selo `selo-pre` (escrito "pré-edital"), o título do grupo e o filete à esquerda da linha, no menu "Qual edital
+você quer ver?" e em "Seus editais". Os pré-editais ficam sempre depois dos editais já abertos, separados por esse título.
+
+**O edital em contexto** (v19.358.0): a Agenda junta vários editais, o Plano e o Diagnóstico mostram um só. Nessas duas abas, a faixa
+`fd-ctx` (contorno na cor de ação) diz "Plano de" ou "Diagnóstico de" e o nome, com a cor da agenda e o selo de pré-edital; o "+N" do
+botão do edital é só da Agenda.
+
 Para variar um tom, misture com a própria variável:
 `color-mix(in srgb, var(--texto) 7%, var(--campo))`.
 
