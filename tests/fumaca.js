@@ -1080,6 +1080,7 @@ function rodar(opc) {
     pintarAvisoGeracaoPendente,
     validar, cmIniciarTela, cmAbrir, cmPintar, cmRecalcular, cmGravarTudo, cmTudoGeral,
     cmConferirColagem, cmAplicarColagem, cmGerarPrompt, CM_GERAL,
+    cmParteDaVez, cmCopiarParte, cmAbrirColar, cmLotesAtual: () => cmLotes, CM_PARTE,
     cmUsarSugestoes, cmLimpar, cmDesfazerUltimo, cmParaGerais,
     cmItensAtuais: () => cmItens, cmPlanoAtual: () => cmPlano,
     matResumosAtual: () => matResumos,

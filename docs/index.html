@@ -9903,8 +9903,26 @@ button.ed-st-item{cursor:pointer}
 .cm-passo-fim{font-weight:800;padding-left:16px;padding-right:18px}
 .cm-n{display:inline-grid;place-items:center;flex:0 0 auto;width:22px;height:22px;border-radius:50%;background:rgba(255,255,255,.2);font-weight:800;font-size:12px}
 .cm-seta{color:var(--sutil);font-weight:700}
-.cm-proximo{box-shadow:0 0 0 2px var(--acao)}
+.cm-proximo{box-shadow:0 0 0 2px var(--panel),0 0 0 4px var(--acao);animation:cmVez 1.6s ease-in-out 3}
+@keyframes cmVez{50%{box-shadow:0 0 0 2px var(--panel),0 0 0 7px color-mix(in srgb, var(--acao) 35%, transparent)}}
+@media (prefers-reduced-motion:reduce){.cm-proximo{animation:none}}
+/* (19.355.0) A JANELA GRANDE: quase a tela toda, e só a lista rola; o resumo, os botões e o rodapé ficam à vista */
+dialog.diag-modal.cm-dlg[open]{display:flex;flex-direction:column;width:min(1200px,calc(100vw - 24px));max-width:none;height:94vh;max-height:94vh;box-sizing:border-box}
+dialog.cm-dlg[open]>*{flex:none}
+dialog.cm-dlg[open]>#cmLista{flex:1 1 auto;min-height:160px;max-height:none}
+dialog.cm-dlg h3{margin-top:0}
+/* o botão da vez fora do rodapé (aceitar todas, na barra de cima): contorno e texto na cor de ação */
+.cm-sugerido{border-color:var(--acao);color:var(--acao);box-shadow:0 0 0 1px var(--acao)}
+.cm-sugere{display:flex;align-items:center;gap:var(--esp-2) var(--esp-3);flex-wrap:wrap;margin:var(--esp-2) 0 0;
+  padding:var(--esp-2) var(--esp-3);border:1px solid color-mix(in srgb, var(--acao) 45%, var(--borda));border-radius:var(--r-m);
+  background:color-mix(in srgb, var(--acao) 8%, var(--campo))}
+.cm-sugere-txt{flex:1 1 260px;min-width:0;font-size:var(--fs-3)}
+.cm-sugere-bts{display:flex;gap:var(--esp-2);flex-wrap:wrap}
+.cm-partes{display:flex;align-items:center;gap:var(--esp-1);flex-wrap:wrap;margin:var(--esp-2) 0 0;font-size:var(--fs-2);color:var(--sutil)}
+.cm-parte-ok{border-color:var(--ok);color:var(--ok)}
+.cm-colar-parte{font-weight:var(--peso-f)}
 @media (max-width:640px){.cm-rodape{flex-direction:column-reverse;align-items:stretch}.cm-passos{justify-content:center}.cm-rodape-esq{justify-content:center}}
+@media (max-width:640px){dialog.diag-modal.cm-dlg[open]{width:calc(100vw - 8px);height:96vh;max-height:96vh}.cm-sugere-bts{flex:1 1 100%}.cm-sugere-bts>*{flex:1 1 auto}}
 .reg-espelho{margin:10px 0 0}
 .reg-espelho-lin{display:block;font-size:inherit;margin:2px 0}
 .reg-trilha-abrir{display:inline-flex;flex-wrap:wrap;gap:4px}
@@ -10630,7 +10648,7 @@ dialog.hr-dlg[open]{display:flex;flex-direction:column}
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.354.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.355.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>
@@ -11868,7 +11886,7 @@ dialog.hr-dlg[open]{display:flex;flex-direction:column}
   </div>
 </dialog>
 
-<dialog id="dlgCartaoMat" class="ui-modal diag-modal">
+<dialog id="dlgCartaoMat" class="ui-modal diag-modal cm-dlg">
   <h3 data-i18n="cm_titulo"></h3>
   <p class="nota" data-i18n="cm_ajuda"></p>
   <label class="nd-rot" data-i18n="cm_qual_edital"></label>
@@ -11888,7 +11906,18 @@ dialog.hr-dlg[open]{display:flex;flex-direction:column}
     <button class="btn-min" id="btnCmSoSemDestino" data-i18n="cm_filtro_sem"></button>
     <button class="btn-min" id="btnCmTodos" data-i18n="cm_filtro_todos"></button>
   </div>
+  <!-- (19.355.0) A SUGESTÃO À VISTA: com sugestões à espera, o que fazer agora (aceitar todas) e a outra saída (a IA
+       preenche); sem sugestão, só a IA. O botão em destaque é o da vez (cmPintarSugere). -->
+  <div class="cm-sugere" id="cmSugere" role="status" hidden>
+    <span class="cm-sugere-txt" id="cmSugereTxt"></span>
+    <span class="cm-sugere-bts">
+      <button class="btn btn-verde" id="btnCmSugAceitar" type="button"></button>
+      <button class="btn-min" id="btnCmSugIa" type="button"></button>
+    </span>
+  </div>
   <div id="cmLista" class="vk-lista"></div>
+  <!-- (19.355.0) o pedido em partes: uma ficha por parte (✓ a respondida, destacada a copiada); tocar copia aquela parte -->
+  <div class="cm-partes" id="cmPartes" hidden></div>
   <!-- O RODAPÉ NA ORDEM DE EXECUÇÃO, da esquerda para a direita: sair | ① pedir à IA (opcional) → ② colar a resposta
        (opcional) → ③ gravar. O passo que vem agora ganha um contorno (cm-proximo); a dica acima diz por quê. -->
   <p class="nota cm-dica" id="cmDica" role="status" aria-live="polite"></p>
@@ -11900,9 +11929,9 @@ dialog.hr-dlg[open]{display:flex;flex-direction:column}
       <button class="btn-min btn-min-perigo" id="btnCmDesfazer" data-i18n="cm_desfazer" hidden></button>
     </span>
     <span class="cm-passos" role="group" data-i18n-title="cm_passos_rot">
-      <button class="btn btn-cinza cm-passo cm-passo-opc" id="btnCmPrompt" data-i18n-title="cm_prompt_tip"><span class="cm-n">1</span><span class="cm-passo-txt"><span data-i18n="cm_prompt_btn"></span><small data-i18n="cm_opcional"></small></span></button>
+      <button class="btn btn-cinza cm-passo cm-passo-opc" id="btnCmPrompt" data-i18n-title="cm_prompt_tip"><span class="cm-n">1</span><span class="cm-passo-txt"><span data-i18n="cm_prompt_btn"></span><small id="cmPromptSub" data-i18n="cm_opcional"></small></span></button>
       <span class="cm-seta" aria-hidden="true">→</span>
-      <button class="btn btn-cinza cm-passo cm-passo-opc" id="btnCmColar" data-i18n-title="cm_colar_tip"><span class="cm-n">2</span><span class="cm-passo-txt"><span data-i18n="cm_colar_btn"></span><small data-i18n="cm_opcional"></small></span></button>
+      <button class="btn btn-cinza cm-passo cm-passo-opc" id="btnCmColar" data-i18n-title="cm_colar_tip"><span class="cm-n">2</span><span class="cm-passo-txt"><span data-i18n="cm_colar_btn"></span><small id="cmColarSub" data-i18n="cm_opcional"></small></span></button>
       <span class="cm-seta" aria-hidden="true">→</span>
       <button class="btn btn-verde cm-passo cm-passo-fim" id="btnCmGravar"><span class="cm-n">3</span><span class="cm-passo-txt"><span id="cmGravarTxt" data-i18n="cm_gravar"></span></span></button>
     </span>
@@ -11912,6 +11941,7 @@ dialog.hr-dlg[open]{display:flex;flex-direction:column}
 <dialog id="dlgCmColar" class="ui-modal diag-modal">
   <h3 data-i18n="cm_colar_tit"></h3>
   <p class="nota" data-i18n="cm_colar_ajuda"></p>
+  <p class="nota cm-colar-parte" id="cmColarParte" hidden></p>
   <textarea id="cmColarTexto" rows="10" style="width:100%;box-sizing:border-box"
     placeholder="~ 3 :: Direito Financeiro > Restos a pagar"></textarea>
   <div id="cmColarAviso" class="ed-nao-cabe" hidden></div>
