@@ -21,6 +21,11 @@ const GER_CHAVE_PASTAS = "eac_ger_pastas";
 const GER_CHAVE_AGRUPAR = "eac_ger_agrupar";
 const GER_CHAVE_VAZIAS = "eac_ger_ocultar_vazias";
 const GER_CHAVE_ORDEM = "eac_ger_ordem";
+/* (19.356.0) O QUE ESTÁ ABERTO NA ÁRVORE fica lembrado entre as sessões: as pastas abertas da visão por edital (gerAbertos,
+ * com os ramos), as raízes já vistas (raiz nova nasce aberta, como antes) e as disciplinas fechadas da visão por disciplina
+ * (gerFechados). Vale só para este aparelho, como as outras escolhas de exibição: fica fora do backup. */
+const GER_CHAVE_ABERTOS = "eac_ger_abertos";
+const GER_ABERTOS_MAX = 3000;
 const GER_ORDENS = ["prova", "nome", "cartoes", "cadastro"];
 let gerOrdem = "prova";
 /* (19.241.0) A ORDEM DAS DISCIPLINAS, à parte da dos editais. Padrão: o PESO na prova (a fatia do plano, a mesma conta da
@@ -36,7 +41,7 @@ let gerOcultarVazias = false;
 const GER_DICAS = {
   btnGerModoGerenciar: "ger_tip_modo_gerenciar", btnGerModoExportar: "ger_tip_modo_exportar", btnGerDesfazerExport: "ger_tip_desfazer_export",
   btnGerX: "ger_tip_x", btnGerAbaPastas: "ger_tip_aba_pastas", btnGerAbaCartoes: "ger_tip_aba_cartoes", btnGerAbaPrevia: "ger_tip_aba_previa",
-  btnGerEstudar: "est_tip_estudar", btnGerCobertura: "cov_tip_abrir", btnGerAjuda: "ger_tip_ajuda", btnGerFerrMais: "ger_tip_ferr_mais", btnGerDominio: "dom_tip_abrir", gerOrdenar: "ger_tip_ordenar", gerOrdenarDisc: "ger_tip_ordenar_disc", btnGerAmpliar: "ger_tip_ampliar", gerAgrupar: "ger_tip_agrupar", btnGerNovaPasta: "ger_tip_nova_pasta", btnGerPrevMover: "ger_tip_prev_mover", btnGerArvOpc: "ger_tip_arv_opc", gerFiltro: "ger_tip_filtro",
+  btnGerEstudar: "est_tip_estudar", btnGerCobertura: "cov_tip_abrir", btnGerAjuda: "ger_tip_ajuda", btnGerFerrMais: "ger_tip_ferr_mais", btnGerDominio: "dom_tip_abrir", gerOrdenar: "ger_tip_ordenar", gerOrdenarDisc: "ger_tip_ordenar_disc", btnGerAmpliar: "ger_tip_ampliar", gerAgrupar: "ger_tip_agrupar", btnGerNovaPasta: "ger_tip_nova_pasta", btnGerPrevMover: "ger_tip_prev_mover", btnGerArvOpc: "ger_tip_arv_opc", btnGerAbrirTodos: "ger_tip_abrir_todos", btnGerFecharTodos: "ger_tip_fechar_todos", gerFiltro: "ger_tip_filtro",
   btnGerMarcar: "ger_tip_marcar", btnGerLimpar: "ger_tip_limpar", btnGerMarcarTodos: "ger_tip_marcar_todos", btnGerMarcarFracos: "ger_tip_marcar_fracos", btnGerIaFracos: "pat_fracos_tip", btnGerMarcarAvaliados: "cav_tip_marcar_ger", btnGerMarcarLacunas: "ger_tip_marcar_lacunas",
   btnGerMais: "ger_tip_mais", btnGerEditar: "ger_tip_editar", btnGerPreApagar: "ger_tip_lixeira",
   btnGerEditSalvar: "ger_tip_edit_salvar", btnGerEditCancelar: "ger_tip_edit_cancelar",
@@ -1132,11 +1137,11 @@ function gerRamDadosEl(li, rm, d) {
 
 /* a linha de UM tópico (pasta): usada pelas duas visões */
 /* a linha de um RAMO do tópico (ou o "geral do tópico"): clicar lista os cartões dele; soltar cartões aqui os liga a ele */
-function gerLinhaRamo(cx, rm, concurso, dados) {
+function gerLinhaRamo(cx, rm, concurso, dados, dentro) {
   const geral = rm.ramoId === RAM_GERAL;
   const peso = !geral && !rm.herdado ? " ★" + (rm.abs > 0 ? rm.abs + (rm.unidade === "p" ? "p" : "q") : rm.peso) : "";
   const ativo = !!gerPasta && gerPasta.chave === rm.chave && gerPasta.ramo === rm.ramoId;
-  const li = gerEl("div", "ger-pasta ger-ramo" + (geral ? " ger-ramo-geral" : "") + (rm.total === 0 ? " ger-vazia" : "") + (ativo ? " ger-atual" : ""),
+  const li = gerEl("div", "ger-pasta ger-ramo" + (geral ? " ger-ramo-geral" : "") + (rm.total === 0 ? " ger-vazia" : "") + (ativo ? " ger-atual" : (dentro ? " ger-incluido" : "")),
     "↳ " + rm.nome + " (" + rm.total + ")" + peso);
   li.title = geral ? t("ger_tip_ramo_geral") : t("ger_tip_ramo", { r: rm.nome }) + (rm.nota ? " — " + rm.nota : "");
   li.onclick = () => { gerPasta = { chave: rm.chave, ramo: rm.ramoId, conhecidos: rm.conhecidos, concurso: concurso || rm.concurso }; gerRefiltrar(); gerPintar(); };
@@ -1148,11 +1153,12 @@ function gerLinhaRamo(cx, rm, concurso, dados) {
   cx.append(li);
 }
 
-function gerLinhaTopico(cx, tp, concurso) {
+/* `dentro`: a pasta aberta é uma pasta ACIMA deste tópico (a disciplina, o edital): o tópico está entre os escolhidos */
+function gerLinhaTopico(cx, tp, concurso, dentro) {
   /* "ocultar pastas vazias": some só o que não tem cartão e não é a pasta aberta agora */
   if (gerOcultarVazias && !tp.total && !(gerPasta && gerPasta.chave === tp.chave)) return;
   const marca = tp.compartilhado ? " ↔" : "";
-  const li = gerEl("div", "ger-pasta ger-top" + (tp.vazia ? " ger-vazia" : "") + (gerPasta && gerPasta.chave === tp.chave ? (gerPasta.ramo ? " ger-trilha" : " ger-atual") : ""), tp.topico + " (" + tp.total + ")" + marca);
+  const li = gerEl("div", "ger-pasta ger-top" + (tp.vazia ? " ger-vazia" : "") + (gerPasta && gerPasta.chave === tp.chave ? (gerPasta.ramo ? " ger-trilha" : " ger-atual") : (dentro ? " ger-incluido" : "")), tp.topico + " (" + tp.total + ")" + marca);
   /* tópico COM ramos: uma seta abre e fecha os ramos dele */
   const idRamos = "rm|" + tp.chave + "|" + (concurso || "");
   const ramosAbertos = !!tp.ramos && gerAbertos.has(idRamos);
@@ -1222,19 +1228,20 @@ function gerLinhaTopico(cx, tp, concurso) {
   if (ramosAbertos) {
     let dados = null;
     if (!exportando) { try { dados = gerRamDados(tp); } catch (e) { dados = null; } }
-    tp.ramos.forEach((rm) => gerLinhaRamo(cx, rm, concurso, dados && dados.get(rm.ramoId)));
-    if (tp.semRamo > 0) gerLinhaRamo(cx, { ramoId: RAM_GERAL, nome: t("ger_ramo_geral"), total: tp.semRamo, chave: tp.chave, concurso, conhecidos: tp.conhecidos, herdado: true }, concurso, dados && dados.get(RAM_GERAL));
+    tp.ramos.forEach((rm) => gerLinhaRamo(cx, rm, concurso, dados && dados.get(rm.ramoId), dentro));
+    if (tp.semRamo > 0) gerLinhaRamo(cx, { ramoId: RAM_GERAL, nome: t("ger_ramo_geral"), total: tp.semRamo, chave: tp.chave, concurso, conhecidos: tp.conhecidos, herdado: true }, concurso, dados && dados.get(RAM_GERAL), dentro);
   }
 }
 
 /* um nó da árvore por edital (edital, disciplina ou tópico). `edital` é o dono (concurso) da
  * RAIZ atual, herdado pelos filhos disc — só usado em modo exportação, para soltar numa
  * disciplina saber de qual edital ela é (nós "disc" não guardam isso, só os "top"/raiz). */
-function gerPintarNo(cx, no, edital) {
-  if (no.tipo === "top") { gerLinhaTopico(cx, no, no.concurso); return; }
+/* (19.356.0) `dentro`: um nó acima deste é a pasta aberta; tudo o que está debaixo dela é marcado como escolhido. */
+function gerPintarNo(cx, no, edital, dentro) {
+  if (no.tipo === "top") { gerLinhaTopico(cx, no, no.concurso, dentro); return; }
   const aberto = gerAbertos.has(no.id);
   const ativa = !!gerPasta && gerPasta.id === no.id;
-  const cab = gerEl("div", "ger-pasta " + (no.tipo === "disc" ? "ger-disc" : "ger-ed") + (ativa ? " ger-atual" : (gerTrilhaIds.has(no.id) ? " ger-trilha" : "")));
+  const cab = gerEl("div", "ger-pasta " + (no.tipo === "disc" ? "ger-disc" : "ger-ed") + (ativa ? " ger-atual" : (dentro ? " ger-incluido" : (gerTrilhaIds.has(no.id) ? " ger-trilha" : ""))));
   const seta = gerEl("span", "ger-seta", aberto ? "▾" : "▸");
   seta.onclick = (ev) => { if (ev && ev.stopPropagation) ev.stopPropagation(); aberto ? gerAbertos.delete(no.id) : gerAbertos.add(no.id); gerPintarArvore(); };
   seta.title = t("ger_tip_seta");
@@ -1253,6 +1260,7 @@ function gerPintarNo(cx, no, edital) {
   cab.append(gerEl("span", "", " " + no.nome + " (" + no.total + ")"));
   /* (19.241.0) quanto a disciplina vale na prova (a mesma fatia da Cobertura e do Domínio) */
   if (no.tipo === "disc" && no.peso != null) { const pz = gerEl("span", "ger-disc-peso", t("ger_disc_vale", { p: pctProva(no.peso) })); pz.title = t("ger_disc_vale_tip"); cab.append(pz); }
+  if (ativa) gerSeloTodos(cab, no.chaves ? no.chaves.size : 0);
   if (no.tipo === "edital" && no.sit) {
     const s = no.sit;
     let rot, cls;
@@ -1280,13 +1288,23 @@ function gerPintarNo(cx, no, edital) {
     cab.ondragleave = () => { if (gerHoverTimer) { clearTimeout(gerHoverTimer); gerHoverTimer = null; } };
   }
   cx.append(cab);
-  if (aberto) no.filhos.forEach((f) => gerPintarNo(cx, f, edital));
+  if (aberto) no.filhos.forEach((f) => gerPintarNo(cx, f, edital, dentro || ativa));
+}
+
+/* (19.356.0) O SELO DA PASTA ESCOLHIDA: "✓ os N tópicos" na linha da disciplina (ou do edital) aberta, para não restar dúvida de
+ * que a lista mostra todos os tópicos dela; os tópicos debaixo dela acendem juntos (ger-incluido). Tópico escolhido sozinho: só ele. */
+function gerSeloTodos(cab, n) {
+  if (!(n > 0)) return;
+  const s = gerEl("span", "ger-sel-todos", t(n === 1 ? "ger_sel_todos_um" : "ger_sel_todos", { n }));
+  s.title = t("ger_sel_todos_tip");
+  cab.append(s);
 }
 
 let gerTrilhaIds = new Set();
 function gerPintarArvore() {
   const cx = $("gerArvore");
   cx.innerHTML = "";
+  gerEstadoGravar();
   /* (v18.69.0) as pastas ACIMA da aberta (edital, disciplina; o tópico, quando o aberto é um ramo) */
   try { gerTrilhaIds = new Set(gerCaminhoDaPasta().slice(0, -1).map((p) => p.id).filter(Boolean)); } catch (e) { gerTrilhaIds = new Set(); }
   cx.classList.toggle("ger-modo-edital", gerAgrupar === "edital");
@@ -1329,6 +1347,7 @@ function gerPintarArvore() {
     }
     cab.append(gerEl("span", "", " " + d.disciplina + " (" + d.total + ")"));
     if (d.peso != null) { const pz = gerEl("span", "ger-disc-peso", t("ger_disc_vale", { p: pctProva(d.peso) })); pz.title = t("ger_disc_vale_tip"); cab.append(pz); }
+    if (ativa) gerSeloTodos(cab, d.topicos.length);
     cab.title = t("ger_tip_disciplina");
     seta.title = t("ger_tip_seta");
     cab.onclick = () => { gerPasta = { disciplina: d.disciplina }; if (!aberto) gerFechados.delete(d.disciplina); gerRefiltrar(); gerPintar(); };
@@ -1341,7 +1360,7 @@ function gerPintarArvore() {
       cab.ondragleave = () => { if (gerHoverTimer) { clearTimeout(gerHoverTimer); gerHoverTimer = null; } };
     }
     cx.append(cab);
-    if (aberto) d.topicos.forEach((tp) => gerLinhaTopico(cx, tp, undefined));
+    if (aberto) d.topicos.forEach((tp) => gerLinhaTopico(cx, tp, undefined, ativa));
   });
 }
 
@@ -2655,9 +2674,61 @@ function gerAgruparPadrao() {
   return (typeof editais !== "undefined" && Array.isArray(editais) && editais.length) ? "edital" : "disciplina";
 }
 
-/* abre as raízes (edital, sem edital, bancada) e deixa as disciplinas fechadas: um edital tem dezenas de tópicos */
+/* abre as raízes (edital, sem edital, bancada) e deixa as disciplinas fechadas: um edital tem dezenas de tópicos.
+ * (19.356.0) Com o estado de uma sessão anterior, volta como a pessoa deixou; só a raiz que ela nunca viu nasce aberta. */
+let gerRaizesVistas = new Set(), gerEstadoPronto = false;
 function gerAbrirRaizes() {
-  gerAbertos = new Set(gerModeloEditais(gerNotas, gerPastasVazias(gerNotas)).roots.map((r) => r.id));
+  const raizes = gerModeloEditais(gerNotas, gerPastasVazias(gerNotas)).roots.map((r) => r.id);
+  const salvo = gerEstadoLer();
+  gerEstadoPronto = true;
+  if (!salvo) { gerAbertos = new Set(raizes); gerRaizesVistas = new Set(raizes); return; }
+  gerAbertos = new Set(salvo.abertos);
+  gerRaizesVistas = new Set(salvo.raizes);
+  raizes.forEach((id) => { if (!gerRaizesVistas.has(id)) { gerAbertos.add(id); gerRaizesVistas.add(id); } });
+}
+
+/* (19.356.0) o abrir e fechar da árvore, lido e gravado em GER_CHAVE_ABERTOS. Grava a cada pintura da árvore: toda seta, clique
+ * e "abrir todos" passa por ela. Nada disso é dado de estudo: falhar ao gravar só faz a árvore voltar ao padrão. */
+function gerEstadoLer() {
+  let o = null;
+  try { o = JSON.parse(localStorage.getItem(GER_CHAVE_ABERTOS) || "null"); } catch (e) { o = null; }
+  if (!o || typeof o !== "object") return null;
+  const lista = (x) => (Array.isArray(x) ? x.filter((v) => typeof v === "string") : []);
+  return { abertos: lista(o.abertos), raizes: lista(o.raizes), fechadas: lista(o.fechadas) };
+}
+function gerEstadoGravar() {
+  /* antes da primeira leitura desta sessão, o que está na memória é o vazio do começo: gravar apagaria o que ficou salvo */
+  if (!gerEstadoPronto) return;
+  const corta = (set) => [...set].slice(-GER_ABERTOS_MAX);
+  const o = { abertos: corta(gerAbertos), raizes: corta(gerRaizesVistas), fechadas: corta(gerFechados) };
+  try { localStorage.setItem(GER_CHAVE_ABERTOS, JSON.stringify(o)); } catch (e) {}
+}
+function gerFechadasSalvas() {
+  const salvo = gerEstadoLer();
+  return new Set(salvo ? salvo.fechadas : []);
+}
+
+/* (19.356.0) "abrir todos" e "fechar todos", no painel "⚙ exibir". Na visão por edital, abrir todos abre os editais e as
+ * disciplinas (os tópicos aparecem; os ramos de cada tópico continuam como estavam), e fechar todos fecha as disciplinas e os
+ * ramos, deixando os editais abertos: as disciplinas ficam à vista, uma por linha. Na visão por disciplina, abre ou fecha todas. */
+function gerAbrirTodos(abrir) {
+  if (gerAgrupar === "edital") {
+    const m = gerModeloEditais(gerNotas, gerPastasVazias(gerNotas));
+    const raizes = m.roots.map((r) => r.id);
+    if (abrir) {
+      const visita = (no) => { if (no.tipo === "top" || no.tipo === "ramo") return; gerAbertos.add(no.id); (no.filhos || []).forEach(visita); };
+      m.roots.forEach(visita);
+    } else {
+      gerAbertos = new Set(raizes);
+    }
+    raizes.forEach((id) => gerRaizesVistas.add(id));
+  } else if (abrir) {
+    gerFechados = new Set();
+  } else {
+    gerFechados = new Set(gerArvore(gerNotas, gerPastasVazias(gerNotas)).map((d) => d.disciplina));
+    gerAbertos = new Set([...gerAbertos].filter((id) => String(id).indexOf("rm|") !== 0));
+  }
+  gerPintarArvore();
 }
 
 function gerOrdemPadrao() {
@@ -2676,7 +2747,7 @@ function gerTrocarAgrupar(v) {
   gerAgrupar = v === "edital" ? "edital" : "disciplina";
   try { localStorage.setItem(GER_CHAVE_AGRUPAR, gerAgrupar); } catch (e) {}
   $("gerAgrupar").value = gerAgrupar;
-  gerPasta = null; gerFechados = new Set(); gerDestinoConcurso = undefined;
+  gerPasta = null; gerFechados = gerFechadasSalvas(); gerDestinoConcurso = undefined;
   gerCalcular(); gerAbrirRaizes(); gerPintarDestinos(); gerPintar();
 }
 
@@ -2850,7 +2921,7 @@ function gerCriarNaBancada() {
 }
 
 function gerAbrir() {
-  gerPasta = null; gerFechados = new Set(); gerDestinoConcurso = undefined;
+  gerPasta = null; gerFechados = gerFechadasSalvas(); gerDestinoConcurso = undefined;
   gerModo = "gerenciar"; gerSelExport = new Set(); gerMoverParaExport = new Map(); gerCartaoMoverParaExport = new Map(); gerCorExport = new Map(); gerRenomearExport = new Map(); gerEditandoNome = null;
   try { $("btnGerModoGerenciar").setAttribute("aria-selected", "true"); $("btnGerModoExportar").setAttribute("aria-selected", "false"); } catch (e) {}
   try { $("gerExpNome").value = (typeof nomeDeck === "function" && nomeDeck()) || "EasyAnkiCards"; } catch (e) { $("gerExpNome").value = "EasyAnkiCards"; }
@@ -2946,6 +3017,8 @@ if (typeof document !== "undefined" && $("btnGerCartoes")) {
     p.hidden = !p.hidden;
     $("btnGerArvOpc").setAttribute("aria-expanded", p.hidden ? "false" : "true");
   };
+  if ($("btnGerAbrirTodos")) $("btnGerAbrirTodos").onclick = () => gerAbrirTodos(true);
+  if ($("btnGerFecharTodos")) $("btnGerFecharTodos").onclick = () => gerAbrirTodos(false);
   $("btnGerFerrMais").onclick = () => {
     const f = $("btnGerFerrMais").parentNode;
     const aberto = String(f.className).indexOf("ger-ferr-aberto") < 0;

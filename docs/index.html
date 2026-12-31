@@ -9676,6 +9676,15 @@ dialog.est-dlg[open]{display:flex;flex-direction:column;width:min(760px,96vw);he
 #gerArvore .ger-pasta.ger-atual::after{content:"▶";position:absolute;right:6px;top:50%;transform:translateY(-50%);font-size:11px;opacity:.95}
 #gerArvore .ger-pasta.ger-atual .ger-prova{color:#fff}
 #gerArvore .ger-pasta.ger-trilha{font-weight:800;box-shadow:inset 3px 0 0 var(--acao)}
+/* (19.356.0) OS TÓPICOS ESCOLHIDOS JUNTOS: com uma disciplina (ou um edital) aberta, tudo o que está debaixo dela acende na cor de
+ * ação, com a faixa cheia e um ✓, e a linha dela diz "✓ os N tópicos". Tópico aberto sozinho: só ele fica cheio (ger-atual). */
+#gerArvore .ger-pasta.ger-incluido{background:color-mix(in srgb,var(--acao) 30%,transparent);border-left-color:var(--acao);
+  box-shadow:inset 3px 0 0 var(--acao);opacity:1;position:relative;padding-right:22px}
+#gerArvore .ger-pasta.ger-incluido::after{content:"✓";position:absolute;right:7px;top:50%;transform:translateY(-50%);font-size:12px;
+  font-weight:800;font-style:normal;color:var(--acao)}
+#gerArvore .ger-sel-todos{margin-left:6px;font-size:10.5px;font-weight:700;padding:1px 7px;border-radius:999px;white-space:nowrap;
+  background:rgba(255,255,255,.22);color:#fff;vertical-align:1px}
+.ger-abrir-todos{display:flex;gap:6px;flex-wrap:wrap}
 #gerArvore .ger-pasta:not(.ger-ed):not(.ger-disc):not(.ger-top):not(.ger-ramo){font-weight:700}
 /* selo da prova na linha do edital, e o indicador "onde estou" no alto da lista de cartões */
 .ger-prova{margin-left:6px;font-size:10.5px;font-weight:700;padding:1px 7px;border-radius:999px;white-space:nowrap;vertical-align:1px}
@@ -10648,7 +10657,7 @@ dialog.hr-dlg[open]{display:flex;flex-direction:column}
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.355.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.356.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>
@@ -16125,6 +16134,11 @@ dialog.hr-dlg[open]{display:flex;flex-direction:column}
           <option value="cartoes" data-i18n="ger_odisc_cartoes"></option>
         </select>
         <label class="ger-ocultar"><input type="checkbox" id="gerOcultarVazias"> <span data-i18n="ger_ocultar_vazias"></span></label>
+        <!-- (19.356.0) abrir e fechar todas as pastas de uma vez; o que fica aberto é lembrado entre as sessões -->
+        <div class="ger-abrir-todos">
+          <button type="button" class="btn-min" id="btnGerAbrirTodos" data-i18n="ger_abrir_todos" data-i18n-title="ger_tip_abrir_todos"></button>
+          <button type="button" class="btn-min" id="btnGerFecharTodos" data-i18n="ger_fechar_todos" data-i18n-title="ger_tip_fechar_todos"></button>
+        </div>
         </div>
         <button type="button" class="btn-min" id="btnGerDesfazerExport" data-i18n="ger_desfazer_export" hidden></button>
         <button type="button" class="btn-min" id="btnGerLimparCoresExport" data-i18n="ger_cor_limpar" hidden></button>
