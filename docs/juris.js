@@ -793,12 +793,14 @@ const JUR_PORTAIS = {
   TSE: { nome: "jurisprudência do TSE", url: "https://jurisprudencia.tse.jus.br/" },
   TCU: { nome: "pesquisa do TCU", url: "https://pesquisa.apps.tcu.gov.br/" },
   /* (v19.353.0) OS TRFs, cada um pelo link "Jurisprudência" do próprio portal do tribunal (conferido em 31/12/2026).
-   * O TRF1 manda para a pesquisa do CJF já filtrada nele; o TRF2 só tem o endereço em http. O TRF5 ficou de fora: o
-   * portal não respondeu na conferência, e sem ele a citação continua abrindo a busca na web. */
+   * O TRF1 manda para a pesquisa do CJF já filtrada nele; o TRF2 só tem o endereço em http. (v19.354.0) O TRF5 é a
+   * pesquisa Julia, endereço que a pessoa mandou: o Portal da Jurisprudência do TRF5 só tem dois atalhos (TRF 5ª Região,
+   * que é a Julia, e Turmas Recursais) e nenhuma página própria de súmulas, então súmula do TRF5 também abre a Julia. */
   TRF1: { nome: "jurisprudência do TRF1", url: "https://jurisprudencia.cjf.jus.br/?tribunal=trf1" },
   TRF2: { nome: "jurisprudência do TRF2", url: "http://jurisprudencia.trf2.jus.br/" },
   TRF3: { nome: "jurisprudência do TRF3", url: "https://web.trf3.jus.br/jurisprudencia" },
   TRF4: { nome: "jurisprudência do TRF4", url: "https://eproc-jur.trf4.jus.br/eproc2trf4/externo_controlador.php?acao=jurisprudencia@jurisprudencia/pesquisar" },
+  TRF5: { nome: "Julia — jurisprudência do TRF5", url: "https://juliapesquisa.trf5.jus.br/julia-pesquisa/pesquisa" },
   TRF6: { nome: "jurisprudência do TRF6", url: "https://eproc-jur.trf6.jus.br/" },
 };
 
