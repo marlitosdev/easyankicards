@@ -239,7 +239,10 @@ function leiEmenta(texto, limite) {
  * linha vira UM item que cobre a faixa (faixaFim), marcado como revogado. Só vale
  * com a palavra "revogad…", "vetad…" ou "suprimid…" na própria linha: "Art. 12 e
  * 13 obrigam…" é artigo. */
-const LEI_RE_FAIXA = /^[\s>*]*(Arts?\.?|Artigos)\s*(\d{1,4})\s*[ºo°ª]?(?:-([A-Z]))?\s*(?:,|\be\b|\ba\b|\bao\b|até|–|-)\s*(?:o\s+)?(?:Arts?\.?\s*)?(\d{1,4})/i;
+/* (19.351.0) O PONTO DEPOIS DO NÚMERO. O texto compilado do Planalto escreve "Arts. 112. a 115. (Revogados…)" e
+ * "Arts. 65. e 66. (Revogados…)" — o mesmo ponto do "Art. 112. Texto". Sem aceitar esse ponto, a linha não virava
+ * faixa e o Decreto-Lei 9.760/1946 mostrava cinco "faltam" que são só artigos revogados. */
+const LEI_RE_FAIXA = /^[\s>*]*(Arts?\.?|Artigos)\s*(\d{1,4})\s*[ºo°ª]?(?:-([A-Z]))?\.?\s*(?:,|\be\b|\ba\b|\bao\b|até|–|-)\s*(?:o\s+)?(?:Arts?\.?\s*)?(\d{1,4})/i;
 
 function leiLerFaixaRevogada(linha) {
   const s0 = String(linha || "");
@@ -818,8 +821,9 @@ const LEI_RE_SINAL_INCLUIDO = /\(\s*inclu[íi]d[oa]\s+pel[ao]\b[^)]*\)/i;
  * editoriais ("Redação dada…", "Produção de efeitos"). "Fica revogado o art. 5º" (ordem de uma lei alteradora),
  * "(Revogado) e depois texto que voltou a valer" e um § com texto e uma nota de redação NÃO são revogados.
  * Nada é apagado nem movido: é só identificação.
+ * (19.351.0) A faixa aceita o ponto depois do primeiro número, como no Planalto: "Arts. 112. a 115. (Revogados…)".
  * ===================================================================== */
-const LEI_ENUM_REVOG = "(?:Art(?:igos?|s?\\.?)\\s*\\d{1,4}\\s*[ºo°ª]?(?:\\s*-\\s*[A-Z])?(?:-[A-Z])?(?:\\s*(?:a|ao|e)\\s*(?:Art\\.?\\s*)?\\d{1,4}\\s*[ºo°ª]?(?:-[A-Z]){0,2})?"
+const LEI_ENUM_REVOG = "(?:Art(?:igos?|s?\\.?)\\s*\\d{1,4}\\s*[ºo°ª]?(?:\\s*-\\s*[A-Z])?(?:-[A-Z])?(?:\\.?\\s*(?:a|ao|e)\\s*(?:Art\\.?\\s*)?\\d{1,4}\\s*[ºo°ª]?(?:-[A-Z]){0,2})?"
   + "|§+\\s*\\d{1,3}\\s*[ºo°ª]?(?:\\s*-\\s*[A-Z])?(?:\\s*(?:a|ao|e)\\s*§?\\s*\\d{1,3}\\s*[ºo°ª]?)?"
   + "|Par[áa]grafo\\s+[úu]nico|[IVXLCDM]{1,8}(?:\\s*-\\s*[A-Z])?(?=\\s*[-–—])(?:\\s*(?:a|ao)\\s*[IVXLCDM]{1,8})?"
   + "|[a-z]\\)|\\d{1,3}\\s*[.)]|ANEXO\\s+[IVXLCDM]+)";

@@ -916,8 +916,12 @@ async function testes() {
         const rr = rodar(); const b = rr.api;
         b.matIniciar(); b.edIniciar();
         b.edCriar("ZZ Encerrado", "# ZZ | prova: 2020-01-01 | horas: 20\n@ Disc A :: 5\n+ Top A :: 5");
-        b.edCriar("TCE-PE", "# TCE-PE | prova: 2027-08-01 | horas: 20\n@ Disc B :: 5\n+ Top B :: 5");
-        b.edCriar("AAA Perto", "# AAA | prova: 2026-12-31 | horas: 20\n@ Disc C :: 5\n+ Top C :: 5");
+        /* (19.351.0) as provas futuras contam a partir de hoje: com a data fixa (2026-12-31), no próprio dia a linha dizia
+         * "hoje" e não "prova em N d", e depois dela o "AAA Perto" virava encerrado */
+        const diaDaqui = (n) => { const d = new Date(); d.setDate(d.getDate() + n);
+          return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+        b.edCriar("TCE-PE", "# TCE-PE | prova: " + diaDaqui(200) + " | horas: 20\n@ Disc B :: 5\n+ Top B :: 5");
+        b.edCriar("AAA Perto", "# AAA | prova: " + diaDaqui(10) + " | horas: 20\n@ Disc C :: 5\n+ Top C :: 5");
         const cs2 = (n) => Array.from({ length: n }, (_, i) => "Pergunta " + n + "-" + i + "? :: Resposta " + n + i + " qq" + n + i).join("\n");
         b.matGravarCartoes(b.matChave("Disc B", "Top B"), cs2(2), { disciplina: "Disc B", topico: "Top B", concurso: "TCE-PE" });
         b.matGravarCartoes(b.matChave("Disc C", "Top C"), cs2(1), { disciplina: "Disc C", topico: "Top C", concurso: "AAA Perto" });
