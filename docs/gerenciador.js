@@ -1183,6 +1183,7 @@ function gerLinhaTopico(cx, tp, concurso) {
       li.append(des);
     }
   }
+  if (!exportando && tp.total) gerNumsAnki(li, tp.topico, [tp.chave]);
   li.onclick = () => { gerPasta = { chave: tp.chave, concurso: concurso }; if (tp.ramos && !ramosAbertos) gerAbertos.add(idRamos); gerRefiltrar(); gerPintar(); };
   li.title = tp.compartilhado ? t("ger_tip_compartilhado", { e: tp.compartilhado })
     : t(tp.vazia ? (tp.virtual ? "ger_tip_pasta_edital_vazia" : "ger_tip_pasta_vazia") : "ger_tip_pasta");
@@ -1261,6 +1262,7 @@ function gerPintarNo(cx, no, edital) {
     else { rot = t("ger_prova_sem"); cls = "ger-prova-longe"; }
     cab.append(gerEl("span", "ger-prova " + cls, rot));
   }
+  gerNumsAnki(cab, no.nome, no.chaves);
   cab.title = t(no.tipo === "disc" ? "ger_tip_disciplina" : (no.tipo === "edital" ? "ger_tip_edital" : (no.tipo === "bancada" ? "ger_tip_bancada" : "ger_tip_sem_edital")));
   cab.onclick = () => { gerPasta = { chaves: no.chaves, id: no.id, disciplina: no.tipo === "disc" ? no.disciplina : undefined }; if (!aberto) gerAbertos.add(no.id); gerRefiltrar(); gerPintar(); };
   if (gerModo === "exportar") {
@@ -1284,6 +1286,51 @@ function gerPintarNo(cx, no, edital) {
 }
 
 let gerTrilhaIds = new Set();
+/* (19.356.0) OS NÚMEROS DO ANKI AO LADO DE CADA PASTA: novos que entram hoje (azul), aprendendo (vermelho) e para revisar
+ * hoje (verde), para a pessoa escolher o que estudar ANTES de abrir a lista. A conta é de estcResumoPorChave (só lê a
+ * agenda) e é feita uma vez por desenho da árvore; a pasta de cima soma os tópicos dela. Fora no modo exportar. Tocar
+ * nos números mostra o detalhe (já estudados, a última resposta, os difíceis); no computador, a dica mostra o mesmo. */
+let gerResumos = null;
+function gerResumoDe(chaves) {
+  if (!gerResumos) return null;
+  const r = agdResumoVazio(); r.fora = 0;
+  let achou = false;
+  (chaves || []).forEach((ch) => { const x = gerResumos.porChave.get(ch); if (x) { agdSomarResumo(r, x); r.fora += x.fora || 0; achou = true; } });
+  return achou ? r : null;
+}
+function gerResumoTexto(nome, r) {
+  const hoje = agdNovosHoje(r.nunca, gerResumos ? gerResumos.restam : 0);
+  const pct = r.total ? Math.round((r.estudados / r.total) * 100) : 0;
+  const linhas = [nome,
+    t("ger_anki_tip_total", { n: r.total, e: r.estudados, p: pct }),
+    t("ger_anki_tip_novos", { n: r.nunca, h: hoje }),
+    t("ger_anki_tip_hoje", { a: r.aprender, r: r.revisar, d: r.emDia })];
+  if (r.estudados) linhas.push(t("ger_anki_tip_ultima", { a: r.ultima[0], b: r.ultima[1], c: r.ultima[2], d: r.ultima[3] })
+    + (r.semHistorico ? " · " + t("ger_anki_tip_sem", { n: r.semHistorico }) : ""));
+  if (r.dificeis || r.travados) linhas.push(t("ger_anki_tip_dificeis", { n: r.dificeis, l: r.travados }));
+  if (r.fora) linhas.push(t("ger_anki_tip_fora", { n: r.fora }));
+  return linhas.join("\n");
+}
+function gerNumsAnki(el, nome, chaves) {
+  const r = gerResumoDe(chaves);
+  if (!r || !(r.total || r.fora)) return;
+  const cx = gerEl("span", "ger-anki");
+  const hoje = agdNovosHoje(r.nunca, gerResumos.restam);
+  [["novos", hoje], ["aprender", r.aprender], ["revisar", r.revisar]].forEach(([k, n]) => {
+    /* o número vai num atributo e o CSS o desenha: o texto da linha continua só o nome da pasta (quem lê a árvore pelo
+     * texto, os testes e o arrastar, não muda) */
+    const sp = gerEl("span", "ger-anki-n ger-anki-" + k + (n ? "" : " ger-anki-zero"));
+    sp.setAttribute("data-n", String(n));
+    cx.append(sp);
+  });
+  cx.setAttribute("aria-label", t("ger_anki_aria", { n: hoje, a: r.aprender, r: r.revisar }));
+  const texto = gerResumoTexto(nome, r);
+  cx.title = texto;
+  cx.setAttribute("role", "button");
+  cx.onclick = (ev) => { try { if (ev && ev.stopPropagation) ev.stopPropagation(); } catch (e) {} uiAlert(texto); };
+  el.append(cx);
+}
+
 function gerPintarArvore() {
   const cx = $("gerArvore");
   cx.innerHTML = "";
@@ -1291,7 +1338,20 @@ function gerPintarArvore() {
   try { gerTrilhaIds = new Set(gerCaminhoDaPasta().slice(0, -1).map((p) => p.id).filter(Boolean)); } catch (e) { gerTrilhaIds = new Set(); }
   cx.classList.toggle("ger-modo-edital", gerAgrupar === "edital");
   try { $("btnGerDesfazerExport").hidden = gerModo !== "exportar" || (gerMoverParaExport.size === 0 && gerCartaoMoverParaExport.size === 0); } catch (e) {}
+  gerResumos = null;
+  if (gerModo !== "exportar") { try { gerResumos = estcResumoPorChave(gerNotas); } catch (e) { gerResumos = null; } }
+  if (gerResumos && gerResumos.porChave.size) {
+    const cab = gerEl("div", "ger-anki-cab");
+    const cols = gerEl("span", "ger-anki");
+    [["novos", "ger_anki_novos"], ["aprender", "ger_anki_aprender"], ["revisar", "ger_anki_revisar"]].forEach(([k, ch]) => {
+      const sp = gerEl("span", "ger-anki-n ger-anki-" + k); sp.setAttribute("data-n", t(ch)); cols.append(sp);
+    });
+    cab.append(cols);
+    cab.title = t("ger_anki_cab_tip");
+    cx.append(cab);
+  }
   const tudo = gerEl("div", "ger-pasta" + (!gerPasta ? " ger-atual" : ""), t("ger_todos", { n: gerNotas.length }));
+  if (gerResumos) gerNumsAnki(tudo, t("ger_todos", { n: gerNotas.length }), gerResumos.porChave.keys());
   tudo.onclick = () => { gerPasta = null; gerRefiltrar(); gerPintar(); if (gerEhCelular()) gerVista("cartoes"); };
   cx.append(tudo);
   if (gerAgrupar === "edital") {
@@ -1329,6 +1389,7 @@ function gerPintarArvore() {
     }
     cab.append(gerEl("span", "", " " + d.disciplina + " (" + d.total + ")"));
     if (d.peso != null) { const pz = gerEl("span", "ger-disc-peso", t("ger_disc_vale", { p: pctProva(d.peso) })); pz.title = t("ger_disc_vale_tip"); cab.append(pz); }
+    gerNumsAnki(cab, d.disciplina, d.topicos.map((x) => x.chave));
     cab.title = t("ger_tip_disciplina");
     seta.title = t("ger_tip_seta");
     cab.onclick = () => { gerPasta = { disciplina: d.disciplina }; if (!aberto) gerFechados.delete(d.disciplina); gerRefiltrar(); gerPintar(); };

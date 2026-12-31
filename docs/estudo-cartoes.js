@@ -50,6 +50,40 @@ function estcSalvarAgenda() {
 function estcModoLer() {
   try { return localStorage.getItem(ESTC_CH_MODO) === "sequencia" ? "sequencia" : "agendado"; } catch (e) { return "agendado"; }
 }
+/* (19.356.0) OS NÚMEROS DE CADA PASTA DA BIBLIOTECA (novos · aprendendo · revisar, no jeito do Anki), para escolher o que
+ * estudar antes de abrir a lista. Só LÊ a agenda: não mexe em estcRegs nem em estcDia, que são do player aberto.
+ * Devolve { porChave: Map(chave → resumo de agdResumo, com `fora`: notas marcadas como errado, que o estudo deixa de
+ * fora), restam: quantos novos ainda entram hoje }. */
+function estcRestamNovosHoje() {
+  let limite = AGD.novosDia;
+  try {
+    const v = localStorage.getItem(ESTC_CH_NOVOS);
+    const n = Math.round(Number(v));
+    if (v !== null && n >= 0 && n <= 999) limite = n;
+  } catch (e) {}
+  const d = estcLerJSON(ESTC_CH_DIA, { d: "", novos: 0 });
+  return Math.max(0, limite - (d.d === estcHojeISO() ? (d.novos || 0) : 0));
+}
+function estcResumoPorChave(notas) {
+  const regs = estcLerJSON(ESTC_CH_REGS, {});
+  let fora = () => false;
+  try { if (typeof cavFiltroFora === "function") fora = cavFiltroFora(); } catch (e) {}
+  const agora = Date.now();
+  const porChave = new Map();
+  const unidades = new Map();
+  (notas || []).forEach((n) => {
+    if (!n || !n.card) return;
+    if (!porChave.has(n.chave)) { const r = agdResumoVazio(); r.fora = 0; porChave.set(n.chave, r); unidades.set(n.chave, []); }
+    if (fora(n)) { porChave.get(n.chave).fora++; return; }
+    try { estcUnidades([{ nota: n, pos: 0 }]).forEach((u) => unidades.get(n.chave).push(u)); } catch (e) {}
+  });
+  unidades.forEach((lista, chave) => {
+    const r = agdResumo(lista, regs, agora, { travado: ESTC_LEECH_LIMIAR });
+    r.fora = porChave.get(chave).fora;
+    porChave.set(chave, r);
+  });
+  return { porChave, restam: estcRestamNovosHoje() };
+}
 /* escolhe a próxima unidade pelo agendador (estcI = -1 quando não há mais nada por agora) */
 function estcProxima() {
   estcFila = estcFilaAgora();
