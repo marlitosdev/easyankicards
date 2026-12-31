@@ -574,8 +574,8 @@ async function testes() {
     api.jurEscCriar();
     const h = api.$("jurCitaBuscar").href || "";
     ok(/^https:\/\/eproc-jur\.trf4\.jus\.br\//.test(h) && /TRF4/.test(api.$("jurCitaBuscar").textContent || ""), "K8 o TRF4 abre a jurisprudência do TRF4: " + h);
-    ["TRF1", "TRF2", "TRF3", "TRF6"].forEach((tr) => ok(!!api.jurPortalOficial(tr), "K8a " + tr + " tem página oficial"));
-    ok(!api.jurPortalOficial("TRF5"), "K8b o TRF5 (não conferido) continua sem página, e cai na busca");
+    ["TRF1", "TRF2", "TRF3", "TRF5", "TRF6"].forEach((tr) => ok(!!api.jurPortalOficial(tr), "K8a " + tr + " tem página oficial"));
+    ok(/^https:\/\/juliapesquisa\.trf5\.jus\.br\//.test((api.jurPortalOficial("TRF5") || {}).url || ""), "K8b (v19.354.0) o TRF5 abre a pesquisa Julia");
   }
 
   return falhas;
