@@ -1307,7 +1307,7 @@ async function testes() {
        "S7 nao ha link do site oficial do STF quando ha campo a conferir");
     ok(a && a.target === "_blank" && /noopener/.test(a.rel || ""),
        "S7a o link abre na mesma aba ou sem noopener");
-    ok(api.jurPortalOficial("TRF1") === null, "S7b inventou um site para um tribunal que o app nao conhece");
+    ok(api.jurPortalOficial("TRF5") === null, "S7b inventou um site para um tribunal que o app nao conhece (o TRF5 ficou de fora: o portal nao foi conferido)");
     /* sem nada a conferir, sem link */
     api.jurLimparForm();
     api.$("jurColar").value = "RE 574706 / PR";

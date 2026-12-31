@@ -39,6 +39,10 @@ const JUR_CAMPOS_CHECAGEM = ["jurRelator", "jurDataPub", "jurEntendimento", "jur
 function jurLinhas(id) {
   return String(($(id) || {}).value || "").split(/\n+/).map((x) => x.replace(/\s+/g, " ").trim()).filter(Boolean);
 }
+/* (v19.353.0) as fontes digitadas ou coladas na gaveta: o endereço limpo quando a linha tem um link */
+function jurLinhasFontes(id) {
+  return jurLinhas(id).map((x) => (typeof jurUrlLimpa === "function" && jurUrlLimpa(x)) || x).filter((x, i, a) => a.indexOf(x) === i);
+}
 let jurFiltroTag = "";          /* etiqueta escolhida na lista */
 /* "ler" ou "incluir" — ver jurPintarModo */
 let jurModo = "ler";
@@ -747,7 +751,7 @@ async function jurSalvar() {
     tese, texto, resumo: v("jurResumo"),
     /* (v19.352.0) o relator, a publicação, o entendimento no material e a checagem */
     relator: v("jurRelator"), dataPublicacao: v("jurDataPub"), entendimento: v("jurEntendimento"),
-    fontes: jurLinhas("jurFontes"), confirmado: jurLinhas("jurConfirmado"), pendente: jurLinhas("jurPendente"),
+    fontes: jurLinhasFontes("jurFontes"), confirmado: jurLinhas("jurConfirmado"), pendente: jurLinhas("jurPendente"),
     /* a categoria vem da colagem ou é deduzida da classe na hora de
      * desenhar — guardá-la evita recalcular e permite que um JSON traga
      * uma classificação que a classe sozinha não diria */
@@ -2520,10 +2524,15 @@ function jurCitaPintarResp() {
     if ($("jurCitaEntend")) $("jurCitaEntend").value = jurCitaLido.achado.entendimento || "";
   }
   jurCitaPintarChecagem(jurCitaLido && jurCitaLido.achado);
-  const semEmenta = !String($("jurCitaEmenta").value || "").trim();
-  $("jurCitaMemAviso").textContent = jurCitaLido && semEmenta
-    ? t("jur_cn_mem_aviso", { c: jurCitaLido.certeza ? t("jur_cn_certeza_" + jurCitaLido.certeza) : "?" }) : "";
   jurCitaPintarGuardar();
+}
+/* (v19.353.0) "A TESE VEIO DA MEMÓRIA" SÓ QUANDO HÁ TESE. Com o campo da tese vazio, o aviso contradizia a tela. Segue
+ * o campo: quem escreve a tese à mão, sem ementa colada, vê o aviso sumir e voltar conforme o que está ali. */
+function jurCitaPintarMem() {
+  const semEmenta = !String($("jurCitaEmenta").value || "").trim();
+  const temTese = !!String($("jurCitaTese").value || "").trim();
+  $("jurCitaMemAviso").textContent = jurCitaLido && semEmenta && temTese
+    ? t("jur_cn_mem_aviso", { c: jurCitaLido.certeza ? t("jur_cn_certeza_" + jurCitaLido.certeza) : "?" }) : "";
 }
 /* (v19.352.0) o que a pesquisa da IA confirmou, o que ficou pendente e os links que ela abriu: à vista antes de guardar */
 function jurCitaPintarChecagem(ach) {
@@ -2531,8 +2540,13 @@ function jurCitaPintarChecagem(ach) {
   if (!cx) return;
   cx.innerHTML = "";
   const a = ach || {};
-  const meta = [a.relator ? t("jur_chk_relator", { r: a.relator }) : "", a.data ? t("jur_chk_julgado", { d: jurDataBr(a.data) }) : "",
-    a.dataPublicacao ? t("jur_chk_publicado", { d: jurDataBr(a.dataPublicacao) }) : ""].filter(Boolean);
+  /* (v19.353.0) o campo que a própria resposta pôs em "pendente" aparece "a conferir", não como certo */
+  const pend = new Set(jurCamposPendentes(a.pendente || []));
+  const mc = (k, txt) => txt + (pend.has(k) ? " " + t("jur_chk_a_conferir") : "");
+  const meta = [a.relator ? mc("relator", t("jur_chk_relator", { r: a.relator })) : "",
+    a.orgao ? mc("orgao", a.orgao) : "",
+    a.data ? mc("data", t("jur_chk_julgado", { d: jurDataBr(a.data) })) : "",
+    a.dataPublicacao ? mc("dataPublicacao", t("jur_chk_publicado", { d: jurDataBr(a.dataPublicacao) })) : ""].filter(Boolean);
   const linha = (rot, txt, cls) => {
     if (!txt) return;
     const p = document.createElement("p");
@@ -2573,6 +2587,7 @@ function jurFonteNome(u) {
 }
 
 function jurCitaPintarGuardar() {
+  jurCitaPintarMem();
   const pode = !!jurCitaLido && !!(String($("jurCitaTese").value || "").trim() || String($("jurCitaResumo").value || "").trim()
     || String(($("jurCitaEntend") || {}).value || "").trim());
   $("btnJurCitaGuardar").hidden = !jurCitaLido;
@@ -2608,10 +2623,21 @@ function jurCitaGuardar() {
   if ((ach.confirmado || []).length) dados.confirmado = ach.confirmado.slice();
   if ((ach.pendente || []).length) dados.pendente = ach.pendente.slice();
   if (!ementa) {
-    dados.deMemoria = true;
+    /* (v19.353.0) "de memória" é sobre a TESE: sem tese, não há o que conferir nela (e o aviso contradiria a ficha) */
+    if (tese) dados.deMemoria = true;
     dados.certeza = jurCitaLido.certeza || "";
     dados.aConferir = ["data", "dataPublicacao", "orgao", "relator", "fonte", "precedentes"].filter((k) => String(dados[k] || "").trim());
   }
+  /* (v19.353.0) o que a própria resposta disse não ter confirmado fica "a conferir", com ementa ou sem */
+  jurCamposPendentes(ach.pendente || []).filter((k) => String(dados[k] || "").trim()).forEach((k) => {
+    dados.aConferir = dados.aConferir || [];
+    if (dados.aConferir.indexOf(k) < 0) dados.aConferir.push(k);
+  });
+  /* (v19.353.0) OS ASSUNTOS LIMPOS: em minúsculas ("ctN" vinha assim) e sem repetir o nome do tópico, que o julgado já
+   * tem por estar nele ("assuntos gerais" no tópico "(assuntos gerais)") */
+  const tpK = jurChaveComparavel(String(a.base.topico || "").replace(/[()[\]]/g, " "));
+  dados.tags = dados.tags.map((x) => String(x).toLocaleLowerCase("pt-BR").replace(/\s+/g, " ").trim())
+    .filter((x, i, L) => x && L.indexOf(x) === i && jurChaveComparavel(x.replace(/[()[\]]/g, " ")) !== tpK);
   /* (v18.52.0) já existe igual ou parecido? */
   const par = typeof jurParecidos === "function" ? jurParecidos(dados) : [];
   if (par.length) {

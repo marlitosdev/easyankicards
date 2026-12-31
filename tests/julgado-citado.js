@@ -445,6 +445,7 @@ async function testes() {
     ok(/PESQUISE NA WEB/.test(p) && /FORMA da resposta/.test(p), "K2b o pedido devia liberar (e pedir) a pesquisa na web");
     ["entendimento_no_material", "data_publicacao", "relator", "fontes", "confirmado", "pendente"].forEach((k) =>
       ok(p.indexOf('"' + k + '"') > 0, "K2c o pedido devia ter o campo " + k));
+    ok(/fica VAZIO e vai em "pendente"/.test(p) && /endereço puro/.test(p), "K2g (v19.353.0) o pedido manda deixar vazio o que não confirmou e mandar o link puro");
     ok(/traga o enunciado\/tese de memória SÓ se souber/.test(p), "K2d sem ementa, o pedido continua avisando que a memória é o último recurso");
     ok(/conversa NOVA/.test(api.$("jurCitaPedidoMsg").textContent || ""), "K2e ao copiar, o app sugere uma conversa nova por julgado");
     /* sem o texto inteiro, fica a própria citação (como antes) */
@@ -469,7 +470,7 @@ async function testes() {
     const g = api.jurLista().filter((j) => j.numero === "9504435076")[0];
     ok(g && g.tribunal === "TRF4" && /preço público/.test(g.entendimento || "") && g.dataPublicacao === "1998-01-28" && /Jardim/.test(g.relator)
       && (g.fontes || []).length === 2 && (g.confirmado || []).length === 2 && (g.pendente || []).join("|") === "inteiro teor da ementa|órgão julgador"
-      && g.deMemoria === true && (g.aConferir || []).indexOf("dataPublicacao") >= 0,
+      && !g.deMemoria && (g.aConferir || []).indexOf("dataPublicacao") >= 0,
       "K3d o julgado guardou o entendimento, as datas, o relator e a checagem: " + JSON.stringify(g));
     const corpo = api.$("jurCitaCorpo").textContent || "";
     ok(/Entendimento no material/.test(corpo) && /Pendente:/.test(corpo), "K3e a prévia do guardado mostra o entendimento e o pendente: " + corpo);
@@ -503,6 +504,78 @@ async function testes() {
     /* K6: a leitura aceita lista em texto e data em dd/mm/aaaa */
     const a = api.jurDoJson('{"tribunal":"STJ","classe":"REsp","numero":"1","data_publicacao":"2020-05-04","confirmado":"número\\nrelator","fontes":"https://scon.stj.jus.br/a"}');
     ok(a && a.dataPublicacao === "2020-05-04" && a.confirmado.join("|") === "número|relator" && a.fontes.join("|") === "https://scon.stj.jus.br/a", "K6 listas em texto e datas: " + JSON.stringify(a && [a.dataPublicacao, a.confirmado, a.fontes]));
+  }
+
+  {
+    /* K7 (v19.353.0): a resposta real do REsp 462410 — fontes em markdown, data em "pendente", assuntos bagunçados */
+    const { api } = rodar();
+    api.matIniciar();
+    const TOPG = "(assuntos gerais)";
+    const RESP = String.raw`{
+"tribunal": "STJ", "classe": "REsp", "numero": "462410", "tema": "", "processo_paradigma": "", "tese_curta": "", "certeza_da_tese": "baixa",
+"entendimento_no_material": "O trecho afirma que a contribuição ao FGTS não tem natureza tributária, não se lhe aplicam as disposições do CTN (Súmula 353/STJ).",
+"resumo": "As fontes localizadas confirmam a existência do REsp 462.410/RS na 2ª Turma do STJ.",
+"data_julgamento": "2003-12-19", "data_publicacao": "2004-03-15", "relator": "Eliana Calmon", "orgao": "2ª Turma",
+"assuntos": ["assuntos gerais", "fgts", "natureza jurídica", "ctN", "súmula 353 stj", "direito tributário"],
+"onde_conferir": "Portal de Jurisprudência do STJ (scon.stj.jus.br)",
+"fontes": [
+"[https://scon.stj.jus.br/SCON/GetInteiroTeorDoAcordao?cod_doc_jurisp=663350](https://scon.stj.jus.br/SCON/GetInteiroTeorDoAcordao?cod_doc_jurisp=663350)",
+"[https://scon.stj.jus.br/SCON/GetInteiroTeorDoAcordao?num_registro=200601328653&amp;dt_publicacao=04/05/2007](https://scon.stj.jus.br/SCON/GetInteiroTeorDoAcordao?num_registro=200601328653&amp;dt_publicacao=04/05/2007)",
+"[https://ww2.stj.jus.br/docs_internet/revista/eletronica/stj-revista-sumulas-2012_31_capSumula353.pdf](https://ww2.stj.jus.br/docs_internet/revista/eletronica/stj-revista-sumulas-2012_31_capSumula353.pdf)",
+"[https://scon.stj.jus.br/SCON/sumstj/toc.jsp?sumula=353.num](https://scon.stj.jus.br/SCON/sumstj/toc.jsp?sumula=353.num)."
+],
+"confirmado": ["número e tribunal (STJ, REsp 462.410/RS)", "relatora (Min. Eliana Calmon)", "órgão julgador (2ª Turma)", "data de publicação no DJ (2004-03-15)"],
+"pendente": ["inteiro teor oficial da ementa do REsp 462.410/RS", "confirmação documental primária da data de julgamento (2003-12-19 aparece apenas em snippet secundário)"]
+}`;
+    const a = api.jurDoJson(RESP);
+    ok(a && a.fontes.join(" | ") === "https://scon.stj.jus.br/SCON/GetInteiroTeorDoAcordao?cod_doc_jurisp=663350 | https://scon.stj.jus.br/SCON/GetInteiroTeorDoAcordao?num_registro=200601328653&dt_publicacao=04/05/2007 | https://ww2.stj.jus.br/docs_internet/revista/eletronica/stj-revista-sumulas-2012_31_capSumula353.pdf | https://scon.stj.jus.br/SCON/sumstj/toc.jsp?sumula=353.num",
+      "K7 as quatro fontes em markdown viram endereços limpos (sem o ponto final, '&' no lugar de '&amp;'): " + JSON.stringify(a && a.fontes));
+    ok(api.jurCamposPendentes(a.pendente).join(",") === "data", "K7a o pendente aponta só a data de julgamento: " + api.jurCamposPendentes(a.pendente).join(","));
+    ok(api.jurUrlLimpa("<https://stf.jus.br/x>,") === "https://stf.jus.br/x" && api.jurUrlLimpa("veja no portal") === "" && api.jurUrlLimpa("https://a.b/c?x=1&amp;amp;y=2") === "https://a.b/c?x=1&y=2",
+      "K7b link entre <>, texto sem link e &amp; repetido");
+    const c = api.jurCitacoesNoTexto("REsp 462.410/RS")[0];
+    api.jurCitPreviewAbrir(c, { julgado: null }, { disciplina: DISC, topico: TOPG });
+    api.$("btnJurCitaCriar").onclick();
+    api.$("jurCitaResp").value = RESP;
+    api.$("jurCitaResp").oninput();
+    const chk = api.$("jurCitaChecagem").textContent || "";
+    ok(/julgado em 19\/12\/2003 \(a conferir\)/.test(chk) && /publicado em 15\/03\/2004(?! \(a conferir\))/.test(chk) && /relator Eliana Calmon(?! \(a conferir\))/.test(chk),
+      "K7c a data de julgamento aparece 'a conferir'; o resto, confirmado: " + chk);
+    ok(/Fontes:/.test(chk) && /scon\.stj\.jus\.br/.test(chk) && /ww2\.stj\.jus\.br/.test(chk) && !/não mandou links/.test(chk), "K7d as fontes aparecem como links: " + chk);
+    ok(api.$("jurCitaMemAviso").textContent === "", "K7e sem tese, nada de 'a tese veio da memória': " + api.$("jurCitaMemAviso").textContent);
+    api.$("jurCitaTese").value = "Uma tese escrita à mão."; api.$("jurCitaTese").oninput();
+    ok(/memória da IA/.test(api.$("jurCitaMemAviso").textContent || ""), "K7f com tese (sem ementa), o aviso volta");
+    api.$("jurCitaTese").value = ""; api.$("jurCitaTese").oninput();
+    ok(api.$("jurCitaMemAviso").textContent === "", "K7g apagada a tese, o aviso sai");
+    api.$("btnJurCitaGuardar").onclick();
+    const g = api.jurLista().filter((j) => j.numero === "462410")[0];
+    ok(g && (g.fontes || []).length === 4 && !g.deMemoria && (g.aConferir || []).indexOf("data") >= 0 && g.data === "2003-12-19",
+      "K7h guardado com as 4 fontes, sem 'de memória' e com a data 'a conferir': " + JSON.stringify(g && [g.fontes, g.deMemoria, g.aConferir, g.data]));
+    ok(g && (g.tags || []).join("|") === "fgts|natureza jurídica|ctn|súmula 353 stj|direito tributário", "K7i assuntos em minúsculas e sem o nome do tópico: " + JSON.stringify(g && g.tags));
+    ok(!/memória da IA/.test(api.$("jurCitaCorpo").textContent || ""), "K7j a prévia do guardado não fala em tese de memória");
+    /* com ementa colada, a data em "pendente" continua 'a conferir' */
+    const c2 = api.jurCitacoesNoTexto("REsp 1.111.111/SP")[0];
+    api.jurCitPreviewAbrir(c2, { julgado: null }, { disciplina: DISC, topico: TOP });
+    api.$("btnJurCitaCriar").onclick();
+    api.$("jurCitaEmenta").value = "Ementa qualquer do REsp 1111111.";
+    api.$("jurCitaResp").value = '{"tribunal":"STJ","classe":"REsp","numero":"1111111","tese_curta":"Tese do teste.","certeza_da_tese":"alta","data_julgamento":"2010-01-01","pendente":["data do julgamento"]}';
+    api.$("jurCitaResp").oninput();
+    api.$("btnJurCitaGuardar").onclick();
+    const g2 = api.jurLista().filter((j) => j.numero === "1111111")[0];
+    ok(g2 && !g2.deMemoria && (g2.aConferir || []).join(",") === "data", "K7k com ementa, o campo em 'pendente' também fica 'a conferir': " + JSON.stringify(g2 && g2.aConferir));
+  }
+
+  {
+    /* K8 (v19.353.0): citação de TRF abre a pesquisa oficial do tribunal, e não a busca no Google */
+    const { api } = rodar();
+    api.matIniciar();
+    const base = { disciplina: DISC, topico: TOP, textoTodo: () => "É preço público. TRF4, AC 9504435076/RS, DJU de 28/01/1998." };
+    api.jurEscAbrir("TRF4, AC 9504435076/RS", base);
+    api.jurEscCriar();
+    const h = api.$("jurCitaBuscar").href || "";
+    ok(/^https:\/\/eproc-jur\.trf4\.jus\.br\//.test(h) && /TRF4/.test(api.$("jurCitaBuscar").textContent || ""), "K8 o TRF4 abre a jurisprudência do TRF4: " + h);
+    ["TRF1", "TRF2", "TRF3", "TRF6"].forEach((tr) => ok(!!api.jurPortalOficial(tr), "K8a " + tr + " tem página oficial"));
+    ok(!api.jurPortalOficial("TRF5"), "K8b o TRF5 (não conferido) continua sem página, e cai na busca");
   }
 
   return falhas;
