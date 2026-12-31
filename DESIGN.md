@@ -58,6 +58,10 @@ medidos dois a dois, também para quem não distingue cores: não troque um sem 
 um edital: o selo `selo-pre` (escrito "pré-edital"), o título do grupo e o filete à esquerda da linha, no menu "Qual edital
 você quer ver?" e em "Seus editais". Os pré-editais ficam sempre depois dos editais já abertos, separados por esse título.
 
+**O edital em contexto** (v19.358.0): a Agenda junta vários editais, o Plano e o Diagnóstico mostram um só. Nessas duas abas, a faixa
+`fd-ctx` (contorno na cor de ação) diz "Plano de" ou "Diagnóstico de" e o nome, com a cor da agenda e o selo de pré-edital; o "+N" do
+botão do edital é só da Agenda.
+
 Para variar um tom, misture com a própria variável:
 `color-mix(in srgb, var(--texto) 7%, var(--campo))`.
 

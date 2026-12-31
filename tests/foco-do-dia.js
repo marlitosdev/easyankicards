@@ -123,6 +123,23 @@ async function conferir() {
   ok(gs.indexOf("hub-grupo hub-pre") > gs.indexOf("hub-grupo hub-proximo") && (gs.indexOf("hub-grupo hub-encerrado") < 0 || gs.indexOf("hub-grupo hub-pre") < gs.indexOf("hub-grupo hub-encerrado")), "F2p a ordem dos grupos: " + gs.join(" | "));
   api.edApagar(pv2.id);
   if (!men.hidden) bt.onclick();
+  /* (19.358.0) F2q: no Plano e no Diagnóstico, uma faixa diz qual edital está na tela; o "+N" do botão é só da Agenda */
+  const ctx = api.$("edContexto");
+  ok(ctx && ctx.hidden === true, "F2q sem edital aberto, a faixa não aparece");
+  api.hubAbrirEdital(a.id); api.edAbaDefinir("agenda"); api.hubRender();
+  ok(ctx.hidden === true, "F2r na Agenda, a faixa não aparece (ela junta vários editais)");
+  api.edAbaDefinir("plano");
+  ok(ctx.hidden === false && /^Plano de/.test(ctx.textContent) && achar(ctx, (x) => cls(x, "fd-ctx-nome") && /^Alfa/.test(x.textContent)).length === 1 && /só este edital.*\d+ editais/.test(ctx.textContent) && !achar(ctx, (x) => cls(x, "selo-pre")).length,
+    "F2s no Plano, a faixa diz o edital e que a Agenda junta os outros: " + ctx.textContent);
+  api.edAbaDefinir("diag");
+  ok(ctx.hidden === false && /^Diagnóstico de/.test(ctx.textContent) && /Alfa/.test(ctx.textContent), "F2t no Diagnóstico também: " + ctx.textContent);
+  api.$("btnFdCtxTrocar").onclick();
+  ok(men.hidden === false && api.fdForaDosMenus({ target: api.$("btnFdCtxTrocar") }) === false && men.hidden === false, "F2u 'trocar edital' abre o menu, e o mesmo toque não o fecha");
+  bt.onclick();
+  ok(/#secEdital:not\(\[data-aba="agenda"\]\) \.fd-ed-mais\{display:none\}/.test(css) && /#secEdital\[data-aba="agenda"\] \.fd-ctx\{display:none\}/.test(css), "F2v o '+N' some fora da Agenda, e a faixa some na Agenda (CSS)");
+  api.hubAbrirEdital(pv.id); api.edAbaDefinir("plano"); api.hubRender();
+  ok(ctx.hidden === false && /Delta/.test(ctx.textContent) && achar(ctx, (x) => cls(x, "selo-pre")).length === 1, "F2w num pré-edital, a faixa traz o selo: " + ctx.textContent);
+  api.hubAbrirEdital(a.id); api.edAbaDefinir("agenda"); api.hubRender();
   api.edApagar(f2.id);
   api.hubAbrirEdital(a.id); api.edAbaDefinir("agenda"); api.hubRender();
 

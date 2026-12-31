@@ -10425,6 +10425,15 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
 .fd-painel-pre{color:var(--pre)}
 .fd-painel-pre.fd-painel-tit2{border-top:2px solid var(--pre)}
 .fd-ed-pre{box-shadow:inset 3px 0 0 var(--pre)}
+/* (19.358.0) o edital em contexto no Plano e no Diagnóstico; o "+4" do botão é da Agenda e some nas outras abas */
+.fd-ctx{display:flex;flex-wrap:wrap;align-items:center;gap:var(--esp-2) var(--esp-3);margin:0 0 var(--esp-3);padding:var(--esp-2) var(--esp-3);background:color-mix(in srgb,var(--acao) 12%,var(--panel));border:1px solid color-mix(in srgb,var(--acao) 45%,var(--borda));border-left:4px solid var(--acao);border-radius:var(--r-m)}
+.fd-ctx[hidden]{display:none}
+.fd-ctx-tx{flex:1 1 260px;min-width:0}
+.fd-ctx-rot{margin-right:var(--esp-2);color:var(--sutil);font-size:var(--fs-3)}
+.fd-ctx-nome{font-size:var(--fs-4);font-weight:var(--peso-f);color:var(--texto)}
+.fd-ctx-sub{display:block;font-size:var(--fs-2);color:var(--sutil)}
+#secEdital[data-aba="agenda"] .fd-ctx{display:none}
+#secEdital:not([data-aba="agenda"]) .fd-ed-mais{display:none}
 .fd-painel-parte{display:flex;flex-direction:column}
 .fd-painel .hub-avisos{display:flex;flex-direction:column;gap:0;margin:0}
 .fd-pl,.fd-painel .hub-aviso-chip{display:flex;align-items:center;gap:var(--esp-3);width:100%;box-sizing:border-box;padding:var(--esp-2) 0;text-align:left;font:inherit;color:var(--texto);
@@ -11142,6 +11151,9 @@ dialog.hr-dlg[open]{display:flex;flex-direction:column}
       </span>
     </div>
   </div>
+  <!-- (19.358.0) NO PLANO E NO DIAGNÓSTICO, QUAL EDITAL ESTÁ NA TELA: a Agenda junta vários ("+4" no botão), estas duas abas
+       mostram um só. Pintada por fdContextoPintar (foco-do-dia.js); na Agenda, some. -->
+  <div class="fd-ctx" id="edContexto" hidden></div>
   <!-- (19.216.0) AS TRÊS PORTAS: os pontos fracos (o Domínio), o panorama (o Painel) e a análise do estudo, do mesmo
        tamanho e cada uma com o seu resumo. (19.305.0) moram no Diagnóstico, que é a tela de olhar para trás; na Agenda,
        eram três cartões antes da primeira tarefa. A porta da trilha era a própria aba Agenda. -->

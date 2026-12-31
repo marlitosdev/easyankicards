@@ -299,6 +299,34 @@ function fdTrocaPintarJa() {
   pe.append(nv, td);
   p.append(pe);
 }
+/* (19.358.0) "QUAL EDITAL ESTÁ AQUI?" — o pedido: "esclarecer visualmente qual edital está contextualizado e vai aparecer em
+ * plano ou diagnóstico". O botão diz "Receita Federal +4" porque a Agenda junta cinco; o Plano e o Diagnóstico são de um só.
+ * Nestas duas abas, uma faixa diz qual (com a cor da agenda e o selo de pré-edital) e o "+4" some do botão (CSS). */
+function fdContextoPintar() {
+  const box = document.getElementById("edContexto");
+  if (!box) return false;
+  const aba = typeof edAbaAtual !== "undefined" ? edAbaAtual : "agenda";
+  const aberto = edAberto();
+  box.innerHTML = "";
+  const mostra = !!aberto && (aba === "plano" || aba === "diag");
+  box.hidden = !mostra;
+  if (!mostra) return false;
+  let ativos = [], cores = null;
+  try { ativos = agdAtivos(); cores = edcDaAgenda(); } catch (e) {}
+  const naAgenda = ativos.filter((e) => hubEdVisivel(e.id));
+  const tx = fdEl("div", "fd-ctx-tx");
+  const nm = fdEl("b", "fd-ctx-nome" + (cores && hubEdVisivel(aberto.id) ? " edc-leg edc-" + (cores[aberto.id] || 0) : ""), aberto.nome || t("ed_sem_nome"));
+  if (edEhPrevisto(aberto)) { const sl = fdEl("span", "selo-pre", t("fd_ed_pre")); sl.title = t("fd_ed_pre_tip"); nm.append(sl); }
+  tx.append(fdEl("span", "fd-ctx-rot", t(aba === "diag" ? "fd_ctx_diag" : "fd_ctx_plano")), nm);
+  if (naAgenda.length > 1) tx.append(fdEl("span", "fd-ctx-sub", t("fd_ctx_so", { n: naAgenda.length })));
+  const b = fdEl("button", "btn-min btn-p", t("fd_ctx_trocar"));
+  b.id = "btnFdCtxTrocar";
+  b.title = t("fd_ctx_trocar_tip");
+  b.onclick = () => { fdTrocaAbrir(true); };
+  box.append(tx, b);
+  box.setAttribute("aria-label", t(aba === "diag" ? "fd_ctx_diag" : "fd_ctx_plano") + " " + (aberto.nome || ""));
+  return true;
+}
 /* tocar fora ou Esc fecha o que estiver aberto (o menu do edital ou o painel) */
 function fdForaDosMenus(ev) {
   if (!fdPainelAberto && !fdTrocaAberta) return false;
@@ -306,7 +334,7 @@ function fdForaDosMenus(ev) {
    * tocou já saiu da página quando o clique chega aqui. Sem pais, ele parecia "fora", e o menu fechava no mesmo instante. */
   let onde = ev && typeof ev.composedPath === "function" ? ev.composedPath() : [];
   if (!onde.length) for (let x = ev && ev.target; x; x = x.parentNode) onde.push(x);
-  if (onde.some((x) => /^(hubLinhaCtrl|btnHubAvisos|edTrocaPainel|btnEdTroca|toast)$/.test(x.id || "") || x.tagName === "DIALOG")) return false;
+  if (onde.some((x) => /^(hubLinhaCtrl|btnHubAvisos|edTrocaPainel|btnEdTroca|btnFdCtxTrocar|toast)$/.test(x.id || "") || x.tagName === "DIALOG")) return false;
   /* sem mexer no foco: a pessoa tocou em outra coisa, e é lá que ele tem de ficar */
   if (fdPainelAberto) fdPainelAbrir(false, true);
   if (fdTrocaAberta) fdTrocaAbrir(false, true);
@@ -387,5 +415,5 @@ function fdIniciar() {
 }
 
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { fdTipo, fdSub, fdPainel, fdEditalResumo };
+  module.exports = { fdTipo, fdSub, fdPainel, fdEditalResumo, fdContextoPintar };
 }

@@ -3822,6 +3822,8 @@ function edAbaAplicar() {
   }
   const ba = document.getElementById("btnEdAbaAgenda");
   if (ba) ba.title = t("ed_aba_agenda_tip");
+  /* (19.358.0) no Plano e no Diagnóstico, a faixa que diz de qual edital é a tela */
+  if (typeof fdContextoPintar === "function") { try { fdContextoPintar(); } catch (e) {} }
 }
 function edAbaDefinir(aba, opc) {
   /* (19.217.0) tocar numa aba (ou na porta da trilha) fecha o Domínio ou o Painel que estava dentro da aba */
