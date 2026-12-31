@@ -148,6 +148,45 @@ async function testes() {
     const v = ["Art. 50. Requisitos:", "I - a;", "II a IV (Revogados)", "V - e;", "Art. 51. Outro."].join("\n");
     ok(p.leiEstruturaArtigo(p.leiArtigos(v)[0].texto).unidades.map((x) => x.chave).join(",") === "I,II,V", "R7 incisos II a IV revogados: " + p.leiEstruturaArtigo(p.leiArtigos(v)[0].texto).unidades.map((x) => x.chave));
   }
+  {
+    /* (19.351.0) O PONTO DEPOIS DO NÚMERO, como no texto compilado do Planalto (Decreto-Lei 9.760/1946). As linhas de
+     * revogação abaixo são as do arquivo .htm que gerou cinco "faltam" na revisão da colagem; os outros artigos são enchimento. */
+    const REVOG = {
+      65: "Arts. 65. e 66. (Revogados pela Lei nº 9.636, de 1998)",
+      111: "Art. 111. (Revogado pelo Decreto-lei nº 2.398, de 1987)",
+      112: "Arts. 112. a 115. (Revogados pelo Decreto-lei nº 2.398, de 1987)",
+      125: "Arts. 125. e 126 (Revogados pela Lei nº 9.636, de 1998)",
+      129: "Arts. 129 e 130. (Revogados pelo Decreto-lei nº 2.398, de 1987)",
+      133: "Art. 133. (Revogado pela Lei nº 9.636, de 1998)",
+      134: "Arts. 134. a 140 (Revogados pelo Decreto-lei nº 2.398, de 1987)",
+      141: "Arts. 141. a 144 (Revogados pelo Decreto-lei nº 2.398, de 1987)",
+      145: "Arts. 145. a 148 (Revogados pelo Decreto-lei nº 2.398, de 1987)",
+      159: "Arts. 159. a 163 (Revogados pelo Decreto-lei nº 2.398, de 1987)",
+    };
+    const fim = {};
+    Object.keys(REVOG).forEach((k) => { const f = p.leiLerFaixaRevogada(REVOG[k]); if (f) fim[k] = f.fim; });
+    const L = [];
+    for (let n = 60; n <= 166; n++) {
+      if (Object.keys(fim).some((k) => n > Number(k) && n <= fim[k])) continue;
+      if (n === 116) L.push("Art. 115-A. Efetuada a transação e transcrito o título no registro de imóveis, o antigo foreiro.");
+      L.push(REVOG[n] || "Art. " + n + ". Texto do artigo " + n + " sobre os bens imóveis da União.");
+    }
+    const t = L.join("\n");
+    const as = p.leiArtigos(t);
+    const faixas = as.filter((a) => a.faixaFim).map((a) => a.rotulo);
+    ok(faixas.join("|") === "Arts. 65 a 66|Arts. 112 a 115|Arts. 125 a 126|Arts. 129 a 130|Arts. 134 a 140|Arts. 141 a 144|Arts. 145 a 148|Arts. 159 a 163",
+      "R8 as faixas com ponto depois do numero nao viraram itens: " + faixas.join("|"));
+    ok(as.filter((a) => a.faixaFim).every((a) => a.revogacao && a.revogacao.tipo === "revogado"), "R8a a faixa com ponto devia constar como revogada");
+    ok(p.leiNumeracao(as).problemas.length === 0, "R8b as faixas revogadas com ponto geraram aviso de numeracao: " + JSON.stringify(p.leiNumeracao(as).problemas.map((x) => x.de + ">" + x.numCru)));
+    ok(p.leiArtigo(t, "113") && p.leiArtigo(t, "113").num === "112" && p.leiArtigo(t, "115-A") && p.leiArtigo(t, "115-A").num === "115-A", "R8c o 113 devia cair na faixa e o 115-A continuar artigo");
+    ok(as.filter((a) => a.num === "111" || a.num === "133").every((a) => a.revogacao && !a.faixaFim), "R8d o artigo unico revogado com ponto continua um artigo so");
+    /* o ponto não abre porta para texto comum: sem número logo depois do "a"/"e", ou sem "revogado", não é faixa */
+    ok(p.leiLerFaixaRevogada("Art. 10. A Lei nº 8.112 fica revogada") === null && p.leiLerFaixaRevogada("Art. 12. e 13. obrigam o contribuinte") === null,
+      "R8e o ponto depois do numero fez texto comum virar faixa revogada");
+    /* controle: sem o ponto aceito, o trecho volta a ter os saltos */
+    const semFaixa = L.filter((x) => !/^Arts\./.test(x)).join("\n");
+    ok(p.leiNumeracao(p.leiArtigos(semFaixa)).problemas.filter((x) => x.tipo === "salto").length === 6, "R8f (controle) sem as faixas os saltos deviam aparecer");
+  }
 
   /* ==============================================================
    * V: O VÍNCULO PERMANENTE
