@@ -315,6 +315,32 @@ function jurListaDeTextos(v) {
   return L.map((x) => (x && typeof x === "object") ? String(x.url || x.link || x.texto || "") : String(x))
     .map((x) => x.replace(/\s+/g, " ").trim()).filter((x) => x && !vistos[x] && (vistos[x] = true));
 }
+/* (v19.353.0) O ENDEREÇO LIMPO DE UMA FONTE, ou "". A IA manda o link do jeito que escreveria numa conversa:
+ * "[https://…](https://…)" (markdown), com ponto final colado, entre <>, com "&amp;amp;" no lugar de "&". Fica só o
+ * endereço; o que não é http(s) não é fonte. */
+function jurUrlLimpa(v) {
+  let s = String(v || "").trim();
+  const md = s.match(/\]\(\s*<?(https?:\/\/[^\s)>]+)>?\s*\)/i);
+  if (md) s = md[1];
+  else { const u = s.match(/https?:\/\/[^\s<>"'\]\[]+/i); s = u ? u[0] : ""; }
+  for (let i = 0; i < 3 && /&amp;/i.test(s); i++) s = s.replace(/&amp;/gi, "&");
+  s = s.replace(/[.,;:!?)\]}>'"]+$/, "");
+  return /^https?:\/\/[^/\s]+\.[^/\s]+/i.test(s) ? s : "";
+}
+/* (v19.353.0) OS CAMPOS QUE A PRÓPRIA RESPOSTA DIZ QUE NÃO CONFIRMOU. "confirmação da data de julgamento (aparece só
+ * em trecho secundário)" em "pendente" quer dizer que a data que veio preenchida é palpite: o campo vai "a conferir". */
+function jurCamposPendentes(pendente) {
+  const L = Array.isArray(pendente) ? pendente : jurListaDeTextos(pendente);
+  const k = new Set();
+  L.forEach((x) => {
+    const s = String(x || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    if (/julgament|judgment|judged/.test(s)) k.add("data");
+    if (/publica|publication|\bdje?\b|\bdju\b/.test(s)) k.add("dataPublicacao");
+    if (/relator|rapporteur/.test(s)) k.add("relator");
+    if (/orgao|turma|judging body|camara|secao/.test(s)) k.add("orgao");
+  });
+  return Array.from(k);
+}
 /* (v19.352.0) aaaa-mm-dd, ou "" — aceita também dd/mm/aaaa */
 function jurDataIso(v) {
   const s = String(v || "").trim();
@@ -396,7 +422,7 @@ function jurAchadoDeObjeto(o) {
      * julgado antigo sem ementa à mão não fica vazio); e o que a pesquisa achou: os links, o que confirmou e o que não. */
     dataPublicacao: jurDataIso(pega("data_publicacao", "data_da_publicacao", "publicacao")),
     entendimento: pega("entendimento_no_material", "entendimento"),
-    fontes: jurListaDeTextos(o.fontes).filter((x) => /^https?:\/\//i.test(x)).slice(0, 12),
+    fontes: jurListaDeTextos(o.fontes).map(jurUrlLimpa).filter((x, i, a) => x && a.indexOf(x) === i).slice(0, 12),
     confirmado: jurListaDeTextos(o.confirmado).slice(0, 12),
     pendente: jurListaDeTextos(o.pendente).slice(0, 12),
   };
@@ -766,6 +792,14 @@ const JUR_PORTAIS = {
   TST: { nome: "jurisprudência do TST", url: "https://jurisprudencia.tst.jus.br/" },
   TSE: { nome: "jurisprudência do TSE", url: "https://jurisprudencia.tse.jus.br/" },
   TCU: { nome: "pesquisa do TCU", url: "https://pesquisa.apps.tcu.gov.br/" },
+  /* (v19.353.0) OS TRFs, cada um pelo link "Jurisprudência" do próprio portal do tribunal (conferido em 31/12/2026).
+   * O TRF1 manda para a pesquisa do CJF já filtrada nele; o TRF2 só tem o endereço em http. O TRF5 ficou de fora: o
+   * portal não respondeu na conferência, e sem ele a citação continua abrindo a busca na web. */
+  TRF1: { nome: "jurisprudência do TRF1", url: "https://jurisprudencia.cjf.jus.br/?tribunal=trf1" },
+  TRF2: { nome: "jurisprudência do TRF2", url: "http://jurisprudencia.trf2.jus.br/" },
+  TRF3: { nome: "jurisprudência do TRF3", url: "https://web.trf3.jus.br/jurisprudencia" },
+  TRF4: { nome: "jurisprudência do TRF4", url: "https://eproc-jur.trf4.jus.br/eproc2trf4/externo_controlador.php?acao=jurisprudencia@jurisprudencia/pesquisar" },
+  TRF6: { nome: "jurisprudência do TRF6", url: "https://eproc-jur.trf6.jus.br/" },
 };
 
 function jurPortalOficial(tribunal) {
