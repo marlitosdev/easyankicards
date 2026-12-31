@@ -123,3 +123,49 @@ function agdFila(unidades, regs, dia, agora, opc) {
   if (!proxima && aprAdiante.length === 0 && novos.length > novosHoje.length) futuro = futuro === null ? fim + 1 : Math.min(futuro, fim + 1);
   return { proxima, conta: { novos: novosHoje.length, aprender, revisar: revisoes.length }, quando: futuro };
 }
+
+/* (19.357.0) O RESUMO DE UMA PASTA: os números que o Anki mostra ao lado de cada baralho, para escolher o que estudar
+ * ANTES de abrir a lista. Função pura, como as de cima.
+ *   unidades: [{ id }] · regs: { id → registro } · agora: ms · opc.travado: lapsos a partir dos quais o cartão foi
+ *   "esquecido muitas vezes" (o leech do Anki; padrão 8, o mesmo aviso do player)
+ * Devolve { total, nunca, estudados, aprender, revisar, emDia, ultima: [De novo, Difícil, Bom, Fácil], semHistorico,
+ *   dificeis, travados }:
+ *   - nunca: sem registro (o "novo" do Anki). Quantos ENTRAM HOJE depende do limite diário, que é um só para todas as
+ *     pastas: por isso não sai daqui (agdNovosHoje).
+ *   - aprender / revisar: em aprendizado / em revisão que vencem até o fim do dia; emDia: estudados que não vencem hoje.
+ *   - ultima e dificeis vêm da última nota (`h`); registro sem `h` (anterior à 17.27.0) conta em semHistorico.
+ * O total soma unidades de estudo, não notas: uma lacuna com c1 e c2 conta duas vezes, como os cartões do Anki. */
+function agdResumoVazio() {
+  return { total: 0, nunca: 0, estudados: 0, aprender: 0, revisar: 0, emDia: 0, ultima: [0, 0, 0, 0], semHistorico: 0, dificeis: 0, travados: 0 };
+}
+function agdResumo(unidades, regs, agora, opc) {
+  const travado = (opc && opc.travado) || 8;
+  const fim = agdFimDoDia(agora);
+  const r = agdResumoVazio();
+  (unidades || []).forEach((u) => {
+    r.total++;
+    const g = (regs || {})[u.id];
+    if (!g) { r.nunca++; return; }
+    r.estudados++;
+    const vence = g.due != null && g.due <= fim;
+    if (g.s === "learn" || g.s === "relearn") { if (vence) r.aprender++; else r.emDia++; }
+    else if (vence) r.revisar++;
+    else r.emDia++;
+    const h = Array.isArray(g.h) ? g.h : [];
+    const ult = h.length ? h[h.length - 1] : 0;
+    if (ult >= 1 && ult <= 4) r.ultima[ult - 1]++;
+    else r.semHistorico++;
+    if (ult === 1 || ult === 2) r.dificeis++;
+    if ((g.l || 0) >= travado) r.travados++;
+  });
+  return r;
+}
+/* soma b em a (a muda) e devolve a — para a pasta de cima juntar as de baixo */
+function agdSomarResumo(a, b) {
+  if (!b) return a;
+  ["total", "nunca", "estudados", "aprender", "revisar", "emDia", "semHistorico", "dificeis", "travados"].forEach((k) => { a[k] += b[k] || 0; });
+  for (let i = 0; i < 4; i++) a.ultima[i] += (b.ultima && b.ultima[i]) || 0;
+  return a;
+}
+/* quantos dos nunca estudados entram hoje: o limite diário que ainda resta, como no Anki */
+function agdNovosHoje(nunca, restam) { return Math.max(0, Math.min(nunca || 0, restam || 0)); }
