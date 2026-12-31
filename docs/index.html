@@ -3132,6 +3132,12 @@ dialog.lb-dlg.lb-cheia[open]{width:100vw;max-width:100vw;height:100vh;height:100
 .jur-cita-sem.atencao{color:var(--atencao)}
 .jur-cita-sem.erro{color:var(--erro)}
 .jur-cita-mem{border:1px solid var(--atencao);border-radius:8px;padding:6px 8px}
+/* (v19.352.0) a checagem do pedido pela citação */
+.jur-checagem{margin:6px 0}
+.jur-chk{margin:2px 0;overflow-wrap:anywhere}
+.jur-chk-pend b{color:var(--atencao)}
+.jur-campos .jur-chk-campo{grid-column:1/-1}
+.jur-campos textarea{width:100%;box-sizing:border-box;padding:7px 8px;font:inherit}
 #jurCitaNovo textarea{min-height:44px;max-height:110px;resize:vertical}
 #jurCitaNovo #jurCitaPedidoTxt{max-height:72px;font-size:11px}
 .jur-mem-ok{font-size:11px;padding:1px 6px;margin-left:4px}
@@ -10624,7 +10630,7 @@ dialog.hr-dlg[open]{display:flex;flex-direction:column}
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.351.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.352.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>
@@ -12190,6 +12196,11 @@ dialog.hr-dlg[open]{display:flex;flex-direction:column}
   </div>
   </div>
 
+  <!-- (v19.352.0) O ENTENDIMENTO NO MATERIAL: o que o seu material diz que o julgado sustenta. Não é a tese oficial
+       (essa é do tribunal); serve quando a redação oficial ainda não foi achada. -->
+  <label class="nd-rot" for="jurEntendimento" data-i18n="jur_entend_rot"></label>
+  <textarea id="jurEntendimento" rows="2" style="width:100%;box-sizing:border-box" data-i18n-ph="jur_entend_ph" placeholder="o que o material diz"></textarea>
+
   <!-- AS ETIQUETAS, EDITÁVEIS ANTES DE SALVAR. A IA propõe; quem
        estuda decide. Etiqueta errada não é só selo feio: ela entra no
        filtro, e o julgado some da busca em que deveria aparecer. -->
@@ -12224,6 +12235,18 @@ dialog.hr-dlg[open]{display:flex;flex-direction:column}
       <input type="text" id="jurPrecedentes" placeholder="RE 576321"></label>
     <label class="vk-lado"><span data-i18n="jur_c_fonte"></span><em class="jur-origem" id="jurOrigem_fonte"></em>
       <input type="text" id="jurFonte" placeholder="portal do STF"></label>
+    <!-- (v19.352.0) o relator e a data em que saiu no Diário (a que as citações trazem), separada da do julgamento -->
+    <label class="vk-lado"><span data-i18n="jur_c_relator"></span>
+      <input type="text" id="jurRelator" placeholder="Min. Fulano"></label>
+    <label class="vk-lado"><span data-i18n="jur_c_data_pub"></span>
+      <input type="date" id="jurDataPub"></label>
+    <!-- (v19.352.0) a checagem: os links onde o julgado foi achado, o que eles confirmaram e o que ficou por conferir (um por linha) -->
+    <label class="vk-lado jur-chk-campo"><span data-i18n="jur_chk_fontes"></span>
+      <textarea id="jurFontes" rows="2" data-i18n-ph="jur_um_por_linha" placeholder="um por linha"></textarea></label>
+    <label class="vk-lado jur-chk-campo"><span data-i18n="jur_chk_confirmado"></span>
+      <textarea id="jurConfirmado" rows="2" data-i18n-ph="jur_um_por_linha" placeholder="um por linha"></textarea></label>
+    <label class="vk-lado jur-chk-campo"><span data-i18n="jur_chk_pendente"></span>
+      <textarea id="jurPendente" rows="2" data-i18n-ph="jur_um_por_linha" placeholder="um por linha"></textarea></label>
   </div>
 
   <!-- O "GUARDAR" NÃO MORA MAIS AQUI: subiu para a barra fixa. Limpar e
@@ -13996,6 +14019,11 @@ dialog.hr-dlg[open]{display:flex;flex-direction:column}
         <textarea id="jurCitaTese" rows="3" style="width:100%;box-sizing:border-box"></textarea>
         <label class="nota" for="jurCitaResumo" data-i18n="jur_cit_resumo"></label>
         <textarea id="jurCitaResumo" rows="3" style="width:100%;box-sizing:border-box"></textarea>
+        <!-- (v19.352.0) o que o MATERIAL diz que o julgado sustenta: separado da tese oficial, que pode vir vazia -->
+        <label class="nota" for="jurCitaEntend" data-i18n="jur_entend_rot"></label>
+        <textarea id="jurCitaEntend" rows="2" style="width:100%;box-sizing:border-box"></textarea>
+        <!-- (v19.352.0) a checagem: relator e datas, o que a pesquisa confirmou, o que ficou pendente e os links -->
+        <div id="jurCitaChecagem" class="jur-checagem" hidden></div>
         <p class="nota qs-vinc-aviso" id="jurCitaMemAviso"></p>
       </div>
     </div>

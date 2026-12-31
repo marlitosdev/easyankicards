@@ -33,6 +33,12 @@ let jurParafraseColada = false;
 const JUR_CAMPOS_FORM = { tribunal: "jurTribunal", classe: "jurClasse",
   numero: "jurNumero", tema: "jurTema", data: "jurData", orgao: "jurOrgao", fonte: "jurFonte",
   precedentes: "jurPrecedentes" };
+/* (v19.352.0) os campos novos do formulário: o relator, a data da publicação, o entendimento no material e a checagem
+ * (fontes, confirmado, pendente — um por linha). Ficam fora de JUR_CAMPOS_FORM: não passam pela marca "do texto". */
+const JUR_CAMPOS_CHECAGEM = ["jurRelator", "jurDataPub", "jurEntendimento", "jurFontes", "jurConfirmado", "jurPendente"];
+function jurLinhas(id) {
+  return String(($(id) || {}).value || "").split(/\n+/).map((x) => x.replace(/\s+/g, " ").trim()).filter(Boolean);
+}
 let jurFiltroTag = "";          /* etiqueta escolhida na lista */
 /* "ler" ou "incluir" — ver jurPintarModo */
 let jurModo = "ler";
@@ -178,7 +184,7 @@ function jurTrocarModo(m) {
 
 function jurLimparForm() {
   ["jurColar", "jurTese", "jurResumo", "jurTribunal", "jurClasse", "jurNumero", "jurTema",
-   "jurData", "jurOrgao", "jurFonte", "jurPrecedentes"].forEach((id) => {
+   "jurData", "jurOrgao", "jurFonte", "jurPrecedentes"].concat(JUR_CAMPOS_CHECAGEM).forEach((id) => {
     if ($(id)) $(id).value = "";
   });
   jurEditando = "";
@@ -577,6 +583,12 @@ function jurColar() {
   põe("jurOrgao", a.orgao);
   põe("jurFonte", a.fonte);
   põe("jurPrecedentes", a.precedentes);
+  põe("jurRelator", a.relator);
+  põe("jurDataPub", a.dataPublicacao);
+  põe("jurEntendimento", a.entendimento);
+  põe("jurFontes", (a.fontes || []).join("\n"));
+  põe("jurConfirmado", (a.confirmado || []).join("\n"));
+  põe("jurPendente", (a.pendente || []).join("\n"));
   if (a.categoria) jurCategoriaColada = a.categoria;
   /* o que a LEITURA pôs nos campos e que não está sob suspeita: "do texto" */
   Object.keys(JUR_CAMPOS_FORM).forEach((k) => {
@@ -698,7 +710,8 @@ async function jurSalvar() {
   const texto = v("jurColar");
   /* SEM TESE E SEM TEXTO não há o que guardar. Um julgado só com o
    * número é uma etiqueta que não se revisa. */
-  if (!tese && !texto) { await uiAlert(t("jur_falta")); return; }
+  /* (v19.352.0) o entendimento no material também basta: julgado antigo cuja redação oficial ainda não se achou */
+  if (!tese && !texto && !v("jurEntendimento")) { await uiAlert(t("jur_falta")); return; }
 
   /* (v18.52.0) ANTES DE CRIAR: já existe igual ou parecido? A pessoa vê e decide (usar o que existe, criar, voltar) */
   const eraNovo = !jurEditando;
@@ -732,6 +745,9 @@ async function jurSalvar() {
     numero: v("jurNumero"), tema: v("jurTema"), data: v("jurData"), orgao: v("jurOrgao"),
     fonte: v("jurFonte"), precedentes: v("jurPrecedentes"),
     tese, texto, resumo: v("jurResumo"),
+    /* (v19.352.0) o relator, a publicação, o entendimento no material e a checagem */
+    relator: v("jurRelator"), dataPublicacao: v("jurDataPub"), entendimento: v("jurEntendimento"),
+    fontes: jurLinhas("jurFontes"), confirmado: jurLinhas("jurConfirmado"), pendente: jurLinhas("jurPendente"),
     /* a categoria vem da colagem ou é deduzida da classe na hora de
      * desenhar — guardá-la evita recalcular e permite que um JSON traga
      * uma classificação que a classe sozinha não diria */
@@ -905,6 +921,9 @@ function jurEditar(id) {
   põe("jurOrgao", j.orgao); põe("jurFonte", j.fonte);
   põe("jurPrecedentes", j.precedentes);
   põe("jurTese", j.tese); põe("jurResumo", j.resumo); põe("jurColar", j.texto);
+  põe("jurRelator", j.relator); põe("jurDataPub", j.dataPublicacao); põe("jurEntendimento", j.entendimento);
+  põe("jurFontes", (j.fontes || []).join("\n")); põe("jurConfirmado", (j.confirmado || []).join("\n"));
+  põe("jurPendente", (j.pendente || []).join("\n"));
   jurTagsColadas = (typeof jurTagsDe === "function") ? jurTagsDe(j) : [];
   jurConferirForm = {};
   jurValoresLidos = {};
@@ -947,7 +966,7 @@ let jurEdFoto = "";
 function jurFotoForm() {
   const v = (id) => String(($(id) || {}).value || "");
   return JSON.stringify(["jurTese", "jurResumo", "jurColar", "jurTribunal", "jurClasse", "jurNumero", "jurTema", "jurData",
-    "jurOrgao", "jurFonte", "jurPrecedentes"].map(v).concat([JSON.stringify(jurTagsColadas || [])]));
+    "jurOrgao", "jurFonte", "jurPrecedentes"].concat(JUR_CAMPOS_CHECAGEM).map(v).concat([JSON.stringify(jurTagsColadas || [])]));
 }
 async function jurCancelarEdicao() {
   const id = jurEditando;
@@ -1844,6 +1863,21 @@ function jurPintarLista() {
       li.append(pr);
     }
 
+    /* (v19.352.0) O ENTENDIMENTO NO MATERIAL: o que o material diz que o julgado sustenta, rotulado para não passar
+     * por tese oficial; e o que a pesquisa deixou pendente, até a pessoa conferir. */
+    if (j.entendimento) {
+      const en = document.createElement("div");
+      en.className = "jur-resumo jur-entend";
+      en.textContent = t("jur_entend_rot") + ": " + j.entendimento;
+      li.append(en);
+    }
+    if ((j.pendente || []).length) {
+      const pe = document.createElement("div");
+      pe.className = "jur-prec jur-chk-pend";
+      pe.textContent = t("jur_chk_pendente") + " " + j.pendente.join("; ");
+      li.append(pe);
+    }
+
     /* O RESUMO VEM DEPOIS DA TESE, e menor.
      * A tese é o que se decora; o resumo é o que se lê quando a tese
      * sozinha não basta. Invertendo o tamanho, a explicação roubaria a
@@ -2214,10 +2248,13 @@ function jurCitPreviewAbrir(c, ach, base) {
     /* (JM4) a tese guardada não é (só) o que vale hoje */
     if (typeof jurForaDeVigor === "function" && jurForaDeVigor(j)) bloco("", t("jur_cit_fora", { s: t("jur_sit_" + j.situacao), f: j.situacaoFonte || "—" }) + (j.teseAnterior ? " " + t("jur_sit_tese_antiga", { t: j.teseAnterior }) : ""), "jur-cita-fora");
     bloco(t("jur_cit_tese"), j.tese, "jur-cita-tese");
+    bloco(t("jur_entend_rot"), j.entendimento, "jur-cita-entend");
     bloco(t("jur_cit_resumo"), j.resumo);
+    /* (v19.352.0) o que a pesquisa deixou pendente fica dito até a pessoa conferir */
+    if ((j.pendente || []).length) bloco(t("jur_chk_pendente"), j.pendente.join("; "), "jur-cita-mem");
     bloco(t("jur_cit_ementa"), jurCitTrecho(j.texto, 900));
     if ((j.tags || []).length) bloco(t("jur_cit_tags"), j.tags.join(" · "));
-    if (!String(j.tese || j.resumo || j.texto || "").trim()) bloco("", t("jur_cit_vazio"));
+    if (!String(j.tese || j.resumo || j.texto || j.entendimento || "").trim()) bloco("", t("jur_cit_vazio"));
   } else if (ach && ach.ambiguos && ach.ambiguos.length) {
     $("jurCitaMeta").textContent = t("jur_cit_amb_meta", { n: ach.ambiguos.length });
     /* (v18.61.0) teses que começam igual (Temas 981 e 962 do STJ: "O redirecionamento da execução fiscal, quando fundado
@@ -2379,6 +2416,7 @@ function jurCitCriar() {
   $("btnJurCitaGaveta").hidden = false;
   $("jurCitaEmenta").value = "";
   $("jurCitaResp").value = "";
+  if ($("jurCitaEntend")) $("jurCitaEntend").value = "";
   $("jurCitaPedidoMsg").textContent = "";
   $("jurCitaPedidoTxt").hidden = true;
   /* (v18.97.0) a página OFICIAL quando o app a conhece (catálogo ou tribunal); a busca aberta só em último caso */
@@ -2397,12 +2435,39 @@ function jurCitCriar() {
 }
 function jurCitTitulo(c) { return String((c && c.texto) || "").replace(/[\s.;,]+$/g, ""); }
 
+/* (v19.352.0) O TRECHO EM VOLTA DA CITAÇÃO. Selecionar "TRF4, AC 9504435076/RS" num cartão e pedir o julgado mandava à
+ * IA só a própria citação: sem a frase ("é preço público, e não tributo… arts. 127 a 133 do DL 9.760"), ela não sabia
+ * do que o julgado tratava e devolvia tudo vazio. Agora o pedido leva a frase do texto inteiro (o cartão, o resumo) onde
+ * a citação aparece. Sem o texto inteiro, ou sem achar a citação nele, fica o que havia. */
+function jurCitFraseEm(todo, trecho, folga) {
+  const norm = (x) => String(x || "").replace(/\s+/g, " ").trim();
+  const T = norm(todo), alvo = norm(trecho);
+  if (!T || !alvo) return "";
+  let i = T.indexOf(alvo);
+  if (i < 0) i = T.toLowerCase().indexOf(alvo.toLowerCase());
+  if (i < 0) return "";
+  const f = folga || 400;
+  let ini = Math.max(0, i - f), fim = Math.min(T.length, i + alvo.length + f);
+  /* corta em fim de frase quando dá, para não começar nem acabar no meio de uma palavra */
+  if (ini > 0) { const p = T.slice(ini, i).search(/[.;!?]\s/); ini = p >= 0 ? ini + p + 2 : T.indexOf(" ", ini) + 1 || ini; }
+  if (fim < T.length) { const q = T.slice(i + alvo.length, fim).lastIndexOf(". "); fim = q >= 0 ? i + alvo.length + q + 1 : (T.lastIndexOf(" ", fim) > i ? T.lastIndexOf(" ", fim) : fim); }
+  return (ini > 0 ? "… " : "") + T.slice(ini, fim).trim() + (fim < T.length ? " …" : "");
+}
+function jurCitContexto(c, base) {
+  const proprio = String((c && (c._frase || c.texto)) || "").trim();
+  /* a frase já veio da leitura automática (mais longa que a citação): é ela */
+  if (c && c._frase && String(c._frase).replace(/\s+/g, " ").trim().length > String(c.texto || "").replace(/\s+/g, " ").trim().length + 20) return proprio;
+  let todo = "";
+  try { todo = base && typeof base.textoTodo === "function" ? base.textoTodo() : ""; } catch (e) { todo = ""; }
+  return jurCitFraseEm(todo, proprio || (c && c.texto)) || proprio;
+}
+
 function jurCitaPedido(a, ementa) {
   const c = a.c;
   const vals = {
     tp: (a.base && a.base.topico) || "",
     cit: jurCitTitulo(c) + (c.tribunal && jurCitTitulo(c).indexOf(c.tribunal) < 0 ? " (" + c.tribunal + ")" : ""),
-    ctx: String(c._frase || c.texto || "").trim().slice(0, 1200),
+    ctx: jurCitContexto(c, a.base).slice(0, 1200),
     ementa_bloco: ementa ? t("jur_cn_ementa_bloco").replace("{ementa}", String(ementa).slice(0, 6000)) : "",
     regra_tese: t(ementa ? "jur_cn_regra_com_ementa" : "jur_cn_regra_sem_ementa"),
     par: c._par ? t("jur_cn_par_bloco", { p: jurCitTitulo(c._par) }) : "",
@@ -2434,7 +2499,8 @@ function jurCitaEstado(resp, c) {
   const lido = { achado: ach, certeza: /^(alta|media|baixa)$/.test(certeza) ? certeza : "" };
   const outro = ach.numero && c && c.numero && jurNumChave(ach.numero) !== jurNumChave(c.numero);
   if (outro) return { est: "atencao", msg: t("jur_cn_sem_outro", { a: [ach.tribunal, ach.classe, ach.numero].filter(Boolean).join(" "), c: jurCitTitulo(c) }), lido };
-  if (!ach.tese && !ach.resumo) return { est: "atencao", msg: t("jur_cn_sem_vazia"), lido };
+  if (!ach.tese && !ach.resumo && !ach.entendimento) return { est: "atencao", msg: t("jur_cn_sem_vazia"), lido };
+  if (!ach.tese && ach.entendimento) return { est: "atencao", msg: t("jur_cn_sem_so_entend"), lido };
   if (!ach.tese) return { est: "atencao", msg: t("jur_cn_sem_sem_tese"), lido };
   return { est: "ok", msg: t("jur_cn_sem_ok", { a: [ach.tribunal, ach.classe, ach.numero].filter(Boolean).join(" ") || jurCitTitulo(c) }), lido };
 }
@@ -2451,14 +2517,64 @@ function jurCitaPintarResp() {
   if (jurCitaLido && mudou) {
     $("jurCitaTese").value = jurCitaLido.achado.tese || "";
     $("jurCitaResumo").value = jurCitaLido.achado.resumo || "";
+    if ($("jurCitaEntend")) $("jurCitaEntend").value = jurCitaLido.achado.entendimento || "";
   }
+  jurCitaPintarChecagem(jurCitaLido && jurCitaLido.achado);
   const semEmenta = !String($("jurCitaEmenta").value || "").trim();
   $("jurCitaMemAviso").textContent = jurCitaLido && semEmenta
     ? t("jur_cn_mem_aviso", { c: jurCitaLido.certeza ? t("jur_cn_certeza_" + jurCitaLido.certeza) : "?" }) : "";
   jurCitaPintarGuardar();
 }
+/* (v19.352.0) o que a pesquisa da IA confirmou, o que ficou pendente e os links que ela abriu: à vista antes de guardar */
+function jurCitaPintarChecagem(ach) {
+  const cx = $("jurCitaChecagem");
+  if (!cx) return;
+  cx.innerHTML = "";
+  const a = ach || {};
+  const meta = [a.relator ? t("jur_chk_relator", { r: a.relator }) : "", a.data ? t("jur_chk_julgado", { d: jurDataBr(a.data) }) : "",
+    a.dataPublicacao ? t("jur_chk_publicado", { d: jurDataBr(a.dataPublicacao) }) : ""].filter(Boolean);
+  const linha = (rot, txt, cls) => {
+    if (!txt) return;
+    const p = document.createElement("p");
+    p.className = "nota jur-chk" + (cls ? " " + cls : "");
+    const b = document.createElement("b");
+    b.textContent = rot + " ";
+    const sp = document.createElement("span");
+    sp.textContent = txt;
+    p.append(b, sp);
+    cx.append(p);
+  };
+  linha(t("jur_chk_ident"), meta.join(" · "));
+  linha(t("jur_chk_confirmado"), (a.confirmado || []).join("; "), "jur-chk-ok");
+  linha(t("jur_chk_pendente"), (a.pendente || []).join("; "), "jur-chk-pend");
+  if ((a.fontes || []).length) {
+    const p = document.createElement("p");
+    p.className = "nota jur-chk jur-chk-fontes";
+    const b = document.createElement("b");
+    b.textContent = t("jur_chk_fontes") + " ";
+    p.append(b);
+    a.fontes.forEach((u, i) => {
+      const lk = document.createElement("a");
+      lk.href = u; lk.target = "_blank"; lk.rel = "noopener noreferrer";
+      lk.textContent = jurFonteNome(u);
+      if (i) { const sep = document.createElement("span"); sep.textContent = " · "; p.append(sep); }
+      p.append(lk);
+    });
+    cx.append(p);
+  } else if (ach) {
+    linha(t("jur_chk_fontes"), t("jur_chk_sem_fontes"), "jur-chk-pend");
+  }
+  cx.hidden = !cx.childNodes.length;
+}
+/* o nome do site do link, para a linha não virar um endereço comprido */
+function jurFonteNome(u) {
+  const m = String(u || "").match(/^https?:\/\/(?:www\.)?([^/?#]+)/i);
+  return m ? m[1] : String(u || "");
+}
+
 function jurCitaPintarGuardar() {
-  const pode = !!jurCitaLido && !!(String($("jurCitaTese").value || "").trim() || String($("jurCitaResumo").value || "").trim());
+  const pode = !!jurCitaLido && !!(String($("jurCitaTese").value || "").trim() || String($("jurCitaResumo").value || "").trim()
+    || String(($("jurCitaEntend") || {}).value || "").trim());
   $("btnJurCitaGuardar").hidden = !jurCitaLido;
   $("btnJurCitaGuardar").disabled = !pode;
 }
@@ -2470,7 +2586,8 @@ function jurCitaGuardar() {
   const c = a.c;
   const tese = String($("jurCitaTese").value || "").trim();
   const resumo = String($("jurCitaResumo").value || "").trim();
-  if (!tese && !resumo) return null;
+  const entendimento = String(($("jurCitaEntend") || {}).value || "").trim();
+  if (!tese && !resumo && !entendimento) return null;
   const ementa = String($("jurCitaEmenta").value || "").trim();
   /* (v19.6.0) A IA DEVOLVEU O PROCESSO E A CITAÇÃO ERA O TEMA (ou o contrário): o julgado guarda os dois */
   const idc = jurCitIdentidadeDe(c, ach);
@@ -2484,10 +2601,16 @@ function jurCitaGuardar() {
     fonte: ach.fonte || "", precedentes: ach.precedentes || "", categoria: ach.categoria || "",
     tags: (ach.tags || []).slice(),
   };
+  /* (v19.352.0) a checagem que veio na resposta: só entra o que veio (julgado antigo não ganha campos vazios) */
+  if (entendimento) dados.entendimento = entendimento;
+  if (ach.dataPublicacao) dados.dataPublicacao = ach.dataPublicacao;
+  if ((ach.fontes || []).length) dados.fontes = ach.fontes.slice();
+  if ((ach.confirmado || []).length) dados.confirmado = ach.confirmado.slice();
+  if ((ach.pendente || []).length) dados.pendente = ach.pendente.slice();
   if (!ementa) {
     dados.deMemoria = true;
     dados.certeza = jurCitaLido.certeza || "";
-    dados.aConferir = ["data", "orgao", "relator", "fonte", "precedentes"].filter((k) => String(dados[k] || "").trim());
+    dados.aConferir = ["data", "dataPublicacao", "orgao", "relator", "fonte", "precedentes"].filter((k) => String(dados[k] || "").trim());
   }
   /* (v18.52.0) já existe igual ou parecido? */
   const par = typeof jurParecidos === "function" ? jurParecidos(dados) : [];
@@ -2697,11 +2820,15 @@ function jurEscCriar() {
   if (!base.disciplina || !base.topico) { $("jurEscAviso").textContent = t("jur_cit_sem_topico"); return false; }
   let cit = null;
   try { cit = (typeof jurCitacoesNoTexto === "function" && jurCitacoesNoTexto(c0.trecho)[0]) || null; } catch (e) { cit = null; }
-  if (cit) cit = Object.assign({}, cit, { texto: cit.texto, _jur: true, _frase: c0.trecho });
+  /* (v19.352.0) a frase do texto inteiro (o cartão, o resumo) em volta do trecho, não só o trecho selecionado */
+  let frase = "";
+  try { frase = jurCitFraseEm(typeof base.textoTodo === "function" ? base.textoTodo() : "", c0.trecho); } catch (e) { frase = ""; }
+  if (!frase || frase.replace(/\s+/g, " ").length <= c0.trecho.replace(/\s+/g, " ").length) frase = c0.trecho;
+  if (cit) cit = Object.assign({}, cit, { texto: cit.texto, _jur: true, _frase: frase });
   else {
     let idp = {};
     try { idp = (typeof jurIdentificarProcesso === "function" && jurIdentificarProcesso(c0.trecho)) || {}; } catch (e) { idp = {}; }
-    cit = { texto: c0.trecho, tribunal: idp.tribunal || "", classe: idp.classe || "", numero: idp.numero || "", _jur: true, _frase: c0.trecho };
+    cit = { texto: c0.trecho, tribunal: idp.tribunal || "", classe: idp.classe || "", numero: idp.numero || "", _jur: true, _frase: frase };
   }
   $("dlgJurEscolher").close();
   jurCitPreviewAbrir(cit, { julgado: null }, base);
@@ -2750,6 +2877,7 @@ if (typeof document !== "undefined" && $("dlgJurCitaPreview")) {
   if ($("jurCitaEmenta")) $("jurCitaEmenta").oninput = () => jurCitaPintarResp();
   if ($("jurCitaTese")) $("jurCitaTese").oninput = () => jurCitaPintarGuardar();
   if ($("jurCitaResumo")) $("jurCitaResumo").oninput = () => jurCitaPintarGuardar();
+  if ($("jurCitaEntend")) $("jurCitaEntend").oninput = () => jurCitaPintarGuardar();
   $("btnJurCitaAbrir").onclick = () => jurCitAbrirGaveta();
   $("btnJurCitaFechar").onclick = () => $("dlgJurCitaPreview").close();
   if ($("btnJurCitaDesligar")) $("btnJurCitaDesligar").onclick = () => jurCitDesligar();
