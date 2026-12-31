@@ -141,11 +141,61 @@ function cmParaGerais(itens, disciplina, soSemDestino) {
  * Leva SÓ os cartões sem destino e a lista de tópicos. Sem datas, sem
  * pesos, sem o resto do edital: quanto menor a tarefa, melhor a resposta.
  * ------------------------------------------------------------------ */
-function cmPrompt(itens, plano, nomeEdital) {
+function cmPrompt(itens, plano, nomeEdital, parte) {
   const cartoes = (itens || []).map((x) =>
     "[" + (x.n + 1) + "] " + String(x.card.front || "").slice(0, 180)).join("\n");
   const topicos = (plano || []).map((i) => "- " + i.disciplina + " > " + i.nome).join("\n");
-  return t("cm_prompt", { edital: nomeEdital || "", cartoes, topicos, geral: CM_GERAL });
+  const txt = t("cm_prompt", { edital: nomeEdital || "", cartoes, topicos, geral: CM_GERAL });
+  /* (19.355.0) a parte de um pedido dividido diz qual é, no alto: a IA responde só aquela, e quem cola sabe de onde veio */
+  if (!parte || !(parte.de > 1)) return txt;
+  return t("cm_prompt_parte", { k: parte.k, de: parte.de, n: (itens || []).length }) + "\n\n" + txt;
+}
+
+/* ------------------------------------------------------------------
+ * (19.355.0) O PEDIDO EM PARTES
+ * Com centenas de cartões sem destino, um pedido só ficava enorme: a IA cortava a resposta no meio, ou respondia só os
+ * primeiros. Acima de CM_PARTE cartões o pedido vai em partes, na ordem da lista. A numeração continua a da tela ([1],
+ * [2]…), única em todas as partes: a resposta de uma parte nunca acerta o cartão de outra.
+ * ------------------------------------------------------------------ */
+const CM_PARTE = 40;
+
+/* os números (x.n) de cada parte, na ordem da lista */
+function cmPartes(itens, max) {
+  const tam = Math.max(1, max || CM_PARTE);
+  const lista = (itens || []).map((x) => x.n);
+  const partes = [];
+  for (let i = 0; i < lista.length; i += tam) partes.push(lista.slice(i, i + tam));
+  return partes;
+}
+
+/* de qual parte é cada cartão que a resposta classificou: { índice da parte: quantos } */
+function cmPartesDaResposta(achados, partes) {
+  const onde = {};
+  (partes || []).forEach((p, k) => p.forEach((n) => { onde[n] = k; }));
+  const conta = {};
+  (achados || []).forEach((a) => {
+    const k = onde[a.n];
+    if (k === undefined) return;
+    conta[k] = (conta[k] || 0) + 1;
+  });
+  return conta;
+}
+
+/* (19.355.0) A PROTEÇÃO DA COLAGEM. Repetido parte a parte, o engano mais comum é colar o PEDIDO (o que acabou de ir
+ * para a área de transferência) na caixa da resposta. O pedido tem a lista dos cartões ("[12] Pergunta…") e a linha do
+ * formato ("~ <número…"); a resposta tem linhas "~ 12 :: …". marca: a primeira linha do pedido, no idioma da tela.
+ *   ehPedido  é o pedido, sem nenhuma linha de resposta: não há o que aplicar
+ *   junto     o pedido veio junto com a resposta (a conversa inteira copiada): vale só o que é resposta */
+function cmConferirPedido(txt, marca) {
+  const s = String(txt || "");
+  const linhas = s.split(/\r?\n/);
+  const cartoes = linhas.filter((l) => /^\s*\[\d+\]\s/.test(l)).length;
+  const respostas = linhas.filter((l) => /^\s*~\s*\d+\s*::/.test(l)).length;
+  const m = String(marca || "").trim().slice(0, 40);
+  const temMarca = !!(m && s.indexOf(m) >= 0);
+  const temFormato = /^\s*~\s*</m.test(s);
+  const pareceP = temMarca || (cartoes >= 2 && temFormato) || (cartoes >= 3 && !respostas);
+  return { ehPedido: pareceP && !respostas, junto: pareceP && respostas > 0, respostas };
 }
 
 /* "~ 3 :: Direito Financeiro > Restos a pagar" */

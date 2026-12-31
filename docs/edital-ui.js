@@ -9404,6 +9404,7 @@ async function cmAbrir() {
   sel.value = valido ? editalAtual : editais[0].id;
   sel.onchange = () => cmRecalcular(r.cards);
   cmPromptCopiado = false;
+  cmLotes = null;
   cmRecalcular(r.cards);
   abrirModal("dlgCartaoMat");
   reg("CARTAO-MATERIAL", "conferência aberta", r.cards.length + " cartões");
@@ -9413,6 +9414,9 @@ function cmRecalcular(cards) {
   const ed = cmEditalEscolhido();
   cmPlano = cmPlanoDoEdital(ed);
   cmItens = cmClassificarLocal(cards, cmPlano);
+  /* outro edital, outra lista de tópicos: as partes de um pedido feito para o anterior não valem mais */
+  cmLotes = null;
+  cmPromptCopiado = false;
   const dg = $("cmDiscGeral");
   if (dg) {
     dg.innerHTML = "";
@@ -9436,24 +9440,119 @@ function cmRecalcular(cards) {
   cmPintar();
 }
 
-/* o passo da vez: 1 = pedir à IA (há cartões sem destino), 2 = colar a resposta (o prompt já foi copiado), 3 = gravar */
+/* O PASSO DA VEZ:
+ *   "sugestoes"  há sugestões pela etiqueta à espera, e a IA ainda não foi chamada: aceitar todas é o caminho curto
+ *   1            pedir à IA (há cartões sem destino; com partes, a próxima parte)
+ *   2            colar a resposta (o pedido já foi copiado)
+ *   3            gravar (todos têm destino)
+ * (19.355.0) A COR DIZ QUAL APERTAR: só o botão da vez é cheio (azul, com o contorno que pulsa); os outros passos ficam
+ * cinza. Antes o 3 era sempre o azul, mesmo com 12 cartões sem destino, e o olho ia para ele. */
 let cmPromptCopiado = false;
+/* (19.355.0) o pedido em partes: { partes: [[x.n…]], feitas: [bool], copiada: índice ou -1 }; null = pedido único */
+let cmLotes = null;
 function cmPassoDaVez() {
   const sem = cmItens.filter((x) => !x.destino).length;
   if (!sem) return 3;
-  return cmPromptCopiado ? 2 : 1;
+  if (cmPromptCopiado) return 2;
+  const sug = cmItens.some((x) => !x.destino && x.sugestao);
+  if (sug && !cmLotes) return "sugestoes";
+  return 1;
+}
+/* a próxima parte por pedir: a primeira ainda sem resposta que tem cartão sem destino; -1 = nenhuma */
+function cmParteDaVez() {
+  if (!cmLotes) return -1;
+  const semDestino = {};
+  cmItens.forEach((x) => { if (!x.destino) semDestino[x.n] = true; });
+  for (let k = 0; k < cmLotes.partes.length; k++) {
+    if (!cmLotes.feitas[k] && cmLotes.partes[k].some((n) => semDestino[n])) return k;
+  }
+  return -1;
+}
+/* quantas partes o pedido teria agora (para o botão dizer antes de copiar) */
+function cmPartesPrevistas() {
+  if (cmLotes && cmParteDaVez() >= 0) return cmLotes.partes.length;
+  const sem = cmItens.filter((x) => !x.destino).length;
+  return sem > CM_PARTE ? Math.ceil(sem / CM_PARTE) : 1;
 }
 function cmPintarFluxo() {
   const c = cmContar(cmItens);
   const sem = cmItens.filter((x) => !x.destino).length;
   const passo = cmPassoDaVez();
+  const kVez = cmParteDaVez();
+  const nP = cmLotes ? cmLotes.partes.length : 0;
   if ($("cmGravarTxt")) $("cmGravarTxt").textContent = c.comDestino ? t("cm_gravar_n", { n: c.comDestino }) : t("cm_gravar");
-  if ($("cmDica")) $("cmDica").textContent = sem
-    ? t(cmPromptCopiado ? "cm_dica_colar" : "cm_dica_faltam", { n: sem })
-    : t("cm_dica_pronto", { n: c.comDestino });
+  let dica;
+  if (!sem) dica = t("cm_dica_pronto", { n: c.comDestino });
+  else if (passo === "sugestoes") dica = t("cm_dica_sugestoes", { n: sem });
+  else if (cmPromptCopiado && cmLotes && cmLotes.copiada >= 0) dica = t("cm_dica_colar_parte", { k: cmLotes.copiada + 1, p: nP, n: sem });
+  else if (cmPromptCopiado) dica = t("cm_dica_colar", { n: sem });
+  else if (cmLotes && kVez >= 0 && cmLotes.feitas.some(Boolean)) dica = t("cm_dica_parte_proxima", { k: kVez + 1, p: nP, n: sem });
+  else if (cmLotes && kVez < 0) dica = t("cm_dica_partes_fim", { p: nP, n: sem });
+  else if (sem > CM_PARTE) dica = t("cm_dica_partes", { n: sem, p: cmPartesPrevistas(), m: CM_PARTE, k: kVez >= 0 ? kVez + 1 : 1 });
+  else dica = t("cm_dica_faltam", { n: sem });
+  if ($("cmDica")) $("cmDica").textContent = dica;
   [["btnCmPrompt", 1], ["btnCmColar", 2], ["btnCmGravar", 3]].forEach(([id, n]) => {
     const b = $(id);
-    if (b && b.classList) b.classList.toggle("cm-proximo", passo === n);
+    if (!b || !b.classList) return;
+    b.classList.toggle("cm-proximo", passo === n);
+    b.classList.toggle("btn-verde", passo === n);
+    b.classList.toggle("btn-cinza", passo !== n);
+  });
+  /* o "opcional" embaixo dos passos 1 e 2 vira "parte k de N" enquanto o pedido está dividido */
+  const sub = (id, txt) => { if ($(id)) $(id).textContent = txt; };
+  const kPedir = kVez >= 0 ? kVez : 0;
+  const pPrev = cmPartesPrevistas();
+  sub("cmPromptSub", sem && pPrev > 1 ? t("cm_parte_k", { k: kPedir + 1, p: pPrev }) : t("cm_opcional"));
+  sub("cmColarSub", cmLotes && cmLotes.copiada >= 0 ? t("cm_parte_k", { k: cmLotes.copiada + 1, p: nP }) : t("cm_opcional"));
+  if ($("btnCmUsarSugestoes") && $("btnCmUsarSugestoes").classList) $("btnCmUsarSugestoes").classList.toggle("cm-sugerido", passo === "sugestoes");
+  cmPintarSugere(passo, c, sem);
+  cmPintarPartes();
+}
+
+/* a faixa de sugestão, acima da lista: o que apertar agora, com o número na frente */
+function cmPintarSugere(passo, c, sem) {
+  const box = $("cmSugere");
+  if (!box) return;
+  const mostra = passo === "sugestoes" || passo === 1;
+  box.hidden = !mostra;
+  if (!mostra) return;
+  const ac = $("btnCmSugAceitar"), ia = $("btnCmSugIa");
+  const p = cmPartesPrevistas();
+  if (ia) ia.textContent = p > 1 ? t("cm_sug_ia_partes", { p }) : t("cm_sug_ia");
+  if (passo === "sugestoes") {
+    const pend = cmItens.filter((x) => !x.destino && x.sugestao);
+    const soDisc = pend.every((x) => x.sugestao.topico === CM_GERAL);
+    $("cmSugereTxt").textContent = t(soDisc ? "cm_sug_txt_disc" : "cm_sug_txt", { u: c.comSugestao });
+    if (ac) { ac.hidden = false; ac.textContent = t("cm_sug_aceitar", { u: c.comSugestao }); }
+    /* aceitar é o caminho curto (cheio); a IA é a outra saída (secundário) */
+    if (ia) ia.className = "btn-min";
+  } else {
+    $("cmSugereTxt").textContent = t("cm_sug_txt_ia", { n: sem });
+    if (ac) ac.hidden = true;
+    /* o cheio da vez é o passo 1 do rodapé; aqui a IA fica como atalho com a cor de ação no contorno */
+    if (ia) ia.className = "btn-min cm-sugerido";
+  }
+}
+
+/* as fichas das partes: ✓ a que já teve resposta, destacada a copiada; tocar copia aquela parte de novo */
+function cmPintarPartes() {
+  const box = $("cmPartes");
+  if (!box) return;
+  box.innerHTML = "";
+  box.hidden = !cmLotes;
+  if (!cmLotes) return;
+  const rot = document.createElement("span");
+  rot.textContent = t("cm_partes_rot");
+  box.append(rot);
+  cmLotes.partes.forEach((pt, k) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    const feita = !!cmLotes.feitas[k];
+    b.className = "btn-min" + (feita ? " cm-parte-ok" : "") + (cmLotes.copiada === k ? " cm-sugerido" : "");
+    b.textContent = (feita ? "✓ " : "") + (k + 1);
+    b.title = t(feita ? "cm_parte_feita_tip" : "cm_parte_chip_tip", { k: k + 1 });
+    b.onclick = () => cmCopiarParte(k);
+    box.append(b);
   });
 }
 
@@ -9579,25 +9678,61 @@ async function cmUsarSugestoes() {
 function cmLimpar() {
   const n = cmItens.filter((x) => x.destino).length;
   cmItens.forEach((x) => { x.destino = null; if (x.via !== "etiqueta" && x.via !== "etiqueta_disciplina") x.via = "sem_pista"; });
+  cmLotes = null;
+  cmPromptCopiado = false;
   reg("CARTAO-MATERIAL", "destinos limpos", n + " cartões voltaram a ficar sem destino");
   cmPintar();
 }
 
+/* (19.355.0) Até CM_PARTE cartões sem destino, um pedido só, como sempre. Acima disso, em partes: a primeira cópia monta
+ * as partes (na ordem da lista) e cada toque seguinte copia a próxima ainda sem resposta. */
 function cmGerarPrompt() {
   const semDestino = cmItens.filter((x) => !x.destino);
   if (!semDestino.length) { cmRecusa("todos_com_destino"); return; }
+  if (!cmLotes || cmParteDaVez() < 0) {
+    if (semDestino.length <= CM_PARTE) {
+      cmLotes = null;
+      return cmCopiarPedido(semDestino, null);
+    }
+    const partes = cmPartes(semDestino, CM_PARTE);
+    cmLotes = { partes, feitas: partes.map(() => false), copiada: -1 };
+    reg("CARTAO-MATERIAL", "pedido dividido em partes", semDestino.length + " cartões sem destino · " + partes.length + " partes de até " + CM_PARTE);
+  }
+  cmCopiarParte(cmParteDaVez());
+}
+
+/* copia o pedido de uma parte (só os cartões dela que ainda estão sem destino) */
+function cmCopiarParte(k) {
+  if (!cmLotes || k < 0 || k >= cmLotes.partes.length) return;
+  const nums = {};
+  cmLotes.partes[k].forEach((n) => { nums[n] = true; });
+  const itens = cmItens.filter((x) => nums[x.n] && !x.destino);
+  if (!itens.length) { cmRecusa("todos_com_destino", "parte " + (k + 1) + " já sem cartões sem destino"); return; }
+  cmLotes.copiada = k;
+  cmCopiarPedido(itens, { k: k + 1, de: cmLotes.partes.length });
+}
+
+function cmCopiarPedido(itens, parte) {
   const ed = cmEditalEscolhido();
-  const txt = cmPrompt(semDestino, cmPlano, ed ? ed.nome : "");
+  const txt = cmPrompt(itens, cmPlano, ed ? ed.nome : "", parte);
   try { navigator.clipboard.writeText(txt); } catch (e) {}
-  reg("CARTAO-MATERIAL", "prompt gerado", semDestino.length + " cartões sem destino");
+  reg("CARTAO-MATERIAL", "prompt gerado", itens.length + " cartões sem destino" + (parte ? " · parte " + parte.k + " de " + parte.de : ""));
   toast("cm_prompt_copiado");
   cmPromptCopiado = true;
   cmPintarFluxo();
 }
 
+/* a primeira linha do pedido, no idioma da tela: a marca que denuncia o pedido colado no lugar da resposta */
+function cmMarcaPedido() {
+  return String(t("cm_prompt") || "").split("\n")[0];
+}
+
 function cmConferirColagem() {
   const semDestino = cmItens.filter((x) => !x.destino);
-  const r = cmLerResposta($("cmColarTexto").value, semDestino, cmPlano);
+  const bruto = $("cmColarTexto").value;
+  const ped = cmConferirPedido(bruto, cmMarcaPedido());
+  const r = cmLerResposta(bruto, semDestino, cmPlano);
+  r.ehPedido = ped.ehPedido;
   const av = $("cmColarAviso");
   av.hidden = false; av.innerHTML = "";
   const linha = (txt, cls) => {
@@ -9605,8 +9740,30 @@ function cmConferirColagem() {
     d.className = "ed-mud" + (cls ? " " + cls : "");
     d.textContent = txt; av.append(d);
   };
+  const okBt = $("btnCmColarOk");
+  /* (19.355.0) colou o PEDIDO: diz isso, com todas as letras, e não deixa aplicar */
+  if (ped.ehPedido) {
+    linha(t("cm_colar_eh_pedido"), "perigo");
+    if (okBt) okBt.disabled = true;
+    if (cmColarPedidoDito !== bruto.length) {
+      cmColarPedidoDito = bruto.length;
+      reg("CARTAO-MATERIAL", "recusado: o pedido foi colado no lugar da resposta", bruto.length + " caracteres");
+    }
+    return r;
+  }
+  if (okBt) okBt.disabled = false;
   const inv = r.achados.filter((x) => x.via === "ia_inventou").length;
   linha(t("cm_conf_resumo", { n: r.achados.length, i: inv }));
+  if (ped.junto) linha(t("cm_colar_junto"), "aviso");
+  /* com partes: a resposta é de outra parte que não a copiada por último? vale (os números são únicos), mas fica dito */
+  if (cmLotes && cmLotes.copiada >= 0 && r.achados.length) {
+    const conta = cmPartesDaResposta(r.achados, cmLotes.partes);
+    const ks = Object.keys(conta).map(Number);
+    if (ks.length && ks.indexOf(cmLotes.copiada) < 0) {
+      const maisDe = ks.sort((a, b) => conta[b] - conta[a])[0];
+      linha(t("cm_colar_outra_parte", { r: maisDe + 1, k: cmLotes.copiada + 1 }), "aviso");
+    }
+  }
   if (r.ignoradas.length) linha(t("cm_conf_ignoradas", { n: r.ignoradas.length }), "aviso");
   if (!r.achados.length) linha(t("cm_conf_nada"), "perigo");
   /* o que a IA devolveu e o que foi descartado: sem isto, "a IA não
@@ -9619,10 +9776,11 @@ function cmConferirColagem() {
   }
   return r;
 }
+let cmColarPedidoDito = -1;
 
 function cmAplicarColagem() {
   const r = cmConferirColagem();
-  if (!r || !r.achados.length) return;
+  if (!r || r.ehPedido || !r.achados.length) return;
   r.achados.forEach((a) => {
     const item = cmItens.find((x) => x.n === a.n);
     if (!item) return;
@@ -9630,10 +9788,33 @@ function cmAplicarColagem() {
     item.via = a.via;
     if (a.inventado) item.inventado = a.inventado;
   });
-  reg("CARTAO-MATERIAL", "classificação da IA aplicada", r.achados.length + " cartões");
+  let partesTxt = "";
+  if (cmLotes) {
+    /* fica marcada (✓) a parte que a resposta trouxe, seja a copiada ou outra: a numeração é única. A copiada que a
+     * resposta não trouxe continua sem ✓, e volta a ser a da vez. */
+    const conta = cmPartesDaResposta(r.achados, cmLotes.partes);
+    Object.keys(conta).forEach((k) => { cmLotes.feitas[Number(k)] = true; });
+    cmLotes.copiada = -1;
+    partesTxt = " · partes respondidas: " + cmLotes.feitas.filter(Boolean).length + " de " + cmLotes.partes.length;
+  }
+  reg("CARTAO-MATERIAL", "classificação da IA aplicada", r.achados.length + " cartões" + partesTxt);
   $("dlgCmColar").close();
   cmPromptCopiado = false;
   cmPintar();
+}
+
+/* a caixa de colar: limpa, e dizendo de qual parte é a resposta esperada */
+function cmAbrirColar() {
+  $("cmColarTexto").value = ""; $("cmColarAviso").hidden = true;
+  if ($("btnCmColarOk")) $("btnCmColarOk").disabled = false;
+  cmColarPedidoDito = -1;
+  const pp = $("cmColarParte");
+  if (pp) {
+    const k = cmLotes ? cmLotes.copiada : -1;
+    pp.hidden = k < 0;
+    pp.textContent = k >= 0 ? t("cm_colar_parte", { k: k + 1, p: cmLotes.partes.length }) : "";
+  }
+  abrirModal("dlgCmColar");
 }
 
 async function cmGravarTudo() {
@@ -9715,10 +9896,9 @@ function cmIniciarTela() {
   if ($("btnCmSoSemDestino")) $("btnCmSoSemDestino").onclick = () => { cmSoSemDestino = true; cmPintar(); };
   if ($("btnCmTodos")) $("btnCmTodos").onclick = () => { cmSoSemDestino = false; cmPintar(); };
   if ($("btnCmPrompt")) $("btnCmPrompt").onclick = cmGerarPrompt;
-  if ($("btnCmColar")) $("btnCmColar").onclick = () => {
-    $("cmColarTexto").value = ""; $("cmColarAviso").hidden = true;
-    abrirModal("dlgCmColar");
-  };
+  if ($("btnCmColar")) $("btnCmColar").onclick = cmAbrirColar;
+  if ($("btnCmSugAceitar")) $("btnCmSugAceitar").onclick = cmUsarSugestoes;
+  if ($("btnCmSugIa")) $("btnCmSugIa").onclick = cmGerarPrompt;
   if ($("cmColarTexto")) $("cmColarTexto").addEventListener("input", cmConferirColagem);
   if ($("btnCmColarOk")) $("btnCmColarOk").onclick = cmAplicarColagem;
   if ($("btnCmColarFechar")) $("btnCmColarFechar").onclick = () => $("dlgCmColar").close();
