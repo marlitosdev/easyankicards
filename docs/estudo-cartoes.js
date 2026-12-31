@@ -50,7 +50,7 @@ function estcSalvarAgenda() {
 function estcModoLer() {
   try { return localStorage.getItem(ESTC_CH_MODO) === "sequencia" ? "sequencia" : "agendado"; } catch (e) { return "agendado"; }
 }
-/* (19.356.0) OS NÚMEROS DE CADA PASTA DA BIBLIOTECA (novos · aprendendo · revisar, no jeito do Anki), para escolher o que
+/* (19.357.0) OS NÚMEROS DE CADA PASTA DA BIBLIOTECA (novos · aprendendo · revisar, no jeito do Anki), para escolher o que
  * estudar antes de abrir a lista. Só LÊ a agenda: não mexe em estcRegs nem em estcDia, que são do player aberto.
  * Devolve { porChave: Map(chave → resumo de agdResumo, com `fora`: notas marcadas como errado, que o estudo deixa de
  * fora), restam: quantos novos ainda entram hoje }. */

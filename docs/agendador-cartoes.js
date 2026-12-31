@@ -124,7 +124,7 @@ function agdFila(unidades, regs, dia, agora, opc) {
   return { proxima, conta: { novos: novosHoje.length, aprender, revisar: revisoes.length }, quando: futuro };
 }
 
-/* (19.356.0) O RESUMO DE UMA PASTA: os números que o Anki mostra ao lado de cada baralho, para escolher o que estudar
+/* (19.357.0) O RESUMO DE UMA PASTA: os números que o Anki mostra ao lado de cada baralho, para escolher o que estudar
  * ANTES de abrir a lista. Função pura, como as de cima.
  *   unidades: [{ id }] · regs: { id → registro } · agora: ms · opc.travado: lapsos a partir dos quais o cartão foi
  *   "esquecido muitas vezes" (o leech do Anki; padrão 8, o mesmo aviso do player)

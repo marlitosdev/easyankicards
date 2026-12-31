@@ -1,5 +1,5 @@
 /* =====================================================================
- * (19.356.0) OS NÚMEROS DO ANKI EM CADA PASTA DA BIBLIOTECA
+ * (19.357.0) OS NÚMEROS DO ANKI EM CADA PASTA DA BIBLIOTECA
  *
  * Para escolher o que estudar ANTES de abrir a lista, cada pasta mostra, como a tela de baralhos do Anki:
  * novos que entram hoje (azul) · em aprendizado que vencem hoje (vermelho) · revisões de hoje (verde).
