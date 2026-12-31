@@ -201,14 +201,16 @@ function fdTrocaAbrir(sim, semFoco) {
   return fdTrocaAberta;
 }
 /* "2ª fase · discursiva em 10/01/2027 · 40h/semana" — a data que manda agora e as horas da fase */
-function fdEditalResumo(e) {
+/* (19.358.0) semRotulo: no menu, o selo "pré-edital" já diz o que é; a linha de baixo fica só com a janela esperada */
+function fdEditalResumo(e, semRotulo) {
   const s = edSituacao(e);
   const cfg = (lerEdital(e.texto || "").cfg) || {};
   const br = (iso) => String(iso || "").split("-").reverse().join("/");
   const p = [];
   if (edEhPrevisto(e)) {
     const j = edPrevistoTexto(cfg.previsto);
-    p.push(t("fd_ed_pre") + (j ? " · " + t("fd_ed_pre_j", { j }) : ""));
+    if (semRotulo) { if (j) p.push(t("fd_ed_pre_j", { j })); }
+    else p.push(t("fd_ed_pre") + (j ? " · " + t("fd_ed_pre_j", { j }) : ""));
   } else if (s.grupo === "encerrado") p.push(t("fd_ed_enc", { d: br(s.prova) }));
   else {
     const f = typeof edFaseAtual === "function" ? edFaseAtual(cfg) : null;
@@ -247,11 +249,15 @@ function fdTrocaPintarJa() {
   const cores = edcDaAgenda();
   const linha = (e, enc) => {
     const eu = aberto && String(aberto.id) === String(e.id);
-    const ln = fdEl("div", "fd-ed" + (eu ? " fd-ed-on" : ""));
+    const pre = !enc && edEhPrevisto(e);
+    const ln = fdEl("div", "fd-ed" + (eu ? " fd-ed-on" : "") + (pre ? " fd-ed-pre" : ""));
     const v = fdEl("button", "fd-ed-ver");
     v.id = "btnFdVer_" + e.id;
     /* (19.346.0) a mesma cor da agenda, em quem está nela */
-    v.append(fdEl("b", cores && !enc && hubEdVisivel(e.id) ? "edc-leg edc-" + (cores[e.id] || 0) : "", e.nome || t("ed_sem_nome")), fdEl("span", "fd-ed-sub", fdEditalResumo(e)));
+    const nm = fdEl("b", cores && !enc && hubEdVisivel(e.id) ? "edc-leg edc-" + (cores[e.id] || 0) : "", e.nome || t("ed_sem_nome"));
+    /* (19.358.0) o pré-edital ganha um selo de cor própria (--pre), escrito: a cor sozinha não informa quem não a distingue */
+    if (pre) { const sl = fdEl("span", "selo-pre", t("fd_ed_pre")); sl.title = t("fd_ed_pre_tip"); nm.append(sl); }
+    v.append(nm, fdEl("span", "fd-ed-sub", fdEditalResumo(e, pre)));
     if (eu) v.setAttribute("aria-current", "true");
     v.onclick = () => fdEscolher(e.id);
     ln.append(v);
@@ -272,7 +278,17 @@ function fdTrocaPintarJa() {
     }
     p.append(ln);
   };
-  ativos.forEach((e) => linha(e, false));
+  /* (19.358.0) PRIMEIRO OS EDITAIS JÁ ABERTOS, DEPOIS OS PRÉ-EDITAIS, com um título na cor deles: misturados, "esperado para
+   * mai/2027" passava por prova marcada. A ordem dentro de cada parte continua a de antes. */
+  const preEds = ativos.filter((e) => edEhPrevisto(e));
+  const abertos = ativos.filter((e) => preEds.indexOf(e) < 0);
+  abertos.forEach((e) => linha(e, false));
+  if (preEds.length) {
+    const tp = fdEl("div", "fd-painel-tit fd-painel-pre" + (abertos.length ? " fd-painel-tit2" : ""), t("fd_ed_pres", { n: preEds.length }));
+    tp.id = "fdTitPre";
+    p.append(tp);
+    preEds.forEach((e) => linha(e, false));
+  }
   const enc = editais.filter((e) => ativos.indexOf(e) < 0);
   if (enc.length) { p.append(fdEl("div", "fd-painel-tit fd-painel-tit2", t("fd_ed_encs"))); enc.forEach((e) => linha(e, true)); }
   const pe = fdEl("div", "fd-ed-pe");

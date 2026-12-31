@@ -72,6 +72,8 @@
   /* (19.346.0) a cor de cada edital na agenda (edcMapa, em agenda-editais.js): identidade, nunca estado. Os cinco valores de
      cada tema foram medidos dois a dois, também para quem não distingue cores: trocar um exige medir os outros */
   --ed-1:#0e7490; --ed-2:#be185d; --ed-3:#d97706; --ed-4:#30a46c; --ed-5:#7c3aed;
+  /* (19.358.0) o pré-edital (o edital ainda não saiu): um laranja só dele, no selo, no título do grupo e no filete da linha */
+  --pre:#b45309;
   /* o anel de foco, igual em tudo o que recebe teclado */
   --anel:0 0 0 3px color-mix(in srgb, var(--acao) 38%, transparent);
 }
@@ -86,7 +88,7 @@
   --ciano-txt:#5fd0e0; --cinza-txt:#b4bdc9; --laranja-txt:#ffb45e;
   --vermelho-txt:#ff8a86;
   --ok:#5fd38a; --atencao:#ffb45e; --erro:#ff8a86; --info:#7fb0ff;
-  --ed-1:#6ad6e6; --ed-2:#f472b6; --ed-3:#d9a33a; --ed-4:#1f8f4e; --ed-5:#8b5cf6;
+  --ed-1:#6ad6e6; --ed-2:#f472b6; --ed-3:#d9a33a; --ed-4:#1f8f4e; --ed-5:#8b5cf6; --pre:#ff8c00;
   --acao:#2f6bdc; }
 :root[data-theme="black"]{ --bg:#000; --panel:#101014; --texto:#fff; --sutil:#ccd3de;
   --campo:#16161c; --borda:#5a616d;
@@ -94,7 +96,7 @@
   --ciano-txt:#6ad6e6; --cinza-txt:#ccd3de; --laranja-txt:#ffc069;
   --vermelho-txt:#ff9490;
   --ok:#6ee7a0; --atencao:#ffc069; --erro:#ff9490; --info:#8ab8ff;
-  --ed-1:#6ad6e6; --ed-2:#f472b6; --ed-3:#d9a33a; --ed-4:#1f8f4e; --ed-5:#8b5cf6;
+  --ed-1:#6ad6e6; --ed-2:#f472b6; --ed-3:#d9a33a; --ed-4:#1f8f4e; --ed-5:#8b5cf6; --pre:#ff8c00;
   --acao:#2f6bdc;
   --verde-claro:#0f2413; --verde-borda:#22c55e; --laranja-claro:#2b2110;
   --laranja-borda:#ffa726; --laranja:#ffc069; }
@@ -114,7 +116,7 @@
          --ciano-txt:#5fd0e0; --cinza-txt:#b4bdc9; --laranja-txt:#ffbe6a;
          --vermelho-txt:#ff8a86;
          --ok:#5fd38a; --atencao:#ffbe6a; --erro:#ff8a86; --info:#7fb0ff;
-         --ed-1:#6ad6e6; --ed-2:#f472b6; --ed-3:#d9a33a; --ed-4:#1f8f4e; --ed-5:#8b5cf6;
+         --ed-1:#6ad6e6; --ed-2:#f472b6; --ed-3:#d9a33a; --ed-4:#1f8f4e; --ed-5:#8b5cf6; --pre:#ff8c00;
          --acao:#2f6bdc; }
   :root:not([data-theme]) .chip-cloze{ background:#1d4ed8; color:#fff }
   :root:not([data-theme]) .chip-ops{ background:#6d28d9; color:#fff }
@@ -7525,6 +7527,8 @@ dialog.ae-ia-dlg{max-width:min(720px,96vw);width:min(720px,96vw)}
 .hub-proximo .hub-grupo-tit::before{background:#e5484d}
 .hub-sem_data .hub-grupo-tit::before{background:#f5a524}
 .hub-encerrado .hub-grupo-tit::before{background:#6b7280}
+.hub-pre .hub-grupo-tit::before{background:var(--pre)}
+.hub-pre .hub-grupo-tit{color:var(--pre)}
 .hub-grupo-sub{font-size:10.5px;color:var(--sutil);margin:2px 0 8px}
 
 .hub-card{background:var(--campo);border:1px solid var(--borda);
@@ -10416,6 +10420,11 @@ dialog.ui-modal.dom-dec-dlg{max-width:min(540px,96vw)}
 .fd-painel-cab{display:flex;align-items:center;justify-content:space-between;gap:var(--esp-2)}
 .fd-painel-tit{font-size:var(--fs-3);font-weight:var(--peso-m);color:var(--sutil)}
 .fd-painel-tit2{margin-top:var(--esp-3);padding-top:var(--esp-3);border-top:1px solid var(--borda)}
+/* (19.358.0) o pré-edital: selo na cor --pre (contorno, texto e um fundo leve), o título do grupo na mesma cor e um filete à esquerda */
+.selo-pre{display:inline-block;margin-left:var(--esp-2);padding:0 var(--esp-2);vertical-align:middle;font-size:var(--fs-1);font-weight:var(--peso-m);letter-spacing:.04em;text-transform:uppercase;line-height:1.7;color:var(--pre);background:color-mix(in srgb,var(--pre) 16%,transparent);border:1px solid var(--pre);border-radius:var(--r-pilula);white-space:nowrap}
+.fd-painel-pre{color:var(--pre)}
+.fd-painel-pre.fd-painel-tit2{border-top:2px solid var(--pre)}
+.fd-ed-pre{box-shadow:inset 3px 0 0 var(--pre)}
 .fd-painel-parte{display:flex;flex-direction:column}
 .fd-painel .hub-avisos{display:flex;flex-direction:column;gap:0;margin:0}
 .fd-pl,.fd-painel .hub-aviso-chip{display:flex;align-items:center;gap:var(--esp-3);width:100%;box-sizing:border-box;padding:var(--esp-2) 0;text-align:left;font:inherit;color:var(--texto);
@@ -10670,7 +10679,7 @@ dialog.hr-dlg[open]{display:flex;flex-direction:column}
     <div class="abertura-nome">EasyAnkiCards</div>
     <!-- (19.192.0) A VERSÃO QUE ESTÁ CARREGANDO, desde o primeiro instante: escrita aqui (a capa aparece antes de qualquer
          script) e confirmada pelo app.js ao carregar. O teste tests/abertura.js exige que bata com o VERSAO e o sw.js. -->
-    <div class="abertura-versao" id="aberturaVersao">v19.357.0</div>
+    <div class="abertura-versao" id="aberturaVersao">v19.358.0</div>
     <div class="abertura-barra"><span class="abertura-fio"></span></div>
   </div>
 </div>
