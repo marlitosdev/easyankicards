@@ -2027,7 +2027,9 @@ function citVincBarra(base, elGetter, comentario) {
       if (!s) { try { s = qsVincSelecao(elGetter()); } catch (e) { s = ""; } }
       selJ = "";
       if (!s) { try { uiAlert(t("car_vinc_sel_jur_vazio")); } catch (e) {} return; }
-      jurEscAbrir(s, { disciplina: b.disciplina, topico: b.topico, chave: b.chave, aoVoltar: b.aoVoltar });
+      /* (v19.352.0) o texto inteiro do cartão vai junto: o pedido à IA leva a frase em volta do trecho, não só ele */
+      jurEscAbrir(s, { disciplina: b.disciplina, topico: b.topico, chave: b.chave, aoVoltar: b.aoVoltar,
+        textoTodo: typeof b.textoTodo === "function" ? b.textoTodo : () => String(comentario || "") });
     };
     barra.append(bj);
   }

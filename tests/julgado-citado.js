@@ -419,6 +419,92 @@ async function testes() {
     ok(api.citVinculoSalvar({ trecho: "y" }) === null, "L8b vínculo sem destino e sem 'desligado' não pode ser gravado");
   }
 
+  /* =================================================================
+   * K (v19.352.0): O PEDIDO PELA CITAÇÃO LEVA O CONTEXTO, LIBERA A PESQUISA E GUARDA A CHECAGEM
+   * O caso real: "TRF4, AC 9504435076/RS" selecionado num cartão foi à IA sem a frase do cartão; a IA não soube do que
+   * o julgado tratava e devolveu tudo vazio. A resposta livre (com pesquisa) trouxe fontes, o confirmado e o pendente, e
+   * o JSON não tinha onde pôr.
+   * ================================================================= */
+  {
+    const { api } = rodar();
+    api.matIniciar();
+    const CARTAO = "Taxa de ocupação de terreno de marinha: natureza jurídica?\nÉ preço público, e não tributo: receita patrimonial pelo uso de bem da União (arts. 127 a 133 do DL 9.760/1946). TRF4, AC 9504435076/RS, DJU de 28/01/1998.\nSaiba mais: não confundir com foro e laudêmio.";
+    const base = { disciplina: DISC, topico: TOP, textoTodo: () => CARTAO };
+    /* K1: a frase em volta da citação, achada no texto inteiro */
+    const fr = api.jurCitFraseEm(CARTAO, "TRF4, AC 9504435076/RS");
+    ok(/preço público/.test(fr) && /9\.760/.test(fr) && /TRF4, AC 9504435076\/RS/.test(fr), "K1 a frase em volta da citação: " + fr);
+    ok(api.jurCitFraseEm(CARTAO, "não está no texto") === "" && api.jurCitFraseEm("", "x") === "", "K1a sem achar o trecho, nada");
+    ok(api.jurCitFraseEm("a   TRF4,\n AC 1/RS  b", "TRF4, AC 1/RS") === "a TRF4, AC 1/RS b", "K1b espaços e quebras de linha diferentes ainda acham o trecho");
+    /* K2: ligar a julgado → criar um novo para o trecho → o pedido leva a frase do cartão e as regras novas */
+    api.jurEscAbrir("TRF4, AC 9504435076/RS", base);
+    ok(api.jurEscCriar() === true && api.$("dlgJurCitaPreview").open, "K2 criar um julgado novo para o trecho abre a prévia");
+    api.$("btnJurCitaPedido").onclick();
+    const p = api.$("jurCitaPedidoTxt").value || "";
+    const trecho = (p.match(/<trecho>\n([\s\S]*?)\n<\/trecho>/) || [])[1] || "";
+    ok(/preço público/.test(trecho) && /DL 9\.760/.test(trecho), "K2a o trecho do pedido devia ter a frase do cartão, não só a citação: " + trecho);
+    ok(/PESQUISE NA WEB/.test(p) && /FORMA da resposta/.test(p), "K2b o pedido devia liberar (e pedir) a pesquisa na web");
+    ["entendimento_no_material", "data_publicacao", "relator", "fontes", "confirmado", "pendente"].forEach((k) =>
+      ok(p.indexOf('"' + k + '"') > 0, "K2c o pedido devia ter o campo " + k));
+    ok(/traga o enunciado\/tese de memória SÓ se souber/.test(p), "K2d sem ementa, o pedido continua avisando que a memória é o último recurso");
+    ok(/conversa NOVA/.test(api.$("jurCitaPedidoMsg").textContent || ""), "K2e ao copiar, o app sugere uma conversa nova por julgado");
+    /* sem o texto inteiro, fica a própria citação (como antes) */
+    ok(api.jurCitContexto({ texto: "TRF4, AC 1/RS", _frase: "TRF4, AC 1/RS" }, {}) === "TRF4, AC 1/RS", "K2f sem o texto inteiro, o trecho é a própria citação");
+    /* K3: a resposta do caso real — sem tese oficial, com o entendimento, as datas e a checagem */
+    const RESP = JSON.stringify({ tribunal: "TRF4", classe: "AC", numero: "9504435076", tese_curta: "", certeza_da_tese: "baixa",
+      entendimento_no_material: "A taxa de ocupação de terreno de marinha é preço público (receita patrimonial), não tributo.",
+      resumo: "Afasta a natureza tributária da taxa de ocupação.", data_julgamento: "", data_publicacao: "28/01/1998",
+      relator: "Des. Federal Jardim de Camargo", orgao: "", assuntos: ["terreno de marinha", "preço público"],
+      fontes: ["https://www.migalhas.com.br/x", "não é link", "https://jurisprudencia.trf4.jus.br/y"],
+      confirmado: ["número e tribunal", "publicação no DJU de 28/01/1998"], pendente: "inteiro teor da ementa; órgão julgador" });
+    api.$("jurCitaResp").value = RESP;
+    api.$("jurCitaResp").oninput();
+    ok(/sem a tese oficial/.test(api.$("jurCitaSem").textContent || ""), "K3 sem tese e com entendimento: o aviso próprio: " + api.$("jurCitaSem").textContent);
+    ok(/preço público/.test(api.$("jurCitaEntend").value) && api.$("jurCitaTese").value === "", "K3a o entendimento foi para o campo dele, e a tese ficou vazia");
+    const chk = api.$("jurCitaChecagem").textContent || "";
+    ok(!api.$("jurCitaChecagem").hidden && /Jardim de Camargo/.test(chk) && /28\/01\/1998/.test(chk) && /Pendente:.*inteiro teor/.test(chk)
+      && /migalhas\.com\.br/.test(chk) && /jurisprudencia\.trf4\.jus\.br/.test(chk) && !/não é link/.test(chk), "K3b a checagem à vista: " + chk);
+    api.$("jurCitaResumo").value = ""; api.$("jurCitaResumo").oninput();
+    ok(api.$("btnJurCitaGuardar").disabled === false, "K3c só com o entendimento já dá para guardar");
+    api.$("btnJurCitaGuardar").onclick();
+    const g = api.jurLista().filter((j) => j.numero === "9504435076")[0];
+    ok(g && g.tribunal === "TRF4" && /preço público/.test(g.entendimento || "") && g.dataPublicacao === "1998-01-28" && /Jardim/.test(g.relator)
+      && (g.fontes || []).length === 2 && (g.confirmado || []).length === 2 && (g.pendente || []).join("|") === "inteiro teor da ementa|órgão julgador"
+      && g.deMemoria === true && (g.aConferir || []).indexOf("dataPublicacao") >= 0,
+      "K3d o julgado guardou o entendimento, as datas, o relator e a checagem: " + JSON.stringify(g));
+    const corpo = api.$("jurCitaCorpo").textContent || "";
+    ok(/Entendimento no material/.test(corpo) && /Pendente:/.test(corpo), "K3e a prévia do guardado mostra o entendimento e o pendente: " + corpo);
+    /* K4: a gaveta mostra e edita os campos novos */
+    api.jurIniciarTela();
+    api.jurAbrir(DISC, TOP, "ler");
+    const lista = api.$("jurLista").textContent || "";
+    ok(/Entendimento no material: A taxa/.test(lista) && /Pendente: inteiro teor/.test(lista), "K4 a lista da gaveta mostra o entendimento e o pendente");
+    api.jurEditar(g.id);
+    ok(/Jardim/.test(api.$("jurRelator").value) && api.$("jurDataPub").value === "1998-01-28" && /preço público/.test(api.$("jurEntendimento").value)
+      && api.$("jurFontes").value.split("\n").length === 2 && /órgão julgador/.test(api.$("jurPendente").value), "K4a editar abre os campos novos preenchidos");
+    api.$("jurPendente").value = "órgão julgador";
+    await api.jurSalvar();
+    const g2 = api.jurDe(g.id);
+    ok((g2.pendente || []).join("|") === "órgão julgador" && g2.dataPublicacao === "1998-01-28" && (g2.fontes || []).length === 2 && /preço público/.test(g2.entendimento),
+      "K4b salvar a edição guarda os campos novos: " + JSON.stringify(g2));
+  }
+  {
+    /* K5: a resposta no formato antigo continua servindo, e não cria campos vazios */
+    const { api } = rodar();
+    api.matIniciar();
+    const c = api.jurCitacoesNoTexto("Súmula 7 do STJ")[0];
+    api.jurCitPreviewAbrir(c, { julgado: null }, { disciplina: DISC, topico: TOP });
+    api.$("btnJurCitaCriar").onclick();
+    api.$("jurCitaResp").value = '{"tribunal":"STJ","classe":"Súmula","numero":"7","tese_curta":"A pretensão de simples reexame de prova não enseja recurso especial.","certeza_da_tese":"alta"}';
+    api.$("jurCitaResp").oninput();
+    ok(/^Lido: STJ Súmula 7/.test(api.$("jurCitaSem").textContent || ""), "K5 o JSON antigo continua verde");
+    api.$("btnJurCitaGuardar").onclick();
+    const g = api.jurLista().filter((j) => j.numero === "7")[0];
+    ok(g && !("entendimento" in g) && !("fontes" in g) && !("pendente" in g) && !("dataPublicacao" in g), "K5a sem os campos novos na resposta, o julgado não os ganha vazios: " + JSON.stringify(g));
+    /* K6: a leitura aceita lista em texto e data em dd/mm/aaaa */
+    const a = api.jurDoJson('{"tribunal":"STJ","classe":"REsp","numero":"1","data_publicacao":"2020-05-04","confirmado":"número\\nrelator","fontes":"https://scon.stj.jus.br/a"}');
+    ok(a && a.dataPublicacao === "2020-05-04" && a.confirmado.join("|") === "número|relator" && a.fontes.join("|") === "https://scon.stj.jus.br/a", "K6 listas em texto e datas: " + JSON.stringify(a && [a.dataPublicacao, a.confirmado, a.fontes]));
+  }
+
   return falhas;
 }
 

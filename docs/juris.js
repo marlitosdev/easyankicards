@@ -307,6 +307,22 @@ function jurDoJsonLote(bruto) {
   return achados.length ? achados : null;
 }
 
+/* (v19.352.0) uma lista de textos curtos, venha como lista ou como texto ("a; b" ou uma por linha) */
+function jurListaDeTextos(v) {
+  if (v === undefined || v === null) return [];
+  const L = Array.isArray(v) ? v : (typeof v === "string" ? v.split(/\n|;\s+/) : []);
+  const vistos = {};
+  return L.map((x) => (x && typeof x === "object") ? String(x.url || x.link || x.texto || "") : String(x))
+    .map((x) => x.replace(/\s+/g, " ").trim()).filter((x) => x && !vistos[x] && (vistos[x] = true));
+}
+/* (v19.352.0) aaaa-mm-dd, ou "" — aceita também dd/mm/aaaa */
+function jurDataIso(v) {
+  const s = String(v || "").trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  const br = s.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/);
+  return br ? br[3] + "-" + br[2].padStart(2, "0") + "-" + br[1].padStart(2, "0") : "";
+}
+
 function jurAchadoDeObjeto(o) {
   if (!o || typeof o !== "object") return null;
   const bruto0 = o;
@@ -375,6 +391,14 @@ function jurAchadoDeObjeto(o) {
     /* QUANDO A IA SEPAROU VÁRIOS: o pedaço do texto que é DESTE julgado, e se o texto não distingue as partes */
     trecho: pega("trecho_do_texto"),
     compartilhado: o.texto_compartilhado === true,
+    /* (v19.352.0) A CHECAGEM DO PEDIDO PELA CITAÇÃO. A data em que saiu no Diário (é a que as citações trazem: "DJU de
+     * 28/01/1998"), separada da do julgamento; o que o MATERIAL diz que o julgado sustenta, separado da tese oficial (um
+     * julgado antigo sem ementa à mão não fica vazio); e o que a pesquisa achou: os links, o que confirmou e o que não. */
+    dataPublicacao: jurDataIso(pega("data_publicacao", "data_da_publicacao", "publicacao")),
+    entendimento: pega("entendimento_no_material", "entendimento"),
+    fontes: jurListaDeTextos(o.fontes).filter((x) => /^https?:\/\//i.test(x)).slice(0, 12),
+    confirmado: jurListaDeTextos(o.confirmado).slice(0, 12),
+    pendente: jurListaDeTextos(o.pendente).slice(0, 12),
   };
   if (!achado.texto && achado.trecho) achado.texto = achado.trecho;
   /* (v19.6.0) "classe: Tema, numero: 1140, processo_paradigma: RE 1.320.054" → o processo na classe/número e o tema no
@@ -415,7 +439,8 @@ function jurAchadoDeObjeto(o) {
      * branco (só a "identificacao" em frase). Devolver null mandava esse JSON para o extrator de TEXTO, que o tomou
      * por ementa: o objeto inteiro foi parar na caixa da tese, e a pílula dizia "Detectado: STF · Tema 214" lendo as
      * chaves. Quem tem o formato da resposta é resposta — e a tela precisa dizer que ela veio vazia, e por quê. */
-    const ehResposta = ["tipo_do_texto", "identificacao", "do_texto", "de_memoria", "conferencia", "onde_conferir"]
+    const ehResposta = ["tipo_do_texto", "identificacao", "do_texto", "de_memoria", "conferencia", "onde_conferir",
+      "entendimento_no_material", "pendente", "confirmado", "fontes"]
       .some((k) => bruto0[k] !== undefined);
     if (!ehResposta) return null;
     achado.semConteudo = true;
@@ -887,6 +912,7 @@ function jurTexto(lista) {
       + (j.data ? " · " + String(j.data).split("-").reverse().join("/") : "")
       + (j.orgao ? " · " + j.orgao : "");
     return cab + (j.tese ? "\n" + j.tese : "")
+      + (j.entendimento ? "\n" + t("jur_entend_rot") + ": " + j.entendimento : "")
       + (j.precedentes ? "\nPrecedentes: " + j.precedentes : "");
   }).join("\n\n");
 }
