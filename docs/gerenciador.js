@@ -1345,6 +1345,9 @@ function gerNumsAnki(el, nome, chaves) {
   cx.title = texto;
   cx.setAttribute("role", "button");
   cx.onclick = (ev) => { try { if (ev && ev.stopPropagation) ev.stopPropagation(); } catch (e) {} uiAlert(texto); };
+  /* (19.359.0) a linha guarda à direita o lugar dos números (ger-com-anki): eles ficam numa coluna só, na altura do nome, e
+   * não descem para uma linha própria quando o nome e os selos quebram */
+  el.className += " ger-com-anki";
   el.append(cx);
 }
 
