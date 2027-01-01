@@ -13,6 +13,9 @@
  *  N4 a nota marcada como errado fica fora da conta (como no estudo) e o detalhe diz quantas
  *  N5 tocar nos números mostra o detalhe e NÃO abre a pasta; no modo exportar não há números
  *  N6 a conta só lê: a agenda guardada não muda
+ *  N7 (19.359.0) a linha com números reserva a coluna da direita (ger-com-anki) e o CSS os prende ali, em vez de flutuarem para
+ *     uma linha própria; a pasta aberta tem o contorno de luz que gira, parado com as animações desligadas; o que está dentro
+ *     dela não ganha fundo azul nem ✓
  * ===================================================================== */
 const { rodar } = require("./fumaca.js");
 
@@ -116,6 +119,19 @@ async function testes() {
     ok(a.gerModoAtual() === "exportar" && achar(a.$("gerArvore"), (e) => tem(e, "ger-anki")).length === 0, "N5 no modo exportar não há números");
     a.gerAlternarModo("gerenciar"); a.gerPintar();
     ok(achar(a.$("gerArvore"), (e) => tem(e, "ger-anki")).length > 0, "N5 voltando, os números voltam");
+
+    /* N7 a coluna e o contorno */
+    const linhas = achar(a.$("gerArvore"), (e) => tem(e, "ger-pasta") && achar(e, (x) => tem(x, "ger-anki")).length > 0);
+    ok(linhas.length > 0 && linhas.every((e) => tem(e, "ger-com-anki")), "N7 toda linha com números reserva a coluna da direita");
+    const fs = require("fs"), path = require("path");
+    const css = fs.readFileSync(path.join(__dirname, "..", "docs", "index.html"), "utf8");
+    const regra = (sel) => { const i = css.indexOf(sel + "{"); return i < 0 ? "" : css.slice(i, css.indexOf("}", i)); };
+    ok(/position:absolute/.test(regra("#gerArvore .ger-anki")) && !/float/.test(regra("#gerArvore .ger-anki")), "N7 os números ficam presos na coluna (absolute), sem float");
+    ok(/padding-right:100px/.test(css.slice(css.indexOf("#gerArvore .ger-pasta.ger-com-anki,"), css.indexOf("#gerArvore .ger-pasta.ger-com-anki,") + 200)), "N7 a linha guarda o lugar dos números");
+    ok(/animation:gerGiro/.test(regra("#gerArvore .ger-pasta.ger-atual::before")) && /@keyframes gerGiro/.test(css), "N7 a pasta aberta tem a luz que gira");
+    ok(/prefers-reduced-motion:reduce\)\{#gerArvore \.ger-pasta\.ger-atual::before\{animation:none/.test(css), "N7 com as animações desligadas, a luz fica parada");
+    const inc = regra("#gerArvore .ger-pasta.ger-incluido");
+    ok(inc && !/background/.test(inc) && css.indexOf("#gerArvore .ger-pasta.ger-incluido::after") < 0, "N7 o que está dentro da pasta aberta não ganha fundo azul nem ✓");
 
     /* N6 só leitura */
     ok(a.lojaLer("eac_cartao_estudo") === antes, "N6 a agenda guardada não mudou");
